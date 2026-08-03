@@ -1,5 +1,5 @@
 
-import { test, expect } from '../../e2e/fixtures/game-fixture';
+import { test, expect } from '../fixtures/game-fixture';
 
 test.describe('Mechanic: Singer', () => {
     test.beforeEach(async ({ gamePage }) => {

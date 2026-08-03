@@ -7,7 +7,10 @@ import { defineConfig, devices } from '@playwright/test';
  * Run with UI:   npx playwright test --ui
  */
 export default defineConfig({
-    testDir: './src/tests',
+    // Scope Playwright strictly to the e2e tree. `.spec.ts` is the Playwright
+    // convention here; `.test.ts` (vitest) lives elsewhere under src/tests and
+    // must never be collected by Playwright.
+    testDir: './src/tests/e2e',
     testMatch: '**/*.spec.ts',
 
     /* Run tests in files in parallel */

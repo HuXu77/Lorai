@@ -1325,6 +1325,7 @@ function GamePageInner() {
                     discardLabel="Opponent Discard"
                     onDiscardClick={() => setOpponentDiscardModalOpen(true)}
                     testId="opponent-lore"
+                    discardTestId="opponent-discard"
                 />
 
                 {/* Center - Game Zones & Play Areas */}
@@ -1429,6 +1430,7 @@ function GamePageInner() {
                         cards={yourPlayer?.discard || []}
                         label="Your Discard"
                         onClick={() => setPlayerDiscardModalOpen(true)}
+                        testId="player-discard"
                     />
 
                     {/* Selected Card Info */}

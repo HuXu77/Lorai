@@ -7,13 +7,15 @@ interface DiscardPileProps {
     cards: CardInstance[];
     label?: string;
     onClick?: () => void;
+    testId?: string;
 }
 
-export default function DiscardPile({ cards, label = 'Discard', onClick }: DiscardPileProps) {
+export default function DiscardPile({ cards, label = 'Discard', onClick, testId }: DiscardPileProps) {
     const topCard = cards.length > 0 ? cards[cards.length - 1] : null;
 
     return (
         <div
+            data-testid={testId}
             className="p-3 bg-black bg-opacity-30 rounded-lg cursor-pointer hover:bg-opacity-40 transition-all"
             onClick={onClick}
         >

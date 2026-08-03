@@ -25,6 +25,9 @@ export default function DiscardPileModal({ cards, label, isOpen, onClose }: Disc
             >
                 {/* Modal panel */}
                 <div
+                    data-testid="discard-modal"
+                    role="dialog"
+                    aria-label={label}
                     className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden border-2 border-orange-600"
                     onClick={(e) => e.stopPropagation()}
                 >

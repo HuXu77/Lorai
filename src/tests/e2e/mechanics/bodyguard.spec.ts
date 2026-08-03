@@ -1,5 +1,5 @@
 
-import { test, expect } from '../../e2e/fixtures/game-fixture';
+import { test, expect } from '../fixtures/game-fixture';
 
 test.describe('Mechanic: Bodyguard', () => {
     test.beforeEach(async ({ gamePage }) => {

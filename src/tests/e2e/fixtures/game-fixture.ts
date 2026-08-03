@@ -11,13 +11,20 @@ export class GamePage {
 
     constructor(page: Page) {
         this.page = page;
-        // Forward console logs to stdout
+        // Forward browser console to stdout. Errors and warnings are always
+        // surfaced (they're signal); chatty `log`/`info`/`debug` output is
+        // suppressed unless VERBOSE_E2E is set. This replaces a fragile
+        // substring filter that only matched one of several noisy prefixes.
+        const verbose = !!process.env.VERBOSE_E2E;
         page.on('console', msg => {
-            const text = msg.text();
-            // Filter out clutter if needed, or just show all
-            if (!text.includes('[UI DEBUG]')) {
-                console.log(`BROWSER: [${msg.type()}] ${text}`);
+            const type = msg.type();
+            if (type === 'error' || type === 'warning' || verbose) {
+                console.log(`BROWSER: [${type}] ${msg.text()}`);
             }
+        });
+        // Surface uncaught page errors regardless of verbosity.
+        page.on('pageerror', err => {
+            console.log(`BROWSER: [pageerror] ${err.message}`);
         });
     }
 
@@ -117,7 +124,34 @@ export class GamePage {
             }
         }, config);
 
-        await this.page.waitForTimeout(1000); // Increased wait time
+        // Wait until the engine actually reflects the injected board, instead of
+        // a fixed sleep. We poll the serialized state for the expected player1
+        // hand/play sizes (the zones tests most commonly assert on). Falls back
+        // gracefully if the debug API or state shape is unavailable.
+        const expected = {
+            hand: config.player1?.hand?.length ?? null,
+            play: config.player1?.play?.length ?? null,
+        };
+        if (expected.hand !== null || expected.play !== null) {
+            try {
+                await this.page.waitForFunction((exp) => {
+                    const dbg = (window as any).lorcanaDebug;
+                    if (!dbg?.getState) return false;
+                    let state: any;
+                    try { state = JSON.parse(dbg.getState()); } catch { return false; }
+                    const p1 = state?.players?.player1;
+                    if (!p1) return false;
+                    if (exp.hand !== null && (p1.hand?.length ?? 0) !== exp.hand) return false;
+                    if (exp.play !== null && (p1.play?.length ?? 0) !== exp.play) return false;
+                    return true;
+                }, expected, { timeout: 8000, polling: 100 });
+            } catch {
+                // Fall through — assertions in the test will surface a real failure
+                // with better context than a timeout here.
+            }
+        }
+        // No fixed sleep needed: once the engine reflects the injected state,
+        // Playwright's locator actions/assertions auto-wait for the DOM to render.
     }
 
     /**
@@ -134,17 +168,24 @@ export class GamePage {
     /**
      * Add a card to play area via debug panel
      */
-    async addCardToPlay(cardName: string, player: 1 | 2 = 1, ready: boolean = true, bypassSummoningSickness: boolean = false) {
-        await this.page.evaluate(({ name, p, r, bypass }) => {
+    async addCardToPlay(
+        cardName: string,
+        player: 1 | 2 = 1,
+        ready: boolean = true,
+        bypassSummoningSickness: boolean = false,
+        extra: { damage?: number; turnPlayed?: number } = {}
+    ) {
+        await this.page.evaluate(({ name, p, r, bypass, ex }) => {
             const debug = (window as any).lorcanaDebug;
             const playerId = p === 1 ? debug?.player1Id : debug?.player2Id;
-            const options: any = { ready: r };
-            if (bypass) {
-                // Set turnPlayed to -1 (or 0) to ensure it can act immediately
+            // StateManipulator.addToPlay accepts { ready, damage, turnPlayed }.
+            const options: any = { ready: r, ...ex };
+            if (bypass && options.turnPlayed === undefined) {
+                // turnPlayed=0 clears summoning sickness so the card can act immediately.
                 options.turnPlayed = 0;
             }
             debug?.addToPlay(playerId, name, options);
-        }, { name: cardName, p: player, r: ready, bypass: bypassSummoningSickness });
+        }, { name: cardName, p: player, r: ready, bypass: bypassSummoningSickness, ex: extra });
     }
 
     /**
@@ -220,14 +261,30 @@ export class GamePage {
     async playCardFromHand(cardName: string) {
         await this.clickCardInHand(cardName);
 
-        // Wait for Action Menu (Play button)
-        // Matches "Play Card" or "Play (X)"
+        // The action menu shows a play button. When the player can't afford the
+        // card, that button is disabled and reads "Need N More ◆" instead of
+        // "Play Card". Detect that explicitly and fail fast with a clear message,
+        // rather than letting toBeVisible() time out for 5s on a label that will
+        // never appear. This is the #1 cause of misleading "modal never appeared"
+        // failures — the card simply couldn't be played (usually a test that
+        // injected too little ink for the card's real cost).
+        const insufficient = this.page.locator('button').filter({ hasText: /Need\s+\d+\s+More/i }).first();
+        if (await insufficient.isVisible().catch(() => false)) {
+            const label = (await insufficient.textContent().catch(() => ''))?.trim();
+            throw new Error(
+                `Cannot play "${cardName}": play button is disabled ("${label}"). ` +
+                `The injected board likely has insufficient ink for this card's cost. ` +
+                `Verify the card's real cost and inject enough ready ink.`
+            );
+        }
+
+        // Matches "Play Card", "Play (X)", or the "▶️ Play" glyph variant.
         const playBtn = this.page.locator('button')
-            .filter({ hasText: /Play Card/i })
+            .filter({ hasText: /Play Card|▶️?\s*Play\b/i })
             .first();
 
-        await expect(playBtn).toBeVisible();
-        await expect(playBtn).toBeEnabled();
+        await expect(playBtn, `Play button for "${cardName}" should appear in the action menu`).toBeVisible();
+        await expect(playBtn, `Play button for "${cardName}" should be enabled`).toBeEnabled();
         await playBtn.click();
     }
 

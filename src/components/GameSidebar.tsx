@@ -31,6 +31,8 @@ interface GameSidebarProps {
     onDiscardClick?: () => void;
     /** Test ID for lore panel */
     testId?: string;
+    /** Test ID for the discard pile */
+    discardTestId?: string;
 }
 
 /**
@@ -51,7 +53,8 @@ export default function GameSidebar({
     discardCards,
     discardLabel,
     onDiscardClick,
-    testId
+    testId,
+    discardTestId
 }: GameSidebarProps) {
     return (
         <div className="game-sidebar w-64 p-4 bg-black bg-opacity-20 flex flex-col gap-4 overflow-y-auto">
@@ -70,6 +73,7 @@ export default function GameSidebar({
                 cards={discardCards}
                 label={discardLabel}
                 onClick={onDiscardClick}
+                testId={discardTestId}
             />
         </div>
     );

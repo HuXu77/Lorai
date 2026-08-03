@@ -22,7 +22,7 @@ declare global {
             getState: () => string;
             // E2E testing methods
             addToHand: (playerId: string, cardName: string) => any;
-            addToPlay: (playerId: string, cardName: string, options?: { ready?: boolean }) => any;
+            addToPlay: (playerId: string, cardName: string, options?: { ready?: boolean; damage?: number; turnPlayed?: number }) => any;
             addToInkwell: (playerId: string, cardName: string) => any;
             addToDiscard: (playerId: string, cardName: string) => any;
             setLore: (playerId: string, amount: number) => boolean;

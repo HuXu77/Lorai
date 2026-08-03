@@ -1,5 +1,5 @@
 
-import { test, expect } from '../../e2e/fixtures/game-fixture';
+import { test, expect } from '../fixtures/game-fixture';
 
 test.describe('Mechanic: Support', () => {
     test('should prompt to add support when questing', async ({ gamePage }) => {
