@@ -88,16 +88,27 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   + `mechanics/evasive.spec.ts` (`/Deal N damage.*without Evasive/i`).
 - **Fix:** `modal.getByText(...)` instead of `page.getByText(...)`. **Batch: with TEST-002.**
 
-## APP-001 — Optional-effect prompt shows ability text but NOT the ability name  · candidate app-bug
-- **Layer/Type:** ui · Status: **open — needs product decision + regression check**
-- **Evidence:** `prompt-text.spec.ts:11` plays "Mickey Mouse - Detective". The prompt correctly
-  shows "Optional Effect", the full rules text ("…put the top card of your deck into your
-  inkwell…"), and Yes/No buttons — but does **not** display the ability NAME ("GET A CLUE").
-  The test asserts the name is shown. Same for `:47` (Bobby Zimuruski — "SO CHEESY").
-- Commit `74e47a4` ("…fix ability name display") suggests showing the name is intended, so this
-  may be a **regression**. Decide: should prompts show the ability name? If yes → UI fix +
-  keep the test; if no → relax the test.
-- **Batch: engine/UI review (needs a human/product call before coding).**
+## APP-001 — Optional-effect prompt omitted the ability name  · app-bug · ✅ FIXED (simple "may")
+- **Layer/Type:** engine (parser) + ui · Status: **fixed for the simple-`may` path**
+- **Product decision (from user):** show the ability name as a reference; the ability *text*
+  is the important part (already shown).
+- **Root cause:** `parseToAbilityDefinition` stripped the ability name (e.g. "GET A CLUE") from
+  the text but never stored it, so `context.abilityName` was empty and `MayChoiceModal` (which
+  already renders `choice.source.abilityName`) had nothing to show.
+- **Fix:** thread `ability.name` through the parser onto each parsed def's `abilityName`
+  (`src/engine/ability-parser.ts`); add `role="dialog"`/`aria-modal` to `MayChoiceModal`.
+  Verified: `prompt-text.spec.ts:11` (Mickey "GET A CLUE") now passes; parser+executor unit
+  suites green (3053 tests).
+
+## APP-001b — Ability name not shown in compound-optional / choose-one prompts  · app-bug (follow-up)
+- **Layer/Type:** ui · Status: **open**
+- The **compound** "may draw, then discard" prompt (Bobby Zimuruski "SO CHEESY",
+  `prompt-text.spec.ts:47`) and the **"Choose one"** prompt (Tug-of-War, `:82`) route through
+  different components (not `MayChoiceModal`) that don't surface the ability name or the
+  "Optional Effect" treatment. `context.abilityName` is now populated (APP-001), so this is
+  wiring: pass it into `ChoiceModal`/`ModalChoice` and the executor prompt-builders
+  (`executor.ts:~1244`). Blocks `prompt-text.spec.ts:47,82`.
+- **Batch: "optional-prompt UX unification" (one agent).**
 
 ---
 

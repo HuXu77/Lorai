@@ -93,7 +93,7 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
                     // Remove the name from the beginning of the text
                     text = text.replace(new RegExp(`^${ability.name}\\s*`, 'i'), '').trim();
                 }
-                return { text, usingFullText: true }; // Treat as using fullText for stripping
+                return { text, usingFullText: true, name: ability.name }; // Treat as using fullText for stripping
             }
 
             // IMPROVED: Prefer 'effect' field (clean text without ability name)
@@ -134,7 +134,7 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
                 }
             }
 
-            return { text, usingFullText };
+            return { text, usingFullText, name: ability.name };
         }).filter(item => {
             if (typeof item === 'string') return item.length > 0;
             return item.text.length > 0;
@@ -182,12 +182,14 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         const item = abilityTexts[i];
         let text: string;
         let usingFullText = false;
+        let abilityName: string | undefined;
 
         if (typeof item === 'string') {
             text = item;
         } else {
             text = item.text;
             usingFullText = item.usingFullText;
+            abilityName = (item as any).name;
         }
 
         log(`\nProcessing ability ${i + 1}:`);
@@ -243,7 +245,17 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         //    parseAbilityPart(part.trim(), card, abilities);
         // }
 
+        const beforeCount = abilities.length;
         parseAbilityPart(text.trim(), card, abilities);
+        // Tag the abilities produced from this text with their source ability name
+        // (e.g. "GET A CLUE"), so the UI can show it as a reference in prompts.
+        if (abilityName) {
+            for (let j = beforeCount; j < abilities.length; j++) {
+                if (!abilities[j].abilityName) {
+                    abilities[j].abilityName = abilityName;
+                }
+            }
+        }
     }
 
     // POST-PROCESSING: Add duration to all abilities based on text patterns
