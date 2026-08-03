@@ -261,14 +261,18 @@ export class GamePage {
     async playCardFromHand(cardName: string) {
         await this.clickCardInHand(cardName);
 
-        // The action menu shows a play button. When the player can't afford the
-        // card, that button is disabled and reads "Need N More ◆" instead of
-        // "Play Card". Detect that explicitly and fail fast with a clear message,
-        // rather than letting toBeVisible() time out for 5s on a label that will
-        // never appear. This is the #1 cause of misleading "modal never appeared"
-        // failures — the card simply couldn't be played (usually a test that
-        // injected too little ink for the card's real cost).
-        const insufficient = this.page.locator('button').filter({ hasText: /Need\s+\d+\s+More/i }).first();
+        // Clicking a card opens its detail dialog (role="dialog") containing the
+        // action buttons. Scope to that dialog so we don't accidentally match the
+        // inline board "▶ PLAY" affordance, which can be covered by the dialog
+        // overlay and cause a 30s click timeout.
+        const dialog = this.page.locator('[role="dialog"]').filter({ hasText: cardName }).first();
+
+        // When the player can't afford the card, the play button is disabled and
+        // reads "Need N More ◆" instead of "Play Card". Detect that explicitly and
+        // fail fast with a clear message rather than timing out on a label that
+        // will never appear (usually a test injecting too little ink for the
+        // card's real cost).
+        const insufficient = dialog.locator('button').filter({ hasText: /Need\s+\d+\s+More/i }).first();
         if (await insufficient.isVisible().catch(() => false)) {
             const label = (await insufficient.textContent().catch(() => ''))?.trim();
             throw new Error(
@@ -278,11 +282,8 @@ export class GamePage {
             );
         }
 
-        // Matches "Play Card", "Play (X)", or the "▶️ Play" glyph variant.
-        const playBtn = this.page.locator('button')
-            .filter({ hasText: /Play Card|▶️?\s*Play\b/i })
-            .first();
-
+        // The affordable play button reads "Play Card (N◆)".
+        const playBtn = dialog.locator('button').filter({ hasText: /Play Card/i }).first();
         await expect(playBtn, `Play button for "${cardName}" should appear in the action menu`).toBeVisible();
         await expect(playBtn, `Play button for "${cardName}" should be enabled`).toBeEnabled();
         await playBtn.click();

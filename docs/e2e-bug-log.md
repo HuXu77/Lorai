@@ -19,14 +19,21 @@ can be handed to separate agents.
 
 ## Summary counts
 
-| Layer | app-bug | test-bug | infra | noise |
-|-------|--------:|---------:|------:|------:|
-| infra/config | — | — | 1 | — |
-| devtools | 0 (TBD) | — | — | — |
-| ui | 0 (TBD) | — | — | 1 |
-| test | — | ≥1 (cluster TBD) | — | — |
+Triage of the 37 baseline e2e failures is complete at the **cluster** level (representatives
+snapshot-verified; a few individual specs still need per-test confirmation — see worklist).
 
-_Most of the 37 baseline failures are un-triaged; counts update as each is classified._
+| Classification | Count (approx) | Notes |
+|----------------|---------------:|-------|
+| **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drive it wrong |
+| **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by fixture |
+| **test-bug** — over-broad locator (strict-mode violation) | ~3 | matches ability badge + modal |
+| **candidate app-bug** — optional-effect prompt omits ability NAME | 2–3 | UI, low severity, needs product call |
+| needs per-test confirm | ~7 | likely interaction test-bugs |
+
+**Headline: the app looks healthy.** The overwhelming majority of failures are test-quality
+issues, not product defects. Snapshots show the engine/UI producing *correct* prompts,
+targeting modals, and disabled-when-unaffordable buttons — the tests simply assert against
+the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (below).
 
 ---
 
@@ -46,44 +53,68 @@ _Most of the 37 baseline failures are un-triaged; counts update as each is class
 - **Fix sketch:** route debug logs through a leveled logger; keep `console.error` for real errors.
 - **Suggested batch:** DX/cleanup (low priority).
 
-## TEST-001 — Ability-prompt specs inject too little ink (wrong card-cost assumptions)
-- **Layer/Type:** test · `test-bug` · Status: **investigating** (1 confirmed, cluster suspected)
-- **Confirmed:** `ability-prompts/optional-prompts.spec.ts:15` injects 2 ink for "Maleficent -
-  Sorceress" commented "Cost 2"; real cost is **3** (`allCards.json`). Play button correctly
-  disabled → on-play modal never appears → timeout. **App is correct.**
-- **Hypothesis:** a large share of the 20 `ability-prompts` + 9 `modals` failures share this
-  shape (card can't be paid for → prompt never appears). Confirm per-test.
-- **Mitigation shipped:** `playCardFromHand` now fails fast with a clear "Need N More"
-  diagnostic, so re-running the cluster self-classifies test-bug vs app-bug.
-- **Fix sketch:** add a scenario helper that auto-injects ready ink ≥ card cost (Phase 1
-  `scenarios.ts`), then repair each spec's setup. Re-run to separate any residual app-bugs.
-- **Suggested batch:** "ability-prompt spec repair" (one agent, mechanical).
+## TEST-001 — Specs inject too little ink (wrong card-cost assumptions)  · test-bug
+- **Layer/Type:** test · Status: **confirmed** (auto-flagged by fixture)
+- Specs inject N ink for a card they assume costs N, but the real cost is higher, so the UI
+  correctly disables the Play button (`▶️ Need N More ◆`) and the on-play flow never starts.
+  **The engine is correct.**
+- **Affected (6):** `optional-prompts.spec.ts:15,43` (Maleficent - Sorceress — real cost **3**,
+  commented "Cost 2"); `multi-target.spec.ts:12,44` + `modals/complex-targeting.spec.ts:13`
+  (Elsa - Spirit of Winter); `conditional-prompts.spec.ts:41` (World's Greatest Criminal Mind).
+- **Mitigation shipped:** `playCardFromHand` fails fast with a clear "Need N More" diagnostic.
+- **Fix:** add a `withInk(enoughFor(card))` scenario helper (Phase 1 `scenarios.ts`) that
+  auto-injects ready ink ≥ real cost; repair each setup. **Batch: "ability-prompt spec repair".**
+
+## TEST-002 — Specs use board-click for target selection; UI uses a modal target picker  · test-bug
+- **Layer/Type:** test · Status: **confirmed via snapshot** (dominant cluster, ~18 tests)
+- **Evidence:** `single-target.spec.ts:12` plays "Smash" (Deal 3 damage). Snapshot shows the
+  app renders a correct modal — heading *"Choose a character (Smash) — Deal 3 damage to chosen
+  character"*, a clickable target option *"Mickey Mouse - True Friend"*, and a disabled
+  *"Select a target"* confirm. The test instead calls `clickCardInPlay(target)` (clicks the
+  board card, which is covered by the modal overlay) → 30s click timeout. **App targeting works.**
+- **Affected (confirmed + high-confidence):** `single-target.spec.ts:12,38,74`,
+  `conditional-prompts.spec.ts:12`, `modal-choices.spec.ts:12,45`, `cascading-choices.spec.ts:12,50`,
+  `board-state-variations.spec.ts` (Banish/Exert/Heal/Ready/Return/Lore-loss/Inkwell — 7),
+  `complex-targeting.spec.ts:88`, `optional-prompts.spec.ts:67`.
+- **Fix:** add `GamePage.selectTarget(name)` = `selectModalOption(name)` + `confirmModal()`
+  (the fixture already has `selectModalOption`); replace `clickCardInPlay`-for-targeting usages.
+  **Batch: "modal-targeting spec repair" (mechanical, one agent).**
+
+## TEST-003 — Over-broad `getByText` locators (strict-mode violations)  · test-bug
+- **Layer/Type:** test · Status: **confirmed**
+- `getByText(/X/i)` matches both the card's on-board ability-text badge and the modal, so
+  Playwright strict mode throws. Scope the locator to the modal/dialog.
+- **Affected:** `mechanics/support.spec.ts:46` (`/Support/i`), `modals/choose-effect.spec.ts`
+  + `mechanics/evasive.spec.ts` (`/Deal N damage.*without Evasive/i`).
+- **Fix:** `modal.getByText(...)` instead of `page.getByText(...)`. **Batch: with TEST-002.**
+
+## APP-001 — Optional-effect prompt shows ability text but NOT the ability name  · candidate app-bug
+- **Layer/Type:** ui · Status: **open — needs product decision + regression check**
+- **Evidence:** `prompt-text.spec.ts:11` plays "Mickey Mouse - Detective". The prompt correctly
+  shows "Optional Effect", the full rules text ("…put the top card of your deck into your
+  inkwell…"), and Yes/No buttons — but does **not** display the ability NAME ("GET A CLUE").
+  The test asserts the name is shown. Same for `:47` (Bobby Zimuruski — "SO CHEESY").
+- Commit `74e47a4` ("…fix ability name display") suggests showing the name is intended, so this
+  may be a **regression**. Decide: should prompts show the ability name? If yes → UI fix +
+  keep the test; if no → relax the test.
+- **Batch: engine/UI review (needs a human/product call before coding).**
 
 ---
 
-## Un-triaged baseline failures (worklist)
+## Needs per-test confirmation (worklist)
 
-Re-run each with `--workers=1` and the hardened fixture; classify into an entry above.
-Priority order: anything NOT explained by TEST-001 is a candidate `app-bug`.
+Likely TEST-002-style interaction mismatches, not yet snapshot-verified individually. Re-run
+with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an entry above.
 
-- [ ] `ability-prompts/board-state-variations.spec.ts` (6) — parametrized effect handlers
-- [ ] `ability-prompts/single-target.spec.ts` (3)
-- [ ] `ability-prompts/optional-prompts.spec.ts` (3) — 1 is TEST-001
-- [ ] `ability-prompts/{multi-target,modal-choices,conditional-prompts,cascading-choices}.spec.ts` (2 ea)
-- [ ] `modals/prompt-text.spec.ts` (3) — some fast asserts (likely app/text bugs, not ink)
-- [ ] `modals/complex-targeting.spec.ts` (2)
-- [ ] `modals/{target-card-in-discard,scry,rearrange-hand,choose-effect}.spec.ts` (1 ea)
-- [ ] `mechanics/support.spec.ts` (1) — TEST: strict-mode locator `getByText(/Support/i)` matches 2 els
-- [ ] `mechanics/shift.spec.ts` (1) — pre-existing; fails on original fixture too
-- [ ] `mechanics/evasive.spec.ts` — TEST: strict-mode locator (`/Deal N damage.*without Evasive/i`)
-- [ ] `cards/generated/{set1-amber,set2-amber,set2-amethyst}.spec.ts` (1 ea)
-- [ ] `cards/complex/stitch-rock-star.spec.ts` (1)
-- [ ] `abilities/inkwell.spec.ts` (1) — Fishbone Quill ink flow
-- [ ] `abilities/challenge.spec.ts` (1) — Cursed Merfolk discard-on-challenge trigger
+- [ ] `abilities/inkwell.spec.ts:8` — Fishbone Quill (activated ink ability)
+- [ ] `modals/scry.spec.ts:15`, `modals/rearrange-hand.spec.ts:13` — deck-manipulation modals
+- [ ] `modals/target-card-in-discard.spec.ts:13` — return-from-discard picker
+- [ ] `cards/complex/stitch-rock-star.spec.ts:12`, `mechanics/shift.spec.ts:4` — Shift flow
+- [ ] `cards/generated/{set1-amber,set2-amber,set2-amethyst}.spec.ts` — "Basic Play" (Ariel /
+      Snow White / Merlin) — likely on-play prompt needing target selection
+- [ ] `abilities/challenge.spec.ts` (Cursed Merfolk discard-on-challenge) — verify trigger fires
 
-### Fast-fail (assertion, not timeout) → look here first for real app-bugs
-These failed in <12s (assertion, not a 30s timeout), so the flow ran but produced the wrong
-result — higher chance of a genuine app-bug than the timeout cluster:
-`multi-target` (8.6s), `conditional-prompts:41` (8.6s), `optional-prompts:43` (8.5s),
-`complex-targeting:13` (9.7s), `prompt-text` (×3, ~9s), `choose-effect` (5.9s), `scry` (10.7s),
-`target-card-in-discard` (10.9s), `support` (3.8s).
+## NOISE-002 — Fixture play-button locator ambiguity (fixed)
+- Clicking a card opens a detail `role="dialog"` **and** leaves an inline board "▶ PLAY" button;
+  a broad `/Play/` match hit the covered inline one → 30s timeout. `playCardFromHand` now scopes
+  to the dialog. Keep this in mind when writing new interaction helpers.
