@@ -26,13 +26,12 @@ test.describe('Single Target Selection - "Chosen Character" Effects', () => {
 
         await gamePage.playCardFromHand('Smash');
 
-        // Verify log indicates targeting or UI state
-        // For now, we just perform the action
-        await gamePage.clickCardInPlay(targetName);
+        // Playing Smash opens a target picker modal; select the target there.
+        await gamePage.selectTarget(targetName);
 
-        // Verify damage dealt
-        // We can check the log
-        await gamePage.expectLogMessage(`Smash deals 3 damage to ${targetName}`);
+        // Smash deals 3 damage; the target (3 willpower) is banished.
+        await gamePage.expectCardNotInPlay(targetName, 2);
+        await gamePage.expectCardInDiscardState(targetName, 2);
     });
 
     test('should restrict targeting by type (Item vs Character)', async ({ gamePage }) => {
@@ -55,23 +54,22 @@ test.describe('Single Target Selection - "Chosen Character" Effects', () => {
 
         await gamePage.playCardFromHand('Break');
 
-        // Try to click character (Invalid target)
-        await gamePage.clickCardInPlay(charName);
+        // Break targets an item: the picker must offer the item but NOT the character.
+        await gamePage.expectNotTargetable(charName);
+        await gamePage.selectTarget(itemName);
 
-        // Asset character is still in play (didn't get banished)
-        await gamePage.expectCardInPlay(charName, 2);
-
-        // Click item (Valid target)
-        await gamePage.clickCardInPlay(itemName);
-
-        // Verify item is banished (no longer in play)
-        // Note: expectCardInPlay checks visibility. If it's gone, it should fail or return false.
-        // We need a negative assertion helper or catch expectation failure
-        // For now, check log
-        await gamePage.expectLogMessage(`Break banishes ${itemName}`);
+        // Item is banished; the character is untouched.
+        await gamePage.expectCardNotInPlay(itemName, 2);
+        await gamePage.expectCardInPlayState(charName, 2);
     });
 
     test('should handle Recursion (Select from Discard)', async ({ gamePage }) => {
+        // KNOWN FAILURE — APP-003: Part of Your World's "Return a character card from
+        // your discard to your hand" effect is mis-parsed as an `activated` ability and
+        // never executes on play (no picker appears, nothing returns). Remove this
+        // annotation once APP-003 is fixed. See docs/e2e-bug-log.md.
+        test.fixme(true, 'APP-003: song discard-recursion effect does not execute on play');
+
         // Setup: Part of Your World (Return character from discard)
         // Use a different card to ensure no ID conflicts or specific card issues
         const discardName = 'Stitch - New Dog';

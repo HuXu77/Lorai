@@ -421,7 +421,89 @@ export class GamePage {
         await cancelBtn.click();
     }
 
+    /**
+     * Select a target in the modal target picker, then confirm.
+     *
+     * Targeting effects (e.g. "Deal 3 damage to chosen character") render a modal
+     * with the valid targets as buttons and an explicit confirm button ("Select a
+     * target" / "Confirm"). This is the correct way to pick a target — do NOT use
+     * clickCardInPlay(), which clicks the board card behind the modal overlay and
+     * times out.
+     */
+    async selectTarget(cardName: string, opts: { confirm?: boolean } = {}) {
+        const { confirm = true } = opts;
+        const modal = this.page.locator('[data-testid="choice-modal"], [role="dialog"]').first();
+        const pattern = new RegExp(cardName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+
+        const option = modal.getByRole('button', { name: pattern }).first();
+        await expect(option, `Target "${cardName}" should be selectable in the picker`)
+            .toBeVisible({ timeout: 5000 });
+        await option.click();
+
+        if (confirm) {
+            // Some pickers require an explicit confirm; others resolve on click.
+            const confirmBtn = modal.locator('button')
+                .filter({ hasText: /Confirm|Select a target|Select target|Done|OK\b/i }).first();
+            if (await confirmBtn.isVisible().catch(() => false)
+                && await confirmBtn.isEnabled().catch(() => false)) {
+                await confirmBtn.click();
+            }
+        }
+    }
+
+    /**
+     * Assert that a card is NOT offered as a selectable target in the current
+     * picker (e.g. verifying type restrictions — a character shouldn't appear when
+     * only items are valid).
+     */
+    async expectNotTargetable(cardName: string) {
+        const modal = this.page.locator('[data-testid="choice-modal"], [role="dialog"]').first();
+        const pattern = new RegExp(cardName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        await expect(modal.getByRole('button', { name: pattern }),
+            `"${cardName}" should NOT be a selectable target`).toHaveCount(0);
+    }
+
     // ==================== ASSERTIONS ====================
+
+    /**
+     * Read the engine's serialized state (source of truth). Useful for asserting
+     * outcomes the UI game log doesn't surface (e.g. damage/banish — see APP-002).
+     */
+    async getEngineState(): Promise<any> {
+        return await this.page.evaluate(() => {
+            const dbg = (window as any).lorcanaDebug;
+            return JSON.parse(dbg.getState());
+        });
+    }
+
+    private cardMatches(c: any, cardName: string): boolean {
+        const n = (c.fullName || c.name || '').toLowerCase();
+        return n.includes(cardName.toLowerCase());
+    }
+
+    /** Assert a card IS in the given player's play area (engine state). */
+    async expectCardInPlayState(cardName: string, player: 1 | 2 = 1) {
+        const state = await this.getEngineState();
+        const pid = player === 1 ? 'player1' : 'player2';
+        const inPlay = (state.players[pid]?.play || []).some((c: any) => this.cardMatches(c, cardName));
+        expect(inPlay, `"${cardName}" should be in player ${player}'s play`).toBe(true);
+    }
+
+    /** Assert a card is NOT in the given player's play area (e.g. banished). */
+    async expectCardNotInPlay(cardName: string, player: 1 | 2 = 1) {
+        const state = await this.getEngineState();
+        const pid = player === 1 ? 'player1' : 'player2';
+        const inPlay = (state.players[pid]?.play || []).some((c: any) => this.cardMatches(c, cardName));
+        expect(inPlay, `"${cardName}" should NOT be in player ${player}'s play`).toBe(false);
+    }
+
+    /** Assert a card is in the given player's discard pile (engine state). */
+    async expectCardInDiscardState(cardName: string, player: 1 | 2 = 1) {
+        const state = await this.getEngineState();
+        const pid = player === 1 ? 'player1' : 'player2';
+        const inDiscard = (state.players[pid]?.discard || []).some((c: any) => this.cardMatches(c, cardName));
+        expect(inDiscard, `"${cardName}" should be in player ${player}'s discard`).toBe(true);
+    }
 
     /**
      * Assert player's lore amount

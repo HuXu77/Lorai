@@ -100,6 +100,30 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   Verified: `prompt-text.spec.ts:11` (Mickey "GET A CLUE") now passes; parser+executor unit
   suites green (3053 tests).
 
+## APP-003 — Song/Action "return from discard" effect never executes on play  · app-bug
+- **Layer/Type:** engine (parser + action execution) · Status: **open — real bug**
+- **Evidence (state diagnostic):** play "Part of Your World" (Action, cost 3) with
+  "Stitch - New Dog" in discard → after play: `pendingChoice = null`, hand empty, Stitch
+  still in discard (song added on top). The "Return a character card from your discard to
+  your hand" effect produced **nothing** — no picker, no return.
+- **Root cause:** `parseToAbilityDefinition("Part of Your World")` classifies the song's main
+  effect as **`type: "activated"`** (and emits a duplicated `return_from_discard`). Playing
+  the Action doesn't run "activated" effects, so the recursion never fires. The effect lives in
+  `fullTextSections[1]` ("Return a character card…"); the song-section parsing mis-tags it.
+- **Repro test:** `single-target.spec.ts:74` (marked `test.fixme` referencing this).
+- **Batch: engine bug-fix (song/action effect classification + execution).** Likely affects
+  other songs whose effect is in `fullTextSections`.
+
+## APP-002 — Damage / banish events not recorded in the player-facing game log  · app-bug (minor UX)
+- **Layer/Type:** ui/logging · Status: **open (low severity)**
+- After Smash deals 3 damage and banishes a character, the visible game log shows only
+  "Smash played!" / "You Played Action Smash". The engine logs "💥 Dealt 3 damage to …" via
+  `turnManager.logger.info` (executor.ts:1317) but it doesn't reach the UI log panel. Players
+  can't see damage/banish/heal outcomes in the log.
+- **Impact on tests:** log-text assertions for effects are unreliable; prefer engine-state
+  assertions (`expectCardNotInPlay`, `expectCardInDiscardState`) added to the fixture.
+- **Batch: UI logging (route effect logs to the game log).**
+
 ## APP-001b — Ability name not shown in compound-optional / choose-one prompts  · app-bug (follow-up)
 - **Layer/Type:** ui · Status: **open**
 - The **compound** "may draw, then discard" prompt (Bobby Zimuruski "SO CHEESY",
