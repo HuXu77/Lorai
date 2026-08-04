@@ -52,8 +52,10 @@ Use `VERBOSE_E2E=1` to see all browser console output.
    `allCards.json`, inject enough `'Mickey Mouse - True Friend'` filler ink.
 3. **Strict-mode locator violation:** scope `getByText` to
    `page.locator('[data-testid="choice-modal"]')`.
-4. **Log assertions for effects don't work** (APP-002 — the UI log omits damage/banish/heal):
-   assert outcomes via engine state helpers instead.
+4. **Prefer engine-state assertions over log text.** Effect outcomes now DO appear in the game
+   log (APP-002 fixed — e.g. `Bot: Damage (Mickey Mouse took 3 damage)`), so `expectLogMessage`
+   is usable again. But state helpers (`expectCardNotInPlay`, `expectCardInDiscardState`,
+   `getEngineState`) remain more precise and less brittle than matching log wording.
 
 ---
 
@@ -63,8 +65,8 @@ Use `VERBOSE_E2E=1` to see all browser console output.
 |---|---|
 | Playwright suite | **~493 passing / 11 failing / 0 `test.fixme` / 9 skipped** |
 | vitest suite | 4,765 passing (green) |
-| Open game bugs | 2 (APP-002, APP-001b — both UX, not correctness) |
-| Fixed game bugs | 2 (APP-001, APP-003) |
+| Open game bugs | 1 (APP-001b — UX polish, not correctness) |
+| Fixed game bugs | 3 (APP-001, APP-002, APP-003) |
 | Withdrawn (false positive) | 1 (APP-201) |
 
 The 11 remaining Playwright failures are all in section A and are believed to be **test** issues,
@@ -109,7 +111,12 @@ Each likely fixes a whole *class* of cards, not just one.
       firing and a correct "Select 0 to 2 cards" picker. Both tests un-`fixme`d and green with no
       engine change. **Lesson: never conclude "effect doesn't fire" from state alone — drive the
       prompt first.**
-- [ ] **APP-002** — route effect logs (damage/banish/heal) to the player-facing game log.
+- [x] **APP-002 — DONE.** The page passes a custom `browserLogger` plain object to TurnManager;
+      its `effect()` only did `console.log` (while `action()` routed to the UI log), and it has
+      no `subscribe`, so the structured log bridge was dead. `effect()` now calls `addLogEntry`
+      with an inferred category. Log shows damage/banish again. No new regressions.
+      *Optional follow-up:* `browserLogger` still lacks `subscribe`, leaving the
+      `logger.subscribe` effect in page.tsx as dead code — implement or delete it.
 - [ ] **APP-001b** — show ability name in compound-optional and "choose one" prompts
       (`context.abilityName` is now populated; wire it into `ChoiceModal`/`ModalChoice` and the
       executor prompt-builders around `executor.ts:1244`).
@@ -145,3 +152,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | A: `mechanics/support.spec.ts` | Green. Test wrongly assumed a Yes/No prompt; Support actually opens a target picker directly. No game bug — Support works correctly (exert, lore, +1 strength all verified in state). 11 tests remain in section A. |
 | 2026-08-03 | B: fix APP-003 | Parser subtype bug: `split(' character')` left a plain "character card" unsplit → filter `subtype:'character'` matched 0 cards, so discard-return effects silently did nothing. Fixed; 13 card entries repaired; 2 tests un-fixme'd; vitest 4,765 green. |
 | 2026-08-03 | B: APP-201 | **Withdrawn — false positive.** DEEP FREEZE works; the earlier repro read state without answering the prompt. Runtime trace + modal dump proved a correct "Select 0 to 2 cards" picker. `complex-targeting` 2/2 green, no engine change. |
+| 2026-08-03 | B: fix APP-002 | Page passes a custom `browserLogger` object whose `effect()` only console.logged (and which has no `subscribe`, so the structured bridge was dead). Routed `effect()` to `addLogEntry` with category inference. Damage/banish now visible in-game. 63 passed / 10 failed, all 10 pre-existing. |

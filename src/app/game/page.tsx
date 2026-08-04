@@ -512,8 +512,24 @@ function GamePageInner() {
                     // This ensures opponent actions (which log actions) update the visual state immediately
                     triggerUIUpdate();
                 },
-                effect: (source: string, effect: string, target?: string) =>
-                    console.log('[EFFECT]', `${source} -> ${effect}${target ? ' on ' + target : ''}`),
+                effect: (source: string, effect: string, target?: string, details?: any) => {
+                    console.log('[EFFECT]', `${source} -> ${effect}${target ? ' on ' + target : ''}`);
+
+                    // Surface effect outcomes (damage, banish, heal, draw, lore, …) in the
+                    // player-facing game log. Without this the log only showed "played"
+                    // events, so players couldn't see what an ability actually did.
+                    const text = `${effect} ${target ?? ''}`.toLowerCase();
+                    let category = LogCategory.ABILITY;
+                    if (/damage|banish|challeng|exert/.test(text)) category = LogCategory.COMBAT;
+                    else if (/lore|quest/.test(text)) category = LogCategory.LORE;
+                    else if (/dr(ew|aw)|discard|hand|deck|inkwell|ink|return/.test(text)) category = LogCategory.CARD;
+
+                    addLogEntry({
+                        category,
+                        message: `${source}: ${effect}${target ? ` (${target})` : ''}`,
+                        details: typeof details === 'object' && details ? details : {}
+                    });
+                },
                 debug: (msg: string, data?: any) => console.log('[DEBUG]', msg, data),
                 warn: (msg: string, data?: any) => console.warn('[WARN]', msg, data),
                 error: (msg: string, data?: any) => console.error('[ERROR]', msg, data),

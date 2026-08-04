@@ -145,15 +145,27 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   only meaningful **after** the choice is answered. Always dump the modal / drive the prompt
   before concluding an effect "doesn't fire".
 
-## APP-002 — Damage / banish events not recorded in the player-facing game log  · app-bug (minor UX)
-- **Layer/Type:** ui/logging · Status: **open (low severity)**
-- After Smash deals 3 damage and banishes a character, the visible game log shows only
-  "Smash played!" / "You Played Action Smash". The engine logs "💥 Dealt 3 damage to …" via
-  `turnManager.logger.info` (executor.ts:1317) but it doesn't reach the UI log panel. Players
-  can't see damage/banish/heal outcomes in the log.
-- **Impact on tests:** log-text assertions for effects are unreliable; prefer engine-state
-  assertions (`expectCardNotInPlay`, `expectCardInDiscardState`) added to the fixture.
-- **Batch: UI logging (route effect logs to the game log).**
+## APP-002 — Effect outcomes missing from the player-facing game log  · app-bug · ✅ FIXED
+- **Layer/Type:** ui/logging · Status: **fixed**
+- **Symptom:** after Smash dealt 3 damage and banished a character, the game log showed only
+  "Smash played!" / "You Played Action Smash". No damage, banish, heal, draw or lore outcomes —
+  players couldn't see what an ability actually did.
+- **Root cause** (`src/app/game/page.tsx`): the page constructs a custom **`browserLogger`
+  plain object** (not a `GameLogger`) and passes it to `TurnManager`. Two consequences:
+  1. It has **no `subscribe` method**, so the UI's logger subscription (page.tsx ~line 170)
+     returns early and never receives anything — the structured-log bridge was dead.
+  2. Its `effect()` method only did `console.log`, never `addLogEntry` — while `action()` did
+     route to the UI log. So "played" events appeared and effect outcomes didn't.
+- **Fix:** `browserLogger.effect()` now also calls `addLogEntry`, with the message
+  `"<source>: <effect> (<target>)"` and a category inferred from the text
+  (damage/banish/challenge/exert → COMBAT, lore/quest → LORE, draw/discard/hand/deck/ink/return
+  → CARD, else ABILITY).
+- **Verified:** log now shows `Bot: Damage (Mickey Mouse took 3 damage)` and
+  `Bot: Banish (Mickey Mouse)` with combat icons (3 → 5 entries). Regression run over
+  core/ability-prompts/modals/mechanics: 63 passed, 10 failed — **all 10 pre-existing**, none new.
+- **Follow-up (optional):** `browserLogger` still lacks `subscribe`, so the structured
+  `logger.subscribe` bridge in page.tsx remains dead code. Either implement `subscribe` on
+  `browserLogger` or delete that effect — currently misleading.
 
 ## APP-001b — Ability name not shown in compound-optional / choose-one prompts  · app-bug (follow-up)
 - **Layer/Type:** ui · Status: **open**
