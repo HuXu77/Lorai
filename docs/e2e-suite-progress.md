@@ -63,14 +63,16 @@ Use `VERBOSE_E2E=1` to see all browser console output.
 
 | Metric | Value |
 |---|---|
-| Playwright suite | **~493 passing / 11 failing / 0 `test.fixme` / 9 skipped** |
+| Playwright suite | **483 passing / 0 failing / 0 `test.fixme` / 9 skipped** |
 | vitest suite | 4,765 passing (green) |
-| Open game bugs | 2 (APP-401 confirmed, APP-402 needs re-verify) |
-| Fixed game bugs | **9** (APP-001, 001b, 002, 003, 004, 005, 501, 502) |
+| Open game bugs | **0** |
+| Fixed game bugs | **11** (APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502) |
 | Withdrawn (false positive) | 1 (APP-201) |
 
-The 11 remaining Playwright failures are all in section A and are believed to be **test** issues,
-not game bugs — but confirm each individually (see the APP-201 lesson before declaring a game bug).
+**Section A is complete and the Playwright suite is green with no `test.fixme` markers.**
+Card *reference* coverage is 69.8% (see [`coverage-matrix.md`](coverage-matrix.md)) — that is the
+remaining gap toward "99% proven", and it is now an additive job (write tests for uncovered
+cards) rather than a debugging one.
 
 Baseline was 446 passed / 37 failed. See [`e2e-baseline.md`](e2e-baseline.md) for the original
 snapshot and [`e2e-bug-log.md`](e2e-bug-log.md) for all bugs.
@@ -86,8 +88,8 @@ Apply the 4 repair patterns. Each is independent — do one file per task.
       targeting; now proves the condition gate with `expectNotTargetable`.
 - [x] `ability-prompts/cascading-choices.spec.ts` (2) — **DONE** (agent). Card was drying; action
       button reads the effect text, not the ability name.
-- [~] `ability-prompts/modal-choices.spec.ts` (2) — bodies corrected, but **`test.fixme` pending
-      APP-401 / APP-402** (two real engine bugs). Un-fixme when those land.
+- [x] `ability-prompts/modal-choices.spec.ts` (2) — **DONE.** Was blocked by APP-401 + APP-402;
+      both fixed, `test.fixme`s removed, 2/2 passing.
 - [x] `mechanics/shift.spec.ts` + `cards/complex/stitch-rock-star.spec.ts` — **DONE.** Shift
       itself worked; the blocker was **two real engine bugs** (APP-004 double-execution on the
       shift path bypassing trigger filters, APP-005 cost filters never enforced). Both fixed;
@@ -129,11 +131,11 @@ Each likely fixes a whole *class* of cards, not just one.
       REQUIRED modal → **softlock**. Only 1 of 39 option sites was affected.
 - [x] **APP-502 — DONE.** Scry silently dropped: stray `action` key blocked executor routing,
       executor had no `scry` case, and options used `label` instead of `display`.
-- [ ] **APP-401** — activated-ability index taken from the *filtered* list but consumed against
-      unfiltered `parsedEffects`; cards whose activated ability isn't first dispatch the wrong
-      ability (no-op). **Confirmed.** Affects e.g. Maui's Fish Hook.
-- [ ] **APP-402** — "Choose one" inside *activated* abilities is flattened (no modal; every
-      bullet executes). Reported by agent — **re-verify before fixing.**
+- [x] **APP-401 — DONE.** `getActivatedAbilities` already recorded each ability's true
+      `parsedEffects` index; the component was passing the filtered map index instead. One-line fix.
+- [x] **APP-402 — DONE.** Upstream preprocessing strips the "Choose one:" lead-in, so the
+      activated parser saw a bare bullet list and each pattern claimed one bullet. Now rebuilds the
+      modal node before the specific patterns run. 5 cards repaired.
 
 ### C. Coverage model (the "prove it" deliverable)
 - [x] **DONE — `src/scripts/coverage-matrix.ts`** (`npm run coverage:matrix`) → emits
@@ -181,3 +183,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | C: coverage matrix | Built `coverage-matrix.ts` + `npm run coverage:matrix`. Baseline: 2,253 ability-bearing cards, **69.8% covered, 681 untested anywhere**. Key gaps: UI coverage is a strict subset of engine coverage (Shift 141 engine / 45 UI); Boost 0% UI; Alert 22%; 7 Shift variants at 0%. Verified accurate against grep ground truth. |
 | 2026-08-03 | A/B: Shift investigation | Shift works — but found **two real engine bugs**: APP-004 (shift path re-ran on-play triggers via a legacy loop, bypassing triggerFilter; affects all 187 Shift cards with on-play triggers) and APP-005 (event bus never enforced maxCost/minCost). Both fixed; `lady-shift.test.ts` updated from asserting an implementation detail to asserting behaviour. vitest 4,765 green. |
 | 2026-08-03 | A+B: 2 agents + validation | Agents repaired 5 specs and reported 4 bugs. I independently confirmed each before acting: **APP-501** (softlock — only 1 of 39 option sites missing `valid`), **APP-502** (3 chained defects), **APP-401** (index contract mismatch — confirmed, left open), **APP-402** (left open, needs re-verify). Also closed **APP-001b** and gave 6 choice modals a `role="dialog"`. vitest 4,765 green. |
+| 2026-08-03 | B: APP-401 + APP-402 | Both fixed. APP-401 was a one-line index-contract fix (the true index was already available, just ignored). APP-402: "Choose one:" is stripped upstream, so activated abilities arrived as bare bullet lists and each pattern claimed a bullet — now rebuilt into a `choose_one` node first (5 cards). `modal-choices` un-fixme'd, 2/2 green. **Zero `test.fixme` markers remain; zero known open game bugs.** |

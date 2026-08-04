@@ -19,11 +19,35 @@ can be handed to separate agents.
 
 ## Summary counts
 
-Triage of the 37 baseline e2e failures is complete at the **cluster** level (representatives
-snapshot-verified; a few individual specs still need per-test confirmation — see worklist).
+The 37 baseline e2e failures are fully triaged and resolved. **Every known game bug found by
+this effort is now fixed**; the Playwright suite has zero `test.fixme` markers.
 
 | Classification | Count | Notes |
 |----------------|------:|-------|
+| **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drove it wrong — repaired |
+| **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by the fixture — repaired |
+| **test-bug** — over-broad locator (strict-mode violation) | ~3 | matched ability badge + modal — repaired |
+| **app-bug — FIXED** | **11** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502 (+INFRA-001) |
+| **app-bug — open** | 0 | — |
+| **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
+
+### The most important lesson (APP-201)
+A "confirmed" bug turned out to be a diagnostic error: the repro asserted on engine state
+**without answering the prompt**. Prompting effects block on a player choice, so state looks
+untouched until you answer. **Never conclude "the effect doesn't fire" from state alone —
+dump and drive the modal first.**
+
+### Highest-impact fixes, by cards repaired
+| Bug | Cards affected |
+|---|---:|
+| APP-004 — Shift re-ran on-play triggers unfiltered | **54** |
+| APP-003 — discard-return matched no cards | 9 |
+| APP-402 — activated "Choose one" flattened | 5 |
+| APP-501 — ink-from-hand **softlock** | all cards with that effect |
+| APP-401 — wrong activated ability dispatched | all cards whose activated ability isn't first |
+| APP-002 / APP-001 / APP-001b | all cards (logging + prompt clarity) |
+
+----------------|------:|-------|
 | **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drive it wrong — **repaired** |
 | **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by fixture — **repaired** |
 | **test-bug** — over-broad locator (strict-mode violation) | ~3 | matches ability badge + modal — **repaired** |
@@ -175,8 +199,8 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
 - **Verified:** `modals/scry.spec.ts` passes; parser test updated to assert the new AST shape.
 - **Credit:** found by a sub-agent; all three defects independently confirmed before fixing.
 
-## APP-401 — Activated-ability index mismatch (wrong ability dispatched)  · app-bug · OPEN
-- **Layer/Type:** ui + engine (index contract) · Status: **open — confirmed, not yet fixed**
+## APP-401 — Activated-ability index mismatch (wrong ability dispatched)  · app-bug · ✅ FIXED
+- **Layer/Type:** ui (index contract) · Status: **fixed**
 - **Symptom:** clicking the activated ability on Maui's Fish Hook does nothing (no ink spent,
   item stays ready). Console: `Not an activated or start-of-turn ability (Type: static)`.
 - **Confirmed root cause:** `PlayAreaActionMenu.tsx` maps over `getActivatedAbilities(card)` — a
@@ -185,20 +209,32 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   a non-activated ability first, index 0 resolves to the wrong ability and bails.
 - **Verified:** `Maui's Fish Hook` parses to `["static","activated"]` (affected);
   `Fishbone Quill` and `Ursula's Cauldron` are `["activated"]` (index 0, unaffected).
-- **Fix sketch:** pass the ability's index within `parsedEffects` (or pass the ability id) rather
-  than the filtered index.
-- **Blocks:** `ability-prompts/modal-choices.spec.ts` (2 tests, `test.fixme`).
+- **Fix:** `getActivatedAbilities` already records each ability's true `parsedEffects` index on
+  the returned object — the component was simply ignoring it. Now passes `ability.index`
+  instead of the filtered map index. One-line change.
+- **Verified:** Maui's Fish Hook's SHAPESHIFT now fires (target picker opens, item exerts);
+  previously clicking it did nothing.
 
-## APP-402 — "Choose one" inside ACTIVATED abilities is flattened  · app-bug · OPEN
-- **Layer/Type:** engine (parser) · Status: **open — reported by sub-agent, not yet re-verified**
+## APP-402 — "Choose one" inside ACTIVATED abilities is flattened  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (parser) · Status: **fixed** (independently reproduced first)
 - **Symptom:** activated "Choose one: • A • B" abilities show **no choice modal**; every bullet
   executes in sequence instead. e.g. Baymax's Healthcare Chip heals for bullet 1, then
   immediately re-opens the picker for bullet 2.
 - **Reported cause:** the parser emits `type:'activated'` with `effects:[A, B]` and no
   `modal_choice` node. **Action** cards parse "Choose one" correctly (Hot Potato shows a proper
   modal), so the defect is specific to parsing "Choose one" inside *activated* abilities.
-- **Blocks:** `ability-prompts/modal-choices.spec.ts`.
-- ⚠️ Independently confirm before fixing (see the APP-201 lesson).
+- **Confirmed independently:** after fixing APP-401, activating SHAPESHIFT went straight to a
+  target picker for the first bullet instead of offering a choice — reproducing the report.
+- **Root cause:** upstream preprocessing strips the literal "Choose one:" lead-in, so the
+  activated parser receives a bare bullet list ("• A. • B."). Each specific effect pattern then
+  claimed one bullet, flattening the modal. (`parseStaticEffects` builds the correct `choose_one`
+  node, but only when the text still starts with "choose one:".)
+- **Fix:** in `parseActivated`, detect a leading bullet list (2+ bullets) *before* the specific
+  patterns run, rebuild `Choose one: <bullets>` and take the resulting `choose_one` node.
+- **Verified:** Maui's Fish Hook, Baymax's Healthcare Chip, MegaBot, The Plank and Hidden Trap
+  now all parse to a single `choose_one`. (Cobra Bubbles - Former CIA was a false positive in the
+  original scope estimate — it's a compound "draw, then discard", correctly not a modal.)
+- **Scope: 5 cards.** Both `modal-choices.spec.ts` tests un-`fixme`d and passing.
 
 ## APP-001b — Ability name missing from compound/choose-one prompts  · app-bug · ✅ FIXED
 - **Layer/Type:** engine (executor) + ui · Status: **fixed**

@@ -34,7 +34,6 @@ test.describe('Modal Choices - "Choose One" Effects', () => {
     });
 
     test('should display all available options in modal', async ({ gamePage }) => {
-        test.fixme(true, 'APP-401: activated-ability index off-by-one — clicking SHAPESHIFT dispatches the static ability and does nothing');
 
         await gamePage.injectState({
             player1: {
@@ -61,7 +60,6 @@ test.describe('Modal Choices - "Choose One" Effects', () => {
     });
 
     test('should execute selected option and ignore others', async ({ gamePage }) => {
-        test.fixme(true, 'APP-401 / APP-402: SHAPESHIFT never fires, and activated "Choose one" bullets are flattened instead of offered as a choice');
 
         const targetName = 'Mickey Mouse - True Friend'; // 3 strength base
 

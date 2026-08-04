@@ -744,6 +744,23 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // Parse Effect
     const effects: any[] = [];
 
+    // "Choose one: • A • B" must be handled BEFORE the specific effect patterns below.
+    // Otherwise those patterns each match one bullet and push it directly, flattening the
+    // modal: the player got no choice and every branch executed in sequence.
+    // parseStaticEffects already builds the correct `choose_one` node.
+    // Upstream preprocessing strips the literal "Choose one:" lead-in, so a modal
+    // activated ability arrives here as a bare bullet list ("• A. • B."). Detect that
+    // and rebuild the modal node before the specific patterns below run — otherwise
+    // each pattern claims one bullet, flattening the choice so the player gets no
+    // modal and every branch executes in sequence.
+    const bulletBody = effectText.trim();
+    if (bulletBody.startsWith('\u2022') && (bulletBody.match(/\u2022/g) || []).length >= 2) {
+        const chooseOne = parseStaticEffects(`Choose one: ${bulletBody}`);
+        if (chooseOne.length > 0 && chooseOne[0].type === 'choose_one') {
+            effects.push(chooseOne[0]);
+        }
+    }
+
     // Stratos: Gain lore equal to the number of X characters you have in play
     // "Gain lore equal to the number of Titan characters you have in play."
     const stratosMatch = effectText.match(/^gain lore equal to the number of (.+) characters you have in play/i);

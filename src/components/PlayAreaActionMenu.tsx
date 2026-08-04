@@ -340,7 +340,12 @@ export default function PlayAreaActionMenu({
                                 return (
                                     <button
                                         key={`ability-${index}`}
-                                        onClick={() => onUseAbility && onUseAbility(index)}
+                                        // Use the ability's own index into parsedEffects, NOT the
+                                        // index within this filtered list. The engine
+                                        // (use-ability.ts) looks up card.parsedEffects[i], so a
+                                        // filtered index dispatched the wrong ability — a no-op —
+                                        // on any card whose activated ability isn't first.
+                                        onClick={() => onUseAbility && onUseAbility(ability.index)}
                                         disabled={!isUsable}
                                         className={`w-full px-4 py-3 rounded-lg font-semibold transition-colors flex items-start gap-3 ${isUsable
                                             ? 'bg-indigo-600 hover:bg-indigo-500 text-white'

@@ -18,10 +18,10 @@ when its exact `fullName` appears as a string literal in that layer's tests.
 | …with abilities (testable) | 2253 | 100% |
 | …vanilla (no abilities) | 294 | — |
 | Covered by engine tests | 1570 | 69.7% |
-| Covered by UI tests | 376 | 16.7% |
+| Covered by UI tests | 377 | 16.7% |
 | Covered by **both** layers | 374 | 16.6% |
-| Covered by **either** layer | 1572 | 69.8% |
-| **Not covered anywhere** | **681** | **30.2%** |
+| Covered by **either** layer | 1573 | 69.8% |
+| **Not covered anywhere** | **680** | **30.2%** |
 
 ## Keyword coverage (ranked by card count)
 
@@ -61,8 +61,8 @@ place to add tests.
 | 13 | 188 |
 | 12 | 186 |
 | 11 | 182 |
-| 3 | 18 |
 | 4 | 18 |
+| 3 | 17 |
 | 5 | 17 |
 | 6 | 14 |
 | 10 | 14 |
