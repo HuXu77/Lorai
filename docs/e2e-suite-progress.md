@@ -61,10 +61,14 @@ Use `VERBOSE_E2E=1` to see all browser console output.
 
 | Metric | Value |
 |---|---|
-| Playwright suite | **~487 passing / 12 failing / 4 `test.fixme` / 9 skipped** |
-| vitest suite | 4,763 passing (green) |
-| Verified open game bugs | 4 (APP-002, APP-003, APP-201, APP-001b) |
-| Fixed game bugs | 1 (APP-001) |
+| Playwright suite | **~493 passing / 11 failing / 0 `test.fixme` / 9 skipped** |
+| vitest suite | 4,765 passing (green) |
+| Open game bugs | 2 (APP-002, APP-001b — both UX, not correctness) |
+| Fixed game bugs | 2 (APP-001, APP-003) |
+| Withdrawn (false positive) | 1 (APP-201) |
+
+The 11 remaining Playwright failures are all in section A and are believed to be **test** issues,
+not game bugs — but confirm each individually (see the APP-201 lesson before declaring a game bug).
 
 Baseline was 446 passed / 37 failed. See [`e2e-baseline.md`](e2e-baseline.md) for the original
 snapshot and [`e2e-bug-log.md`](e2e-bug-log.md) for all bugs.
