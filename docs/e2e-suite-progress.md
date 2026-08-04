@@ -81,8 +81,10 @@ Apply the 4 repair patterns. Each is independent — do one file per task.
 - [ ] `ability-prompts/cascading-choices.spec.ts` (2) — sequential draw→discard prompts
 - [ ] `mechanics/shift.spec.ts` (1) — Shift flow (long-standing failure, predates this work)
 - [ ] `cards/complex/stitch-rock-star.spec.ts` (1) — Shift; likely same root cause as above
-- [ ] `mechanics/support.spec.ts` (1) — **known:** strict-mode locator, `getByText(/Support/i)`
-      matches the board badge + modal → scope to modal (pattern 3)
+- [x] `mechanics/support.spec.ts` (1) — **DONE.** Root cause was bigger than the locator: the
+      test assumed a Yes/No prompt, but Support goes **straight to a target picker**. Rewrote to
+      scope text to the modal, use `selectTarget`, and assert outcomes in engine state
+      (HeiHei exerted, +1 lore, Stitch strength 3→4). Passes in ~4.5s.
 - [ ] `modals/scry.spec.ts` (1) — scry reorder modal
 - [ ] `abilities/inkwell.spec.ts` (1) — Fishbone Quill activated ability. **Hint from an earlier
       agent:** the action-menu button reads `"Ability / ⟳ — Look at the top 2 cards…"`, NOT the
@@ -131,3 +133,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | Fix APP-001 | Parser stripped ability name but never stored it → threaded `ability.name` onto parsed defs; added `role="dialog"` to `MayChoiceModal`. Mickey "GET A CLUE" prompt now correct. |
 | 2026-08-03 | Batch-1 foundation | Added `selectTarget`/`expectNotTargetable`/state-assertion helpers; converted `single-target.spec.ts` as the reference. Found APP-002, APP-003. |
 | 2026-08-03 | Batch-1 spec repair (3 parallel agents) | 17 tests repaired across 10 files (30s timeouts → ~5s); generated sets kept all 60 green. Verified APP-201. **Agents were cut off by a session usage limit** — 12 tests across 9 files remain (section A). |
+| 2026-08-03 | A: `mechanics/support.spec.ts` | Green. Test wrongly assumed a Yes/No prompt; Support actually opens a target picker directly. No game bug — Support works correctly (exert, lore, +1 strength all verified in state). 11 tests remain in section A. |

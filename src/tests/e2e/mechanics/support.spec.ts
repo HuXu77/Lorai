@@ -1,61 +1,58 @@
-
 import { test, expect } from '../fixtures/game-fixture';
 
 test.describe('Mechanic: Support', () => {
     test('should prompt to add support when questing', async ({ gamePage }) => {
+        const heiheiName = 'HeiHei - Boat Snack';   // Support, 1 strength, 1 lore
+        const stitchName = 'Stitch - Rock Star';    // 3 strength
+
         await gamePage.loadTestGame();
 
-        // Setup: HeiHei (Support) and another character to support
         await gamePage.injectState({
             player1: {
                 play: [
-                    { name: 'HeiHei - Boat Snack', ready: true, turnPlayed: 0 },
-                    { name: 'Stitch - Rock Star', ready: true, turnPlayed: 0 }
+                    { name: heiheiName, ready: true, turnPlayed: 0 },
+                    { name: stitchName, ready: true, turnPlayed: 0 }
                 ],
                 hand: [],
                 inkwell: [],
-                deck: ['P1 Deck']
+                deck: ['Mickey Mouse - True Friend']
             },
             player2: {
-                deck: ['P2 Deck']
+                deck: ['Mickey Mouse - True Friend']
             },
             turnPlayer: 'player1'
         });
 
-        const heiheiName = 'HeiHei - Boat Snack';
-        const stitchName = 'Stitch - Rock Star';
-
-        // Click HeiHei
+        // Quest with HeiHei to trigger Support.
         await gamePage.clickCardInPlay(heiheiName);
-
-        // Click Quest (using localized button text if possible, or assume 'Quest')
         const questBtn = gamePage.page.getByRole('button', { name: 'Quest' });
         await expect(questBtn).toBeVisible();
         await questBtn.click();
 
-        // Should see optional prompt "Use Support ability?" or similar
-        // Since it triggers "Whenever this character quests", the engine handles this via the choice system.
-        // It's likely a standard YES/NO prompt for the optional ability.
+        // Support goes straight to a target picker (it is not a Yes/No prompt).
+        // Scope text assertions to the modal — "Support" also appears on the board
+        // as an ability badge, which would trip Playwright's strict mode.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText(/Support/i);
+        await expect(modal).toContainText(new RegExp(`Choose a character for HeiHei to support`, 'i'));
 
-        // Wait for prompt
-        const promptParams = [/Support/i, /Yes/i];
-        const yesBtn = gamePage.page.getByRole('button', { name: /Yes|Confirm/i }).filter({ hasText: /Yes|Confirm/i }).first();
+        // Add HeiHei's 1 strength to Stitch.
+        await gamePage.selectTarget(stitchName);
 
-        // Flexible wait for either the ability prompt or targeting (if auto-yes)
-        // But support is optional "You MAY add...", so it should ask.
-        await expect(gamePage.page.getByText(/Support/i)).toBeVisible();
-        await yesBtn.click();
+        // Verify the outcome in engine state: HeiHei exerted from questing,
+        // lore gained, and Stitch buffed by HeiHei's strength (3 -> 4).
+        const state = await gamePage.getEngineState();
+        const p1 = state.players.player1;
 
-        // Now should be in targeting mode
-        await expect(gamePage.page.getByText('Choose a character')).toBeVisible();
+        const heihei = p1.play.find((c: any) => (c.fullName || c.name) === heiheiName);
+        expect(heihei, 'HeiHei should still be in play').toBeTruthy();
+        expect(heihei.ready, 'HeiHei should be exerted after questing').toBe(false);
 
-        // Click Stitch
-        await gamePage.clickCardInPlay(stitchName);
+        expect(p1.lore, "questing with HeiHei should gain that character's lore").toBe(1);
 
-        // Verify Stitch gets +1 Strength visually? 
-        // We can check the log or maybe a visual attribute if implemented.
-        // Or check that HeiHei is exerted (Action completed).
-        const heiheiCard = gamePage.page.locator(`[data-card-name="${heiheiName}"]`).first();
-        await expect(heiheiCard).toHaveAttribute('data-exerted', 'true');
+        const stitch = p1.play.find((c: any) => (c.fullName || c.name) === stitchName);
+        expect(stitch, 'Stitch should still be in play').toBeTruthy();
+        expect(stitch.strength, 'Stitch should get +1 strength from Support').toBe(4);
     });
 });
