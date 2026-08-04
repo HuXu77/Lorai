@@ -30,8 +30,13 @@ describe('Batch 13: Conditional Effects & Special Triggers', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).effects[0].type).toBe('scry');
-            expect((abilities[0] as any).effects[0].count).toBe(2);
-            expect((abilities[0] as any).effects[0].action).toBe('one_top_one_bottom');
+            // `amount` (not `count`) for consistency with the rest of the effect AST,
+            // and the mode key must NOT be called `action`: resolveEffect routes AST
+            // effects to the executor only when `type && !action`, so an `action` key
+            // made this look like a legacy effect and the scry was silently dropped.
+            expect((abilities[0] as any).effects[0].amount).toBe(2);
+            expect((abilities[0] as any).effects[0].mode).toBe('one_top_one_bottom');
+            expect((abilities[0] as any).effects[0].action).toBeUndefined();
         });
     });
 

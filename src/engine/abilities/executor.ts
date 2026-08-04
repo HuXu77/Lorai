@@ -737,6 +737,10 @@ export class EffectExecutor {
             case 'add_name':
             case 'add_name_for_shift':
             case 'name_and_reveal':
+            // 'scry' is implemented by the deck-manipulation family but was never
+            // routed here, so it fell through to "Unknown effect type" and silently
+            // did nothing (the ability cost was still spent).
+            case 'scry':
                 {
                     const handler = this.familyHandlers.get('deck_manipulation');
                     if (handler) {
@@ -1240,21 +1244,31 @@ export class EffectExecutor {
 
                 if (!isBot && this.turnManager) {
                     // Prompt this player
+                    // Keep the ability TEXT prominent (players need to know exactly what
+                    // they're agreeing to) and include the ability NAME as a reference.
+                    // The modal renders the ability name from `source`, so don't repeat
+                    // it in the prompt text — keep the rules text prominent instead.
+                    const question = `Do you want to draw ${amount} card(s)?`;
                     const promptText = context.abilityText
-                        ? `${context.abilityText}\n\nDo you want to draw ${amount} card(s)?`
-                        : (context.abilityName
-                            ? `${context.abilityName}: Do you want to draw ${amount} card(s)?`
-                            : `Do you want to draw ${amount} card(s)?`);
+                        ? `${context.abilityText}\n\n${question}`
+                        : (context.abilityName ? `${context.abilityName}: ${question}` : question);
 
                     const choice = await this.turnManager.requestChoice({
                         type: 'confirm',
                         playerId: (player as any).id,
                         prompt: promptText,
+                        // Pass source so the modal can render the ability name/card itself.
+                        source: {
+                            card: context.card,
+                            abilityName: context.abilityName,
+                            abilityText: context.abilityText,
+                            player: context.player
+                        },
                         options: [
                             { id: 'yes', display: 'Yes', valid: true },
                             { id: 'no', display: 'No', valid: true }
                         ]
-                    });
+                    } as any);
 
                     if (choice?.selectedIds[0] === 'no' || choice?.declined) {
                         this.turnManager.logger.effect(
@@ -3455,10 +3469,15 @@ export class EffectExecutor {
         let cardToInk: any;
 
         // Use requestChoice to allow player selection (and Bot controller support)
+        // `valid: true` is required — CardSelectionChoice renders
+        // `disabled={!option.valid}`, so omitting it disabled every option. The
+        // prompt is REQUIRED (no cancel) and the ability cost is already spent, so
+        // the player was softlocked with the board covered by the overlay.
         const options = player.hand.map((c: any) => ({
             id: c.instanceId,
             display: c.name,
-            card: c
+            card: c,
+            valid: true
         }));
 
         // Request choice using TARGET_CARD_IN_HAND (ui maps this to hand selection usually)

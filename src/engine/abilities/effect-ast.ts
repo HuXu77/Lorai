@@ -152,6 +152,7 @@ export type EffectAST =
     // Batch 3: Complex trigger effects
     | { type: 'look_at_cards', amount: number, zone: string }
     | { type: 'look_and_rearrange', amount: number }
+    | { type: 'scry', amount: number, mode?: string }
     | { type: 'exert_characters', amount: number, optional?: boolean }
     | { type: 'play_for_free', filter: { cardType: string, maxCost?: number } }
     | { type: 'play_revealed_card_for_free' }
@@ -319,6 +320,7 @@ export type EffectAST =
     // Batch 11: Advanced Card Manipulation
     | { type: 'look_and_distribute', amount: number, destination: 'top' | 'bottom' }
     | { type: 'look_and_rearrange', amount: number }
+    | { type: 'scry', amount: number, mode?: string }
     | { type: 'play_with_top_card_revealed' }
     | { type: 'reveal_hand_opponent_choice_discard', amount?: number }
     | { type: 'play_reveal_opponent_hand_choice_discard', filter?: any }

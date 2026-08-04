@@ -30,8 +30,10 @@ test.describe('Modal: Choose From Top Deck', () => {
         // Play Develop Your Brain
         await gamePage.clickCardInHand('Develop Your Brain');
 
-        // Wait for detail modal (robust)
-        const detailModal = gamePage.page.locator('[role="dialog"]').filter({ hasText: 'Develop Your Brain' });
+        // Target the card action menu specifically. A bare `[role="dialog"]` filtered by
+        // card name also matches the choice modal that opens next (it names its source
+        // card), so `toBeHidden()` below would never be satisfied.
+        const detailModal = gamePage.page.locator('[data-testid="card-action-menu"]');
         await expect(detailModal).toBeVisible();
 
         // Check for alerts masking interaction

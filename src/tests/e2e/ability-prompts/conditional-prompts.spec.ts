@@ -2,7 +2,20 @@ import { test, expect } from '../fixtures/game-fixture';
 
 /**
  * E2E Tests for Conditional Prompt Pattern (Category 6)
+ *
+ * Subject: "World's Greatest Criminal Mind" (Action/Song, cost 3 — verified in
+ * allCards.json; the old comment claiming cost 2 was wrong):
+ *   "Banish chosen character with 5 ¤ or more."
+ *
+ * Real UI behaviour:
+ *   - When at least one legal target exists, playing the song opens the target
+ *     picker (`[data-testid="choice-modal"]`) listing ONLY the legal targets.
+ *   - When no legal target exists the effect fizzles silently: no modal is shown
+ *     and the song goes straight to the discard.
  */
+
+const SONG = "World's Greatest Criminal Mind";
+const INK = (n: number) => Array(n).fill('Mickey Mouse - True Friend');
 
 test.describe('Conditional Prompts - Condition-Based Effects', () => {
     test.beforeEach(async ({ gamePage }) => {
@@ -10,42 +23,44 @@ test.describe('Conditional Prompts - Condition-Based Effects', () => {
     });
 
     test('should prompt when condition IS met', async ({ gamePage }) => {
-        // Setup: World's Greatest Criminal Mind (Banish chosen character with 5 Strength or more)
-        const targetName = 'Maufasa - Ruler of Pride Rock'; // Has 5+ (Wait, Mufasa is 4 cost... let's check inventory for high strength char)
-        // Inventory check: | 24 | STONE BY DAY... | Demona - Betrayer of the Clan | has high stats?
-        // Let's use "Maui - Hero to All" (Cost 5, 6/5) - definitely > 5 Strength 
-        const validTarget = 'Maui - Hero to All';
+        const validTarget = 'Maui - Hero to All';        // 6 ¤ — legal
+        const invalidTarget = 'Mickey Mouse - True Friend'; // 3 ¤ — illegal
 
         await gamePage.injectState({
             player1: {
-                hand: ["World's Greatest Criminal Mind"],
-                inkwell: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend', 'Mickey Mouse - True Friend'], // Cost 2
+                hand: [SONG],
+                inkwell: INK(4),
                 deck: ['Mickey Mouse - True Friend']
             },
             player2: {
-                play: [{ name: validTarget }],
+                play: [{ name: validTarget }, { name: invalidTarget }],
                 deck: ['Mickey Mouse - True Friend']
             }
         });
 
-        await gamePage.playCardFromHand("World's Greatest Criminal Mind");
+        await gamePage.playCardFromHand(SONG);
 
-        // Verify Targeting appears (Log or UI state)
-        // Select target
-        await gamePage.clickCardInPlay(validTarget);
+        // The picker offers only characters with 5 or more strength.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText(/Banish chosen character with 5/i);
+        await gamePage.expectNotTargetable(invalidTarget);
 
-        // Verify banished
-        await gamePage.expectLogMessage(/banishes Maui - Hero to All/i);
+        await gamePage.selectTarget(validTarget);
+
+        // The legal target is banished; the sub-5-strength character is untouched.
+        await gamePage.expectCardNotInPlay(validTarget, 2);
+        await gamePage.expectCardInDiscardState(validTarget, 2);
+        await gamePage.expectCardInPlayState(invalidTarget, 2);
     });
 
     test('should NOT allow targeting when condition is not met', async ({ gamePage }) => {
-        // Setup: Target has LESS than 5 Strength
-        const invalidTarget = 'Mickey Mouse - True Friend'; // 3/3 Stats
+        const invalidTarget = 'Mickey Mouse - True Friend'; // 3/3 — below the 5 ¤ threshold
 
         await gamePage.injectState({
             player1: {
-                hand: ["World's Greatest Criminal Mind"],
-                inkwell: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend'],
+                hand: [SONG],
+                inkwell: INK(4),
                 deck: ['Mickey Mouse - True Friend']
             },
             player2: {
@@ -54,20 +69,25 @@ test.describe('Conditional Prompts - Condition-Based Effects', () => {
             }
         });
 
-        await gamePage.playCardFromHand("World's Greatest Criminal Mind");
+        await gamePage.playCardFromHand(SONG);
 
-        // Try to click invalid target
-        await gamePage.clickCardInPlay(invalidTarget);
+        // With no legal target the song resolves with no effect and is discarded.
+        await expect
+            .poll(async () => {
+                const state = await gamePage.getEngineState();
+                return state.players.player1.discard
+                    .some((c: any) => (c.fullName || c.name) === SONG);
+            }, { message: `${SONG} should resolve and go to the discard` })
+            .toBe(true);
 
-        // Verify Target is STILL there (not banished)
-        await gamePage.expectCardInPlay(invalidTarget);
+        // No target picker is ever offered.
+        await expect(gamePage.page.locator('[data-testid="choice-modal"]')).toHaveCount(0);
 
-        // NOTE: In strict UI, this might just refuse selection or show "No valid targets" and fizzle.
-        // If it fizzles automatically because NO valid targets exist on board, we should verify that.
-        // "World's Greatest Criminal Mind" requires "chosen character with 5 Strenth or more".
-        // If none exist, the parser might skip the effect entirely (Pattern 1 behavior).
-        // Let's verify THAT behavior if possible?
-        // But here we are testing "Attempt to select invalid".
+        // The illegal target survives.
+        await gamePage.expectCardInPlayState(invalidTarget, 2);
+        const state = await gamePage.getEngineState();
+        const survivor = state.players.player2.play
+            .find((c: any) => (c.fullName || c.name) === invalidTarget);
+        expect(survivor.damage ?? 0, 'the illegal target should be untouched').toBe(0);
     });
 });
-

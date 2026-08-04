@@ -1241,10 +1241,14 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "⟳ — look at the top 2 cards of your deck. put one on the top of your deck and the other on the bottom"
     const lookRearrangeMatch = effectText.match(/^look at the top (\d+) cards? (?:of your deck)?\.? put one on the top(?: of your deck)? and the other on the bottom/i);
     if (lookRearrangeMatch) {
+        // NOTE: do NOT name this key `action`. resolveEffect routes AST effects to the
+        // executor only when `effect.type && !effect.action`, so an `action` key here
+        // made the node look like a legacy effect — it fell through the legacy chain,
+        // matched nothing, and the scry was silently dropped (ability cost still spent).
         effects.push({
             type: 'scry',
-            count: parseInt(lookRearrangeMatch[1]),
-            action: 'one_top_one_bottom'
+            amount: parseInt(lookRearrangeMatch[1]),
+            mode: 'one_top_one_bottom'
         });
     }
 

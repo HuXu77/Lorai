@@ -65,8 +65,8 @@ Use `VERBOSE_E2E=1` to see all browser console output.
 |---|---|
 | Playwright suite | **~493 passing / 11 failing / 0 `test.fixme` / 9 skipped** |
 | vitest suite | 4,765 passing (green) |
-| Open game bugs | 1 (APP-001b — UX polish, not correctness) |
-| Fixed game bugs | 5 (APP-001, APP-002, APP-003, APP-004, APP-005) |
+| Open game bugs | 2 (APP-401 confirmed, APP-402 needs re-verify) |
+| Fixed game bugs | **9** (APP-001, 001b, 002, 003, 004, 005, 501, 502) |
 | Withdrawn (false positive) | 1 (APP-201) |
 
 The 11 remaining Playwright failures are all in section A and are believed to be **test** issues,
@@ -82,9 +82,12 @@ snapshot and [`e2e-bug-log.md`](e2e-bug-log.md) for all bugs.
 ### A. Finish batch-1 spec repair (12 failing tests, 9 files)
 Apply the 4 repair patterns. Each is independent — do one file per task.
 
-- [ ] `ability-prompts/modal-choices.spec.ts` (2) — "Choose One" effects (Maui's Fish Hook)
-- [ ] `ability-prompts/conditional-prompts.spec.ts` (2) — condition-gated targeting
-- [ ] `ability-prompts/cascading-choices.spec.ts` (2) — sequential draw→discard prompts
+- [x] `ability-prompts/conditional-prompts.spec.ts` (2) — **DONE** (agent). Wrong cost + board-click
+      targeting; now proves the condition gate with `expectNotTargetable`.
+- [x] `ability-prompts/cascading-choices.spec.ts` (2) — **DONE** (agent). Card was drying; action
+      button reads the effect text, not the ability name.
+- [~] `ability-prompts/modal-choices.spec.ts` (2) — bodies corrected, but **`test.fixme` pending
+      APP-401 / APP-402** (two real engine bugs). Un-fixme when those land.
 - [x] `mechanics/shift.spec.ts` + `cards/complex/stitch-rock-star.spec.ts` — **DONE.** Shift
       itself worked; the blocker was **two real engine bugs** (APP-004 double-execution on the
       shift path bypassing trigger filters, APP-005 cost filters never enforced). Both fixed;
@@ -94,11 +97,10 @@ Apply the 4 repair patterns. Each is independent — do one file per task.
       test assumed a Yes/No prompt, but Support goes **straight to a target picker**. Rewrote to
       scope text to the modal, use `selectTarget`, and assert outcomes in engine state
       (HeiHei exerted, +1 lore, Stitch strength 3→4). Passes in ~4.5s.
-- [ ] `modals/scry.spec.ts` (1) — scry reorder modal
-- [ ] `abilities/inkwell.spec.ts` (1) — Fishbone Quill activated ability. **Hint from an earlier
-      agent:** the action-menu button reads `"Ability / ⟳ — Look at the top 2 cards…"`, NOT the
-      ability name — the old regex missed it.
-- [ ] `abilities/challenge.spec.ts` (1) — Cursed Merfolk discard-on-challenge trigger
+- [x] `modals/scry.spec.ts` (1) — **DONE.** Was blocked by APP-502 (3 chained defects); fixed.
+- [x] `abilities/inkwell.spec.ts` (1) — **DONE.** Was blocked by APP-501 (softlock); fixed.
+- [x] `abilities/challenge.spec.ts` (1) — **DONE** (agent). No game bug — POOR SOULS works;
+      the test needed to wait out the ~1.8s challenge animation.
 
 ### B. Fix verified game bugs (highest product value)
 Each likely fixes a whole *class* of cards, not just one.
@@ -120,9 +122,18 @@ Each likely fixes a whole *class* of cards, not just one.
       with an inferred category. Log shows damage/banish again. No new regressions.
       *Optional follow-up:* `browserLogger` still lacks `subscribe`, leaving the
       `logger.subscribe` effect in page.tsx as dead code — implement or delete it.
-- [ ] **APP-001b** — show ability name in compound-optional and "choose one" prompts
-      (`context.abilityName` is now populated; wire it into `ChoiceModal`/`ModalChoice` and the
-      executor prompt-builders around `executor.ts:1244`).
+- [x] **APP-001b — DONE.** Confirm requests now pass `source` so modals can render the ability
+      name; also added `role="dialog"`/`aria-modal` to the shared `ChoiceContainer` + 3 more
+      modals (6 choice modals had no dialog role — a11y + test-reliability gap).
+- [x] **APP-501 — DONE.** `ink_from_hand` options lacked `valid`, disabling every option in a
+      REQUIRED modal → **softlock**. Only 1 of 39 option sites was affected.
+- [x] **APP-502 — DONE.** Scry silently dropped: stray `action` key blocked executor routing,
+      executor had no `scry` case, and options used `label` instead of `display`.
+- [ ] **APP-401** — activated-ability index taken from the *filtered* list but consumed against
+      unfiltered `parsedEffects`; cards whose activated ability isn't first dispatch the wrong
+      ability (no-op). **Confirmed.** Affects e.g. Maui's Fish Hook.
+- [ ] **APP-402** — "Choose one" inside *activated* abilities is flattened (no modal; every
+      bullet executes). Reported by agent — **re-verify before fixing.**
 
 ### C. Coverage model (the "prove it" deliverable)
 - [x] **DONE — `src/scripts/coverage-matrix.ts`** (`npm run coverage:matrix`) → emits
@@ -169,3 +180,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | B: fix APP-002 | Page passes a custom `browserLogger` object whose `effect()` only console.logged (and which has no `subscribe`, so the structured bridge was dead). Routed `effect()` to `addLogEntry` with category inference. Damage/banish now visible in-game. 63 passed / 10 failed, all 10 pre-existing. |
 | 2026-08-03 | C: coverage matrix | Built `coverage-matrix.ts` + `npm run coverage:matrix`. Baseline: 2,253 ability-bearing cards, **69.8% covered, 681 untested anywhere**. Key gaps: UI coverage is a strict subset of engine coverage (Shift 141 engine / 45 UI); Boost 0% UI; Alert 22%; 7 Shift variants at 0%. Verified accurate against grep ground truth. |
 | 2026-08-03 | A/B: Shift investigation | Shift works — but found **two real engine bugs**: APP-004 (shift path re-ran on-play triggers via a legacy loop, bypassing triggerFilter; affects all 187 Shift cards with on-play triggers) and APP-005 (event bus never enforced maxCost/minCost). Both fixed; `lady-shift.test.ts` updated from asserting an implementation detail to asserting behaviour. vitest 4,765 green. |
+| 2026-08-03 | A+B: 2 agents + validation | Agents repaired 5 specs and reported 4 bugs. I independently confirmed each before acting: **APP-501** (softlock — only 1 of 39 option sites missing `valid`), **APP-502** (3 chained defects), **APP-401** (index contract mismatch — confirmed, left open), **APP-402** (left open, needs re-verify). Also closed **APP-001b** and gave 6 choice modals a `role="dialog"`. vitest 4,765 green. |

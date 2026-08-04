@@ -27,6 +27,8 @@ export default function ChoiceModal({ choice, onResponse, children }: ChoiceModa
             {/* Modal Content */}
             <div
                 data-testid="choice-modal"
+            role="dialog"
+            aria-modal="true"
                 className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg shadow-2xl max-w-4xl w-full border-2 border-yellow-500"
             >
                 {/* Header */}

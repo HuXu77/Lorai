@@ -6,69 +6,62 @@ test.describe('Ability: Inkwell Interaction', () => {
     });
 
     test('should allow putting a card into inkwell via Fishbone Quill', async ({ gamePage }) => {
-        // Fishbone Quill: Item, Cost 3.
-        // Ability: "Go Ahead and Sign" - Exert, Put any card from your hand into your inkwell facedown.
 
+        // Fishbone Quill: Item, cost 3 (verified in allCards.json).
+        // GO AHEAD AND SIGN: "⟳ — Put any card from your hand into your inkwell facedown."
         const cardName = 'Fishbone Quill';
         const cardToInk = 'Mickey Mouse - Detective';
+        const cardToKeep = 'Donald Duck - Boisterous Fowl';
 
         await gamePage.injectState({
             player1: {
-                play: [{ name: cardName, ready: true }],
-                hand: [cardToInk, 'Donald Duck'],
-                inkwell: [], // 0 ink
+                // Already in play, so its cost is irrelevant; the ability costs only an exert.
+                play: [{ name: cardName, ready: true, turnPlayed: 0 }],
+                hand: [cardToInk, cardToKeep],
+                inkwell: [],
+                deck: ['Mickey Mouse - True Friend'],
                 lore: 0
             },
             player2: {
                 hand: [],
-                deck: [],
+                deck: ['Mickey Mouse - True Friend'],
                 lore: 0
             },
             turnPlayer: 'player1'
         });
 
         await gamePage.expectCardInPlay(cardName);
-        await gamePage.expectCardInHand(cardToInk);
+        await gamePage.expectHandSize(2);
 
-        // Click Fishbone Quill
+        // Activated item ability: click the card in play to open its action menu.
         await gamePage.clickCardInPlay(cardName);
+        const actionMenu = gamePage.page.locator('[role="dialog"]').first();
+        await expect(actionMenu).toBeVisible();
 
-        // Click Ability (Activated)
-        // Usually activated item abilities appear in the menu.
-        // The menu button text usually matches ability name "Go Ahead and Sign" or effect "Put card into inkwell"
-        // Let's look for "Sign" or "Inkwell".
-        // Or generic "Activate".
-        const abilityBtn = gamePage.page.locator('button').filter({ hasText: /Sign|Inkwell/i }).first();
+        // The action-menu button is labelled with the ability's *effect text*
+        // ("Ability" + the reminder text), not the ability name GO AHEAD AND SIGN.
+        const abilityBtn = actionMenu.locator('button')
+            .filter({ hasText: /Put any card from your hand into your inkwell/i }).first();
         await expect(abilityBtn).toBeVisible();
         await abilityBtn.click();
 
-        // Expect Modal/Overlay
-        // We look for the option to be available
-        const cardOption = gamePage.page.getByRole('button', { name: cardToInk }).first();
-        await expect(cardOption).toBeVisible();
+        // The ability opens a "choose a card from hand" picker.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText(/Choose a card to put into your inkwell/i);
 
-        // Select Mickey
-        await gamePage.selectModalOption(cardToInk);
+        await gamePage.selectTarget(cardToInk);
 
-        // Verify result
-        await gamePage.page.waitForTimeout(1000);
+        // Outcome in engine state: the chosen card moved hand -> inkwell, the other
+        // stayed in hand, and the Quill exerted to pay the cost.
+        const state = await gamePage.getEngineState();
+        const p1 = state.players.player1;
 
-        // Inkwell count should be 1
-        await gamePage.expectLore(1, 0); // Oops, expectLore checks lore.
-        // We need expectInkwellCount?
-        // GamePage doesn't have expectInkwellCount.
-        // Check UI element `[data-testid="player-ink-count"]` or similar?
-        // Fixture `expectLore` checks `[data-testid="player-lore"]`.
-        // I'll assume `[data-testid="player-inkwell"]` exists or similar.
-        // I'll use generic locator check.
+        expect(p1.inkwell.map((c: any) => c.fullName || c.name)).toEqual([cardToInk]);
+        expect(p1.hand.map((c: any) => c.fullName || c.name)).toEqual([cardToKeep]);
 
-        await expect(gamePage.page.locator('[data-testid="player-inkwell"]')).toContainText('1');
-
-        // Card should be gone from hand
-        const handCard = gamePage.page.locator(`[data-card-name="${cardToInk}"]`);
-        await expect(handCard).not.toBeVisible();
-
-        // Log check
-        await gamePage.expectLogMessage(/inkwell/i);
+        const quill = p1.play.find((c: any) => (c.fullName || c.name) === cardName);
+        expect(quill, 'Fishbone Quill should still be in play').toBeTruthy();
+        expect(quill.ready, 'Fishbone Quill should be exerted after using its ability').toBe(false);
     });
 });

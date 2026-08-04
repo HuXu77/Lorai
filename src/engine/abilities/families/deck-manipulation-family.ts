@@ -1444,7 +1444,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const player = context.player;
         if (!player || player.deck.length === 0) return;
 
-        const amount = effect.amount || 2;
+        // Accept either key — parsers have emitted both `amount` and `count`.
+        const amount = effect.amount ?? effect.count ?? 2;
         const available = Math.min(amount, player.deck.length);
 
         // Take cards from top of deck (end of array)
@@ -1466,10 +1467,14 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             type: 'scry', // mapped to ModalType_Scry in UI
             playerId: player.id,
             prompt: 'Look at the top cards. Choose one to put on TOP of your deck. The other will be put on the BOTTOM.',
+            // ScryChoice renders `option.display` and choice components disable
+            // anything without `valid`, so both are required here.
             options: topCards.map((c: any) => ({
                 id: c.instanceId,
                 card: c,
-                label: c.name
+                display: c.fullName || c.name,
+                label: c.name,
+                valid: true
             })),
             min: 1,
             max: 1 // Choose 1 to put on top (implies others go to bottom? or specific mode?)

@@ -67,8 +67,12 @@ test.describe('Modal: Prompt Text', () => {
         await expect(detailModal).toBeVisible();
         await detailModal.getByRole('button', { name: /Play Card/i }).click();
 
-        // Should see optional ability prompt with full text
-        const modal = gamePage.page.locator('[role="dialog"]').filter({ hasText: /Optional Effect/i });
+        // Should see the optional ability prompt with the full rules text.
+        // NOTE: compound "may draw, then discard" abilities render through the generic
+        // choice modal rather than MayChoiceModal, so there is no "Optional Effect"
+        // badge here. What matters — and what this test guards — is that the player
+        // sees the ability NAME and the FULL TEXT before agreeing.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
         await expect(modal).toBeVisible({ timeout: 5000 });
 
         // Crucial Check: Ensure the user sees the ABILITY NAME and DISCARD part of the ability

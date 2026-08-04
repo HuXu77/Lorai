@@ -2,7 +2,16 @@ import { test, expect } from '../fixtures/game-fixture';
 
 /**
  * E2E Tests for Cascading Choices Pattern (Category 7)
+ *
+ * Two sequential decision points driven end-to-end:
+ *   1. Tinker Bell - Tiny Tactician — BATTLE PLANS ⟳ — draw resolves automatically,
+ *      then a "Choose a card to discard (1/1)" picker opens.
+ *   2. Julieta Madrigal - Excellent Cook — SIGNATURE RECIPE: target picker first,
+ *      then a Yes/No "Do you want to draw 1 card(s)?" prompt gated on damage
+ *      actually having been removed.
  */
+
+const INK = (n: number) => Array(n).fill('Mickey Mouse - True Friend');
 
 test.describe('Cascading Choices - Sequential Decision Points', () => {
     test.beforeEach(async ({ gamePage }) => {
@@ -10,86 +19,90 @@ test.describe('Cascading Choices - Sequential Decision Points', () => {
     });
 
     test('should present choices in correct sequence (Draw then Discard)', async ({ gamePage }) => {
-        // Setup: Tinker Bell - Tiny Tactician (BATTLE PLANS: Draw, then choose and discard)
-        // Note: The ability text is "Draw a card, then choose and discard a card."
-        // This likely triggers a draw automatically (Pattern 1), then a "Choose card to discard" modal (Pattern 3).
-        // It might not be "Optional" draw.
+        const tinkerBell = 'Tinker Bell - Tiny Tactician'; // cost 3, BATTLE PLANS ⟳
+        const discardMe = 'Stitch - New Dog';
 
+        // Tinker Bell is injected already in play with turnPlayed: 0 — a character
+        // played this turn is still "drying" and cannot pay a ⟳ activation cost.
         await gamePage.injectState({
             player1: {
-                hand: ['Tinker Bell - Tiny Tactician', 'Mickey Mouse - True Friend'], // Need extra card to discard
-                inkwell: Array(4).fill('Mickey Mouse - True Friend'),
-                // Inventory: | 4 | BATTLE PLANS...
-                play: ['Mickey Mouse - True Friend'], // Random char
-                deck: ['Mickey Mouse - True Friend']
+                hand: [discardMe],
+                inkwell: INK(4),
+                play: [{ name: tinkerBell, ready: true, turnPlayed: 0 }],
+                deck: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend']
             },
             player2: { deck: ['Mickey Mouse - True Friend'] }
         });
 
-        await gamePage.playCardFromHand('Tinker Bell - Tiny Tactician');
+        await gamePage.expectHandSize(1);
 
-        // Use Ability (Exert)
-        await gamePage.clickCardInPlay('Tinker Bell - Tiny Tactician');
-        await gamePage.clickAction('Battle Plans'); // Assess ability name from UI
+        // The action-menu button reads `✨ Ability "⟳ — Draw a card, then choose
+        // and discard a card."` — it does NOT read the ability's name ("BATTLE PLANS").
+        await gamePage.clickCardInPlay(tinkerBell);
+        await gamePage.clickAction('Draw a card, then choose and discard');
 
-        // Step 1: Draw happens automatically (check log)
-        // Step 2: Discard Modal appears
-        const modal = await gamePage.expectModal('discard-choice');
-        await expect(modal).toContainText(/discard/i);
+        // Step 1: the draw resolves automatically — hand goes 1 -> 2.
+        await gamePage.expectHandSize(2);
 
-        // Select card to discard (Mickey)
-        // In discard choice modal, usually cards are presented to click
-        // Let's assume standard card selection
-        const cardToDiscard = modal.locator('img[alt="Mickey Mouse - True Friend"]').first();
-        await cardToDiscard.click();
+        // Step 2: the discard picker opens, listing the whole (post-draw) hand.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText(/Choose a card to discard/i);
 
-        // Verify discard happened
-        await gamePage.expectLogMessage(/discards Mickey Mouse - True Friend/i);
+        await gamePage.selectTarget(discardMe);
+
+        // The chosen card leaves hand for the discard; Tinker Bell is exerted.
+        await gamePage.expectHandSize(1);
+        await gamePage.expectCardInDiscardState(discardMe, 1);
+
+        const state = await gamePage.getEngineState();
+        const p1 = state.players.player1;
+        expect(p1.hand.some((c: any) => (c.fullName || c.name) === discardMe),
+            `${discardMe} should have left hand`).toBe(false);
+        const tink = p1.play.find((c: any) => (c.fullName || c.name) === tinkerBell);
+        expect(tink.ready, 'Tinker Bell should be exerted by the ⟳ cost').toBe(false);
     });
 
     test('should handle conditional cascading (Julieta Madrigal)', async ({ gamePage }) => {
-        // Setup: Julieta Madrigal - Excellent Cook
-        // "When you play this character, you may remove up to 2 damage... If you removed damage this way, you may draw a card."
-        // Sequence:
-        // 1. Optional Target (Single/Multi? "Choose character") - "remove up to 2 damage from chosen character"
-        //    Actually text says "from chosen character".
-        //    So it's Pattern 3 (Single Target).
-        // 2. If damage removed > 0, Prompt "Do you want to draw a card?" (Pattern 2).
-
+        // SIGNATURE RECIPE: "When you play this character, you may remove up to 2
+        // damage from chosen character. If you removed damage this way, you may
+        // draw a card." Julieta costs 3 (verified in allCards.json).
+        const julieta = 'Julieta Madrigal - Excellent Cook';
         const targetName = 'Mickey Mouse - True Friend';
+
         await gamePage.injectState({
             player1: {
-                hand: ['Julieta Madrigal - Excellent Cook'],
-                inkwell: Array(4).fill('Mickey Mouse - True Friend'),
-                deck: ['Mickey Mouse - True Friend']
-            },
-            player2: {
+                hand: [julieta],
+                inkwell: INK(4),
                 play: [{ name: targetName, damage: 2 }],
-                deck: ['Mickey Mouse - True Friend']
-            }
+                deck: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend']
+            },
+            player2: { deck: ['Mickey Mouse - True Friend'] }
         });
 
-        await gamePage.playCardFromHand('Julieta Madrigal - Excellent Cook');
+        await gamePage.playCardFromHand(julieta);
 
-        // Step 1: Choose character to heal (Mandatory selection? "You may remove..." usually implies optionality or 0 amount, 
-        // but typically "may remove" starts with target selection, then amounts?)
-        // Let's assume it prompts to select character first.
+        // Decision 1: choose the character to heal (multi-select picker — the
+        // selection must be confirmed).
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText(/SIGNATURE RECIPE/i);
+        await modal.getByRole('button', { name: targetName, exact: false }).first().click();
+        await modal.locator('button').filter({ hasText: /Confirm/i }).first().click();
 
-        // Wait, "you may remove up to 2 damage"
-        // Usually implemented as: Select target -> Select amount -> Confirm?
-        // Or just Select target -> Auto heal max possible?
-        // Let's assume finding target
-        await gamePage.clickCardInPlay(targetName);
+        // Decision 2: because damage WAS removed, the optional draw prompt appears.
+        await expect(modal).toContainText(/Do you want to draw 1 card/i);
 
-        // Step 2: "You may draw a card" modal should appear
-        const modal = await gamePage.expectModal();
-        await expect(modal).toContainText(/draw a card/i);
+        // Damage is already gone by the time the second prompt is offered.
+        const mid = await gamePage.getEngineState();
+        const healed = mid.players.player1.play
+            .find((c: any) => (c.fullName || c.name) === targetName);
+        expect(healed.damage ?? 0, 'up to 2 damage should have been removed').toBe(0);
 
-        // Click Yes
-        await gamePage.confirmModal();
+        await gamePage.confirmModal(); // "Yes"
 
-        // Verify Draw
+        // Julieta was played out of hand, so the drawn card leaves the hand at 1.
         await gamePage.expectHandSize(1);
+        await gamePage.expectCardInPlayState(julieta, 1);
     });
 });
-

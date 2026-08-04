@@ -145,6 +145,73 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   only meaningful **after** the choice is answered. Always dump the modal / drive the prompt
   before concluding an effect "doesn't fire".
 
+## APP-501 — `ink_from_hand` prompt was unanswerable (SOFTLOCK)  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (executor) · Status: **fixed** · **Severity: high — softlocked the game.**
+- **Symptom:** Fishbone Quill's "put a card from your hand into your inkwell" opened a REQUIRED
+  modal (no cancel) in which **every card option was disabled**, so it could never be answered.
+  The ability cost was already spent and the overlay covered the board → game stuck.
+- **Root cause:** `executeInkFromHand` built options as `{id, display, card}` with **no `valid`
+  flag**, and `CardSelectionChoice` renders `disabled={!option.valid}`.
+- **Verified scope:** a scan of all 39 option-construction sites in `src/engine` found this was
+  the **only** one missing `valid` — the other 38 set it. One-line fix.
+- **Verified:** `abilities/inkwell.spec.ts` passes.
+- **Credit:** found by a sub-agent; root cause independently confirmed before fixing.
+
+## APP-502 — Scry (PEER INTO THE DEPTHS) silently did nothing  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (parser + executor routing) · Status: **fixed**
+- **Symptom:** Ursula's Cauldron logged its ability activation and exerted, but **no modal ever
+  appeared** and the deck was untouched — the cost was spent for nothing.
+- **Root causes (three, chained):**
+  1. **Routing:** the parser emitted `{type:'scry', count, action:'one_top_one_bottom'}`.
+     `resolveEffect` routes to the executor only when `effect.type && !effect.action`, so the
+     stray `action` key made it look like a legacy effect; it fell through and was dropped.
+     → renamed the key to `mode` (and `count` → `amount` for AST consistency).
+  2. **Missing executor case:** even once routed, the executor's switch had **no `'scry'` case**,
+     so it hit "Unknown effect type". → routed `scry` to the deck-manipulation family (which
+     already implements `executeScry`), and added `scry` to the `EffectAST` union.
+  3. **Option shape:** `executeScry` built options with `label`, but `ScryChoice` renders
+     `option.display` (and options need `valid`). → now sets `display` + `valid` (and keeps
+     `label`); `executeScry` accepts `amount ?? count`.
+- **Verified:** `modals/scry.spec.ts` passes; parser test updated to assert the new AST shape.
+- **Credit:** found by a sub-agent; all three defects independently confirmed before fixing.
+
+## APP-401 — Activated-ability index mismatch (wrong ability dispatched)  · app-bug · OPEN
+- **Layer/Type:** ui + engine (index contract) · Status: **open — confirmed, not yet fixed**
+- **Symptom:** clicking the activated ability on Maui's Fish Hook does nothing (no ink spent,
+  item stays ready). Console: `Not an activated or start-of-turn ability (Type: static)`.
+- **Confirmed root cause:** `PlayAreaActionMenu.tsx` maps over `getActivatedAbilities(card)` — a
+  **filtered** list — and passes that filtered `index` to `onUseAbility`. But
+  `use-ability.ts` indexes the **unfiltered** `card.parsedEffects[abilityIndex]`. When a card has
+  a non-activated ability first, index 0 resolves to the wrong ability and bails.
+- **Verified:** `Maui's Fish Hook` parses to `["static","activated"]` (affected);
+  `Fishbone Quill` and `Ursula's Cauldron` are `["activated"]` (index 0, unaffected).
+- **Fix sketch:** pass the ability's index within `parsedEffects` (or pass the ability id) rather
+  than the filtered index.
+- **Blocks:** `ability-prompts/modal-choices.spec.ts` (2 tests, `test.fixme`).
+
+## APP-402 — "Choose one" inside ACTIVATED abilities is flattened  · app-bug · OPEN
+- **Layer/Type:** engine (parser) · Status: **open — reported by sub-agent, not yet re-verified**
+- **Symptom:** activated "Choose one: • A • B" abilities show **no choice modal**; every bullet
+  executes in sequence instead. e.g. Baymax's Healthcare Chip heals for bullet 1, then
+  immediately re-opens the picker for bullet 2.
+- **Reported cause:** the parser emits `type:'activated'` with `effects:[A, B]` and no
+  `modal_choice` node. **Action** cards parse "Choose one" correctly (Hot Potato shows a proper
+  modal), so the defect is specific to parsing "Choose one" inside *activated* abilities.
+- **Blocks:** `ability-prompts/modal-choices.spec.ts`.
+- ⚠️ Independently confirm before fixing (see the APP-201 lesson).
+
+## APP-001b — Ability name missing from compound/choose-one prompts  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (executor) + ui · Status: **fixed**
+- The optional-draw prompt built only a text string and never passed `source`, so components had
+  no ability name to render; it also dropped the name entirely when `abilityText` was present.
+- **Fix:** pass `source: {card, abilityName, abilityText, player}` on the confirm request and keep
+  the rules text prominent (the modal renders the name from `source`, so it isn't duplicated).
+  Also added `role="dialog"`/`aria-modal` to the shared `ChoiceContainer` and to
+  `DistributeDamageChoice`/`ScryChoice`/`ChoiceModal` — 6 choice modals previously had no dialog
+  role at all (accessibility gap *and* a test-reliability gap).
+- **Verified:** all 3 `modals/prompt-text.spec.ts` tests pass; Bobby Zimuruski's prompt now shows
+  "SO CHEESY" plus the full rules text.
+
 ## APP-004 — Shift re-ran on-play triggers, bypassing their filters  · app-bug · ✅ FIXED
 - **Layer/Type:** engine (play-card-action) · Status: **fixed** · **Blast radius: all Shift cards
   with an on-play trigger (Shift is the #1 keyword — 187 cards).**

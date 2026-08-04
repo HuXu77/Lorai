@@ -44,56 +44,73 @@ test.describe('Challenge Mechanics', () => {
     });
 
     test('Cursed Merfolk triggers discard when challenged', async ({ gamePage }) => {
+        // POOR SOULS: "Whenever this character is challenged, each opponent
+        // chooses and discards a card." Cursed Merfolk belongs to player 2, so
+        // player 1 (the challenger) is the one who has to discard.
+        const attacker = 'Mickey Mouse - Brave Little Tailor'; // 5 strength
+        const merfolk = "Cursed Merfolk - Ursula's Handiwork"; // 0 strength / 1 willpower
+        const cardToDiscard = 'Stitch - Carefree Surfer';
+        const cardToKeep = 'Moana - Of Motunui';
+
         await gamePage.loadTestGame();
 
-        // Player 1 (human) has attacker and cards in hand
-        await gamePage.addCardToPlay('Mickey Mouse - Brave Little Tailor', 1, true);
+        await gamePage.injectState({
+            player1: {
+                // turnPlayed: 0 clears summoning sickness so the attacker can challenge.
+                play: [{ name: attacker, ready: true, turnPlayed: 0 }],
+                hand: [cardToDiscard, cardToKeep],
+                inkwell: [],
+                deck: ['Mickey Mouse - True Friend'],
+                lore: 0
+            },
+            player2: {
+                // Exerted, so it is a legal challenge target.
+                play: [{ name: merfolk, ready: false, turnPlayed: 0 }],
+                hand: [],
+                deck: ['Mickey Mouse - True Friend'],
+                lore: 0
+            },
+            turnPlayer: 'player1'
+        });
 
-        await gamePage.endTurn();
-        await gamePage.page.waitForTimeout(500);
-        await expect(gamePage.page.locator('text=Your Turn')).toBeVisible({ timeout: 10000 });
+        await gamePage.expectHandSize(2);
 
-        // Add cards to P1 hand (to be discarded by Cursed Merfolk ability)
-        await gamePage.addCardToHand('Stitch - Carefree Surfer', 1);
-        await gamePage.addCardToHand('Moana - Of Motunui', 1);
+        // Open the attacker's action menu and start a challenge.
+        await gamePage.clickCardInPlay(attacker);
+        const actionMenu = gamePage.page.locator('[role="dialog"]').first();
+        await expect(actionMenu).toBeVisible();
+        await actionMenu.getByRole('button', { name: /Challenge/i }).first().click();
 
-        // Player 2 (bot) has Cursed Merfolk - exerted (challengeable)
-        // Add after turn pass so it stays exerted
-        await gamePage.addCardToPlay('Cursed Merfolk - Ursula\'s Handiwork', 2, false);
+        // The challenge target picker is a normal choice modal — pick the defender
+        // there (never click the board card behind the overlay).
+        await gamePage.selectTarget(merfolk);
 
-        await gamePage.page.waitForTimeout(500);
+        // Resolution is deliberately delayed ~1.8s by the challenge animation, then
+        // POOR SOULS interrupts combat with a "choose a card to discard" picker.
+        // selectTarget auto-waits for it to appear.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toBeVisible({ timeout: 15000 });
+        await expect(modal).toContainText(/POOR SOULS/i);
+        await expect(modal).toContainText(/Choose a card to discard/i);
 
-        // Player 2 (bot) has Cursed Merfolk - exerted (challengeable)
-        await gamePage.addCardToPlay('Cursed Merfolk - Ursula\'s Handiwork', 2, false);
+        await gamePage.selectTarget(cardToDiscard);
 
-        await gamePage.page.waitForTimeout(500);
+        // Outcome, in engine state: the chosen card left hand for the discard pile,
+        // and combat then finished (5 strength banishes a 1-willpower character).
+        await expect.poll(async () => {
+            const state = await gamePage.getEngineState();
+            return {
+                hand: state.players.player1.hand.map((c: any) => c.fullName || c.name),
+                discard: state.players.player1.discard.map((c: any) => c.fullName || c.name),
+                oppPlay: state.players.player2.play.map((c: any) => c.fullName || c.name)
+            };
+        }, { timeout: 15000 }).toEqual({
+            hand: [cardToKeep],
+            discard: [cardToDiscard],
+            oppPlay: []
+        });
 
-        // Get initial hand count
-        // Capture P1 hand size before challenge
-        const handBefore = await gamePage.page.locator('[data-testid="player-hand"] [data-card-name]').count();
-
-        // Challenge Cursed Merfolk
-        await gamePage.clickCardInPlay('Mickey Mouse');
-        await gamePage.clickAction('Challenge');
-        await gamePage.selectModalOption('Cursed Merfolk');
-
-        // Check for modal prompt (Challenge triggers ability)
-        const modal = await gamePage.expectModal();
-        await expect(modal).toContainText(/discard|choose/i);
-
-        // Select a card to discard (Stitch is in hand)
-        await gamePage.selectModalOption('Stitch');
-        await gamePage.confirmModal();
-
-        // Wait for discard to processolution
-        await gamePage.page.waitForTimeout(1500);
-
-        // P1 should have discarded a card (Cursed Merfolk's ability)
-        // Note: This assertion may need adjustment based on actual UI behavior
-        const handAfter = await gamePage.page.locator('[data-testid="player-hand"] [data-card-name]').count();
-
-        // Hand should be smaller (discarded 1 card)
-        expect(handAfter).toBeLessThan(handBefore);
+        await gamePage.expectCardInDiscardState(merfolk, 2);
     });
 
 });

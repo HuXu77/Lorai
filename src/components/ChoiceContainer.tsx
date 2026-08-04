@@ -47,7 +47,7 @@ export default function ChoiceContainer({
             onClick={(e) => e.stopPropagation()}
         >
             {/* Modal Container */}
-            <div data-testid={testId} className={`bg-gradient-to-br from-slate-800 via-slate-850 to-slate-900 rounded-xl shadow-2xl ${maxWidth} w-full border border-yellow-500/50 overflow-hidden flex flex-col max-h-[90vh]`}>
+            <div data-testid={testId} role="dialog" aria-modal="true" className={`bg-gradient-to-br from-slate-800 via-slate-850 to-slate-900 rounded-xl shadow-2xl ${maxWidth} w-full border border-yellow-500/50 overflow-hidden flex flex-col max-h-[90vh]`}>
 
                 {/* Header */}
                 <div className="bg-gradient-to-r from-slate-900/80 to-slate-800/80 p-4 border-b border-yellow-500/30 flex-shrink-0">
