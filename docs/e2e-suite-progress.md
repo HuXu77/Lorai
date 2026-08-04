@@ -1,0 +1,133 @@
+# E2E Test Suite Buildout — Progress & Handoff
+
+**Purpose:** single source of truth for this effort. Designed so a fresh AI (or human) can pick
+up cold, mid-stream, without re-deriving context. **Update this file at the end of every task.**
+
+- **Branch:** `test/e2e-suite-buildout`
+- **Goal:** prove every ability in the game works, at every layer (engine / turn-manager / UI),
+  with tests as the evidence. Target: ~99% verified, provable via a green suite + coverage report.
+- **Last updated:** 2026-08-03 (after batch-1 spec repair)
+
+---
+
+## How to work on this (READ FIRST)
+
+1. **One task at a time.** Take the top unchecked item in "Task queue" below. Finish it, verify
+   it, tick the box, append a line to the "Progress log", then commit.
+2. **Never fix game code and tests in the same task.** If a test fails because the *game* is
+   wrong, mark the test `test.fixme(true, 'APP-xxx: …')`, log the bug in
+   [`e2e-bug-log.md`](e2e-bug-log.md), and keep moving. Game fixes are their own tasks.
+3. **Verify before ticking.** A task is done only when its command below runs green
+   (or the failures are `test.fixme`-tracked with a logged bug).
+4. **Commit per task** with a message naming the task.
+
+### Essential context
+- **Test layers:** vitest (`*.test.ts`, engine/unit, ~4,763 tests) and Playwright
+  (`src/tests/e2e/**/*.spec.ts`, UI). Playwright is scoped to `src/tests/e2e` ONLY — never put a
+  vitest file there, and never name a vitest file `.spec.ts`.
+- **Page Object:** `src/tests/e2e/fixtures/game-fixture.ts` (`GamePage`). Read it before writing
+  any spec. Board state is injected via `window.lorcanaDebug` (`src/devtools/StateManipulator.ts`).
+- **Reference spec (copy this style):** `src/tests/e2e/ability-prompts/single-target.spec.ts`.
+- **Card data is the source of truth:** `allCards.json` (match on `fullName`). **Test comments
+  about costs are frequently WRONG** — always verify.
+
+### Key helpers (already implemented — don't reinvent)
+`injectState(...)` · `playCardFromHand(name)` (fails fast on insufficient ink) ·
+`selectTarget(name)` (**the** way to pick targets — never `clickCardInPlay` for targeting) ·
+`expectNotTargetable(name)` · `selectModalOption` / `confirmModal` / `cancelModal` ·
+`getEngineState()` · `expectCardInPlayState` / `expectCardNotInPlay` / `expectCardInDiscardState` ·
+`expectHandSize` / `expectLore`.
+
+### Debugging a failing spec
+```bash
+npx playwright test <file>:<line> --reporter=line --workers=1
+```
+Then read `test-results/<dir>/error-context.md` — a YAML accessibility snapshot of the page at
+failure. It shows exactly what was on screen. Drive *that*, don't guess.
+Use `VERBOSE_E2E=1` to see all browser console output.
+
+### The 4 repair patterns (cover ~90% of failures)
+1. **Targeting:** `clickCardInPlay(target)` → `selectTarget(target)`.
+2. **Insufficient ink:** `playCardFromHand` throws "Need N More" → look up real cost in
+   `allCards.json`, inject enough `'Mickey Mouse - True Friend'` filler ink.
+3. **Strict-mode locator violation:** scope `getByText` to
+   `page.locator('[data-testid="choice-modal"]')`.
+4. **Log assertions for effects don't work** (APP-002 — the UI log omits damage/banish/heal):
+   assert outcomes via engine state helpers instead.
+
+---
+
+## Current state
+
+| Metric | Value |
+|---|---|
+| Playwright suite | **~487 passing / 12 failing / 4 `test.fixme` / 9 skipped** |
+| vitest suite | 4,763 passing (green) |
+| Verified open game bugs | 4 (APP-002, APP-003, APP-201, APP-001b) |
+| Fixed game bugs | 1 (APP-001) |
+
+Baseline was 446 passed / 37 failed. See [`e2e-baseline.md`](e2e-baseline.md) for the original
+snapshot and [`e2e-bug-log.md`](e2e-bug-log.md) for all bugs.
+
+---
+
+## Task queue
+
+### A. Finish batch-1 spec repair (12 failing tests, 9 files)
+Apply the 4 repair patterns. Each is independent — do one file per task.
+
+- [ ] `ability-prompts/modal-choices.spec.ts` (2) — "Choose One" effects (Maui's Fish Hook)
+- [ ] `ability-prompts/conditional-prompts.spec.ts` (2) — condition-gated targeting
+- [ ] `ability-prompts/cascading-choices.spec.ts` (2) — sequential draw→discard prompts
+- [ ] `mechanics/shift.spec.ts` (1) — Shift flow (long-standing failure, predates this work)
+- [ ] `cards/complex/stitch-rock-star.spec.ts` (1) — Shift; likely same root cause as above
+- [ ] `mechanics/support.spec.ts` (1) — **known:** strict-mode locator, `getByText(/Support/i)`
+      matches the board badge + modal → scope to modal (pattern 3)
+- [ ] `modals/scry.spec.ts` (1) — scry reorder modal
+- [ ] `abilities/inkwell.spec.ts` (1) — Fishbone Quill activated ability. **Hint from an earlier
+      agent:** the action-menu button reads `"Ability / ⟳ — Look at the top 2 cards…"`, NOT the
+      ability name — the old regex missed it.
+- [ ] `abilities/challenge.spec.ts` (1) — Cursed Merfolk discard-on-challenge trigger
+
+### B. Fix verified game bugs (highest product value)
+Each likely fixes a whole *class* of cards, not just one.
+
+- [ ] **APP-003** — song/action effect in `fullTextSections` mis-parsed as `activated`, so it
+      never executes on play (Part of Your World returns nothing). Reproduced twice.
+      Unblocks: `single-target.spec.ts:66`, `modals/target-card-in-discard.spec.ts:13`.
+- [ ] **APP-201** — on-play "exert up to N chosen characters" never fires (Elsa - Spirit of
+      Winter DEEP FREEZE: `pendingChoice` null, targets stay ready). Check other "up to N"
+      effects. Unblocks: `modals/complex-targeting.spec.ts:14,59`.
+- [ ] **APP-002** — route effect logs (damage/banish/heal) to the player-facing game log.
+- [ ] **APP-001b** — show ability name in compound-optional and "choose one" prompts
+      (`context.abilityName` is now populated; wire it into `ChoiceModal`/`ModalChoice` and the
+      executor prompt-builders around `executor.ts:1244`).
+
+### C. Coverage model (the "prove it" deliverable)
+- [ ] Build `src/scripts/e2e-coverage.ts`: parse `docs/ability_inventory.md`, scan tests across
+      **all layers**, emit `docs/coverage-matrix.md` (ability → engine ✓ / turn-mgr ✓ / UI ✓),
+      ranked by card-count impact. This is the artifact that proves coverage.
+- [ ] Audit turn-manager coverage specifically (phases, priority, ready/set/draw, trigger order).
+
+### D. Suite scale-out (after A–C)
+- [ ] Scenario helpers (`src/tests/e2e/utils/scenarios.ts`) — e.g. `withInk(enoughFor(card))`.
+- [ ] Tag convention (`@keyword` / `@triggered` / `@smoke`) + tagged npm scripts.
+- [ ] Curated keyword specs by inventory impact: Evasive (348 cards), Bodyguard (140),
+      Support (136), Rush (124), Ward (124), Resist, Reckless, Challenger, Alert, Singer, Vanish.
+- [ ] Curated triggered-ability specs: on-play, on-quest, on-banish, start/end-of-turn.
+- [ ] Extend `src/scripts/generate-e2e-tests.ts` for `@smoke` long-tail coverage.
+- [ ] `src/tests/e2e/README.md` authoring guide.
+- [ ] (Deferred by choice) CI wiring — smoke-on-PR, full nightly, `--shard`.
+
+---
+
+## Progress log
+
+| Date | Task | Outcome |
+|------|------|---------|
+| 2026-08-03 | Phase 0: make suite runnable | **Critical:** `playwright.config` pointed at `src/tests` and collected vitest files → whole suite crashed at collection. Scoped to `src/tests/e2e`; relocated 4 keyword specs; renamed 2 vitest files. First real baseline: 446/37/9. |
+| 2026-08-03 | Phase 0: harden fixture | Console filter (`VERBOSE_E2E`), condition-based `injectState` wait (no fixed sleeps), `addCardToPlay` damage/turnPlayed opts, fail-fast insufficient-ink diagnostic, discard test-ids. |
+| 2026-08-03 | Triage all 37 failures | Nearly all were test-bugs, not product bugs. Clusters: wrong targeting interaction (~18), insufficient ink (6), broad locators (~3). Found APP-001. |
+| 2026-08-03 | Fix APP-001 | Parser stripped ability name but never stored it → threaded `ability.name` onto parsed defs; added `role="dialog"` to `MayChoiceModal`. Mickey "GET A CLUE" prompt now correct. |
+| 2026-08-03 | Batch-1 foundation | Added `selectTarget`/`expectNotTargetable`/state-assertion helpers; converted `single-target.spec.ts` as the reference. Found APP-002, APP-003. |
+| 2026-08-03 | Batch-1 spec repair (3 parallel agents) | 17 tests repaired across 10 files (30s timeouts → ~5s); generated sets kept all 60 green. Verified APP-201. **Agents were cut off by a session usage limit** — 12 tests across 9 files remain (section A). |
