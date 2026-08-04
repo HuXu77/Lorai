@@ -66,7 +66,7 @@ Use `VERBOSE_E2E=1` to see all browser console output.
 | Playwright suite | **~493 passing / 11 failing / 0 `test.fixme` / 9 skipped** |
 | vitest suite | 4,765 passing (green) |
 | Open game bugs | 1 (APP-001b — UX polish, not correctness) |
-| Fixed game bugs | 3 (APP-001, APP-002, APP-003) |
+| Fixed game bugs | 5 (APP-001, APP-002, APP-003, APP-004, APP-005) |
 | Withdrawn (false positive) | 1 (APP-201) |
 
 The 11 remaining Playwright failures are all in section A and are believed to be **test** issues,
@@ -85,8 +85,11 @@ Apply the 4 repair patterns. Each is independent — do one file per task.
 - [ ] `ability-prompts/modal-choices.spec.ts` (2) — "Choose One" effects (Maui's Fish Hook)
 - [ ] `ability-prompts/conditional-prompts.spec.ts` (2) — condition-gated targeting
 - [ ] `ability-prompts/cascading-choices.spec.ts` (2) — sequential draw→discard prompts
-- [ ] `mechanics/shift.spec.ts` (1) — Shift flow (long-standing failure, predates this work)
-- [ ] `cards/complex/stitch-rock-star.spec.ts` (1) — Shift; likely same root cause as above
+- [x] `mechanics/shift.spec.ts` + `cards/complex/stitch-rock-star.spec.ts` — **DONE.** Shift
+      itself worked; the blocker was **two real engine bugs** (APP-004 double-execution on the
+      shift path bypassing trigger filters, APP-005 cost filters never enforced). Both fixed;
+      shift.spec rewritten to assert engine state (card in play, exactly 4 ink exerted) and that
+      ADORING FANS does *not* fire for a cost-6 card.
 - [x] `mechanics/support.spec.ts` (1) — **DONE.** Root cause was bigger than the locator: the
       test assumed a Yes/No prompt, but Support goes **straight to a target picker**. Rewrote to
       scope text to the modal, use `selectTarget`, and assert outcomes in engine state
@@ -165,3 +168,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | B: APP-201 | **Withdrawn — false positive.** DEEP FREEZE works; the earlier repro read state without answering the prompt. Runtime trace + modal dump proved a correct "Select 0 to 2 cards" picker. `complex-targeting` 2/2 green, no engine change. |
 | 2026-08-03 | B: fix APP-002 | Page passes a custom `browserLogger` object whose `effect()` only console.logged (and which has no `subscribe`, so the structured bridge was dead). Routed `effect()` to `addLogEntry` with category inference. Damage/banish now visible in-game. 63 passed / 10 failed, all 10 pre-existing. |
 | 2026-08-03 | C: coverage matrix | Built `coverage-matrix.ts` + `npm run coverage:matrix`. Baseline: 2,253 ability-bearing cards, **69.8% covered, 681 untested anywhere**. Key gaps: UI coverage is a strict subset of engine coverage (Shift 141 engine / 45 UI); Boost 0% UI; Alert 22%; 7 Shift variants at 0%. Verified accurate against grep ground truth. |
+| 2026-08-03 | A/B: Shift investigation | Shift works — but found **two real engine bugs**: APP-004 (shift path re-ran on-play triggers via a legacy loop, bypassing triggerFilter; affects all 187 Shift cards with on-play triggers) and APP-005 (event bus never enforced maxCost/minCost). Both fixed; `lady-shift.test.ts` updated from asserting an implementation detail to asserting behaviour. vitest 4,765 green. |

@@ -59,28 +59,24 @@ test.describe('Shift Mechanic', () => {
         // Confirm selection
         await gamePage.confirmModal();
 
-        // Hack: Stitch - Rock Star seems to trigger on itself (bug?) or unrelated trigger.
-        // We might need to handle a "Yes/No" prompt for his ability if it triggers.
-        // "Whenever you play a character with cost 2 or less..."
-        // If it appears, decline it to proceed.
-        const optionalPrompt = gamePage.page.locator('button').filter({ hasText: /No/i });
-        if (await optionalPrompt.isVisible({ timeout: 2000 })) {
-            console.log("Handling unexpected Stitch trigger...");
-            await optionalPrompt.click();
-        }
+        // 5. Verify Resolution — assert against engine state.
+        //
+        // Stitch - Rock Star's ADORING FANS ("whenever you play a character with cost
+        // 2 or less") must NOT fire here: Rock Star costs 6. It used to prompt anyway
+        // because the event bus ignored the parsed maxCost filter — fixed, and asserted
+        // below so a regression is caught immediately.
+        await expect(gamePage.page.locator('[data-testid="choice-modal"]'),
+            'ADORING FANS should not trigger for a cost-6 character').toBeHidden();
 
-        // 5. Verify Resolution
-        // Log should indicate shifting
-        await gamePage.expectLogMessage(/shifted/i);
+        const state = await gamePage.getEngineState();
+        const p1 = state.players.player1;
 
-        // The shifted card should be in play
-        // We look for "Stitch - Rock Star" in play
-        // Note: In the current engine, shifting might "replace" the card or stack it. 
-        // Use expectCardInPlay to find it.
-        await gamePage.expectCardInPlay(shiftCardName);
+        // The shifted character is in play...
+        const rockStar = p1.play.find((c: any) => (c.fullName || c.name) === shiftCardName);
+        expect(rockStar, `${shiftCardName} should be in play after shifting`).toBeTruthy();
 
-        // Ink should be depleted (4 used)
-        const inkwell = gamePage.page.locator('[data-testid="player-inkwell"] .ink-card.exerted');
-        await expect(inkwell).toHaveCount(4);
+        // ...and the shift consumed exactly its Shift cost (4), not its printed cost (6).
+        const exertedInk = p1.inkwell.filter((c: any) => c.ready === false).length;
+        expect(exertedInk, 'Shift 4 should exert exactly 4 ink').toBe(4);
     });
 });

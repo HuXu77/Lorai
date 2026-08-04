@@ -145,6 +145,40 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   only meaningful **after** the choice is answered. Always dump the modal / drive the prompt
   before concluding an effect "doesn't fire".
 
+## APP-004 — Shift re-ran on-play triggers, bypassing their filters  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (play-card-action) · Status: **fixed** · **Blast radius: all Shift cards
+  with an on-play trigger (Shift is the #1 keyword — 187 cards).**
+- **Symptom:** shifting Stitch - Rock Star onto Stitch - New Dog popped a meaningless
+  "Stitch / Stitch" OPTIONAL EFFECT prompt. The engine trace showed the event bus *correctly*
+  declining the trigger (`shouldTrigger=false`) — yet a prompt appeared anyway.
+- **Root cause** (`src/engine/game-actions/play-card-action.ts`, shift branch): after
+  `emitEvent(CARD_PLAYED)`, a legacy loop *also* directly resolved every parsed effect with
+  `e.event === CARD_PLAYED`. So on-play abilities ran **twice** on the shift path, and the second
+  run went straight to `resolveEffect`, **bypassing `triggerFilter` entirely**. The prompt text
+  was empty because that path has no ability name, falling back to the card's short name ("Stitch").
+  This legacy loop existed **only** in the shift branch — normal play was unaffected.
+- **Fix:** the legacy loop now only handles genuinely legacy `trigger: 'on_play'` effects and
+  skips anything with `event === CARD_PLAYED` (already handled by the event bus).
+- **Verified:** shifting Lady - Miss Park Avenue still fires SOMETHING WONDERFUL (the behaviour
+  `lady-shift.test.ts` guards), while the spurious prompt is gone. `mechanics/shift.spec.ts` and
+  `cards/complex/stitch-rock-star.spec.ts` both pass. Full vitest green (4,765).
+- **Test updated:** `lady-shift.test.ts` asserted the *implementation detail* that `resolveEffect`
+  was called. It now asserts the behaviour — the ability executes via the bus **and** does not
+  also run through the legacy path (guarding against re-introducing double-execution).
+
+## APP-005 — Trigger cost filters (`maxCost`/`minCost`) were never enforced  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (event-bus) · Status: **fixed**
+- **Symptom:** Stitch - Rock Star's ADORING FANS ("whenever you play a character with **cost 2 or
+  less**") fired when playing Elsa - Snow Queen (**cost 3**).
+- **Root cause** (`src/engine/abilities/event-bus.ts`): the trigger-filter evaluation checked
+  `target`, `self`, `mine`/`opponent`, `type`, `keyword` and `targetOwner` — but **never
+  `maxCost`/`minCost`**, even though the parser emits them correctly
+  (`triggerFilter: {type:'character', maxCost:2, mine:true}`).
+- **Fix:** enforce `maxCost`/`minCost` against the played card's cost.
+- **Verified both directions:** cost-3 no longer triggers, cost-1 still does.
+- **Scope:** only 1 card currently parses to a cost-bounded trigger (Stitch - Rock Star), so the
+  immediate blast radius is small — but the check is now in place for future sets.
+
 ## APP-002 — Effect outcomes missing from the player-facing game log  · app-bug · ✅ FIXED
 - **Layer/Type:** ui/logging · Status: **fixed**
 - **Symptom:** after Smash dealt 3 damage and banished a character, the game log showed only

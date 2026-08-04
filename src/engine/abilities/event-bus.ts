@@ -89,6 +89,18 @@ export class EventBus {
                         if (card.type.toLowerCase() !== filter.type.toLowerCase()) return false;
                     }
 
+                    // Check cost bounds (e.g. "whenever you play a character with cost 2 or
+                    // less"). Without this the trigger fired for ANY character regardless of
+                    // cost — the parser emits maxCost/minCost but nothing enforced them.
+                    if (filter.maxCost !== undefined || filter.minCost !== undefined) {
+                        const card = context.card;
+                        if (!card) return false;
+                        const cost = (card as any).cost;
+                        if (typeof cost !== 'number') return false;
+                        if (filter.maxCost !== undefined && cost > filter.maxCost) return false;
+                        if (filter.minCost !== undefined && cost < filter.minCost) return false;
+                    }
+
                     // Check for keyword (e.g., "with Bodyguard")
                     if (filter.keyword) {
                         const card = context.card;

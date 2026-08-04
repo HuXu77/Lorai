@@ -105,12 +105,24 @@ describe('Lady - Miss Park Avenue Shift Bug', () => {
             player.inkwell.push(ink);
         }
 
-        // 5. Track if resolveEffect was called
+        // 5. Track how the on-play ability is executed.
+        //
+        // The ability is registered with the event bus (type: 'triggered',
+        // event: CARD_PLAYED), so shifting must fire it via emitEvent -> executor.
+        // It must NOT also be re-run through the legacy resolveEffect path: doing
+        // both executed on-play abilities twice AND bypassed their triggerFilter,
+        // so conditional triggers fired for any card when played via Shift.
         let resolveEffectCalled = false;
-        const originalResolveEffect = turnManager.resolveEffect.bind(turnManager);
         turnManager.resolveEffect = vi.fn(async (...args: any[]) => {
             resolveEffectCalled = true;
-            // Don't actually execute, just track
+            return undefined;
+        });
+
+        let executorCalled = false;
+        const abilitySystem: any = turnManager.abilitySystem;
+        const originalExecute = abilitySystem.executor.execute.bind(abilitySystem.executor);
+        abilitySystem.executor.execute = vi.fn(async (...args: any[]) => {
+            executorCalled = true;
             return undefined;
         });
 
@@ -125,9 +137,11 @@ describe('Lady - Miss Park Avenue Shift Bug', () => {
             undefined  // payload
         );
 
-        // 7. Verify
+        // 7. Verify — the on-play ability fires (the original Lady shift bug), and
+        // fires only through the event-bus path (no legacy double-execution).
         expect(result).toBe(true);
-        expect(resolveEffectCalled).toBe(true);
+        expect(executorCalled, 'on-play ability should execute when shifted').toBe(true);
+        expect(resolveEffectCalled, 'on-play ability must not ALSO run via the legacy path').toBe(false);
 
         // Verify the shifted card is in play
         expect(player.play.some((c: any) => c.instanceId === shiftedLady.instanceId)).toBe(true);

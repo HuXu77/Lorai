@@ -201,11 +201,17 @@ async function handleShift(
         wasShifted: true
     });
 
-    // Trigger "On Play" effects (legacy support for `trigger: 'on_play'`)
+    // Trigger "On Play" effects (legacy support for `trigger: 'on_play'`).
+    //
+    // IMPORTANT: do NOT re-run abilities whose `event` is CARD_PLAYED — those are
+    // registered with the event bus and were already handled by emitEvent above.
+    // Running them here too fired them a second time *and* bypassed their
+    // triggerFilter, so conditional triggers ("whenever you play a character with
+    // cost 2 or less") fired for any card when played via Shift.
     if (card.parsedEffects) {
         for (const effect of card.parsedEffects) {
             const e = effect as any;
-            if (e.trigger === 'on_play' || e.event === GameEvent.CARD_PLAYED) {
+            if (e.trigger === 'on_play' && e.event !== GameEvent.CARD_PLAYED) {
                 await turnManager.resolveEffect(player, effect, card, undefined, payload);
             }
         }
