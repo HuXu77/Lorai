@@ -1,0 +1,195 @@
+#!/usr/bin/env ts-node
+/**
+ * Coverage Matrix — "prove every ability is tested"
+ *
+ * Cross-references every card in allCards.json against the test corpus and
+ * reports which are exercised at which layer:
+ *
+ *   engine  — vitest unit tests   (src/tests/ ** /*.test.ts, excluding e2e)
+ *   ui      — Playwright e2e specs (src/tests/e2e/ ** /*.spec.ts)
+ *
+ * A card counts as covered by a layer when its exact `fullName` appears as a
+ * string literal in that layer's tests — that is how specs reference cards
+ * (injectState, addCardToPlay, playCardFromHand, …). Exact-match only: matching
+ * short names like "Elsa" would inflate results badly.
+ *
+ * Output: docs/coverage-matrix.md
+ * Run:    npm run coverage:matrix
+ *
+ * (The npm script passes CommonJS compiler overrides because the project
+ * tsconfig targets Next.js bundler resolution, which ts-node can't use.)
+ */
+
+import * as fs from 'fs';
+import * as path from 'path';
+
+const ROOT = path.resolve(__dirname, '../..');
+const OUT = path.join(ROOT, 'docs/coverage-matrix.md');
+
+interface Card {
+    fullName: string;
+    name?: string;
+    type?: string;
+    setCode?: string;
+    abilities?: { type?: string; keyword?: string }[];
+    keywordAbilities?: string[];
+    fullTextSections?: string[];
+}
+
+/** Recursively collect files under `dir` matching `test`. */
+function walk(dir: string, test: (f: string) => boolean, out: string[] = []): string[] {
+    if (!fs.existsSync(dir)) return out;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            if (entry.name === 'node_modules') continue;
+            walk(full, test, out);
+        } else if (test(full)) {
+            out.push(full);
+        }
+    }
+    return out;
+}
+
+/** Extract every single/double/backtick-quoted literal, lowercased. */
+function extractLiterals(source: string): Set<string> {
+    const found = new Set<string>();
+    const re = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(source)) !== null) {
+        const val = m[2].trim();
+        if (val.length > 2) found.add(val.toLowerCase());
+    }
+    return found;
+}
+
+function literalsFor(files: string[]): Set<string> {
+    const all = new Set<string>();
+    for (const f of files) {
+        for (const lit of extractLiterals(fs.readFileSync(f, 'utf8'))) all.add(lit);
+    }
+    return all;
+}
+
+function pct(n: number, d: number): string {
+    return d === 0 ? '—' : `${((n / d) * 100).toFixed(1)}%`;
+}
+
+function main() {
+    const db = JSON.parse(fs.readFileSync(path.join(ROOT, 'allCards.json'), 'utf8'));
+    const cards: Card[] = db.cards;
+
+    const e2eDir = path.join(ROOT, 'src/tests/e2e');
+    const uiFiles = walk(e2eDir, f => f.endsWith('.spec.ts'));
+    const engineFiles = walk(path.join(ROOT, 'src/tests'), f => f.endsWith('.test.ts') && !f.startsWith(e2eDir));
+
+    const uiLits = literalsFor(uiFiles);
+    const engineLits = literalsFor(engineFiles);
+
+    // De-duplicate cards by fullName (reprints share a name).
+    const byName = new Map<string, Card>();
+    for (const c of cards) if (c.fullName && !byName.has(c.fullName)) byName.set(c.fullName, c);
+    const unique = [...byName.values()];
+
+    type Row = { card: Card; engine: boolean; ui: boolean; hasAbility: boolean };
+    const rows: Row[] = unique.map(card => {
+        const key = card.fullName.toLowerCase();
+        const hasAbility = !!(card.abilities?.length || card.fullTextSections?.length);
+        return { card, engine: engineLits.has(key), ui: uiLits.has(key), hasAbility };
+    });
+
+    const withAbility = rows.filter(r => r.hasAbility);
+    const covEngine = withAbility.filter(r => r.engine).length;
+    const covUi = withAbility.filter(r => r.ui).length;
+    const covEither = withAbility.filter(r => r.engine || r.ui).length;
+    const covBoth = withAbility.filter(r => r.engine && r.ui).length;
+
+    // ---- keyword aggregation -------------------------------------------------
+    const kwMap = new Map<string, Row[]>();
+    for (const r of rows) {
+        const kws = new Set<string>([
+            ...(r.card.keywordAbilities || []),
+            ...((r.card.abilities || []).filter(a => a.type === 'keyword' && a.keyword).map(a => a.keyword!)),
+        ]);
+        for (const k of kws) {
+            if (!kwMap.has(k)) kwMap.set(k, []);
+            kwMap.get(k)!.push(r);
+        }
+    }
+    const kwRows = [...kwMap.entries()]
+        .map(([kw, rs]) => ({
+            kw,
+            total: rs.length,
+            engine: rs.filter(r => r.engine).length,
+            ui: rs.filter(r => r.ui).length,
+            either: rs.filter(r => r.engine || r.ui).length,
+        }))
+        .sort((a, b) => b.total - a.total);
+
+    // ---- uncovered, ranked by set (proxy for relevance) ----------------------
+    const uncovered = withAbility.filter(r => !r.engine && !r.ui);
+    const uncoveredBySet = new Map<string, number>();
+    for (const r of uncovered) {
+        const s = r.card.setCode || '?';
+        uncoveredBySet.set(s, (uncoveredBySet.get(s) || 0) + 1);
+    }
+
+    const lines: string[] = [];
+    lines.push('# Coverage Matrix', '');
+    lines.push('_Generated by `npx tsx src/scripts/coverage-matrix.ts` — do not edit by hand._', '');
+    lines.push(`Generated: ${new Date().toISOString().split('T')[0]}`, '');
+    lines.push('Cross-references every card against the test corpus. A card is "covered" by a layer');
+    lines.push('when its exact `fullName` appears as a string literal in that layer\'s tests.', '');
+    lines.push(`- **engine** — ${engineFiles.length} vitest files (\`*.test.ts\`)`);
+    lines.push(`- **ui** — ${uiFiles.length} Playwright specs (\`src/tests/e2e/**/*.spec.ts\`)`, '');
+
+    lines.push('## Summary', '');
+    lines.push('| Metric | Count | % of cards with abilities |');
+    lines.push('|---|---:|---:|');
+    lines.push(`| Unique cards | ${unique.length} | — |`);
+    lines.push(`| …with abilities (testable) | ${withAbility.length} | 100% |`);
+    lines.push(`| …vanilla (no abilities) | ${unique.length - withAbility.length} | — |`);
+    lines.push(`| Covered by engine tests | ${covEngine} | ${pct(covEngine, withAbility.length)} |`);
+    lines.push(`| Covered by UI tests | ${covUi} | ${pct(covUi, withAbility.length)} |`);
+    lines.push(`| Covered by **both** layers | ${covBoth} | ${pct(covBoth, withAbility.length)} |`);
+    lines.push(`| Covered by **either** layer | ${covEither} | ${pct(covEither, withAbility.length)} |`);
+    lines.push(`| **Not covered anywhere** | **${uncovered.length}** | **${pct(uncovered.length, withAbility.length)}** |`);
+    lines.push('');
+
+    lines.push('## Keyword coverage (ranked by card count)', '');
+    lines.push('Highest-impact gaps first — a keyword with many cards and low coverage is the best');
+    lines.push('place to add tests.', '');
+    lines.push('| Keyword | Cards | engine | ui | either | covered |');
+    lines.push('|---|---:|---:|---:|---:|---:|');
+    for (const k of kwRows) {
+        lines.push(`| ${k.kw} | ${k.total} | ${k.engine} | ${k.ui} | ${k.either} | ${pct(k.either, k.total)} |`);
+    }
+    lines.push('');
+
+    lines.push('## Uncovered cards by set', '');
+    lines.push('| Set | Uncovered cards with abilities |');
+    lines.push('|---|---:|');
+    for (const [s, n] of [...uncoveredBySet.entries()].sort((a, b) => b[1] - a[1])) {
+        lines.push(`| ${s} | ${n} |`);
+    }
+    lines.push('');
+
+    lines.push('## How to read this', '');
+    lines.push('- This measures **reference coverage** (is the card exercised by a test at all), not');
+    lines.push('  assertion quality. A referenced card can still be weakly tested.');
+    lines.push('- Exact `fullName` matching means a card referenced only by a short name reads as');
+    lines.push('  uncovered. That is deliberate — loose matching inflates the number badly.');
+    lines.push('- Use the keyword table to pick the next batch: highest card count with lowest');
+    lines.push('  coverage wins.');
+    lines.push('');
+
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, lines.join('\n'));
+
+    console.log(`Wrote ${path.relative(ROOT, OUT)}`);
+    console.log(`  cards with abilities: ${withAbility.length}`);
+    console.log(`  covered (either):     ${covEither} (${pct(covEither, withAbility.length)})`);
+    console.log(`  uncovered:            ${uncovered.length} (${pct(uncovered.length, withAbility.length)})`);
+}
+
+main();

@@ -122,10 +122,21 @@ Each likely fixes a whole *class* of cards, not just one.
       executor prompt-builders around `executor.ts:1244`).
 
 ### C. Coverage model (the "prove it" deliverable)
-- [ ] Build `src/scripts/e2e-coverage.ts`: parse `docs/ability_inventory.md`, scan tests across
-      **all layers**, emit `docs/coverage-matrix.md` (ability → engine ✓ / turn-mgr ✓ / UI ✓),
-      ranked by card-count impact. This is the artifact that proves coverage.
+- [x] **DONE — `src/scripts/coverage-matrix.ts`** (`npm run coverage:matrix`) → emits
+      [`coverage-matrix.md`](coverage-matrix.md). Cross-references all 2,253 ability-bearing
+      cards against the test corpus per layer (engine vitest / UI Playwright).
+      **Baseline: 69.8% covered by either layer, 681 cards (30.2%) untested anywhere.**
+      Re-run it after adding tests to measure progress — this is the "prove it" artifact.
 - [ ] Audit turn-manager coverage specifically (phases, priority, ready/set/draw, trigger order).
+      The matrix covers *cards*, not turn-flow rules — that gap is still unmeasured.
+
+#### Biggest gaps the matrix found (use to pick the next batch)
+- **UI coverage is far behind engine coverage everywhere** — e.g. Shift 141 engine vs **45 UI**,
+  Evasive 103 vs **29**. Every UI-covered card is also engine-covered, so UI is a strict subset.
+- **Boost** — 32 cards, **0 UI coverage** (56% overall). Largest keyword with zero UI testing.
+- **Alert** — 9 cards, **22.2%** covered: the worst-covered mainstream keyword.
+- **Shift variants** — Temporary/Combo/Madrigal/Potato/Duo/Floodborn/Temporary Red Panda Shift
+  are all at **0%** (10 cards total).
 
 ### D. Suite scale-out (after A–C)
 - [ ] Scenario helpers (`src/tests/e2e/utils/scenarios.ts`) — e.g. `withInk(enoughFor(card))`.
@@ -153,3 +164,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | B: fix APP-003 | Parser subtype bug: `split(' character')` left a plain "character card" unsplit → filter `subtype:'character'` matched 0 cards, so discard-return effects silently did nothing. Fixed; 13 card entries repaired; 2 tests un-fixme'd; vitest 4,765 green. |
 | 2026-08-03 | B: APP-201 | **Withdrawn — false positive.** DEEP FREEZE works; the earlier repro read state without answering the prompt. Runtime trace + modal dump proved a correct "Select 0 to 2 cards" picker. `complex-targeting` 2/2 green, no engine change. |
 | 2026-08-03 | B: fix APP-002 | Page passes a custom `browserLogger` object whose `effect()` only console.logged (and which has no `subscribe`, so the structured bridge was dead). Routed `effect()` to `addLogEntry` with category inference. Damage/banish now visible in-game. 63 passed / 10 failed, all 10 pre-existing. |
+| 2026-08-03 | C: coverage matrix | Built `coverage-matrix.ts` + `npm run coverage:matrix`. Baseline: 2,253 ability-bearing cards, **69.8% covered, 681 untested anywhere**. Key gaps: UI coverage is a strict subset of engine coverage (Shift 141 engine / 45 UI); Boost 0% UI; Alert 22%; 7 Shift variants at 0%. Verified accurate against grep ground truth. |
