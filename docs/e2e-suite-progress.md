@@ -100,9 +100,11 @@ Each likely fixes a whole *class* of cards, not just one.
       `subtype:'character'` — a card type, never a subtype — matching 0 cards. Fixed by
       splitting on the bare word. 13 card entries (9 unique) repaired. Both tests un-`fixme`d
       and green; full vitest suite green (4,765).
-- [ ] **APP-201** — on-play "exert up to N chosen characters" never fires (Elsa - Spirit of
-      Winter DEEP FREEZE: `pendingChoice` null, targets stay ready). Check other "up to N"
-      effects. Unblocks: `modals/complex-targeting.spec.ts:14,59`.
+- [x] **APP-201 — WITHDRAWN, not a bug.** DEEP FREEZE works correctly; the original diagnosis
+      asserted on engine state **without answering the prompt**. Runtime trace shows the trigger
+      firing and a correct "Select 0 to 2 cards" picker. Both tests un-`fixme`d and green with no
+      engine change. **Lesson: never conclude "effect doesn't fire" from state alone — drive the
+      prompt first.**
 - [ ] **APP-002** — route effect logs (damage/banish/heal) to the player-facing game log.
 - [ ] **APP-001b** — show ability name in compound-optional and "choose one" prompts
       (`context.abilityName` is now populated; wire it into `ChoiceModal`/`ModalChoice` and the
@@ -138,3 +140,4 @@ Each likely fixes a whole *class* of cards, not just one.
 | 2026-08-03 | Batch-1 spec repair (3 parallel agents) | 17 tests repaired across 10 files (30s timeouts → ~5s); generated sets kept all 60 green. Verified APP-201. **Agents were cut off by a session usage limit** — 12 tests across 9 files remain (section A). |
 | 2026-08-03 | A: `mechanics/support.spec.ts` | Green. Test wrongly assumed a Yes/No prompt; Support actually opens a target picker directly. No game bug — Support works correctly (exert, lore, +1 strength all verified in state). 11 tests remain in section A. |
 | 2026-08-03 | B: fix APP-003 | Parser subtype bug: `split(' character')` left a plain "character card" unsplit → filter `subtype:'character'` matched 0 cards, so discard-return effects silently did nothing. Fixed; 13 card entries repaired; 2 tests un-fixme'd; vitest 4,765 green. |
+| 2026-08-03 | B: APP-201 | **Withdrawn — false positive.** DEEP FREEZE works; the earlier repro read state without answering the prompt. Runtime trace + modal dump proved a correct "Select 0 to 2 cards" picker. `complex-targeting` 2/2 green, no engine change. |

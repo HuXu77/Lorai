@@ -128,18 +128,22 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   `modals/target-card-in-discard.spec.ts` green (both `test.fixme`s removed); full vitest suite
   green (4,765 tests, no regressions).
 
-## APP-201 — "Exert up to N chosen characters" on-play effect never fires  · app-bug
-- **Layer/Type:** engine (executor / on-play trigger) · Status: **open — verified**
-- **Card:** Elsa - Spirit of Winter (cost 8). **DEEP FREEZE:** "When you play this character,
-  exert up to 2 chosen characters. They can't ready at the start of their next turn."
-- **Verified repro (engine state):** inject Elsa in hand + 8 ink; opponent has two READY
-  characters (Mickey Mouse - True Friend, Goofy - Musketeer). Play Elsa →
-  `pendingChoice = null`, both opposing characters still `ready: true`, Elsa in play.
-  **The effect produces no target choice and exerts nothing.**
-- Note the "up to N" (optional-count) targeting shape — likely the same class of bug as other
-  "up to X" effects; check `multi-target` behaviour when fixing.
-- **Repro tests:** `modals/complex-targeting.spec.ts:14,59` (both `test.fixme`).
-- **Batch: engine bug-fix (on-play "exert up to N chosen" effects).**
+## APP-201 — ~~"Exert up to N chosen characters" never fires~~  · ❌ NOT A BUG (false positive)
+- **Status: withdrawn — DEEP FREEZE works correctly.** No engine change was needed.
+- **What went wrong in the diagnosis:** the original "verified repro" played Elsa, waited, then
+  read engine state — but **never answered the prompt**. The effect legitimately blocks on a
+  player choice, so nothing was exerted yet and the engine's serialized `pendingChoice` was not
+  the field the UI choice flow populates. Both signals were misread as "the effect never fired".
+- **Actual behaviour (runtime trace + modal dump):** the trigger fires
+  (`Elsa -> triggered ability: "DEEP FREEZE"`), the executor requests a choice
+  (`Requesting choice: Choose a character (DEEP FREEZE) (3 options)`), and the UI renders a
+  correct picker: ability name, full rules text, **"Select 0 to 2 cards"** (correct *up to*
+  semantics), both opposing characters selectable, plus Confirm.
+- `modals/complex-targeting.spec.ts` (both tests) pass once the test actually selects targets
+  and confirms. `test.fixme` markers removed.
+- **Lesson (applies to all future triage):** for any effect that prompts, a state assertion is
+  only meaningful **after** the choice is answered. Always dump the modal / drive the prompt
+  before concluding an effect "doesn't fire".
 
 ## APP-002 — Damage / banish events not recorded in the player-facing game log  · app-bug (minor UX)
 - **Layer/Type:** ui/logging · Status: **open (low severity)**

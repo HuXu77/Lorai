@@ -12,12 +12,6 @@ import { test, expect } from '../fixtures/game-fixture';
 test.describe('Modal: Complex Targeting (Elsa)', () => {
 
     test('should allow choosing 2 opposing characters to exert', async ({ gamePage }) => {
-        // APP-201: Elsa's DEEP FREEZE ("exert up to 2 chosen characters") does not
-        // fire on play — no target picker appears, pendingChoice stays undefined,
-        // and the opposing characters are never exerted. Driven correctly (play
-        // Elsa with enough ink), the effect simply never executes.
-        test.fixme(true, 'APP-201: Elsa DEEP FREEZE effect does not fire on play');
-
         await gamePage.loadTestGame();
 
         // P1: Elsa in hand (cost 8). P2: two ready characters to exert.
@@ -57,10 +51,6 @@ test.describe('Modal: Complex Targeting (Elsa)', () => {
     });
 
     test('should allow choosing 0 or 1 target (up to 2)', async ({ gamePage }) => {
-        // APP-201: same root cause — DEEP FREEZE never produces a picker, so a
-        // single-target selection can't be exercised either.
-        test.fixme(true, 'APP-201: Elsa DEEP FREEZE effect does not fire on play');
-
         await gamePage.loadTestGame();
 
         await gamePage.injectState({
