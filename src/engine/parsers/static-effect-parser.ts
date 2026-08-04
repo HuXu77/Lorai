@@ -3724,7 +3724,12 @@ export function parseStaticEffects(text: string): any[] {
 
         if (fullType.includes('character')) {
             cardType = 'character';
-            const parts = fullType.split(' character');
+            // Split on the bare word so a plain "character card" yields no subtype.
+            // Splitting on " character" (leading space) left fullType === 'character'
+            // unsplit, which set subtype='character' — a card TYPE, never a subtype —
+            // and that filter matched no cards, so the effect silently resolved 0
+            // targets. "Pirate character" still correctly yields subtype 'pirate'.
+            const parts = fullType.split('character');
             if (parts[0].trim().length > 0) {
                 subtype = parts[0].trim();
             }

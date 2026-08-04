@@ -105,20 +105,28 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   Verified: `prompt-text.spec.ts:11` (Mickey "GET A CLUE") now passes; parser+executor unit
   suites green (3053 tests).
 
-## APP-003 — Song/Action "return from discard" effect never executes on play  · app-bug
-- **Layer/Type:** engine (parser + action execution) · Status: **open — real bug**
-- **Evidence (state diagnostic):** play "Part of Your World" (Action, cost 3) with
-  "Stitch - New Dog" in discard → after play: `pendingChoice = null`, hand empty, Stitch
-  still in discard (song added on top). The "Return a character card from your discard to
-  your hand" effect produced **nothing** — no picker, no return.
-- **Root cause:** `parseToAbilityDefinition("Part of Your World")` classifies the song's main
-  effect as **`type: "activated"`** (and emits a duplicated `return_from_discard`). Playing
-  the Action doesn't run "activated" effects, so the recursion never fires. The effect lives in
-  `fullTextSections[1]` ("Return a character card…"); the song-section parsing mis-tags it.
-- **Repro tests:** `single-target.spec.ts:66` and `modals/target-card-in-discard.spec.ts:13`
-  (both `test.fixme`). Independently reproduced twice, via different specs.
-- **Batch: engine bug-fix (song/action effect classification + execution).** Likely affects
-  other songs whose effect is in `fullTextSections`.
+## APP-003 — "Return a character card from your discard" silently did nothing  · app-bug · ✅ FIXED
+- **Layer/Type:** engine (parser) · Status: **fixed**
+- **Symptom:** play "Part of Your World" with a character in the discard → no picker,
+  nothing returned, `pendingChoice = null`. Effect silently resolved **0 targets**.
+- **Root cause** (`src/engine/parsers/static-effect-parser.ts`, generic return-from-discard):
+  the subtype was derived with `fullType.split(' character')` — note the **leading space**.
+  For a plain "**a character card**", `fullType` is exactly `"character"`, so the split didn't
+  match, `parts[0]` stayed `"character"`, and the target filter became
+  `{cardType:'character', subtype:'character'}`. "character" is a card **type**, never a
+  subtype (real subtypes are Storyborn/Hero/Alien/…), so the filter matched **no cards** and
+  the effect resolved zero targets. Fixed by splitting on the bare word `'character'`;
+  "Pirate character" still correctly yields subtype `'pirate'`.
+- **Note on the earlier diagnosis:** the `type:'activated'` mislabel on songs is a red herring —
+  `executeActionCard` (ability-system.ts:1617) *does* execute `activated` abilities. Runtime
+  logging proved the effect ran and returned 0 targets. The mislabel is cosmetic (45/55 songs);
+  worth cleaning up separately but it was NOT the cause.
+- **Blast radius:** 13 card entries (9 unique) whose discard-return effect never worked —
+  incl. Part of Your World, Hades - Lord of the Underworld, Snow White - Well Wisher,
+  The Queen - Conceited Ruler, Chip 'n' Dale - Recovery Rangers, Sulley - The New Boss.
+- **Verified:** picker now appears with the eligible character; `single-target.spec.ts` 3/3 and
+  `modals/target-card-in-discard.spec.ts` green (both `test.fixme`s removed); full vitest suite
+  green (4,765 tests, no regressions).
 
 ## APP-201 — "Exert up to N chosen characters" on-play effect never fires  · app-bug
 - **Layer/Type:** engine (executor / on-play trigger) · Status: **open — verified**

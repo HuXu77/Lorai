@@ -64,12 +64,6 @@ test.describe('Single Target Selection - "Chosen Character" Effects', () => {
     });
 
     test('should handle Recursion (Select from Discard)', async ({ gamePage }) => {
-        // KNOWN FAILURE — APP-003: Part of Your World's "Return a character card from
-        // your discard to your hand" effect is mis-parsed as an `activated` ability and
-        // never executes on play (no picker appears, nothing returns). Remove this
-        // annotation once APP-003 is fixed. See docs/e2e-bug-log.md.
-        test.fixme(true, 'APP-003: song discard-recursion effect does not execute on play');
-
         // Setup: Part of Your World (Return character from discard)
         // Use a different card to ensure no ID conflicts or specific card issues
         const discardName = 'Stitch - New Dog';
@@ -84,24 +78,20 @@ test.describe('Single Target Selection - "Chosen Character" Effects', () => {
             player2: { deck: ['Mickey Mouse - True Friend'] }
         });
 
-        // Add a small wait to ensure state is fully settled and indexed
-        await gamePage.page.waitForTimeout(2000);
-
         await gamePage.playCardFromHand('Part of Your World');
 
-        // Verify Discard Modal appears
-        const modal = await gamePage.expectModal('discard-browser');
-        await expect(modal).toBeVisible();
+        // The song opens a picker listing the eligible characters in the discard.
+        const modal = await gamePage.expectModal();
+        await expect(modal).toContainText(/Return a character card from your discard/i);
+        await gamePage.selectTarget(discardName);
 
-        // Select card from discard
-        // Targeted fix: Find card in modal
-        const cardInModal = modal.locator(`img[alt="${discardName}"]`).first();
-        await expect(cardInModal).toBeVisible({ timeout: 5000 });
-        await cardInModal.click();
-
-        // Verify returned to hand
-        await gamePage.expectLogMessage(`Part of Your World returns ${discardName} to hand`);
-        await gamePage.expectHandSize(1); // 0 -> 1
+        // The chosen character moves discard -> hand.
+        const state = await gamePage.getEngineState();
+        const p1 = state.players.player1;
+        const inHand = p1.hand.some((c: any) => (c.fullName || c.name) === discardName);
+        expect(inHand, `${discardName} should be returned to hand`).toBe(true);
+        const stillInDiscard = p1.discard.some((c: any) => (c.fullName || c.name) === discardName);
+        expect(stillInDiscard, `${discardName} should have left the discard`).toBe(false);
     });
 });
 
