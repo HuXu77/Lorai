@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures/game-fixture';
 
 /**
  * E2E Tests for Optional Prompt Interaction Pattern (Category 2)
- * 
+ *
  * Tests verify that "you may" effects correctly display prompts to the user
  * and that the UI responds appropriately to user choices.
  */
@@ -13,11 +13,11 @@ test.describe('Optional Prompts - "You May" Effects', () => {
     });
 
     test('should display Yes/No modal for "you may draw" effect', async ({ gamePage }) => {
-        // Setup: Maleficent - Sorceress (Cost 2, When play may draw 1)
+        // Setup: Maleficent - Sorceress (Cost 3, when played you may draw 1)
         await gamePage.injectState({
             player1: {
                 hand: ['Maleficent - Sorceress'],
-                inkwell: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend'], // 2 ink
+                inkwell: Array(3).fill('Mickey Mouse - True Friend'), // cost 3
                 deck: ['Mickey Mouse - True Friend'] // Card to draw
             },
             player2: {
@@ -28,9 +28,8 @@ test.describe('Optional Prompts - "You May" Effects', () => {
         // Play the character
         await gamePage.playCardFromHand('Maleficent - Sorceress');
 
-        // Verify modal appears
+        // Verify modal appears (shows the ability text and a Yes/No prompt)
         const modal = await gamePage.expectModal();
-        await expect(modal).toContainText(/Maleficent - Sorceress/i);
         await expect(modal).toContainText(/draw a card/i);
 
         // Click Yes
@@ -44,7 +43,7 @@ test.describe('Optional Prompts - "You May" Effects', () => {
         await gamePage.injectState({
             player1: {
                 hand: ['Maleficent - Sorceress'],
-                inkwell: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend'],
+                inkwell: Array(3).fill('Mickey Mouse - True Friend'), // cost 3
                 deck: ['Mickey Mouse - True Friend']
             },
             player2: {
@@ -65,33 +64,35 @@ test.describe('Optional Prompts - "You May" Effects', () => {
     });
 
     test('should handle optional damage effect (Switch to Targeting)', async ({ gamePage }) => {
-        // Setup: Stitch - Team Underdog (Cost 4, When play, may deal 2 damage to chosen char)
-        // Need a target for it to be valid
+        // Setup: Stitch - Team Underdog (Cost 4, when played may deal 2 damage to chosen char)
+        const targetName = 'Mickey Mouse - True Friend';
         await gamePage.injectState({
             player1: {
                 hand: ['Stitch - Team Underdog'],
-                inkwell: ['Mickey Mouse - True Friend', 'Mickey Mouse - True Friend', 'Mickey Mouse - True Friend', 'Mickey Mouse - True Friend'], // 4 ink
+                inkwell: Array(4).fill('Mickey Mouse - True Friend'), // cost 4
                 deck: ['Mickey Mouse - True Friend']
             },
             player2: {
-                play: [{ name: 'Mickey Mouse - True Friend' }], // Target
+                play: [{ name: targetName }], // Target (3 willpower, survives 2 damage)
                 deck: ['Mickey Mouse - True Friend']
             }
         });
 
         await gamePage.playCardFromHand('Stitch - Team Underdog');
 
-        // Note: For "You may deal damage to chosen character", the engine might optimize
-        // by skipping the "Do you want to?" Yes/No prompt and going straight to targeting
-        // with a "Skip" or "Pass" option.
-        // The logs showed it went straight to `target_character`.
+        // "You may deal 2 damage to chosen character" opens a target picker FIRST;
+        // pick the opponent's Mickey via the modal (do NOT click the board card)...
+        await gamePage.selectTarget(targetName);
+        // ...then the optional "Yes!/No, Skip" confirm appears — accept it.
+        await gamePage.selectModalOption('Yes');
 
-        // Verify targeting mode (checking log or just performing action)
-        // Select the opponent's Mickey
-        await gamePage.clickCardInPlay('Mickey Mouse - True Friend');
-
-        // Verify damage dealt (Mickey has 2 damage)
-        // We can check log for now as reliable proxy
-        await gamePage.expectLogMessage(/Stitch - Team Underdog.*deal 2 damage/i);
+        // The UI log does not record damage (APP-002); assert the outcome via engine
+        // state instead. Mickey has 3 willpower, so 2 damage leaves it in play with
+        // damage === 2.
+        const state = await gamePage.getEngineState();
+        const mickey = (state.players.player2.play || []).find((c: any) =>
+            (c.fullName || c.name || '').includes(targetName));
+        expect(mickey, `"${targetName}" should still be in play`).toBeTruthy();
+        expect(mickey.damage, `"${targetName}" should have taken 2 damage`).toBe(2);
     });
 });

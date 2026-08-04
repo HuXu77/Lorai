@@ -22,13 +22,18 @@ can be handed to separate agents.
 Triage of the 37 baseline e2e failures is complete at the **cluster** level (representatives
 snapshot-verified; a few individual specs still need per-test confirmation — see worklist).
 
-| Classification | Count (approx) | Notes |
-|----------------|---------------:|-------|
-| **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drive it wrong |
-| **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by fixture |
-| **test-bug** — over-broad locator (strict-mode violation) | ~3 | matches ability badge + modal |
-| **candidate app-bug** — optional-effect prompt omits ability NAME | 2–3 | UI, low severity, needs product call |
-| needs per-test confirm | ~7 | likely interaction test-bugs |
+| Classification | Count | Notes |
+|----------------|------:|-------|
+| **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drive it wrong — **repaired** |
+| **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by fixture — **repaired** |
+| **test-bug** — over-broad locator (strict-mode violation) | ~3 | matches ability badge + modal — **repaired** |
+| **app-bug — FIXED** | 1 | APP-001 ability name in "may" prompts |
+| **app-bug — OPEN (verified)** | 4 | APP-003, APP-201 (effects don't fire); APP-002, APP-001b (UX) |
+
+### Batch-1 outcome (spec repair)
+17 previously-failing tests across 10 spec files repaired and now green (runtimes dropped from
+30s timeouts to ~5s); 4 tests marked `test.fixme` against verified engine bugs. The generated
+set files kept all 60 tests passing (3 fixed, 57 unaffected).
 
 **Headline: the app looks healthy.** The overwhelming majority of failures are test-quality
 issues, not product defects. Snapshots show the engine/UI producing *correct* prompts,
@@ -110,9 +115,23 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   effect as **`type: "activated"`** (and emits a duplicated `return_from_discard`). Playing
   the Action doesn't run "activated" effects, so the recursion never fires. The effect lives in
   `fullTextSections[1]` ("Return a character card…"); the song-section parsing mis-tags it.
-- **Repro test:** `single-target.spec.ts:74` (marked `test.fixme` referencing this).
+- **Repro tests:** `single-target.spec.ts:66` and `modals/target-card-in-discard.spec.ts:13`
+  (both `test.fixme`). Independently reproduced twice, via different specs.
 - **Batch: engine bug-fix (song/action effect classification + execution).** Likely affects
   other songs whose effect is in `fullTextSections`.
+
+## APP-201 — "Exert up to N chosen characters" on-play effect never fires  · app-bug
+- **Layer/Type:** engine (executor / on-play trigger) · Status: **open — verified**
+- **Card:** Elsa - Spirit of Winter (cost 8). **DEEP FREEZE:** "When you play this character,
+  exert up to 2 chosen characters. They can't ready at the start of their next turn."
+- **Verified repro (engine state):** inject Elsa in hand + 8 ink; opponent has two READY
+  characters (Mickey Mouse - True Friend, Goofy - Musketeer). Play Elsa →
+  `pendingChoice = null`, both opposing characters still `ready: true`, Elsa in play.
+  **The effect produces no target choice and exerts nothing.**
+- Note the "up to N" (optional-count) targeting shape — likely the same class of bug as other
+  "up to X" effects; check `multi-target` behaviour when fixing.
+- **Repro tests:** `modals/complex-targeting.spec.ts:14,59` (both `test.fixme`).
+- **Batch: engine bug-fix (on-play "exert up to N chosen" effects).**
 
 ## APP-002 — Damage / banish events not recorded in the player-facing game log  · app-bug (minor UX)
 - **Layer/Type:** ui/logging · Status: **open (low severity)**

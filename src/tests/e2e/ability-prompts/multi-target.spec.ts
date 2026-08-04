@@ -2,7 +2,24 @@ import { test, expect } from '../fixtures/game-fixture';
 
 /**
  * E2E Tests for Multiple Target Selection Pattern (Category 4)
+ *
+ * Elsa - Spirit of Winter (cost 8): DEEP FREEZE — "When you play this character,
+ * exert up to 2 chosen characters." The picker is a multi-select ("Select 0 to 2
+ * cards"): click each target button, then Confirm. Exert is verified via engine
+ * state (ready === false), since the UI log is unreliable for state effects.
  */
+
+/** Click a target button inside the multi-select choice modal (without confirming). */
+async function pickMultiTarget(gamePage: any, name: string) {
+    const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+    const pattern = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    await modal.getByRole('button', { name: pattern }).first().click();
+}
+
+function findInPlay(state: any, player: 'player1' | 'player2', name: string) {
+    return (state.players[player].play || []).find((c: any) =>
+        (c.fullName || c.name || '').includes(name));
+}
 
 test.describe('Multiple Target Selection - "Choose Up To X" Effects', () => {
     test.beforeEach(async ({ gamePage }) => {
@@ -10,12 +27,11 @@ test.describe('Multiple Target Selection - "Choose Up To X" Effects', () => {
     });
 
     test('should allow selecting multiple targets up to maximum', async ({ gamePage }) => {
-        // Setup: Elsa - Spirit of Winter (Exert up to 2 chosen characters)
-        // Opponent has 2 characters
+        // Setup: Elsa - Spirit of Winter (cost 8, exert up to 2 chosen characters).
         await gamePage.injectState({
             player1: {
                 hand: ['Elsa - Spirit of Winter'],
-                inkwell: Array(6).fill('Mickey Mouse - True Friend'),
+                inkwell: Array(8).fill('Mickey Mouse - True Friend'), // cost 8
                 deck: ['Mickey Mouse - True Friend']
             },
             player2: {
@@ -26,19 +42,17 @@ test.describe('Multiple Target Selection - "Choose Up To X" Effects', () => {
 
         await gamePage.playCardFromHand('Elsa - Spirit of Winter');
 
-        // Select first target
-        await gamePage.clickCardInPlay('Mickey Mouse - True Friend');
-        // UI should show "1/2 selected" or similar
-
-        // Select second target
-        await gamePage.clickCardInPlay('Minnie Mouse - Always Classy');
-
-        // Confirm selection (Multiselect often requires explicit confirm)
+        // Multi-select: pick both targets, then confirm.
+        await pickMultiTarget(gamePage, 'Mickey Mouse - True Friend');
+        await pickMultiTarget(gamePage, 'Minnie Mouse - Always Classy');
         await gamePage.confirmModal();
 
-        // Verify Log
-        await gamePage.expectLogMessage(/Elsa - Spirit of Winter exerts Mickey Mouse - True Friend/i);
-        await gamePage.expectLogMessage(/Elsa - Spirit of Winter exerts Minnie Mouse - Always Classy/i);
+        // Both opponent characters should be exerted (ready === false).
+        const state = await gamePage.getEngineState();
+        const mickey = findInPlay(state, 'player2', 'Mickey Mouse - True Friend');
+        const minnie = findInPlay(state, 'player2', 'Minnie Mouse - Always Classy');
+        expect(mickey?.ready, 'Mickey should be exerted').toBe(false);
+        expect(minnie?.ready, 'Minnie should be exerted').toBe(false);
     });
 
     test('should allow selecting fewer than max targets (0 or 1)', async ({ gamePage }) => {
@@ -46,7 +60,7 @@ test.describe('Multiple Target Selection - "Choose Up To X" Effects', () => {
         await gamePage.injectState({
             player1: {
                 hand: ['Elsa - Spirit of Winter'],
-                inkwell: Array(6).fill('Mickey Mouse - True Friend'),
+                inkwell: Array(8).fill('Mickey Mouse - True Friend'), // cost 8
                 deck: ['Mickey Mouse - True Friend']
             },
             player2: {
@@ -57,16 +71,15 @@ test.describe('Multiple Target Selection - "Choose Up To X" Effects', () => {
 
         await gamePage.playCardFromHand('Elsa - Spirit of Winter');
 
-        // Select ONLY one target
-        await gamePage.clickCardInPlay('Mickey Mouse - True Friend');
-
-        // Confirm
+        // Select ONLY one target, then confirm.
+        await pickMultiTarget(gamePage, 'Mickey Mouse - True Friend');
         await gamePage.confirmModal();
 
-        // Verify ONLY one exerted
-        await gamePage.expectLogMessage(/Elsa - Spirit of Winter exerts Mickey Mouse - True Friend/i);
-        // Should NOT see second one
-        // await gamePage.expectLogMessage(/exerts Minnie Mouse/i); // Hard to assert 'not' with this helper
+        // Only Mickey exerted; Minnie remains ready.
+        const state = await gamePage.getEngineState();
+        const mickey = findInPlay(state, 'player2', 'Mickey Mouse - True Friend');
+        const minnie = findInPlay(state, 'player2', 'Minnie Mouse - Always Classy');
+        expect(mickey?.ready, 'Mickey should be exerted').toBe(false);
+        expect(minnie?.ready, 'Minnie should NOT be exerted').toBe(true);
     });
 });
-
