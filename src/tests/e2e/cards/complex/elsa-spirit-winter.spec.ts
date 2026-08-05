@@ -12,6 +12,8 @@ import { test, expect } from '../../fixtures/game-fixture';
  * Full interaction testing is skipped pending CardSelectionChoice fix.
  */
 
+import { withInk, enoughFor } from '../../utils/scenarios';
+
 test.describe('Elsa - Spirit of Winter [Complex]', () => {
 
     test('Ability: Deep Freeze - Modal appears with targets', async ({ gamePage }) => {
@@ -20,7 +22,7 @@ test.describe('Elsa - Spirit of Winter [Complex]', () => {
         await gamePage.injectState({
             player1: {
                 hand: ['Elsa - Spirit of Winter'],
-                inkwell: Array(8).fill('Generic Ink'),
+                inkwell: withInk(enoughFor('Elsa - Spirit of Winter')),
                 deck: ['Mickey Mouse - Detective', 'Donald Duck - Boisterous Fowl', 'Goofy - Musketeer']
             },
             player2: {

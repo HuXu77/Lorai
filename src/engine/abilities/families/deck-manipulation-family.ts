@@ -1046,6 +1046,37 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[DeckManipulation] 🎯 Name and reveal: Named "${namedCard}" (Stub implementation)`);
                 break;
 
+            case 'look_at_top_and_choose_placement': {
+                const targetPlayers = await this.resolveTargets(effect.target, context);
+                for (const targetPlayer of targetPlayers) {
+                    if (targetPlayer && targetPlayer.deck && targetPlayer.deck.length > 0) {
+                        const topCard = targetPlayer.deck.pop(); // Remove top card
+                        
+                        const response = await this.turnManager.requestChoice({
+                            id: `scry-placement-${Date.now()}`,
+                            type: 'choose_one',
+                            playerId: player.id,
+                            prompt: `Looked at top card of ${targetPlayer.name}'s deck: ${topCard.name}. Where do you want to place it?`,
+                            options: [
+                                { id: 'top', display: 'Put on Top', valid: true },
+                                { id: 'bottom', display: 'Put on Bottom', valid: true }
+                            ],
+                            min: 1,
+                            max: 1
+                        });
+
+                        if (response?.selectedIds?.[0] === 'bottom') {
+                            // Bottom of deck is index 0
+                            targetPlayer.deck.unshift(topCard);
+                        } else {
+                            // Top of deck is end of array
+                            targetPlayer.deck.push(topCard);
+                        }
+                    }
+                }
+                break;
+            }
+
             default:
                 this.turnManager.logger.warn(`[DeckManipulation] Unhandled effect: ${effect.type} `);
                 break;

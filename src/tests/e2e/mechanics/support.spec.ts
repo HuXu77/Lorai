@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures/game-fixture';
 
-test.describe('Mechanic: Support', () => {
+test.describe('Mechanic: Support @keyword', () => {
     test('should prompt to add support when questing', async ({ gamePage }) => {
         const heiheiName = 'HeiHei - Boat Snack';   // Support, 1 strength, 1 lore
         const stitchName = 'Stitch - Rock Star';    // 3 strength

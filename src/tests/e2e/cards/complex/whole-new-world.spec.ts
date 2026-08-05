@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures/game-fixture';
+import { withInk, enoughFor } from '../../utils/scenarios';
 
 test.describe('A Whole New World [Complex]', () => {
 
@@ -9,7 +10,7 @@ test.describe('A Whole New World [Complex]', () => {
         await gamePage.injectState({
             player1: {
                 hand: ['A Whole New World', 'Minnie Mouse - Beloved Princess'],
-                inkwell: ['Minnie Mouse - Always Classy', 'Minnie Mouse - Always Classy', 'Minnie Mouse - Always Classy', 'Minnie Mouse - Always Classy', 'Minnie Mouse - Always Classy'], // 5 Ink
+                inkwell: withInk(enoughFor('A Whole New World')),
                 deck: ['Mickey Mouse - Detective', 'Donald Duck - Strutting His Stuff', 'Goofy - Musketeer', 'Beast - Hardheaded', 'Aladdin - Street Rat', 'Abu - Mischievous Monkey', 'Genie - On the Job', 'Jafar - Wicked Sorcerer']
             },
             player2: {

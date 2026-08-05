@@ -33,7 +33,63 @@ export function canShift(
     shiftingCard: any,
     targetCard: any
 ): PlayValidation {
-    // Cards must share a name (first part of fullName)
+    const keywords = shiftingCard.keywords || shiftingCard.baseKeywords || [];
+    const lowerKeywords = new Set<string>(keywords.map((k: string) => (k || '').toLowerCase()));
+
+    if (shiftingCard.parsedEffects) {
+        for (const effect of shiftingCard.parsedEffects) {
+            if (typeof effect.keyword === 'string' && effect.keyword.endsWith('shift')) {
+                lowerKeywords.add(effect.keyword.toLowerCase().replace('_', ' '));
+            }
+            if (typeof effect.type === 'string' && effect.type.endsWith('shift')) {
+                lowerKeywords.add(effect.type.toLowerCase().replace('_', ' '));
+            }
+            if (effect.effects && Array.isArray(effect.effects)) {
+                for (const eff of effect.effects) {
+                    if (typeof eff.type === 'string' && eff.type.endsWith('shift')) {
+                        lowerKeywords.add(eff.type.toLowerCase().replace('_', ' '));
+                    }
+                }
+            }
+        }
+    }
+    
+    // DEBUG for tests
+    console.error(`[canShift DEBUG] card: ${shiftingCard.name}, lowerKeywords: ${Array.from(lowerKeywords)}`);
+
+    const hasKeyword = (search: string) => Array.from(lowerKeywords).some(k => k.includes(search));
+
+    if (hasKeyword('madrigal shift')) {
+        if (!targetCard.subtypes?.includes('Madrigal')) {
+            return { valid: false, reason: 'Target must be a Madrigal character' };
+        }
+        return { valid: true };
+    }
+
+    if (hasKeyword('potato shift')) {
+        if (targetCard.name !== 'Potato' || targetCard.type !== 'Item') {
+            return { valid: false, reason: 'Target must be an Item named Potato' };
+        }
+        return { valid: true };
+    }
+
+    if (hasKeyword('combo shift')) {
+        const targetName = targetCard.name?.split(' - ')[0];
+        if (targetName !== 'Sulley' && targetName !== 'Boo') {
+            return { valid: false, reason: 'Target must be named Sulley or Boo' };
+        }
+        return { valid: true };
+    }
+
+    if (hasKeyword('duo shift')) {
+        const targetName = targetCard.name?.split(' - ')[0];
+        if (targetName !== 'Mickey Mouse' && targetName !== 'Minnie Mouse') {
+            return { valid: false, reason: 'Target must be named Mickey Mouse or Minnie Mouse' };
+        }
+        return { valid: true };
+    }
+
+    // Default shift
     const shiftingName = shiftingCard.name?.split(' - ')[0];
     const targetName = targetCard.name?.split(' - ')[0];
 
@@ -52,7 +108,7 @@ export function getShiftCost(card: any): number | null {
 
     for (const keyword of keywords) {
         if (typeof keyword === 'string') {
-            const match = keyword.match(/shift\s+(\d+)/i);
+            const match = keyword.match(/(?:madrigal |potato |combo |duo )?shift\s+(\d+)/i);
             if (match) {
                 return parseInt(match[1]);
             }

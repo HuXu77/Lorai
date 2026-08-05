@@ -10,7 +10,8 @@ import InkPile from '../../components/InkPile'
 import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
-import GameLog from '../../components/GameLog'
+import { canShift } from '../../engine/turn-manager/card-play-helpers';
+    import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
 import DeckImportModal from '../../components/DeckImportModal'
 import { MulliganModal } from '../../components/MulliganModal'
@@ -162,29 +163,6 @@ function GamePageInner() {
 
 
 
-
-
-
-    // Subscribe to engine logger
-    useEffect(() => {
-        if (!gameEngine || !gameEngine.turnManager.logger.subscribe) return;
-
-        const unsubscribe = gameEngine.turnManager.logger.subscribe((entry) => {
-            setLogEntries(prev => [entry, ...prev]);
-        });
-
-        return () => {
-            try {
-                unsubscribe();
-            } catch (e) {
-                console.error("Failed to unsubscribe logger", e);
-            }
-        };
-    }, [gameEngine]);
-
-    // Mock player data for choices
-    const mockPlayer = { id: 'player1', name: 'You' } as any;
-
     // Log buffering to reduce re-renders
     const logBufferRef = useRef<LogEntry[]>([]);
     const flushLogTimeoutRef = useRef<any>(null);
@@ -316,7 +294,7 @@ function GamePageInner() {
             await gameEngine.turnManager.useAbility(player, playAreaMenuCard.instanceId, abilityIndex);
 
             // Note: Logging is handled by engine
-            setEngineState({ ...gameEngine.stateManager.state });
+            setEngineState(gameEngine.stateManager.clone().state);
         } catch (error) {
             console.error('Ability use failed:', error);
             addLogEntry({
@@ -589,20 +567,33 @@ function GamePageInner() {
 
                     // FORCE REACT RE-RENDER by creating a new object reference
                     // This is critical because newState is often the exact same object reference 
-                    // as the previous state (mutated in place by the engine)
+                    // as the previous state (mutated in place by the engine).
+                    // We MUST deep-clone individual card objects (especially in play[]) so that
+                    // React.memo's prevProps card references don't get mutated in-place by
+                    // subsequent onStateUpdate enrichment passes. Without this, arePropsEqual
+                    // never sees transitions like cardsUnder 0→1 because both prev and next
+                    // point to the same mutated object.
                     const clonedState = { ...newState };
                     if (clonedState.players) {
                         clonedState.players = { ...clonedState.players };
                         Object.keys(clonedState.players).forEach(pid => {
                             if (clonedState.players[pid]) {
+                                const p = clonedState.players[pid];
                                 clonedState.players[pid] = {
-                                    ...clonedState.players[pid],
-                                    // Clone hand array to force PlayerHand re-render (since it is memoized)
-                                    hand: clonedState.players[pid].hand ? [...clonedState.players[pid].hand] : [],
-                                    // Clone other arrays for safety
-                                    inkwell: clonedState.players[pid].inkwell ? [...clonedState.players[pid].inkwell] : [],
-                                    discard: clonedState.players[pid].discard ? [...clonedState.players[pid].discard] : [],
-                                    play: clonedState.players[pid].play ? [...clonedState.players[pid].play] : []
+                                    ...p,
+                                    // Deep-clone each card so enrichment doesn't mutate prev-render refs
+                                    hand: p.hand ? p.hand.map((c: any) => ({ ...c, meta: c.meta ? { ...c.meta } : {} })) : [],
+                                    inkwell: p.inkwell ? [...p.inkwell] : [],
+                                    discard: p.discard ? [...p.discard] : [],
+                                    play: p.play ? p.play.map((c: any) => ({
+                                        ...c,
+                                        meta: c.meta ? {
+                                            ...c.meta,
+                                            // Deep-clone cardsUnder so boost UI updates correctly
+                                            cardsUnder: c.meta.cardsUnder ? [...c.meta.cardsUnder] : undefined,
+                                            usedAbilities: c.meta.usedAbilities ? { ...c.meta.usedAbilities } : undefined,
+                                        } : {}
+                                    })) : []
                                 };
                             }
                         });
@@ -758,7 +749,7 @@ function GamePageInner() {
             }
 
             // Trigger UI update to show initial hand
-            setEngineState({ ...stateManager.state }); // Spread to ensure new reference
+            setEngineState(stateManager.clone().state); // Spread to ensure new reference
 
             // Pause for Mulligan
             console.log('[GamePage] Hand drawn. Pausing for Mulligan.');
@@ -831,7 +822,7 @@ function GamePageInner() {
         }
 
         // 5. Update UI
-        setEngineState({ ...stateManager.state });
+        setEngineState(stateManager.clone().state);
         setMulliganOpen(false);
         setGameInitialized(true);
 
@@ -1016,7 +1007,7 @@ function GamePageInner() {
                     actionCount++;
 
                     // Update UI state
-                    setEngineState({ ...gameEngine.stateManager.state });
+                    setEngineState(gameEngine.stateManager.clone().state);
 
                     // Add log entry for bot pass turn only
                     // (Other actions are logged by engine via browserLogger.action)
@@ -1037,7 +1028,7 @@ function GamePageInner() {
                 botIsActingRef.current = false;
 
                 // Final state update
-                setEngineState({ ...gameEngine.stateManager.state });
+                setEngineState(gameEngine.stateManager.clone().state);
 
             } catch (error) {
                 console.error('[Bot] Error during turn:', error);
@@ -1125,7 +1116,7 @@ function GamePageInner() {
             });
 
             // Update UI state
-            setEngineState({ ...gameEngine.stateManager.state });
+            setEngineState(gameEngine.stateManager.clone().state);
 
             addLogEntry({
                 category: LogCategory.TURN,
@@ -1232,7 +1223,9 @@ function GamePageInner() {
         });
     };
 
-    // Test function: Card Selection
+    const mockPlayer = { id: 'player1', name: 'Player 1' } as any;
+    
+    // Test function: Option Selection
     const testCardSelection = () => {
         setCurrentChoice({
             id: 'choice-target-1',
@@ -1484,9 +1477,8 @@ function GamePageInner() {
                     modifiedCost={actionMenuCard.cost}
                     originalCost={(actionMenuCard as any).baseCost}
                     shiftTargets={yourPlayer.play.filter(c =>
-                        c.type === 'Character' &&
-                        c.name === actionMenuCard.name &&
-                        c.instanceId !== actionMenuCard.instanceId
+                        c.instanceId !== actionMenuCard.instanceId &&
+                        canShift(actionMenuCard, c).valid
                     )}
                     eligibleSingers={
                         // Songs can be sung by characters with cost >= song cost
@@ -1554,7 +1546,7 @@ function GamePageInner() {
                                     message: `${cardToShift.fullName || cardToShift.name} shifted!`,
                                     details: {}
                                 });
-                                setEngineState({ ...gameEngine.stateManager.state });
+                                setEngineState(gameEngine.stateManager.clone().state);
                             } catch (error) {
                                 console.error('Shift failed:', error);
                             }
@@ -1602,7 +1594,7 @@ function GamePageInner() {
                                     message: `🎵 ${singerNames} sang ${songCard.fullName || songCard.name}!`,
                                     details: {}
                                 });
-                                setEngineState({ ...gameEngine.stateManager.state });
+                                setEngineState(gameEngine.stateManager.clone().state);
                             } catch (error) {
                                 console.error('Sing failed:', error);
                             }
@@ -1650,7 +1642,7 @@ function GamePageInner() {
                                     cardId: mover.instanceId,
                                     destinationId: locationId
                                 });
-                                setEngineState({ ...gameEngine.stateManager.state });
+                                setEngineState(gameEngine.stateManager.clone().state);
                             } catch (error) {
                                 console.error('Move failed:', error);
                             }
@@ -1683,7 +1675,7 @@ function GamePageInner() {
                                     message: `${quester.fullName || quester.name} quested for ${loreAmount} lore`,
                                     details: {}
                                 });
-                                setEngineState({ ...gameEngine.stateManager.state });
+                                setEngineState(gameEngine.stateManager.clone().state);
                             } catch (error) {
                                 console.error('Quest failed:', error);
                             }
@@ -1741,7 +1733,7 @@ function GamePageInner() {
                                             message: `${challenger.fullName || challenger.name} challenged ${targetCard.fullName || targetCard.name}!`,
                                             details: {}
                                         });
-                                        setEngineState({ ...gameEngine.stateManager.state });
+                                        setEngineState(gameEngine.stateManager.clone().state);
                                     }, 1900); // Wait for challenge animation (1800ms) + buffer
                                 } else {
                                     // Fallback if positions can't be found
@@ -1756,7 +1748,7 @@ function GamePageInner() {
                                         message: `${challenger.fullName || challenger.name} challenged!`,
                                         details: {}
                                     });
-                                    setEngineState({ ...gameEngine.stateManager.state });
+                                    setEngineState(gameEngine.stateManager.clone().state);
                                 }
                             } catch (error) {
                                 console.error('Challenge failed:', error);
@@ -1794,7 +1786,7 @@ function GamePageInner() {
                                             details: {}
                                         });
                                     }
-                                    setEngineState({ ...gameEngine.stateManager.state });
+                                    setEngineState(gameEngine.stateManager.clone().state);
                                 } else {
                                     console.error('Could not find Boost ability');
                                 }

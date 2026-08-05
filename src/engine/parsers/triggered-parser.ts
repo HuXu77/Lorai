@@ -2,7 +2,7 @@ import { AbilityDefinition, Card } from './parser-utils';
 import { getTriggerPatterns } from './triggered/index';
 
 export function parseTriggered(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    console.error(`[DEBUG-PARSER] Entering parseTriggered: "${text.substring(0, 30)}..."`);
+    console.log(`[DEBUG-PARSER] Entering parseTriggered: "${text.substring(0, 30)}..."`);
     // Normalize text to handle newlines
     let cleanText = text.replace(/\\n/g, ' ').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 

@@ -1,7 +1,7 @@
 
 import { test, expect } from '../fixtures/game-fixture';
 
-test.describe('Mechanic: Bodyguard', () => {
+test.describe('Mechanic: Bodyguard @keyword', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

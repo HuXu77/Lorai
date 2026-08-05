@@ -161,6 +161,13 @@ export class ConditionEvaluator {
             case 'is_self':
                 return context.eventContext.card === condition.card;
 
+            case 'is_self_or_has_subtype':
+                if (context.eventContext.card === condition.card) return true;
+                if (context.eventContext.card && context.eventContext.card.subtypes) {
+                    return context.eventContext.card.subtypes.some((s: string) => s.toLowerCase() === condition.subtype.toLowerCase());
+                }
+                return false;
+
             case 'has_card_under':
                 if (context.card) {
                     const cardsUnder = context.card.meta?.cardsUnder || context.card.cardsUnder;

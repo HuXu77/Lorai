@@ -28,7 +28,7 @@ async function useShapeshift(gamePage: any) {
     await gamePage.clickAction('Choose one');
 }
 
-test.describe('Modal Choices - "Choose One" Effects', () => {
+test.describe('Modal Choices - "Choose One" Effects @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

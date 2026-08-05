@@ -168,14 +168,19 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'mill_to_inkwell':
                 {
                     const amount = effect.amount || 1;
-                    const cards = player.deck.splice(-amount);
-                    cards.forEach((c: any) => {
-                        c.zone = ZoneType.Inkwell;
-                        if (effect.facedown) c.facedown = true;
-                        if (effect.exerted) c.ready = false;
-                        player.inkwell.push(c);
-                    });
-                    this.turnManager.logger.info(`[Specialized] 🎨 Milled ${cards.length} cards to inkwell`);
+                    const targets = effect.target ? await this.resolveTargets(effect.target, context) : [player];
+                    
+                    for (const targetPlayer of targets) {
+                        if (!targetPlayer || !targetPlayer.deck) continue;
+                        const cards = targetPlayer.deck.splice(-amount);
+                        cards.forEach((c: any) => {
+                            c.zone = ZoneType.Inkwell;
+                            if (effect.facedown) c.facedown = true;
+                            if (effect.exerted) c.ready = false;
+                            targetPlayer.inkwell.push(c);
+                        });
+                        this.turnManager.logger.info(`[Specialized] 🎨 Milled ${cards.length} cards to inkwell for player ${targetPlayer.id || 'unknown'}`);
+                    }
                 }
                 break;
 

@@ -32,7 +32,34 @@ export function executeReadyPhase(turnManager: TurnManager, player: PlayerState)
     [...player.play, ...player.inkwell].forEach(card => {
         // Check for "can't ready" effects
         let canReady = true;
-        if (card.parsedEffects) {
+
+        // 1. Check game state active effects
+        const activeRestrictions = turnManager.game.state.activeEffects.filter((e: any) => 
+            e.type === 'restriction' || e.type === 'cant_ready' || 
+            e.effect?.type === 'cant_ready' || 
+            e.restrictionType === 'cant_ready'
+        );
+
+        if (activeRestrictions.some((e: any) => {
+            const targetIds = e.targetCardIds || e.targetInstanceIds || [];
+            if (e.targetInstanceId === card.instanceId) return true;
+            if (targetIds.includes(card.instanceId)) return true;
+            return false;
+        })) {
+            canReady = false;
+            logger.debug(`[${player.name}] ${card.name} cannot ready (Active Restriction).`);
+        }
+
+        // 2. Check card restrictions
+        if (canReady && (card as any).restrictions) {
+            if ((card as any).restrictions.some((r: any) => r.type === 'cant_ready' || r.restrictionType === 'cant_ready')) {
+                canReady = false;
+                logger.debug(`[${player.name}] ${card.name} cannot ready (Card Restriction).`);
+            }
+        }
+
+        // 3. Check parsed effects (static abilities)
+        if (canReady && card.parsedEffects) {
             // Debug logging for troubleshooting
             if (card.name.includes("Demona")) {
                 logger.debug(`Checking effects for ${card.name}. Effects: ${JSON.stringify(card.parsedEffects)}`);

@@ -17,7 +17,7 @@ import { test, expect } from '../fixtures/game-fixture';
 const SONG = "World's Greatest Criminal Mind";
 const INK = (n: number) => Array(n).fill('Mickey Mouse - True Friend');
 
-test.describe('Conditional Prompts - Condition-Based Effects', () => {
+test.describe('Conditional Prompts - Condition-Based Effects @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

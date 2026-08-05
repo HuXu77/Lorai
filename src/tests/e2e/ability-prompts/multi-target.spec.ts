@@ -21,7 +21,7 @@ function findInPlay(state: any, player: 'player1' | 'player2', name: string) {
         (c.fullName || c.name || '').includes(name));
 }
 
-test.describe('Multiple Target Selection - "Choose Up To X" Effects', () => {
+test.describe('Multiple Target Selection - "Choose Up To X" Effects @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

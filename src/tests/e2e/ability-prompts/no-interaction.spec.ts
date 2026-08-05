@@ -7,7 +7,7 @@ import { test, expect } from '../fixtures/game-fixture';
  * and without displaying unnecessary prompts.
  */
 
-test.describe('No Interaction - Automatic Effects', () => {
+test.describe('No Interaction - Automatic Effects @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

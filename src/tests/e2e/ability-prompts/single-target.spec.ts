@@ -4,7 +4,7 @@ import { test, expect } from '../fixtures/game-fixture';
  * E2E Tests for Single Target Selection Pattern (Category 3)
  */
 
-test.describe('Single Target Selection - "Chosen Character" Effects', () => {
+test.describe('Single Target Selection - "Chosen Character" Effects @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

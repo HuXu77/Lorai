@@ -3,6 +3,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { getUncoveredCards, Card as CovCard } from './coverage-matrix';
 import { Card } from '../engine/models';
 import { parseToAbilityDefinition } from '../engine/ability-parser';
 import { AbilityDefinition, TriggeredAbility } from '../engine/abilities/types';
@@ -240,7 +241,7 @@ const patterns: TestGenerator[] = [
 function generateBatchContent(batchNum: number, tests: string[]): string {
     return `import { test, expect } from '../fixtures/game-fixture';
 
-test.describe('Generated E2E Tests Batch ${batchNum} - Damage/Banish', () => {
+test.describe('Generated E2E Tests Batch ${batchNum} - Damage/Banish @smoke', () => {
     // Increase timeout for E2E tests
     test.setTimeout(60000); 
 
@@ -259,8 +260,15 @@ function generateTests() {
     }
 
     const cardsData = JSON.parse(fs.readFileSync(cardsPath, 'utf-8'));
-    const cards: CardData[] = cardsData.cards;
-    console.log(`✓ Loaded ${cards.length} cards`);
+    const allCards: CardData[] = cardsData.cards;
+    console.log(`✓ Loaded ${allCards.length} cards`);
+
+    // Filter to only uncovered cards using the coverage matrix
+    const uncoveredCovCards = getUncoveredCards(allCards as any as CovCard[]);
+    const uncoveredNames = new Set(uncoveredCovCards.map(c => c.fullName));
+    
+    const cards = allCards.filter(c => uncoveredNames.has(c.fullName || c.name));
+    console.log(`✓ Found ${cards.length} uncovered cards to generate tests for`);
 
     // Clean output
     if (fs.existsSync(OUTPUT_DIR)) {

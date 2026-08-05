@@ -2,7 +2,7 @@ import { AbilityDefinition, Card, generateAbilityId } from './parser-utils';
 
 export function parseKeywords(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     let processedText = text;
-    // console.error("DEBUG: parseKeywords input: [" + text + "]");
+    console.error(`[KEYWORD PARSER TEXT] card: ${card.name}, text: [${text}]`);
     let foundAny = false;
     let keepGoing = true;
 
@@ -176,11 +176,12 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
             } as any);
         })) { keepGoing = true; continue; }
 
-        // 6. Shift and Universal Shift Keywords
-        // "Shift 4", "Shift 5 ⬡", "Universal Shift 4", "Shift: Discard..."
-        // PHASE 7D: Also handle "Shift 5 (You may pay 5 ⬡ to play this on top of...named X)"
-        if (process(/^(universal )?shift(?: |: ?)(?:(\d+)(?: ⬡)?|([^(]+))/i, (match) => {
-            const isUniversal = !!match[1];
+        // 6. Shift and Shift Variants Keywords
+        // "Shift 4", "Madrigal Shift 3", "Potato Shift 5", "Combo Shift 4", "Duo Shift 0"
+        if (process(/^(universal |madrigal |potato |combo |duo )?shift(?: |: ?)(?:(\d+)(?: ⬡)?|([^(]+))/i, (match) => {
+            const variantPrefix = match[1] ? match[1].trim().toLowerCase() : '';
+            const shiftType = variantPrefix ? `${variantPrefix}_shift` : 'shift';
+            
             let costNum = match[2] ? parseInt(match[2]) : undefined;
             const costText = match[4] ? match[4].trim() : undefined;
 
@@ -193,15 +194,17 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
             }
 
             const cost = costNum !== undefined ? costNum : costText;
+            
+            console.error(`[SHIFT PARSER] Matched: ${match[0]}, variantPrefix: ${variantPrefix}, shiftType: ${shiftType}, cost: ${cost}`);
 
             abilities.push({
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
                 type: 'static',
-                keyword: isUniversal ? 'universal_shift' : 'shift',
+                keyword: shiftType,
                 value: cost,
                 effects: [{
-                    type: isUniversal ? 'universal_shift' : 'shift',
+                    type: shiftType,
                     cost
                 }],
                 rawText: match[0]

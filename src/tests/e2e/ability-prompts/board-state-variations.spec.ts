@@ -234,7 +234,7 @@ const testCases: VariationTestCase[] = [
     }
 ];
 
-test.describe('Board State Variations', () => {
+test.describe('Board State Variations @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

@@ -13,6 +13,7 @@ import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../
 import { GameEvent } from '../abilities/events';
 import { Phase } from '../actions';
 import type { TurnManager } from '../actions';
+import { canShift } from '../turn-manager/card-play-helpers';
 
 /**
  * Execute play card action
@@ -45,14 +46,14 @@ export async function executePlayCard(
 
     // Validate Phase
     if (game.state.phase !== Phase.Main) {
-        console.error(`[DEBUG-ENGINE] Phase mismatch: ${game.state.phase}`);
+        console.log(`[DEBUG-ENGINE] Phase mismatch: ${game.state.phase}`);
         logger.debug(`Cards can only be played during Main Phase. Current: ${game.state.phase}`);
         return false;
     }
 
     const cardIndex = player.hand.findIndex(c => c.instanceId === cardId);
     if (cardIndex === -1) {
-        console.error(`[DEBUG-ENGINE] Card ${cardId} not found in hand.`);
+        console.log(`[DEBUG-ENGINE] Card ${cardId} not found in hand.`);
         return false;
     }
     const card = player.hand[cardIndex];
@@ -125,21 +126,21 @@ async function handleShift(
         return false;
     }
 
-    // Verify name match
-    if (card.name !== shiftTarget.name) {
-        logger.debug(`Cannot shift ${card.name} onto ${shiftTarget.name} (names do not match).`);
+    // Use the robust canShift logic to verify shift rules
+    const shiftCheck = canShift(card, shiftTarget);
+    if (!shiftCheck.valid) {
+        logger.debug(`Cannot shift ${card.name} onto ${shiftTarget.name}: ${shiftCheck.reason}`);
         return false;
     }
 
     // Verify Shift keyword
     const shiftEffect = card.parsedEffects?.find((e: any) =>
         e.action === 'keyword_shift' ||
-        (e.type === 'static' && e.keyword === 'shift') ||
-        (e.type === 'static' && e.keyword === 'universal_shift')
+        (e.type === 'static' && typeof e.keyword === 'string' && e.keyword.endsWith('shift'))
     ) as any;
 
     if (!shiftEffect) {
-        logger.debug(`${card.name} does not have Shift.`);
+        logger.debug(`${card.name} does not have a Shift variant keyword.`);
         return false;
     }
 

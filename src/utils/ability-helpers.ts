@@ -111,13 +111,13 @@ export function getShiftCost(card: CardInstance): number | null {
         // Check for shift in effects array
         if (effect.effects && Array.isArray(effect.effects)) {
             for (const eff of effect.effects) {
-                if (eff.type === 'shift' && typeof eff.cost === 'number') {
+                if (typeof eff.type === 'string' && eff.type.endsWith('shift') && typeof eff.cost === 'number') {
                     return eff.cost;
                 }
             }
         }
         // Check type directly
-        if (effect.type === 'shift' && typeof effect.cost === 'number') {
+        if (typeof effect.type === 'string' && effect.type.endsWith('shift') && typeof effect.cost === 'number') {
             return effect.cost;
         }
     }

@@ -122,7 +122,7 @@ export function stripAbilityName(text: string): string {
         /banish all/i, // BATCH 45: Mass banish action cards
         /the opposing/i, // BATCH 45: Opponent choice effects
         /each opposing player/i, // BATCH 35: Entangling Magic
-        /shift \d+/i, // BATCH 49: Shift keyword
+        /(universal |madrigal |potato |combo |duo )?shift( \d+|:)/i, // BATCH 49: Shift keyword and variants
         /boost \d+/i, // BATCH 49: Boost keyword
         /choose one/i, // Modal choice start
     ];

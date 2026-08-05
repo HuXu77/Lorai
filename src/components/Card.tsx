@@ -243,6 +243,8 @@ function Card({
             onClick={onClick}
             data-card-name={card.fullName || card.name}
             data-card-id={card.instanceId}
+            data-debug-meta={JSON.stringify((card as any).meta || {})}
+            data-debug-cards-under={JSON.stringify((card as any).cardsUnder || (card as any).meta?.cardsUnder || [])}
             className={`
                 card-container relative w-full h-full z-10
                 ${exerted ? 'opacity-60' : ''}
@@ -258,39 +260,44 @@ function Card({
             </div>
 
             {/* Cards Under (for Boost mechanic) */}
-            {/* Cards Under (for Boost mechanic) */}
-            {(card as any).meta?.cardsUnder?.length > 0 && (
-                <>
-                    {/* Show up to 3 card backs stacked */}
-                    {Array.from({ length: Math.min((card as any).meta.cardsUnder.length, 3) }).map((_, index) => (
-                        <div
-                            key={index}
-                            className="absolute rounded-lg shadow-md z-0 overflow-hidden border border-gray-500"
-                            style={{
-                                width: '100%',
-                                height: '100%',
-                                top: '0',
-                                left: `${(index + 1) * 12}px`,
-                                transform: `rotate(${(index + 1) * 2}deg)`,
-                                zIndex: 0
-                            }}
-                            title={`${(card as any).meta.cardsUnder.length} card${(card as any).meta.cardsUnder.length > 1 ? 's' : ''} under (for Boost)`}
-                        >
-                            <img
-                                src="/images/card-back.png"
-                                alt="Card Back"
-                                className="w-full h-full object-cover"
-                            />
-                        </div>
-                    ))}
-                    {/* Count badge */}
-                    {(card as any).meta.cardsUnder.length > 1 && (
-                        <div className="absolute -top-2 -right-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white z-20 shadow-lg">
-                            {(card as any).meta.cardsUnder.length}
-                        </div>
-                    )}
-                </>
-            )}
+            {(() => {
+                const cardsUnder = (card as any).cardsUnder || (card as any).meta?.cardsUnder || [];
+                if (cardsUnder.length > 0) {
+                    return (
+                        <>
+                            {/* Show up to 3 card backs stacked */}
+                            {Array.from({ length: Math.min(cardsUnder.length, 3) }).map((_, index) => (
+                                <div
+                                    key={index}
+                                    className="absolute rounded-lg shadow-md z-0 overflow-hidden border border-gray-500"
+                                    style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        top: '0',
+                                        left: `${(index + 1) * 12}px`,
+                                        transform: `rotate(${(index + 1) * 2}deg)`,
+                                        zIndex: 0
+                                    }}
+                                    title={`${cardsUnder.length} card${cardsUnder.length > 1 ? 's' : ''} under (for Boost)`}
+                                >
+                                    <img
+                                        src="/images/card-back.png"
+                                        alt="Card Back"
+                                        className="w-full h-full object-cover"
+                                    />
+                                </div>
+                            ))}
+                            {/* Count badge */}
+                            {cardsUnder.length > 1 && (
+                                <div className="absolute -top-2 -right-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white z-20 shadow-lg">
+                                    {cardsUnder.length}
+                                </div>
+                            )}
+                        </>
+                    );
+                }
+                return null;
+            })()}
 
             {/* Selection Overlay for Mulligan */}
             {selected && (
@@ -308,13 +315,7 @@ function Card({
 
 // Custom comparison for React.memo
 function arePropsEqual(prev: CardProps, next: CardProps) {
-    // 1. Check simple scalar props
     if (prev.isExerted !== next.isExerted) return false;
-    if (prev.size !== next.size) return false;
-    if (prev.isOverlay !== next.isOverlay) return false;
-    if (prev.disabled !== next.disabled) return false;
-    if (prev.showDetails !== next.showDetails) return false;
-    if (prev.variant !== next.variant) return false;
     if (prev.selected !== next.selected) return false;
     if (prev.isWarded !== next.isWarded) return false;
     if (prev.isDrying !== next.isDrying) return false;
@@ -323,27 +324,29 @@ function arePropsEqual(prev: CardProps, next: CardProps) {
     if (prev.strength !== next.strength) return false;
     if (prev.lore !== next.lore) return false;
     if (prev.cost !== next.cost) return false;
-    if (prev.onClick !== next.onClick) return false; // Function ref check
+    if (prev.onClick !== next.onClick) return false;
+    if (prev.showDetails !== next.showDetails) return false;
 
-    // 2. Check deeply nested card properties that affect visuals
     const pCard = prev.card;
     const nCard = next.card;
 
+    const pCardsUnder = (pCard as any).cardsUnder?.length || (pCard as any).meta?.cardsUnder?.length || 0;
+    const nCardsUnder = (nCard as any).cardsUnder?.length || (nCard as any).meta?.cardsUnder?.length || 0;
+    if (pCardsUnder !== nCardsUnder) return false;
+
+    if (prev.card === next.card) return true;
+
     if (pCard.instanceId !== nCard.instanceId) return false;
-    if (pCard.name !== nCard.name) return false; // Transformations?
+    if (pCard.name !== nCard.name) return false;
+    if (pCard.zone !== nCard.zone) return false;
     if (pCard.ready !== nCard.ready) return false;
     if (pCard.damage !== nCard.damage) return false;
-    if (pCard.zone !== nCard.zone) return false;
-
-    // Check stats on card object if not overridden by props
+    
     if (prev.strength === undefined && pCard.strength !== nCard.strength) return false;
     if (prev.willpower === undefined && pCard.willpower !== nCard.willpower) return false;
     if (prev.lore === undefined && pCard.lore !== nCard.lore) return false;
     if (prev.cost === undefined && pCard.cost !== nCard.cost) return false;
 
-    // Check meta (keywords, cards under)
-    // Deep comparison of meta or just existence?
-    // JSON stringify is fast enough for small meta objects
     if (JSON.stringify(pCard.meta) !== JSON.stringify(nCard.meta)) return false;
 
     return true;

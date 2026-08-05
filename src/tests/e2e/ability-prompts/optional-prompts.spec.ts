@@ -7,7 +7,7 @@ import { test, expect } from '../fixtures/game-fixture';
  * and that the UI responds appropriately to user choices.
  */
 
-test.describe('Optional Prompts - "You May" Effects', () => {
+test.describe('Optional Prompts - "You May" Effects @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

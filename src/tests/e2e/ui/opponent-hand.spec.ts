@@ -1,7 +1,7 @@
 
 import { test, expect } from '../fixtures/game-fixture';
 
-test.describe('Opponent Hand UI', () => {
+test.describe('Opponent Hand UI @smoke', () => {
     test('should update opponent hand count when they ink or play cards', async ({ gamePage }) => {
         // Setup a scenario where the bot (Player 2) has cards and will take actions
         // We need to force the bot to act.

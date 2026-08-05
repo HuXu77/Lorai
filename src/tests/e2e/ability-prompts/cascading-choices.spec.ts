@@ -13,7 +13,7 @@ import { test, expect } from '../fixtures/game-fixture';
 
 const INK = (n: number) => Array(n).fill('Mickey Mouse - True Friend');
 
-test.describe('Cascading Choices - Sequential Decision Points', () => {
+test.describe('Cascading Choices - Sequential Decision Points @triggered', () => {
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });

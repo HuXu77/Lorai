@@ -427,7 +427,7 @@ export class TurnManager {
     }
 
     public async resolveAction(action: GameAction): Promise<boolean> {
-        console.error(`[DEBUG-SERVER] resolveAction called: ${action.type} from ${action.playerId}`);
+        console.log(`[DEBUG-SERVER] resolveAction called: ${action.type} from ${action.playerId}`);
         if (this.game.state.phase !== Phase.Main) {
             this.logger.debug('Actions can only be taken during Main Phase');
             return false;

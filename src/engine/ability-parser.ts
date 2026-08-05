@@ -10,6 +10,7 @@ import { parseActivated } from './parsers/activated-parser';
 import { parseStatic } from './parsers/static-parser';
 import { parseKeywords } from './parsers/keyword-parser';
 import { stripAbilityName } from './parsers/ability-cleaner';
+import { ManualOverrides } from './parsers/manual-overrides';
 
 /**
  * Detect ability duration based on text patterns
@@ -57,8 +58,20 @@ export type { AbilityDefinition, TriggeredAbility, StaticAbility, ActivatedAbili
  */
 
 export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
+    if (ManualOverrides[card.fullName]) {
+        console.log(`[DEBUG-FLOW] Manual Override found for ${card.fullName}`);
+        return ManualOverrides[card.fullName].map((def, index) => ({
+            id: `${card.id}_override_${index}`,
+            cardId: card.id,
+            rawText: def.rawText || card.fullText || (card as any).text?.join('\n') || `Manual Override for ${card.fullName}`,
+            type: def.type || 'static',
+            effects: def.effects || [],
+            ...def
+        } as AbilityDefinition));
+    }
+
     const abilities: AbilityDefinition[] = [];
-    console.error(`[DEBUG-FLOW] parseToAbilityDefinition called for ${card.name}`);
+    console.log(`[DEBUG-FLOW] parseToAbilityDefinition called for ${card.name}`);
     if (PARSER_LOG) {
         log(`\n=== PARSING CARD: ${card.name}  ===`);
     }

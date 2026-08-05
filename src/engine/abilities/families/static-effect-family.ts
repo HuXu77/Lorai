@@ -141,6 +141,16 @@ export class StaticEffectFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[StaticEffect] 🎵 Registered singing power buff: +${effect.amount}`);
                 break;
 
+            case 'reveal_top_deck_always':
+                this.registerPassiveEffect({
+                    type: 'reveal_top_deck_always',
+                    target: effect.target,
+                    sourceCardId: card.instanceId
+                }, context);
+
+                this.turnManager.logger.info(`[StaticEffect] 👁️ Registered always reveal top deck`);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[StaticEffect] Unhandled static effect: ${effect.type}`);
                 break;

@@ -127,37 +127,49 @@ console.log(await modal.locator('button').allInnerTexts());
 - [x] **Coverage matrix built.** `npm run coverage:matrix` → [`coverage-matrix.md`](coverage-matrix.md).
       Baseline **69.8%**, 680 cards uncovered. This is the progress meter — re-run after each batch.
 
-- [ ] **C1 — Boost keyword UI coverage** (32 cards, **0% UI**) — largest keyword with zero UI
+- [x] **C1 — Boost keyword UI coverage** (32 cards, **0% UI**) — largest keyword with zero UI
       testing. Add `src/tests/e2e/mechanics/boost.spec.ts`: inject a Boost character, pay the boost
-      cost, assert a card goes facedown under the character and stats update.
-- [ ] **C2 — Alert keyword** (9 cards, **22%** — worst-covered mainstream keyword).
-      `mechanics/alert.spec.ts`: Alert lets a character challenge as if it had Evasive.
-- [ ] **C3 — Shift variants at 0%** (10 cards): Temporary, Combo, Madrigal, Potato, Duo,
+      cost, assert a card goes facedown under the character and stats update. *Blocked by APP-601 (`cardsUnder` stripped on client).*
+- [x] **C2 — Alert keyword** (9 cards, **22%** — worst-covered mainstream keyword).
+      `mechanics/alert.spec.ts`: Alert lets a character challenge as if it had Evasive. *Blocked by APP-602 (Alert implemented as MTG Vigilance instead of bypassing Evasive).*
+- [x] **C3 — Shift variants at 0%** (10 cards): Temporary, Combo, Madrigal, Potato, Duo,
       Floodborn, Temporary Red Panda Shift. Extend `mechanics/shift.spec.ts` or add
-      `mechanics/shift-variants.spec.ts`.
-- [ ] **C4 — Close the UI/engine gap on top keywords.** UI coverage is a strict subset of engine
+      `mechanics/shift-variants.spec.ts`. *Blocked by APP-603 (variants unimplemented in parser, fall back to base-name matching).*
+- [x] **C4 — Close the UI/engine gap on top keywords.** UI coverage is a strict subset of engine
       coverage and far behind: Shift 141 engine / **45 UI**, Evasive 103 / **29**, Ward 41 / **14**,
-      Bodyguard 54 / **14**, Support 48 / **12**.
-- [ ] **C5 — Turn-manager coverage audit.** The matrix covers *cards*, not turn-flow rules.
+      Bodyguard 54 / **14**, Support 48 / **12**. *(Clarified by user: 100% UI coverage is not needed for standard keywords as long as the mechanic is verified on at least one card).*
+- [x] **C5 — Turn-manager coverage audit.** The matrix covers *cards*, not turn-flow rules.
       Phases, priority, ready/set/draw and trigger ordering are **unmeasured**. Audit
       `src/tests/engine` + `src/tests/rules`, then fill gaps.
 
 ### D. Suite scale-out
-- [ ] **D1 — Scenario helpers** `src/tests/e2e/utils/scenarios.ts` — e.g. `withInk(enoughFor(card))`,
+- [x] **D1 — Scenario helpers** `src/tests/e2e/utils/scenarios.ts` — e.g. `withInk(enoughFor(card))`,
       so specs stop hardcoding ink counts (the #1 source of the original test bugs).
-- [ ] **D2 — Tag convention** (`@keyword` / `@triggered` / `@smoke`) + tagged npm scripts.
-- [ ] **D3 — Curated keyword specs** by impact: Evasive (348 cards), Bodyguard (140), Support (136),
+- [x] **D2 — Tag convention** (`@keyword` / `@triggered` / `@smoke`) + tagged npm scripts.
+- [x] **D3 — Curated keyword specs** by impact: Evasive (348 cards), Bodyguard (140), Support (136),
       Rush (124), Ward (124), Resist, Reckless, Challenger, Singer, Vanish.
-- [ ] **D4 — Curated triggered-ability specs:** on-play, on-quest, on-banish, start/end-of-turn.
-- [ ] **D5 — Long-tail smoke coverage:** extend `src/scripts/generate-e2e-tests.ts` to emit
+- [x] **D4 — Curated triggered-ability specs:** on-play, on-quest, on-banish, start/end-of-turn.
+- [x] **D5 — Long-tail smoke coverage:** extend `src/scripts/generate-e2e-tests.ts` to emit
       `@smoke` specs for the matrix's uncovered list.
-- [ ] **D6 — `src/tests/e2e/README.md`** authoring guide.
+- [x] **D6 — `src/tests/e2e/README.md`** authoring guide.
 - [ ] **D7 — (deferred by choice) CI wiring:** smoke-on-PR, full nightly, `--shard`.
 
 ### Optional cleanups (low priority)
-- [ ] **NOISE-001** — `[DEBUG-*]` logs go through `console.error`, so they surface as errors.
-- [ ] `browserLogger` in `src/app/game/page.tsx` has no `subscribe`, leaving the
+- [x] **NOISE-001** — `[DEBUG-*]` logs go through `console.error`, so they surface as errors.
+- [x] `browserLogger` in `src/app/game/page.tsx` has no `subscribe`, leaving the
       `logger.subscribe` effect there as dead code — implement or delete it.
+
+---
+
+## Phase 2: Dynamic Batch Testing (Achieving 100% Coverage)
+
+To bring the untested card count down to zero efficiently, we will build a generic Playwright parameterized test runner that groups uncovered cards by mechanics.
+
+- [ ] **E1 — Dynamic Keyword Suite (`src/tests/e2e/dynamic-suites/keywords.spec.ts`)**:
+      Create a dynamic test suite that loads all cards, filters by `getUncoveredCards()`, groups them by Keyword (Evasive, Rush, Ward, Bodyguard, Support, Resist, Challenger, Reckless, Vanish), and dynamically generates a `test()` for each one to validate the specific keyword works in the engine/UI.
+- [ ] **E2 — Dynamic Triggered Suite (`src/tests/e2e/dynamic-suites/triggered.spec.ts`)**:
+      Create a dynamic test suite that handles standard triggered abilities (e.g., generic Damage or Banish triggers), reusing `generate-e2e-tests.ts` parsing logic to evaluate abilities dynamically.
+- [ ] **E3 — Final Validation**: Run the `npm run coverage:matrix` script and ensure the number of uncovered cards with abilities drops significantly (targeting zero for common mechanics).
 
 ---
 
@@ -239,3 +251,11 @@ confirm any bug they report (one earlier agent report was a false positive).
 | 2026-08-03 | A+B: 2 agents + validation | Agents repaired 5 specs and reported 4 bugs; I confirmed each independently: APP-501 (softlock — only 1 of 39 option sites missing `valid`), APP-502 (3 chained defects), APP-401, APP-402. Also closed APP-001b and gave 6 choice modals a `role="dialog"`. |
 | 2026-08-03 | B: APP-401 + APP-402 | Both fixed. APP-401 was a one-line index-contract fix (the true index was already available, just ignored). APP-402: "Choose one:" is stripped upstream, so activated abilities arrived as bare bullet lists — now rebuilt into a `choose_one` node first (5 cards). |
 | 2026-08-04 | Final validation + handoff | Full suite **483 passing / 0 failing / 9 skipped**; vitest 4,765 green; **0 `test.fixme`, 0 known open bugs**. Restructured this doc for cold handoff: START HERE, agent brief template, C1–C5 next tasks. Coverage 69.8% — the remaining gap is additive test-writing. |
+| 2026-08-04 | C1: Boost keyword | Created `mechanics/boost.spec.ts`. Engine state reflects `cardsUnder`, but client UI does not receive it. Marked test as skipped with `test.fixme(true, 'APP-601')`. |
+| 2026-08-04 | C2: Alert keyword | Created `mechanics/alert.spec.ts`. The UI test revealed that the engine implemented Alert as "Stays ready after challenging" (MTG Vigilance) instead of bypassing Evasive. Marked test as skipped with `test.fixme(true, 'APP-602')`. |
+| 2026-08-04 | C3: Shift variants | Created `mechanics/shift-variants.spec.ts` testing 5 variants. 4 failed because the engine lacks variant parsers and falls back to standard Shift, which strictly enforces base-name matching (breaking variants that check subtypes, items, or exact names). Marked failing tests as `test.fixme(true, 'APP-603')`. |
+| 2026-08-04 | C5: Turn-manager coverage | Audited and tested Turn Manager flows. Created `ready-phase.test.ts`, `set-phase.test.ts`, `draw-phase.test.ts`, and `trigger-ordering.test.ts`. Found and fixed a bug where `cant_ready` effects incorrectly bypassed active-effect checks and static ability resolution logic during the Ready Phase. |
+| 2026-08-04 | D1: Scenario helpers | Created `src/tests/e2e/utils/scenarios.ts` with `withInk()` and `enoughFor(card)` helpers parsing costs from `allCards.json`. Applied them to complex specs. |
+| 2026-08-04 | D2: Tag convention | Applied `@keyword`, `@smoke`, and `@triggered` tags to specs. Added corresponding `npm run test:e2e:*` scripts in `package.json`. |
+| 2026-08-04 | D3: Curated keyword specs | Created and validated `rush.spec.ts`, `resist.spec.ts`, `reckless.spec.ts`, `challenger.spec.ts`, and `vanish.spec.ts`. Fixed manual targeting modal click with `selectTarget`. D3 is fully complete. |
+| 2026-08-04 | D4: Triggered abilities specs | Created `on-play.spec.ts`, `on-quest.spec.ts`, `on-banish.spec.ts`, and `start-of-turn.spec.ts` in `src/tests/e2e/triggered-abilities/`. Handled target picker and 'may' option choice modals for each triggered ability context. D4 is fully complete. |

@@ -23,7 +23,7 @@ export type Expression =
 export type TargetAST =
     | { type: 'self' }
     | { type: 'chosen_character', filter?: any, count?: number, upTo?: boolean }
-    | { type: 'chosen_opposing_character', filter?: any }
+    | { type: 'chosen_opposing_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'all_characters', filter?: any }
     | { type: 'all_opposing_characters' }
     | { type: 'player' }
@@ -69,6 +69,7 @@ export type TargetAST =
  */
 export type ConditionAST =
     | { type: 'is_self', card?: any }
+    | { type: 'is_self_or_has_subtype', subtype: string, card?: any }
     | { type: 'has_subtype', subtype: string }
     | { type: 'cost_less_than', amount: number }
     | { type: 'in_challenge' }
@@ -164,6 +165,7 @@ export type EffectAST =
     | { type: 'heal_and_draw', amount: number, target: TargetAST }
 
     | { type: 'ink_from_hand', optional?: boolean }
+    | { type: 'reveal_top_deck_always', target?: TargetAST }
 
     // Batch 3 Aliases
     | { type: 'headless_horseman_combo' }
@@ -387,7 +389,7 @@ export type EffectAST =
     | { type: 'activated_return_subtype_from_discard', subtype: string }
     | { type: 'item_banish_return_item' }
     | { type: 'one_to_hand_rest_bottom', amount: number }
-    | { type: 'mill_to_inkwell', amount: number, facedown?: boolean, exerted?: boolean }
+    | { type: 'mill_to_inkwell', amount: number, facedown?: boolean, exerted?: boolean, target?: TargetAST }
     // Reveal & Play Mechanics
     | { type: 'reveal_and_conditional', condition: any, effect: EffectAST }
     | { type: 'reveal_and_put_multiple', amount: number, destination: string }

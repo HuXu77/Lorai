@@ -48,8 +48,9 @@ export function canChallenge(
         if (targetIsEvasive) {
             const attackerKeywords = abilitySystem.getModifiedKeywords(attacker, attackerPlayer);
             const attackerIsEvasive = attackerKeywords.includes('Evasive');
+            const attackerHasAlert = attackerKeywords.includes('Alert');
 
-            if (!attackerIsEvasive) return false;
+            if (!attackerIsEvasive && !attackerHasAlert) return false;
         }
     } else {
         // Fallback: Check parsedEffects and keywords array (for backwards compatibility)
@@ -66,7 +67,13 @@ export function canChallenge(
                 ((e as any).effects && (e as any).effects.some((eff: any) => eff.type === 'evasive'))
             ) || attacker.keywords?.includes('Evasive') || attacker.baseKeywords?.includes('Evasive');
 
-            if (!attackerIsEvasive) return false;
+            const attackerHasAlert = attacker.parsedEffects?.some(e =>
+                e.action === 'keyword_alert' ||
+                (e as any).keyword === 'alert' ||
+                ((e as any).effects && (e as any).effects.some((eff: any) => eff.type === 'alert'))
+            ) || attacker.keywords?.includes('Alert') || attacker.baseKeywords?.includes('Alert');
+
+            if (!attackerIsEvasive && !attackerHasAlert) return false;
         }
     }
 
@@ -179,36 +186,26 @@ export async function executeChallenge(
     if (targetIsEvasive) {
         // attackerKeywords already computed above for Rush check
         const attackerIsEvasive = attackerKeywords.includes('Evasive');
+        const attackerHasAlert = attackerKeywords.includes('Alert');
 
-        if (!attackerIsEvasive) {
-            logger.debug(`[${player.name}] ${target.name} has Evasive and can only be challenged by characters with Evasive.`);
+        if (!attackerIsEvasive && !attackerHasAlert) {
+            logger.debug(`[${player.name}] ${target.name} has Evasive and can only be challenged by characters with Evasive or Alert.`);
             return false;
         }
     }
 
-    // Exert Attacker (unless they have Alert)
-    const hasAlert = attacker.keywords?.includes('Alert') ||
-        attacker.parsedEffects?.some((e: any) =>
-            e.keyword === 'alert' ||
-            e.type === 'alert' ||
-            e.action === 'keyword_alert'
-        );
+    // Exert Attacker
+    attacker.ready = false;
 
-    if (!hasAlert) {
-        attacker.ready = false;
-
-        // Emit CARD_EXERTED event (await to ensure triggers process)
-        await abilitySystem.emitEvent(GameEvent.CARD_EXERTED, {
-            event: GameEvent.CARD_EXERTED,
-            card: attacker,
-            sourceCard: attacker,
-            player: player,
-            reason: 'challenge',
-            timestamp: Date.now()
-        });
-    } else {
-        logger.effect(attacker.name, `Alert: Stays ready after challenging`);
-    }
+    // Emit CARD_EXERTED event (await to ensure triggers process)
+    await abilitySystem.emitEvent(GameEvent.CARD_EXERTED, {
+        event: GameEvent.CARD_EXERTED,
+        card: attacker,
+        sourceCard: attacker,
+        player: player,
+        reason: 'challenge',
+        timestamp: Date.now()
+    });
 
     // Emit CARD_CHALLENGED event
     logger.info(`📢 [Event] Emitting CARD_CHALLENGED for ${target.name} (challenged by ${attacker.name})`);
