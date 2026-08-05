@@ -318,6 +318,50 @@ These all actually happened on this branch. They are why the guards exist.
 
 ---
 
+## 🔀 HANDOFF QUEUE — pick the top item
+
+Short, self-contained tasks. Each is sized to finish in one sitting and commit. **Do them in
+order**; each says what "done" means. Tick and add a Progress-log row as you go.
+
+- [ ] **H1 — `trigger_source` target type** (8 cards, e.g. Madam Mim - Rival of Merlin).
+      Resolve from `context.eventContext` (the card that caused the trigger). Add to
+      `_resolveTargetsInternal`, `TargetAST`, `IMPLEMENTED_TARGET_TYPES`; delete from the
+      ratchet in `target-resolution-guard.test.ts` and lower both counters.
+      **Done =** a test asserting the effect hits the triggering card and *not* others.
+
+- [ ] **H2 — `challenging_character` target type** (6 cards, e.g. Cheshire Cat - Not All
+      There). The challenger is available in challenge context. Same checklist as H1.
+
+- [ ] **H3 — Verify or delete APP-605 / APP-606.** Two e2e tests are `test.fixme`'d against
+      bug IDs that were **never reproduced**, written in the same session that fabricated two
+      other bug reasons (see METRIC-002). Reproduce each; either write a real bug-log entry
+      or delete the `fixme`. **Done =** no unverified fixme remains.
+
+- [ ] **H4 — Triage the 26 `test:e2e:fast` failures.** Do NOT fix yet — categorise into
+      test-bug vs engine-bug with one line of evidence each, and write the table into section
+      E. Several will share a cause. **Done =** section E replaced with a current, evidenced
+      table.
+
+- [ ] **H5 — Pin the dynamic suites to explicit card lists.** They call `getUncoveredCards()`
+      at collection time, so which card each test exercises changes whenever coverage changes.
+      This is the surviving half of METRIC-001. **Done =** suites are deterministic across
+      two consecutive runs.
+
+- [ ] **H6 — `specific_card`** (12 cards). ⚠️ Read APP-612 first: the parser also drops this
+      target's filter, so the character/action/item distinction is lost. **Fix the parser
+      first**, or the target will return the wrong card type.
+
+- [ ] **H7 — `chosen_card`** (14 cards). ⚠️ Heterogeneous — the *filter* carries the meaning
+      (in play vs discard vs opposing). Read each case before writing one branch.
+
+### Rules for whoever picks this up
+1. **Re-run before believing any number here**, including the table above.
+2. One task per commit, named for the task.
+3. Any guard you add must be **proven able to fail** (break the thing, see red, restore).
+4. Never mix a game fix with a test fix in one task.
+
+---
+
 ## ⚠️ Non-negotiable: failures must be loud
 
 **Project owner's standing instruction (2026-08-05):**
