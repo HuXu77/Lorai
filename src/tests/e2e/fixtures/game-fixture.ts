@@ -293,7 +293,7 @@ export class GamePage {
      * Click an action button in the card action menu
      */
     async clickAction(actionName: string) {
-        const menuButton = this.page.locator(`button:has-text("${actionName}")`).first();
+        const menuButton = this.page.locator(`[data-testid="card-action-menu"] button:has-text("${actionName}")`).first();
         try {
             await menuButton.click({ force: true });
         } catch (e) {
@@ -600,7 +600,10 @@ export class GamePage {
      */
     async expectCardInPlay(cardName: string, player: 1 | 2 = 1) {
         // Broad search for the card
-        const cards = this.page.locator(`[data-card-name*="${cardName}"], [title*="${cardName}"], img[alt*="${cardName}"]`);
+        const escapedCardName = cardName.replace(/"/g, '\\"');
+        // Substring match: specs address cards by short name ('Sergeant Tibbs') while the DOM
+        // carries the fullName ('Sergeant Tibbs - Courageous Cat'). Exact match breaks them.
+        const cards = this.page.locator(`[data-card-name*="${escapedCardName}"], [title*="${escapedCardName}"], img[alt*="${escapedCardName}"]`);
         const count = await cards.count();
         let found = false;
 
@@ -623,7 +626,9 @@ export class GamePage {
      */
     async expectCardInHand(cardName: string) {
         const hand = this.page.locator('[data-testid="player-hand"]');
-        const card = hand.locator(`[data-card-name*="${cardName}"]`);
+        const escapedCardName = cardName.replace(/"/g, '\\"');
+        // Substring match — see expectCardInPlay. Specs address cards by short name.
+        const card = hand.locator(`[data-card-name*="${escapedCardName}"]`).first();
         await expect(card).toBeVisible();
     }
 
@@ -687,7 +692,28 @@ export class GamePage {
 
         const modal = this.page.locator('[data-testid="discard-modal"], [role="dialog"]');
         await expect(modal).toBeVisible();
-        await expect(modal).toContainText(cardName);
+        const cardImg = modal.locator(`img[alt*="${cardName}"]`).first();
+        await expect(cardImg).toBeVisible();
+
+        // Close it
+        await this.page.keyboard.press('Escape');
+    }
+
+    async expectCardNotInDiscard(cardName: string, player: 1 | 2 = 1) {
+        const discardBtn = this.page.locator(player === 1 ? '[data-testid="player-discard"]' : '[data-testid="opponent-discard"]');
+        
+        // If discard is completely empty, it won't have the card
+        if (await discardBtn.textContent() === 'Empty') {
+            return;
+        }
+
+        await expect(discardBtn).toBeVisible();
+        await discardBtn.click();
+
+        const modal = this.page.locator('[data-testid="discard-modal"], [role="dialog"]');
+        await expect(modal).toBeVisible();
+        const cardImg = modal.locator(`img[alt*="${cardName}"]`).first();
+        await expect(cardImg).not.toBeVisible();
 
         // Close it
         await this.page.keyboard.press('Escape');

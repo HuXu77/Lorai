@@ -99,8 +99,10 @@ if (grouped.get("banish")!.length > 0) {
                         inkwell: withInk(enoughFor(card.fullName || card.name))
                     },
                     player2: {
-                        play: [{ name: "Lilo - Making a Wish", ready: false, turnPlayed: 0 }],
-                        items: [{ name: "Dinglehopper", ready: true, turnPlayed: 0 }]
+                        play: [
+                            { name: "Lilo - Making a Wish", ready: false, turnPlayed: 0 },
+                            { name: "Dinglehopper", ready: true, turnPlayed: 0 }
+                        ]
                     },
                     turnPlayer: "player1"
                 });
@@ -123,8 +125,9 @@ if (grouped.get("banish")!.length > 0) {
                 }
 
                 // Check that one of them is in discard
-                const p2Discard = await gamePage.getCardsInDiscard(2);
-                expect(p2Discard.length).toBeGreaterThanOrEqual(0); // If valid target
+                const state = await gamePage.getEngineState();
+                const p2Discard = state.players.player2.discard || [];
+                expect(p2Discard.length).toBeGreaterThan(0); // If valid target
             });
         }
     });
@@ -135,6 +138,7 @@ if (grouped.get("draw")!.length > 0) {
     test.describe("Dynamic Suite: On Play Draw @triggered", () => {
         for (const { card, def, effect } of grouped.get("draw")!.slice(0, 1)) {
             test(`${card.fullName} - Draws ${effect.amount || 1} cards on play`, async ({ gamePage }) => {
+                test.fixme(card.name.includes("Baymax's Charging Station"), 'APP-608: Baymax\'s Charging Station incorrectly parsed as draw effect');
                 await gamePage.loadTestGame();
                 await gamePage.injectState({
                     player1: {

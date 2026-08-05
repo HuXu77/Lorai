@@ -5,8 +5,8 @@ test.describe('Mechanic: Resist @keyword', () => {
 
     test('Resist +2 reduces damage taken by 2', async ({ gamePage }) => {
         // Tiana - Celebrating Princess has Resist +2 (Strength 1, Willpower 4)
-        // Target: Pongo - Ol' Rascal has Strength 2, Willpower 3
-        // Pongo hits Tiana for 2, Resist +2 reduces it to 0.
+        // Target: Simba - Protective Cub has Strength 2, Willpower 3
+        // Simba hits Tiana for 2, Resist +2 reduces it to 0.
 
         await gamePage.loadTestGame();
         await gamePage.injectState({
@@ -18,7 +18,7 @@ test.describe('Mechanic: Resist @keyword', () => {
             },
             player2: {
                 play: [
-                    { name: 'Pongo - Ol\' Rascal', ready: false, turnPlayed: 0 }
+                    { name: 'Simba - Protective Cub', ready: false, turnPlayed: 0 }
                 ],
                 deck: Array(10).fill('Generic Ink')
             },
@@ -27,11 +27,11 @@ test.describe('Mechanic: Resist @keyword', () => {
 
         await gamePage.page.waitForTimeout(3000);
 
-        // Challenge Pongo
+        // Challenge Simba
         await gamePage.clickCardInPlay('Tiana - Celebrating Princess', 1);
         await gamePage.clickAction('Challenge');
 
-        await gamePage.selectTarget('Pongo - Ol\' Rascal');
+        await gamePage.selectChallengeTarget('Simba - Protective Cub');
 
         await gamePage.page.waitForTimeout(1000);
 
