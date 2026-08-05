@@ -228,7 +228,14 @@ export function parseTarget(text: string): any {
     if (text.match(/chosen opposing character/i)) {
         return { type: 'chosen_opposing_character', filter };
     }
-    if (text.match(/all characters/i)) {
+    // "each"/"every" mean the same as "all". Without these, "Banish each character."
+    // fell through to the generic `chosen` default below and resolved to a SINGLE
+    // chosen character — i.e. it would banish one card instead of the whole board.
+    // Check the opposing variants first so the broader pattern can't shadow them.
+    if (text.match(/(?:all|each|every) opposing characters?/i)) {
+        return { type: 'all_opposing_characters', filter };
+    }
+    if (text.match(/(?:all|each|every) characters?/i)) {
         return { type: 'all_characters', filter };
     }
     if (text.match(/all opposing characters/i)) {

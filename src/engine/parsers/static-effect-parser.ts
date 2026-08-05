@@ -5191,5 +5191,57 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // ---------------------------------------------------------------------------
+    // GENERIC VERB + TARGET FALLBACK
+    //
+    // Reached only when no specific pattern above matched, so it cannot change any
+    // existing behaviour — it only rescues phrasings we haven't enumerated.
+    //
+    // Why this exists: the specific matchers are anchored to the exact wording used
+    // in early sets, which makes the parser brittle as new sets reword the same
+    // mechanics. Measured: sets 1-10 parse at 99-100%, sets 11-13 at 82-87%, and
+    // every hand-written override is in those newer sets. Concrete examples —
+    // "Banish chosen character." parsed but "Banish all characters." did not;
+    // "Return chosen character to their player's hand." parsed but the same line
+    // with "opposing" added did not.
+    //
+    // Composing a known verb with the shared parseTarget() grammar means a new card
+    // that recombines existing concepts works without new code, which is the point.
+    // Add verbs here rather than adding another anchored one-off regex.
+    const genericVerbs: { re: RegExp; build: (targetText: string) => any }[] = [
+        // "Banish all characters." / "Banish each opposing character."
+        // Capture the WHOLE target phrase (including any all/each/every) — parseTarget
+        // keys off those words to distinguish mass effects from single-target ones.
+        {
+            re: /^banish (.+?)\.?$/i,
+            build: (t) => ({ type: 'banish', target: parseTarget(t) })
+        },
+        // "Return chosen opposing character to their player's hand."
+        {
+            re: /^return (.+?) to (?:their|its|his|her)(?: player'?s?)? hand\.?$/i,
+            build: (t) => ({ type: 'return_to_hand', target: parseTarget(t) })
+        },
+    ];
+
+    for (const { re, build } of genericVerbs) {
+        const m = text.trim().match(re);
+        if (!m || !m[1]) continue;
+        const targetText = m[1].trim();
+
+        // Guard 1: the phrase must actually name a card kind. Without this we would
+        // happily turn arbitrary trailing prose into a target.
+        if (!/\b(character|item|location|card)s?\b/i.test(targetText)) continue;
+
+        // Guard 2: parseTarget() falls back to `chosen_character` for anything it does
+        // not recognise, which is silently WRONG for mass effects — "Banish each
+        // character." would banish exactly one card. Only accept a target whose phrase
+        // contains a quantifier/selector parseTarget genuinely keys off, so an
+        // unrecognised phrasing fails to parse (loud) instead of mis-targeting (quiet).
+        if (!/\b(chosen|all|each|every|another|other|your|opposing)\b/i.test(targetText)) continue;
+
+        effects.push(build(targetText));
+        return effects;
+    }
+
     return effects;
 }

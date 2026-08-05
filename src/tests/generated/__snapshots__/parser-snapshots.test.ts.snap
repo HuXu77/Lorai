@@ -26,9 +26,10 @@ exports[`Parser Coverage Summary > should generate parser snapshots for sample c
     ],
   },
   "Be Prepared [Action]": {
-    "abilityCount": 1,
+    "abilityCount": 2,
     "firstEffect": "alternate_sing_cost",
     "types": [
+      "activated",
       "activated",
     ],
   },
