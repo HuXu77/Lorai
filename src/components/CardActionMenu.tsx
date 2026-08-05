@@ -65,12 +65,14 @@ export default function CardActionMenu({
     // Song-specific checks
     const isSongCard = isSong(card);
     // Check for Sing Together keyword
-    const isSingTogether = card.parsedEffects?.some((e: any) =>
-        e.keyword === 'Sing Together' ||
-        e.keyword === 'sing_together' ||
-        e.action === 'sing_together' ||
-        (e.fullText && e.fullText.includes('Sing Together'))
-    );
+    const isSingTogether = 
+        card.keywordAbilities?.some((k: string) => k === 'Sing Together') ||
+        card.parsedEffects?.some((e: any) =>
+            e.keyword === 'Sing Together' ||
+            e.keyword === 'sing_together' ||
+            e.action === 'sing_together' ||
+            (e.fullText && e.fullText.includes('Sing Together'))
+        );
     const canSing = isSongCard && eligibleSingers.length > 0 && isYourTurn && onSing && !isBlocked;
 
     // Show shift target selection
@@ -247,7 +249,9 @@ export default function CardActionMenu({
                             {isSongCard && (
                                 canSing ? (
                                     <button
-                                        onClick={() => setShowSingerSelection(true)}
+                                        onClick={() => {
+                                            setShowSingerSelection(true);
+                                        }}
                                         className="w-full px-4 py-3 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                                     >
                                         <span className="text-xl">🎵</span>

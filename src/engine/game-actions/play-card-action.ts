@@ -280,12 +280,18 @@ async function handleSing(
         (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'sing_together'))
     ) as any;
 
+    const hasSingTogetherKeyword = card.keywordAbilities?.includes('Sing Together');
+
     let requiredValue: number;
 
     if (singTogetherEffect) {
         // Sing Together: Use the Sing Together requirement value
-        requiredValue = singTogetherEffect.amount || singTogetherEffect.value || 7;
-        logger.debug(`Sing Together detected. Required combined cost: ${requiredValue}, have: ${totalSingValue}`);
+        requiredValue = singTogetherEffect.amount || singTogetherEffect.value || card.cost;
+        logger.debug(`Sing Together detected via effect. Required combined cost: ${requiredValue}, have: ${totalSingValue}`);
+    } else if (hasSingTogetherKeyword) {
+        // Sing Together keyword but no parsed effect: Use the card's cost
+        requiredValue = card.cost;
+        logger.debug(`Sing Together detected via keywordAbilities. Required combined cost: ${requiredValue}, have: ${totalSingValue}`);
     } else {
         // Normal singing: Use the song's effective cost
         requiredValue = abilitySystem.getModifiedCost(card, player);

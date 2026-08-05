@@ -161,6 +161,7 @@ export interface Card {
     abilities: AbilityRaw[];
     fullText?: string;
     fullTextSections?: string[];
+    keywordAbilities?: string[]; // Raw keyword list from allCards.json (e.g. ['Singer', 'Sing Together'])
 
     // Runtime properties (parsed)
     parsedEffects?: CardEffect[];

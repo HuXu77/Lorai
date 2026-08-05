@@ -1490,12 +1490,14 @@ function GamePageInner() {
                                 if (c.turnPlayed === engineState?.turnCount) return false;
 
                                 // Check for Sing Together
-                                const hasSingTogether = actionMenuCard.parsedEffects?.some((e: any) =>
-                                    e.keyword === 'Sing Together' ||
-                                    e.keyword === 'sing_together' ||
-                                    e.action === 'sing_together' ||
-                                    (e.fullText && e.fullText.includes('Sing Together'))
-                                );
+                                const hasSingTogether = 
+                                    actionMenuCard.keywordAbilities?.some((k: string) => k === 'Sing Together') ||
+                                    actionMenuCard.parsedEffects?.some((e: any) =>
+                                        e.keyword === 'Sing Together' ||
+                                        e.keyword === 'sing_together' ||
+                                        e.action === 'sing_together' ||
+                                        (e.fullText && e.fullText.includes('Sing Together'))
+                                    );
 
                                 if (hasSingTogether) {
                                     // For Sing Together, ANY ready/non-drying character can participate
