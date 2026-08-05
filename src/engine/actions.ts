@@ -848,9 +848,24 @@ export class TurnManager {
         const canChallengeReady = attacker.keywords?.includes('Charge') || // Not Charge, maybe specific ability?
             attacker.parsedEffects?.some((e: any) => e.type === 'can_challenge_ready');
 
-        const attackerHasEvasive = attacker.keywords?.some(k => k.toLowerCase().includes('evasive')) || false;
+        // Alert = "This character can challenge as if they had Evasive", so it must
+        // satisfy the same gate. combat/challenge.ts was taught this (APP-602) but this
+        // method was not — and the UI calls THIS one to decide which defenders to offer
+        // and whether to show the Challenge button at all. The result was that Alert
+        // passed execution-time validation while the player was never offered the
+        // target, so the keyword still did nothing in practice.
+        const attackerKeywords = [
+            ...(attacker.keywords || []),
+            ...(attacker.baseKeywords || []),
+            ...((attacker.abilities || []) as any[])
+                .filter((a: any) => a?.keyword)
+                .map((a: any) => a.keyword),
+        ].map((k: string) => String(k).toLowerCase());
 
-        const validation = canBeChallenged(target, attackerHasEvasive, !!canChallengeReady);
+        const attackerHasEvasive = attackerKeywords.some(k => k.includes('evasive'));
+        const attackerHasAlert = attackerKeywords.some(k => k.includes('alert'));
+
+        const validation = canBeChallenged(target, attackerHasEvasive || attackerHasAlert, !!canChallengeReady);
         if (!validation.valid) {
             // Need to allow Bodyguard to override "not exerted" check? No, Bodyguard must be exerted.
             // Need to allow "can challenge ready" override? Passed above.

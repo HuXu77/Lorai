@@ -452,6 +452,32 @@ export class GamePage {
     }
 
     /**
+     * Pick a defender in the challenge overlay.
+     *
+     * After clicking "Challenge", the UI shows a "Challenge with <attacker>…" panel
+     * listing each legal defender as a button labelled with the card name. There is
+     * NO `challenge-target-<name>` test id — several specs invented one and failed
+     * against a working app. Use this helper instead of hand-rolling a locator.
+     */
+    async selectChallengeTarget(cardName: string) {
+        const pattern = new RegExp(cardName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const target = this.page.getByRole('button', { name: pattern }).first();
+        await expect(target, `"${cardName}" should be offered as a challenge target`)
+            .toBeVisible({ timeout: 5000 });
+        await target.click();
+    }
+
+    /**
+     * Assert a card is NOT offered as a legal challenge defender (e.g. Evasive
+     * blocking a non-Evasive attacker).
+     */
+    async expectNotChallengeable(cardName: string) {
+        const pattern = new RegExp(cardName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        await expect(this.page.getByRole('button', { name: pattern }),
+            `"${cardName}" should NOT be a legal challenge target`).toHaveCount(0);
+    }
+
+    /**
      * Assert that a card is NOT offered as a selectable target in the current
      * picker (e.g. verifying type restrictions — a character shouldn't appear when
      * only items are valid).

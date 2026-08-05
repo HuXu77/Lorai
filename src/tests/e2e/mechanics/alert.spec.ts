@@ -1,91 +1,81 @@
 import { test, expect } from '../fixtures/game-fixture';
 
+/**
+ * Alert: "This character can challenge as if they had Evasive."
+ * (reminder text from allCards.json — Alert is NOT MTG Vigilance; it does not keep
+ * the attacker ready. See APP-602.)
+ *
+ * The mechanic is specifically about being ALLOWED to challenge an Evasive defender,
+ * which only Evasive (or Alert) attackers may do.
+ *
+ * NOTE: the previous version of this file paired Cri-Kee against
+ * `Jetsam - Ursula's "Baby"`, which has **Challenger**, not Evasive — so the defender
+ * was targetable by anyone and the test proved nothing about Alert. It also asserted a
+ * banish using the wrong willpower (4, not 3). Both tests now use a genuinely Evasive
+ * defender with verified stats.
+ */
 test.describe('Mechanic: Alert @keyword', () => {
+    // Cri-Kee - Good Luck Charm: Alert, 3 strength.
+    const alertAttacker = 'Cri-Kee - Good Luck Charm';
+    // Peter Pan - Never Landing: Evasive, 2 willpower — dies to 3 strength.
+    const evasiveDefender = 'Peter Pan - Never Landing';
+    // Stitch - New Dog: neither Alert nor Evasive.
+    const plainAttacker = 'Stitch - New Dog';
+
     test.beforeEach(async ({ gamePage }) => {
         await gamePage.loadTestGame();
     });
 
-    test('Alert character can select an exerted Evasive target for challenge', async ({ gamePage }) => {
-        // Cri-Kee has Alert, which allows him to challenge Evasive characters.
-        const criKeeName = 'Cri-Kee - Good Luck Charm';
-        const jetsamName = 'Jetsam - Ursula\'s "Baby"';
-
+    test('Alert character CAN challenge an Evasive defender', async ({ gamePage }) => {
         await gamePage.injectState({
             player1: {
-                play: [{ name: criKeeName, ready: true, turnPlayed: 0 }],
+                play: [{ name: alertAttacker, ready: true, turnPlayed: 0 }],
                 lore: 0
             },
             player2: {
-                play: [{ name: jetsamName, ready: false, exerted: true }],
+                // Defenders must be exerted to be challengeable.
+                play: [{ name: evasiveDefender, ready: false, exerted: true, turnPlayed: 0 }],
                 lore: 0
             },
             turnPlayer: 'player1'
         });
 
-        // Click on Cri-Kee to open action menu
-        await gamePage.clickCardInPlay(criKeeName);
+        await gamePage.clickCardInPlay(alertAttacker);
 
-        // Verify "Challenge" button exists and is enabled
         const challengeBtn = gamePage.page.getByRole('button', { name: /challenge/i });
         await expect(challengeBtn).toBeVisible();
         await expect(challengeBtn).toBeEnabled();
-
-        // Click Challenge button to see available targets
         await challengeBtn.click();
-        
-        // Use challenge-target overlay to challenge Jetsam
-        const targetBtn = gamePage.page.getByTestId(`challenge-target-${jetsamName}`);
-        await expect(targetBtn).toBeVisible();
-        await targetBtn.click();
 
-        // Verify engine state after challenge
-        // Wait for the challenge animation to finish
-        await gamePage.page.waitForTimeout(2000);
+        // The Evasive defender must be offered — that IS the Alert mechanic.
+        await gamePage.selectChallengeTarget(evasiveDefender);
 
-        const state = await gamePage.getEngineState();
-        const p1 = state.players.player1;
-        const p2 = state.players.player2;
-
-        const criKee = p1.play.find((c: any) => (c.fullName || c.name) === criKeeName);
-        expect(criKee, 'Cri-Kee should be banished because Jetsam has 3 strength and Cri-Kee has 2 willpower').toBeUndefined();
-
-        const jetsam = p2.play.find((c: any) => (c.fullName || c.name) === jetsamName);
-        expect(jetsam, 'Jetsam should be banished because Cri-Kee has 3 strength and Jetsam has 3 willpower').toBeUndefined();
+        // Cri-Kee deals 3 damage; Peter Pan has 2 willpower, so he is banished.
+        await gamePage.expectCardNotInPlay(evasiveDefender, 2);
     });
 
-    test('Non-Alert character cannot select an exerted Evasive target for challenge', async ({ gamePage }) => {
-        // Setup: P1 has non-Alert (Stitch), P2 has Evasive (Jetsam, exerted)
-        const stitchName = 'Stitch - Rock Star';
-        const jetsamName = "Jetsam - Ursula's Spy";
-
+    test('a character WITHOUT Alert cannot challenge an Evasive defender', async ({ gamePage }) => {
         await gamePage.injectState({
             player1: {
-                play: [{ name: stitchName, ready: true, turnPlayed: 0 }],
+                play: [{ name: plainAttacker, ready: true, turnPlayed: 0 }],
                 lore: 0
             },
             player2: {
-                play: [{ name: jetsamName, ready: false, exerted: true }],
+                play: [{ name: evasiveDefender, ready: false, exerted: true, turnPlayed: 0 }],
                 lore: 0
             },
             turnPlayer: 'player1'
         });
 
-        // Click on Stitch to open action menu
-        await gamePage.clickCardInPlay(stitchName);
+        await gamePage.clickCardInPlay(plainAttacker);
 
-        // Verify "Challenge" button
         const challengeBtn = gamePage.page.getByRole('button', { name: /challenge/i });
-        
-        const isChallengeVisible = await challengeBtn.isVisible().catch(() => false);
-        
-        // Action menu Challenge button should either not exist, be disabled, or click but show no target
-        if (isChallengeVisible) {
-            const isDisabled = await challengeBtn.isDisabled().catch(() => false);
-            if (!isDisabled) {
-                await challengeBtn.click();
-                const targetBtn = gamePage.page.getByTestId(`challenge-target-${jetsamName}`);
-                await expect(targetBtn).not.toBeVisible();
-            }
+        if (await challengeBtn.isVisible().catch(() => false)
+            && !(await challengeBtn.isDisabled().catch(() => false))) {
+            await challengeBtn.click();
+            // Evasive must keep this attacker out: the defender is not a legal target.
+            await gamePage.expectNotChallengeable(evasiveDefender);
         }
+        // If Challenge is absent or disabled, the restriction is already enforced.
     });
 });
