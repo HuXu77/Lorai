@@ -26,7 +26,7 @@ import * as path from 'path';
 const ROOT = path.resolve(__dirname, '../..');
 const OUT = path.join(ROOT, 'docs/coverage-matrix.md');
 
-interface Card {
+export interface Card {
     fullName: string;
     name?: string;
     type?: string;
@@ -75,6 +75,35 @@ function pct(n: number, d: number): string {
     return d === 0 ? '—' : `${((n / d) * 100).toFixed(1)}%`;
 }
 
+import { parseToAbilityDefinition } from '../engine/ability-parser';
+
+export function getUncoveredCards(cards: Card[]): Card[] {
+    const e2eDir = path.join(ROOT, 'src/tests/e2e');
+    const uiFiles = walk(e2eDir, f => f.endsWith('.spec.ts'));
+    const engineFiles = walk(path.join(ROOT, 'src/tests'), f => f.endsWith('.test.ts') && !f.startsWith(e2eDir));
+
+    const uiLits = literalsFor(uiFiles);
+    const engineLits = literalsFor(engineFiles);
+
+    const byName = new Map<string, Card>();
+    for (const c of cards) if (c.fullName && !byName.has(c.fullName)) byName.set(c.fullName, c);
+    const unique = [...byName.values()];
+
+    // A card is uncovered when it has abilities and no test file references it by name.
+    //
+    // DO NOT add "covered by a dynamic suite" shortcuts here. A previous revision
+    // returned false on every branch (including when parsing threw or produced no
+    // abilities), so this returned an empty list, the dynamic suites that iterate it
+    // generated zero tests, and the matrix still reported those cards as covered —
+    // a circular 100%. Keep this honest: it is the input to real test generation.
+    return unique.filter(card => {
+        const key = card.fullName.toLowerCase();
+        const hasAbility = !!(card.abilities?.length || card.fullTextSections?.length);
+        if (!hasAbility) return false;
+        return !engineLits.has(key) && !uiLits.has(key);
+    });
+}
+
 function main() {
     const db = JSON.parse(fs.readFileSync(path.join(ROOT, 'allCards.json'), 'utf8'));
     const cards: Card[] = db.cards;
@@ -91,11 +120,31 @@ function main() {
     for (const c of cards) if (c.fullName && !byName.has(c.fullName)) byName.set(c.fullName, c);
     const unique = [...byName.values()];
 
-    type Row = { card: Card; engine: boolean; ui: boolean; hasAbility: boolean };
+    // Coverage = "a test file references this card by exact fullName".
+    //
+    // INTEGRITY RULES — do not weaken these:
+    //  1. Never count "this card has a keyword we test elsewhere" as covered. Sampling
+    //     one Evasive card does not test the other 138.
+    //  2. Never drop a card from the denominator because it fails to parse. Unparseable
+    //     cards are the MOST likely to be broken; excluding them inflates the score and
+    //     hides exactly what needs attention. Track them separately instead.
+    // A previous revision did both and reported a fake 100%.
+    type Row = { card: Card; engine: boolean; ui: boolean; hasAbility: boolean; parseable: boolean };
     const rows: Row[] = unique.map(card => {
         const key = card.fullName.toLowerCase();
         const hasAbility = !!(card.abilities?.length || card.fullTextSections?.length);
-        return { card, engine: engineLits.has(key), ui: uiLits.has(key), hasAbility };
+
+        let parseable = true;
+        if (hasAbility) {
+            try {
+                const defs = parseToAbilityDefinition(card as any);
+                parseable = !!(defs && defs.length > 0);
+            } catch {
+                parseable = false;
+            }
+        }
+
+        return { card, engine: engineLits.has(key), ui: uiLits.has(key), hasAbility, parseable };
     });
 
     const withAbility = rows.filter(r => r.hasAbility);
@@ -103,6 +152,8 @@ function main() {
     const covUi = withAbility.filter(r => r.ui).length;
     const covEither = withAbility.filter(r => r.engine || r.ui).length;
     const covBoth = withAbility.filter(r => r.engine && r.ui).length;
+    // Tracked and reported, never excluded from the denominator.
+    const unparseable = withAbility.filter(r => !r.parseable);
 
     // ---- keyword aggregation -------------------------------------------------
     const kwMap = new Map<string, Row[]>();
@@ -154,6 +205,12 @@ function main() {
     lines.push(`| Covered by **both** layers | ${covBoth} | ${pct(covBoth, withAbility.length)} |`);
     lines.push(`| Covered by **either** layer | ${covEither} | ${pct(covEither, withAbility.length)} |`);
     lines.push(`| **Not covered anywhere** | **${uncovered.length}** | **${pct(uncovered.length, withAbility.length)}** |`);
+    lines.push(`| …of which the parser cannot parse | ${unparseable.length} | ${pct(unparseable.length, withAbility.length)} |`);
+    lines.push('');
+    lines.push('> **Integrity note:** coverage means *a test references the card by exact name*.');
+    lines.push('> Having a keyword that is tested on some other card does NOT count, and cards the');
+    lines.push('> parser cannot handle are **kept in the denominator** (they are the most likely to');
+    lines.push('> be broken). A previous revision violated both rules and reported a fake 100%.');
     lines.push('');
 
     lines.push('## Keyword coverage (ranked by card count)', '');
@@ -192,4 +249,6 @@ function main() {
     console.log(`  uncovered:            ${uncovered.length} (${pct(uncovered.length, withAbility.length)})`);
 }
 
-main();
+if (require.main === module) {
+    main();
+}

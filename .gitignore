@@ -21,3 +21,11 @@ debug_output/
 DEBUG
 playwright-report/
 test-results/
+
+# Ad-hoc analysis scratch files (see METRIC-001 — keep the repo root clean)
+/dump-*.ts
+/extract-*.ts
+/patch*.js
+/tag-tests.js
+/uncovered-*.json
+*.log

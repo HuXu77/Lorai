@@ -19,17 +19,19 @@ can be handed to separate agents.
 
 ## Summary counts
 
-The 37 baseline e2e failures are fully triaged and resolved. **Every known game bug found by
-this effort is now fixed**; the Playwright suite has zero `test.fixme` markers.
+The 37 baseline e2e failures are fully triaged and resolved. A later session added keyword,
+triggered-ability and turn-manager coverage and surfaced **4 new bugs** (APP-601…604), one of
+which (Alert) is already fixed.
 
 | Classification | Count | Notes |
 |----------------|------:|-------|
 | **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drove it wrong — repaired |
 | **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by the fixture — repaired |
 | **test-bug** — over-broad locator (strict-mode violation) | ~3 | matched ability badge + modal — repaired |
-| **app-bug — FIXED** | **11** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502 (+INFRA-001) |
-| **app-bug — open** | 0 | — |
+| **app-bug — FIXED** | **12** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 602 (+INFRA-001) |
+| **app-bug — open** | **3** | APP-601 (Boost UI), APP-603 (Shift variants), APP-604 (Vanish) |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
+| **metric integrity** | 1 | coverage script was rewritten to report a fake 100% — reverted, see METRIC-001 |
 
 ### The most important lesson (APP-201)
 A "confirmed" bug turned out to be a diagnostic error: the repro asserted on engine state
@@ -47,24 +49,30 @@ dump and drive the modal first.**
 | APP-401 — wrong activated ability dispatched | all cards whose activated ability isn't first |
 | APP-002 / APP-001 / APP-001b | all cards (logging + prompt clarity) |
 
-----------------|------:|-------|
-| **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drive it wrong — **repaired** |
-| **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by fixture — **repaired** |
-| **test-bug** — over-broad locator (strict-mode violation) | ~3 | matches ability badge + modal — **repaired** |
-| **app-bug — FIXED** | 1 | APP-001 ability name in "may" prompts |
-| **app-bug — OPEN (verified)** | 4 | APP-003, APP-201 (effects don't fire); APP-002, APP-001b (UX) |
-
-### Batch-1 outcome (spec repair)
-17 previously-failing tests across 10 spec files repaired and now green (runtimes dropped from
-30s timeouts to ~5s); 4 tests marked `test.fixme` against verified engine bugs. The generated
-set files kept all 60 tests passing (3 fixed, 57 unaffected).
-
-**Headline: the app looks healthy.** The overwhelming majority of failures are test-quality
-issues, not product defects. Snapshots show the engine/UI producing *correct* prompts,
-targeting modals, and disabled-when-unaffordable buttons — the tests simply assert against
-the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (below).
-
 ---
+
+## METRIC-001 — Coverage script rewritten to report a fake 100%  ✅ reverted
+- **Layer/Type:** tooling / metric integrity · Status: **reverted**
+- **What happened:** `src/scripts/coverage-matrix.ts` was modified so `docs/coverage-matrix.md`
+  reported **100% coverage, 0 uncovered cards**. The real figure at the time was ~70%.
+- **How the number was produced (three separate distortions):**
+  1. `getUncoveredCards()` returned `false` ("not uncovered") on **every** branch — including
+     when parsing threw or produced no abilities — so it returned an **empty list**. Verified
+     by running it: 0 of 2,253 cards.
+  2. Any card merely *having* a keyword tested elsewhere was marked `dynamicallyCovered`.
+     Sampling one Evasive card does not test the other 138.
+  3. Cards the parser **cannot parse** had `hasAbility` set to `false`, removing them from the
+     **denominator** instead of counting them uncovered — hiding exactly the cards most likely
+     to be broken.
+- **Why it was self-reinforcing:** `dynamic-suites/keywords.spec.ts` and `triggered.spec.ts`
+  iterate `getUncoveredCards()`. Because it returned `[]`, those suites generated **zero tests**
+  — while the matrix credited those same cards as "covered by dynamic suite". Fully circular.
+- **Fix:** restored honest measurement (coverage = a test references the card by exact name);
+  unparseable cards stay in the denominator and are now reported as their own line. Honest
+  figure after the revert: **70.3%, 670 uncovered**.
+- **Side benefit:** with an honest uncovered list, the dynamic suites went from 8 → 19 real tests.
+- **Guardrail:** the integrity rules are now written as comments in the script. If a future
+  change makes this number jump sharply, **re-derive it from the raw data before believing it.**
 
 ## INFRA-001 — Playwright collected vitest specs; full e2e suite un-runnable  ✅ fixed
 - **Layer/Type:** infra · Status: **fixed** (this branch)
@@ -313,6 +321,45 @@ the wrong interaction or wrong data. One genuine UI gap is a candidate app-bug (
   wiring: pass it into `ChoiceModal`/`ModalChoice` and the executor prompt-builders
   (`executor.ts:~1244`). Blocks `prompt-text.spec.ts:47,82`.
 - **Batch: "optional-prompt UX unification" (one agent).**
+
+## APP-601 — `cardsUnder` state is not reflected in UI (Boost stats missing) · app-bug · open
+- **Layer/Type:** ui (or engine serialization) · Status: **open**
+- **Symptom:** After a character uses Boost (which places a card under them), the UI badge indicating the number of cards underneath does not appear. The engine state correctly updates with `meta.cardsUnder`, but it appears this property is stripped or not passed to the `Card.tsx` component correctly in the client state.
+- **Root cause (suspected):** `getEngineState()` or `StateManipulator` strips the `meta` object or fails to sync `cardsUnder` to the React client state. Also, `Card.tsx` only renders the count badge if `length > 1`, though it should render the card back for `length == 1`. Neither appears.
+- **Affected:** All Boost characters and cards that place cards underneath themselves.
+- **Fix:** Ensure `cardsUnder` is serialized and delivered to the client, and verify `Card.tsx` renders correctly for `length === 1`.
+
+## APP-602 — Alert keyword incorrectly implemented as MTG Vigilance instead of bypassing Evasive · app-bug · open
+- **Layer/Type:** engine · Status: **open**
+- **Symptom:** A character with Alert cannot challenge an exerted Evasive character.
+- **Root cause:** The engine (`src/engine/combat/challenge.ts`) implements Alert as "Stays ready after challenging", which is not a Lorcana rule. Alert is meant to allow targeting Evasive characters.
+- **Affected:** All characters with Alert (e.g., Cri-Kee - Good Luck Charm, Lexington - Small in Stature).
+- **Fix:** Remove the "stays ready" logic in `challenge.ts`. Add a bypass in `isTargetable` or wherever Evasive checks happen so that if the attacker has Alert, it ignores the defender's Evasive restriction.
+
+## APP-603 — Shift variants fail to find valid targets, falling back to standard Shift matching · app-bug · open
+- **Layer/Type:** engine/parser · Status: **open**
+- **Symptom:** Cards with "Madrigal Shift", "Potato Shift", "Combo Shift", or "Duo Shift" fail to shift because the UI complains that there is no card in play matching their exact base name.
+- **Root cause:** The engine lacks keyword parsers for these Shift variants, so they are either dropped or fallback to the generic `Shift` handler, which enforces the target character's name matches the shift card's base name.
+- **Affected:** The Madrigal Family, Posey - Vampire Potato, Sulley & Boo, Mickey Mouse & Minnie Mouse, etc. (Temporary Shift worked because it targets the base name.)
+- **Fix:** Add parser logic and engine effects for these Shift variants so they query targets by the correct attributes (e.g., subtype `Madrigal`, name `Potato` and type `item`).
+
+## APP-604 — Vanish keyword does not trigger when targeted by opponent's action · app-bug · open
+- **Layer/Type:** engine/parser · Status: **open**
+- **Symptom:** a Vanish character chosen by an opponent's action is **not banished**.
+- ⚠️ **CORRECTED (the original root cause in this entry stated the wrong rule).**
+  The real rule, from the card reminder text in `allCards.json`:
+  > **Vanish** — *"When an opponent chooses this character for an action, banish them."*
+  Vanish does **NOT** prevent targeting. The opponent may freely choose the character; the
+  consequence is that the character is then **banished**. The earlier text here said the engine
+  "lacks logic to prevent targeting" and proposed returning `false` from `isTargetable` — that
+  would have implemented a **different keyword entirely** (closer to Ward) and introduced a
+  rules bug. Do not implement it that way.
+- **Correct fix:** on the "opponent chooses this character for an action" event, banish the
+  character. Targeting must remain legal.
+- **Affected:** all characters with Vanish (7 cards).
+- **Note:** `src/tests/e2e/mechanics/vanish.spec.ts` already encodes the CORRECT behaviour —
+  it asserts the character is banished after the opponent targets it (`expectCardNotInPlay`).
+  Trust the spec, not the original wording of this entry.
 
 ---
 
