@@ -3400,10 +3400,46 @@ export class EffectExecutor {
                 }
                 return [];
             default:
+                // NOT a no-op. An unrecognised target type means this ability resolved to
+                // zero targets and silently did nothing. Say so, loudly. See target-types.ts.
+                this.reportUnresolvableTarget(target, context);
                 return [];
         }
 
         return resolvedTargets;
+    }
+
+    /**
+     * Report a target type the resolver cannot handle.
+     *
+     * This is deliberately noisy. The alternative — returning `[]` quietly — is how 264
+     * card-instances came to be silently inert while every test and metric reported them
+     * healthy. An ability that cannot find its target has FAILED; it has not "done nothing".
+     *
+     * Errors go to the engine log (developer-visible) and the player-facing game log
+     * (so a real game shows the ability didn't work, rather than appearing to fizzle).
+     */
+    private reportUnresolvableTarget(target: TargetAST | undefined, context: GameContext): void {
+        const targetType = (target as any)?.type ?? '(no type)';
+        const sourceCard = (context as any)?.card;
+        const cardName = sourceCard?.fullName || sourceCard?.name || 'unknown card';
+
+        const message =
+            `[EffectExecutor] UNIMPLEMENTED TARGET TYPE '${targetType}' on "${cardName}" — ` +
+            `the ability resolved to no targets and did nothing. This is a bug, not a rules outcome.`;
+
+        this.turnManager?.logger.error(message, target);
+
+        // Surface it where a player would actually notice.
+        try {
+            this.turnManager?.logger.effect(
+                cardName,
+                `ability could not be resolved (unsupported target '${targetType}')`
+            );
+        } catch {
+            // The engine log above is the authoritative report; never let logging
+            // failures mask the original problem.
+        }
     }
 
 

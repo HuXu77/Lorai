@@ -1250,7 +1250,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 effects: [{
                     type: 'return_to_hand',
                     target: {
-                        type: `chosen_${cardType} `,
+                        type: `chosen_${cardType}`,
                         filter
                     }
                 }],

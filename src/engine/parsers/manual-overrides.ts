@@ -37,7 +37,7 @@ export const ManualOverrides: Record<string, any[]> = {
     }],
     "Metamorphosis": [{
         type: "activated",
-        effects: [{ type: "play_from_discard", target: { type: "chosen_from_discard", filter: { cardType: "character" } }, free: true }]
+        effects: [{ type: "play_from_discard", target: { type: "chosen_card_in_discard", filter: { cardType: "character" } }, free: true }]
     }],
 
     // -------------------------------------------------------------------------

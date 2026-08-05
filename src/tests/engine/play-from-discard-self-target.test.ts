@@ -55,23 +55,20 @@ describe('play_from_discard — self-target fallback', () => {
         ).toHaveLength(1);
     }, 30000);
 
-    it('does not replay itself even when a legal character IS in the discard', async () => {
+    it('plays the chosen character out of the discard (APP-610)', async () => {
         const { player, metamorphosisId } = await playFromHand({
             discard: ['Mickey Mouse - True Friend']
         });
 
-        // Same guarantee with a populated discard: resolve once, never self-play.
+        // The card actually works: the character leaves the discard and enters play.
+        expect(player.play.some((c: any) => c.name?.includes('Mickey Mouse'))).toBe(true);
+        expect(player.discard.some((c: any) => c.name?.includes('Mickey Mouse'))).toBe(false);
+
+        // ...and the Action itself still resolves exactly once and never self-plays.
         expect(player.play.filter((c: any) => c.name === 'Metamorphosis')).toHaveLength(0);
         expect(
             player.discard.filter((c: any) => c.instanceId === metamorphosisId)
         ).toHaveLength(1);
-
-        // NOTE: Mickey is deliberately NOT asserted to be in play. Metamorphosis cannot
-        // currently play anything from the discard at all — its target type
-        // `chosen_from_discard` is declared in effect-ast.ts but has no case in
-        // `_resolveTargetsInternal`, and the two implemented discard target types resolve
-        // only from a pre-supplied target, never by prompting. See APP-610. When that is
-        // fixed, tighten this test to assert Mickey enters play.
     }, 30000);
 
     it('keeps the filter check permissive when an effect declares none', () => {

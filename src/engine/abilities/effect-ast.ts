@@ -43,8 +43,11 @@ export type TargetAST =
     | { type: 'chosen_opposing_location', filter?: any }
     | { type: 'card_in_discard', filter?: any, mockChoices?: string[] }
     | { type: 'chosen_card_in_discard', filter?: any }
-    | { type: 'chosen_from_discard', filter?: any }
-    | { type: 'chosen_from_discard', filter?: any }
+    // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
+    // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
+    // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;
+    // `chosen_card_in_discard` is the canonical name. (An EffectAST member of the same name
+    // still exists further down — that one is a real, handled *effect*, not a target.)
     | { type: 'all_inkwell' }
     | { type: 'chosen_opponent' }
     | { type: 'count', what: string, filter?: any }

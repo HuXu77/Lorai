@@ -1,0 +1,72 @@
+/**
+ * The canonical list of target types `EffectExecutor._resolveTargetsInternal` can resolve.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * That switch used to end in `default: return []`. An ability whose target type had no case
+ * resolved to zero targets and then did nothing — successfully, as far as every log, test and
+ * coverage metric was concerned. 264 card-instances across 70 target types were failing that
+ * way, including a target type (`chosen_from_discard`) that IS declared in `effect-ast.ts`,
+ * and one (`chosen_character `) that was broken solely by a stray space in a template literal.
+ *
+ * A silent no-op is the worst possible failure mode here: the card looks implemented, the
+ * test passes, and the bug is only visible to a player wondering why nothing happened.
+ *
+ * RULES
+ * -----
+ * 1. Adding a `case` to that switch means adding the type here, and vice versa.
+ *    `target-resolution-guard.test.ts` fails if the two drift apart.
+ * 2. Anything not in this set is reported loudly (see `reportUnresolvableTarget`) and
+ *    recorded against the ratchet in that same guard test. A NEW unimplemented type is a
+ *    hard test failure — it can never again slip in unnoticed.
+ */
+export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
+    // resolved by resolveTargets() before the internal switch is reached
+    'same_target',
+
+    // single chosen permanents
+    'chosen',
+    'chosen_character',
+    'chosen_character_item_or_location',
+    'chosen_character_or_location',
+    'chosen_item',
+    'chosen_item_or_location',
+    'chosen_location',
+    'chosen_permanent',
+    'chosen_opposing_character',
+    'chosen_opposing_item',
+    'chosen_opposing_location',
+
+    // groups
+    'all_characters',
+    'all_friendly_characters',
+    'all_opposing_cards',
+    'all_opposing_characters',
+    'each_opposing_character',
+    'my_items',
+
+    // players
+    'all_opponents',
+    'all_players',
+    'chosen_opponent',
+    'each_opponent',
+    'each_player',
+    'opponent',
+    'player',
+
+    // zones and context
+    'card_in_discard',
+    'chosen_card_in_discard',
+    'self',
+    'top_card_of_deck',
+    'trigger_card',
+
+    // numeric / comparison operands used in target position
+    'count',
+    'variable',
+]);
+
+/** True when `_resolveTargetsInternal` has a real branch for this target type. */
+export function isTargetTypeImplemented(type: string | undefined): boolean {
+    return !!type && IMPLEMENTED_TARGET_TYPES.has(type);
+}
