@@ -3387,10 +3387,21 @@ export class EffectExecutor {
                 }
                 return [];
             case 'trigger_card':
-                // Return the card that triggered the ability
+            // "they" in "Whenever you play a character, THEY gain Resist +1" — the card that
+            // caused the trigger. A synonym of `trigger_card`; it had no case, so 8 cards'
+            // keyword grants silently applied to nobody.
+            case 'trigger_source':
                 if (context.eventContext && context.eventContext.card) {
                     return [context.eventContext.card];
                 }
+                // Reaching here means the trigger fired without recording what caused it.
+                // Returning [] quietly would make the ability look like it chose to do
+                // nothing, so say it plainly.
+                this.turnManager?.logger.error(
+                    `[EffectExecutor] '${target.type}' could not resolve on ` +
+                    `"${(context as any).card?.fullName || (context as any).card?.name || 'unknown card'}" — ` +
+                    `the event context carries no card. The ability did nothing.`
+                );
                 return [];
             case 'all_opposing_cards':
                 // Return all opposing cards with optional filtering

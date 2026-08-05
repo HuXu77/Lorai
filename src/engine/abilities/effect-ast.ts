@@ -49,6 +49,8 @@ export type TargetAST =
     | { type: 'other_characters', filter?: any }
     // The controlling player as an effect target ("⟳ — Draw a card"). Synonym of 'self'.
     | { type: 'self_player' }
+    // The card that caused the trigger ("they" in "Whenever you play a character, they...").
+    | { type: 'trigger_source' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

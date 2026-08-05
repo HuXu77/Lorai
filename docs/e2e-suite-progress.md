@@ -14,12 +14,12 @@
 
 | Metric | Value |
 |---|---|
-| vitest (engine) | **4,796 passing / 496 of 496 files, 0 errors** (~2 min) |
+| vitest (engine) | **4,799 passing / 497 of 497 files, 0 errors** (~2 min) |
 | `npx tsc --noEmit` | **clean** |
 | Playwright `test:e2e:fast` | **106 passing / 26 failing / 13 skipped** (~6 min) — measured 2026-08-05 |
 | Playwright `test:e2e:cards` | **377 passing** (~13 min) |
 | Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
-| Abilities that silently target nothing | **139 cards / 63 target types** (ratcheted, see APP-612) |
+| Abilities that silently target nothing | **131 cards / 62 target types** (ratcheted, see APP-612) |
 | Inert songs (parse but do nothing) | **5** (ratcheted) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
@@ -323,7 +323,7 @@ These all actually happened on this branch. They are why the guards exist.
 Short, self-contained tasks. Each is sized to finish in one sitting and commit. **Do them in
 order**; each says what "done" means. Tick and add a Progress-log row as you go.
 
-- [ ] **H1 — `trigger_source` target type** (8 cards, e.g. Madam Mim - Rival of Merlin).
+- [x] **H1 — `trigger_source` target type** ✅ DONE 2026-08-05 (8 cards).
       Resolve from `context.eventContext` (the card that caused the trigger). Add to
       `_resolveTargetsInternal`, `TargetAST`, `IMPLEMENTED_TARGET_TYPES`; delete from the
       ratchet in `target-resolution-guard.test.ts` and lower both counters.
@@ -395,7 +395,7 @@ far looked healthy to the tests, the logs, and the coverage matrix.
 
 | Guard | Tracks | Current |
 |---|---|---|
-| `target-resolution-guard.test.ts` | target types with no resolver branch | **63 types / 139 cards** |
+| `target-resolution-guard.test.ts` | target types with no resolver branch | **62 types / 131 cards** |
 | `parser-coverage-guard.test.ts` | songs that parse but do nothing | **5** |
 | `no-swallowed-errors.test.ts` | catch blocks that swallow | **0 unjustified** |
 | `manual-overrides-integrity.test.ts` | drift in the 83 manual overrides | — |
