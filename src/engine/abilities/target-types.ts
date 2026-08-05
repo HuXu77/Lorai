@@ -64,6 +64,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'top_card_of_deck',
     'trigger_card',
     'trigger_source',
+    'challenging_character',
 
     // numeric / comparison operands used in target position
     'count',

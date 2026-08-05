@@ -3386,6 +3386,19 @@ export class EffectExecutor {
                     return [context.player.deck[0]];
                 }
                 return [];
+            // "the challenging character" — the attacker in a challenge. Supplied as
+            // `challenger` on CARD_CHALLENGED and CHARACTER_BANISHED_IN_CHALLENGE.
+            case 'challenging_character':
+                if (context.eventContext?.challenger) {
+                    return [context.eventContext.challenger];
+                }
+                this.turnManager?.logger.error(
+                    `[EffectExecutor] 'challenging_character' could not resolve on ` +
+                    `"${(context as any).card?.fullName || (context as any).card?.name || 'unknown card'}" — ` +
+                    `no challenger in the event context. The ability did nothing.`
+                );
+                return [];
+
             case 'trigger_card':
             // "they" in "Whenever you play a character, THEY gain Resist +1" — the card that
             // caused the trigger. A synonym of `trigger_card`; it had no case, so 8 cards'

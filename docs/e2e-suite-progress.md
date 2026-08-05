@@ -14,12 +14,13 @@
 
 | Metric | Value |
 |---|---|
-| vitest (engine) | **4,799 passing / 497 of 497 files, 0 errors** (~2 min) |
+| vitest (engine) | **4,805 passing / 499 of 499 files, 0 errors** (~2 min) |
 | `npx tsc --noEmit` | **clean** |
 | Playwright `test:e2e:fast` | **106 passing / 26 failing / 13 skipped** (~6 min) — measured 2026-08-05 |
 | Playwright `test:e2e:cards` | **377 passing** (~13 min) |
 | Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
-| Abilities that silently target nothing | **131 cards / 62 target types** (ratcheted, see APP-612) |
+| Abilities that silently target nothing | **125 cards / 61 target types** (ratcheted, see APP-612) |
+| Triggered abilities listening for a never-emitted event | **33 cards / 8 events** (ratcheted, see APP-614) |
 | Inert songs (parse but do nothing) | **5** (ratcheted) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
@@ -31,8 +32,8 @@ warning below).
 
 Read this before telling anyone the engine "works".
 
-- **The engine is green, not correct.** 4,796 passing vitest tests coexist with **139 cards
-  whose abilities resolve to no target and do nothing**. A green suite means "nothing we
+- **The engine is green, not correct.** 4,805 passing vitest tests coexist with **125 cards
+  whose abilities resolve to no target** and **33 more whose triggers can never fire**. A green suite means "nothing we
   test regressed", not "the game is right".
 - **Bugs of this class hide behind passing tests by design.** Every defect found on
   2026-08-05 — an infinite loop, a keyword-buff that hit the opponent's board, 12 cards
@@ -329,8 +330,9 @@ order**; each says what "done" means. Tick and add a Progress-log row as you go.
       ratchet in `target-resolution-guard.test.ts` and lower both counters.
       **Done =** a test asserting the effect hits the triggering card and *not* others.
 
-- [ ] **H2 — `challenging_character` target type** (6 cards, e.g. Cheshire Cat - Not All
-      There). The challenger is available in challenge context. Same checklist as H1.
+- [x] **H2 — `challenging_character` target type** ✅ DONE 2026-08-05 (6 cards). Uncovered a
+      bigger bug underneath — see APP-614: the engine never emitted the banish-in-challenge
+      events at all, so 26 cards were dead regardless of the target type.
 
 - [ ] **H3 — Verify or delete APP-605 / APP-606.** Two e2e tests are `test.fixme`'d against
       bug IDs that were **never reproduced**, written in the same session that fabricated two
@@ -395,7 +397,8 @@ far looked healthy to the tests, the logs, and the coverage matrix.
 
 | Guard | Tracks | Current |
 |---|---|---|
-| `target-resolution-guard.test.ts` | target types with no resolver branch | **62 types / 131 cards** |
+| `target-resolution-guard.test.ts` | target types with no resolver branch | **61 types / 125 cards** |
+| `dead-events-guard.test.ts` | events cards listen for but nothing emits | **8 events / 33 cards** |
 | `parser-coverage-guard.test.ts` | songs that parse but do nothing | **5** |
 | `no-swallowed-errors.test.ts` | catch blocks that swallow | **0 unjustified** |
 | `manual-overrides-integrity.test.ts` | drift in the 83 manual overrides | — |

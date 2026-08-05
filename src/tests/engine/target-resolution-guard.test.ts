@@ -28,7 +28,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'chosen_card', // 14 card(s), e.g. Let It Go
     'specific_card', // 12 card(s), e.g. Part of Your World
     'next_card_played', // 8 card(s), e.g. Lantern
-    'challenging_character', // 6 card(s), e.g. Cheshire Cat - Not All There
     'all_cards', // 5 card(s), e.g. HeiHei - Expanded Consciousness
     'affected_characters', // 4 card(s), e.g. Fan the Flames
     'player_move_cost', // 4 card(s), e.g. The Sorcerer's Tower - Wondrous Workspace
@@ -90,8 +89,8 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
-const MAX_UNIMPLEMENTED_TYPES = 62;
-const MAX_AFFECTED_CARDS = 131;
+const MAX_UNIMPLEMENTED_TYPES = 61;
+const MAX_AFFECTED_CARDS = 125;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

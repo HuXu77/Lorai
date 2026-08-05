@@ -540,3 +540,40 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 - Clicking a card opens a detail `role="dialog"` **and** leaves an inline board "▶ PLAY" button;
   a broad `/Play/` match hit the covered inline one → 30s timeout. `playCardFromHand` now scopes
   to the dialog. Keep this in mind when writing new interaction helpers.
+
+## APP-614 — triggered abilities listening for events the engine never emits · app-bug · partly fixed
+- **Layer/Type:** engine · Status: **2 events fixed 2026-08-05; 8 remain (ratcheted)**
+- **Symptom:** a card's triggered ability simply never fires. No error, no warning. The
+  ability parses, registers a listener, and waits forever for an event nothing sends.
+- **How it was found:** implementing the `challenging_character` target type (H2) did not
+  make Cheshire Cat work. The event log showed
+  `emit(character_banished_in_challenge): 0 listeners` — the event was being emitted (my
+  fix) but the Cat had registered under a *different* name.
+- **Root cause:** `banishment.ts` emitted only `CHALLENGE_BANISH` — *"when this character
+  banishes ANOTHER"*. The mirror-image events, *"when this character IS banished in a
+  challenge"*, exist in the enum in **two spellings** and were emitted by neither:
+  - `CHARACTER_BANISHED_IN_CHALLENGE` — 19 cards (Marshmallow - Persistent Guardian, ...)
+  - `CHARACTER_CHALLENGED_AND_BANISHED` — 7 cards (Cheshire Cat, Prince Phillip, ...)
+  The parser picks between them by card wording, so both are real.
+- **Fix:** `checkBanishment` now emits both, before `banishCard`, so return-to-hand effects
+  can still act on a card that is in play. `challenging_character` resolves from
+  `eventContext.challenger`. **26 cards repaired.**
+- **Verification:** `src/tests/engine/banished-in-challenge.test.ts` — the Cat banishes his
+  killer, and does NOT when he survives. Note Cheshire Cat has 0 strength, so the attacker
+  takes no combat damage; if the attacker dies it can only be the ability.
+- ⚠️ **Still dead — 8 events, 33 cards.** Ratcheted by
+  `src/tests/engine/dead-events-guard.test.ts`; a NEW dead event is a hard failure.
+
+  | Event | Cards | Note |
+  |---|---:|---|
+  | `card_put_under` | 9 | e.g. Simba - King in the Making |
+  | `card_healed` | 6 | e.g. Rapunzel - Gifted Artist |
+  | `card_moved_to_location` | 5 | e.g. Cubby - Mighty Lost Boy |
+  | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
+  | `card_returned_to_hand` | 3 | e.g. Merlin - Shapeshifter |
+  | `character_chosen_for_support` | 2 | e.g. Prince Phillip - Gallant Defender |
+  | `card_chosen` | 2 | e.g. Archimedes - Exceptional Owl |
+  | `card_enters_play` | 2 | **alias** of the emitted `card_played` — likely a one-line fix |
+
+- **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
+  probably a single line each, either normalising at the parser or adding a second emit.

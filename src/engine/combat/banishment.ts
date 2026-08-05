@@ -27,13 +27,41 @@ export async function checkBanishment(
     banisher?: CardInstance
 ): Promise<void> {
     if (card.damage >= (card.willpower ?? 0)) {
-        // Emit CHALLENGE_BANISH if applicable
         if (banisher) {
-            turnManager.abilitySystem.emitEvent(GameEvent.CHALLENGE_BANISH, {
+            // Two DIFFERENT events, from the two sides of the same banish:
+            //
+            //   CHALLENGE_BANISH                 — "when this character banishes another"
+            //                                      (subject = the banisher)
+            //   CHARACTER_BANISHED_IN_CHALLENGE  — "when this character is banished in a
+            //                                      challenge" (subject = the banished card)
+            //
+            // Only the first was ever emitted. The second is listened for by 19 cards
+            // (Marshmallow - Persistent Guardian, Cheshire Cat - Not All There, Helga
+            // Sinclair - Vengeful Partner, ...) whose abilities therefore never fired at
+            // all. Emitted before banishCard so return-to-hand effects can still act on a
+            // card that is in play.
+            await turnManager.abilitySystem.emitEvent(GameEvent.CHALLENGE_BANISH, {
                 card: banisher,
                 player: turnManager.game.getPlayer(banisher.ownerId),
                 banishedCard: card
             });
+
+            // Two enum members describe this same moment, and the parser emits BOTH
+            // depending on the card's wording ("banished in a challenge" vs "challenged and
+            // banished"). Neither was emitted. Rather than rewrite 26 cards' parsed output,
+            // fire both names — they are synonyms.
+            const banishedInChallengeContext = {
+                card,
+                player,
+                challenger: banisher,
+                challengingPlayer: turnManager.game.getPlayer(banisher.ownerId)
+            };
+            await turnManager.abilitySystem.emitEvent(
+                GameEvent.CHARACTER_BANISHED_IN_CHALLENGE, banishedInChallengeContext
+            );
+            await turnManager.abilitySystem.emitEvent(
+                GameEvent.CHARACTER_CHALLENGED_AND_BANISHED, banishedInChallengeContext
+            );
         }
 
         await banishCard(turnManager, player, card, banisher);
