@@ -481,28 +481,58 @@ export class GamePage {
         return n.includes(cardName.toLowerCase());
     }
 
+    /**
+     * Poll the engine state until `predicate` holds, or time out.
+     *
+     * State assertions used to read the state exactly once, so any effect that
+     * resolves asynchronously — challenges in particular, which play a ~1.8s
+     * animation — failed unless the spec happened to sleep long enough first.
+     * That produced flaky "should NOT be in play" failures that were timing
+     * artifacts, not real bugs. Polling removes the guesswork: a correct outcome
+     * passes as soon as it lands, and a genuinely wrong one still fails.
+     */
+    private async waitForState(
+        predicate: (state: any) => boolean,
+        message: string,
+        timeout = 8000
+    ): Promise<void> {
+        const deadline = Date.now() + timeout;
+        let last: any;
+        while (Date.now() < deadline) {
+            last = await this.getEngineState();
+            if (predicate(last)) return;
+            await this.page.waitForTimeout(150);
+        }
+        expect(predicate(last), `${message} (still false after ${timeout}ms)`).toBe(true);
+    }
+
+    private zone(state: any, player: 1 | 2, zone: 'play' | 'discard' | 'hand'): any[] {
+        const pid = player === 1 ? 'player1' : 'player2';
+        return state.players?.[pid]?.[zone] || [];
+    }
+
     /** Assert a card IS in the given player's play area (engine state). */
     async expectCardInPlayState(cardName: string, player: 1 | 2 = 1) {
-        const state = await this.getEngineState();
-        const pid = player === 1 ? 'player1' : 'player2';
-        const inPlay = (state.players[pid]?.play || []).some((c: any) => this.cardMatches(c, cardName));
-        expect(inPlay, `"${cardName}" should be in player ${player}'s play`).toBe(true);
+        await this.waitForState(
+            s => this.zone(s, player, 'play').some((c: any) => this.cardMatches(c, cardName)),
+            `"${cardName}" should be in player ${player}'s play`
+        );
     }
 
     /** Assert a card is NOT in the given player's play area (e.g. banished). */
     async expectCardNotInPlay(cardName: string, player: 1 | 2 = 1) {
-        const state = await this.getEngineState();
-        const pid = player === 1 ? 'player1' : 'player2';
-        const inPlay = (state.players[pid]?.play || []).some((c: any) => this.cardMatches(c, cardName));
-        expect(inPlay, `"${cardName}" should NOT be in player ${player}'s play`).toBe(false);
+        await this.waitForState(
+            s => !this.zone(s, player, 'play').some((c: any) => this.cardMatches(c, cardName)),
+            `"${cardName}" should NOT be in player ${player}'s play`
+        );
     }
 
     /** Assert a card is in the given player's discard pile (engine state). */
     async expectCardInDiscardState(cardName: string, player: 1 | 2 = 1) {
-        const state = await this.getEngineState();
-        const pid = player === 1 ? 'player1' : 'player2';
-        const inDiscard = (state.players[pid]?.discard || []).some((c: any) => this.cardMatches(c, cardName));
-        expect(inDiscard, `"${cardName}" should be in player ${player}'s discard`).toBe(true);
+        await this.waitForState(
+            s => this.zone(s, player, 'discard').some((c: any) => this.cardMatches(c, cardName)),
+            `"${cardName}" should be in player ${player}'s discard`
+        );
     }
 
     /**
