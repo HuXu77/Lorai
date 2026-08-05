@@ -89,6 +89,19 @@ export async function executeQuest(
         timestamp: Date.now()
     });
 
+    // GameEvent.ON_QUEST is documented in events.ts as "Alias for CARD_QUESTED", and the
+    // parser emits it for some phrasings — but nothing ever fired it, so those abilities
+    // were dead (Maui - Soaring Demigod, Moana - Born Leader, Thaddeus E. Klang, Daisy Duck
+    // - Pirate Captain). A card's ability carries exactly one event value, so it registers
+    // under one name only and cannot double-trigger from emitting both. (APP-614)
+    await abilitySystem.emitEvent(GameEvent.ON_QUEST, {
+        event: GameEvent.ON_QUEST,
+        player: player,
+        card: card,
+        sourceCard: card,
+        timestamp: Date.now()
+    });
+
     // Calculate Lore (including conditionals)
     const totalLore = abilitySystem ? abilitySystem.getModifiedStat(card, 'lore') : (card.lore || 0);
     const baseLore = card.lore || 0;

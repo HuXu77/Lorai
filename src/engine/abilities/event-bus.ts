@@ -122,6 +122,57 @@ export class EventBus {
                         // For parsed cards, it should be in abilities.
                     }
 
+                    // ===== Name / subtype / condition =====
+                    //
+                    // These were NOT checked, which matters as soon as an event actually
+                    // fires: "Whenever a character of yours named HeiHei quests" would have
+                    // triggered on EVERY friendly quest. Unfiltered triggering is worse than
+                    // no triggering — it is silently wrong rather than silently absent.
+
+                    // "...a character of yours named HeiHei..."
+                    if (filter.name) {
+                        const card = context.card;
+                        if (!card) return false;
+                        const cardName = String(card.name || '').toLowerCase();
+                        const cardFullName = String(card.fullName || '').toLowerCase();
+                        const wanted = String(filter.name).toLowerCase();
+                        // Match the base name; fullName is "Name - Version".
+                        if (cardName !== wanted && !cardFullName.startsWith(`${wanted} -`)) {
+                            return false;
+                        }
+                    }
+
+                    // "...one of your Pirate characters..."
+                    if (filter.subtype) {
+                        const card = context.card;
+                        if (!card) return false;
+                        const subtypes = (card.subtypes || []).map((s: string) => s.toLowerCase());
+                        if (!subtypes.includes(String(filter.subtype).toLowerCase())) return false;
+                    }
+
+                    // "...quests WHILE AT A LOCATION."
+                    // Accepts both the bare string and the object form the parser emits.
+                    if (filter.condition) {
+                        const conditionType = typeof filter.condition === 'string'
+                            ? filter.condition
+                            : filter.condition?.type;
+
+                        if (conditionType === 'at_location') {
+                            const card = context.card;
+                            if (!card?.locationId) return false;
+                        } else if (conditionType) {
+                            // Unknown condition: do NOT silently ignore it and let the
+                            // trigger fire unfiltered — that is how an ability starts doing
+                            // the wrong thing rather than nothing.
+                            console.warn(
+                                `[EventBus] Unknown triggerFilter.condition '${conditionType}' on ` +
+                                `"${this.card?.fullName || this.card?.name}" — refusing to trigger ` +
+                                `rather than trigger unfiltered.`
+                            );
+                            return false;
+                        }
+                    }
+
                     // ===== NEW: Check target owner (e.g., "whenever one of your characters is banished") =====
                     if (filter.targetOwner) {
                         // For card events (played, banished), context.card IS the target

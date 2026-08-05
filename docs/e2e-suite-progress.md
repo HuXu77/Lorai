@@ -14,13 +14,13 @@
 
 | Metric | Value |
 |---|---|
-| vitest (engine) | **4,805 passing / 499 of 499 files, 0 errors** (~2 min) |
+| vitest (engine) | **4,809 passing / 500 of 500 files, 0 errors** (~2 min) |
 | `npx tsc --noEmit` | **clean** |
 | Playwright `test:e2e:fast` | **106 passing / 26 failing / 13 skipped** (~6 min) — measured 2026-08-05 |
 | Playwright `test:e2e:cards` | **377 passing** (~13 min) |
 | Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
 | Abilities that silently target nothing | **125 cards / 61 target types** (ratcheted, see APP-612) |
-| Triggered abilities listening for a never-emitted event | **33 cards / 8 events** (ratcheted, see APP-614) |
+| Triggered abilities listening for a never-emitted event | **29 cards / 7 events** (ratcheted, see APP-614) |
 | Inert songs (parse but do nothing) | **5** (ratcheted) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
@@ -32,8 +32,8 @@ warning below).
 
 Read this before telling anyone the engine "works".
 
-- **The engine is green, not correct.** 4,805 passing vitest tests coexist with **125 cards
-  whose abilities resolve to no target** and **33 more whose triggers can never fire**. A green suite means "nothing we
+- **The engine is green, not correct.** 4,809 passing vitest tests coexist with **125 cards
+  whose abilities resolve to no target** and **29 more whose triggers can never fire**. A green suite means "nothing we
   test regressed", not "the game is right".
 - **Bugs of this class hide behind passing tests by design.** Every defect found on
   2026-08-05 — an infinite loop, a keyword-buff that hit the opponent's board, 12 cards
@@ -398,7 +398,7 @@ far looked healthy to the tests, the logs, and the coverage matrix.
 | Guard | Tracks | Current |
 |---|---|---|
 | `target-resolution-guard.test.ts` | target types with no resolver branch | **61 types / 125 cards** |
-| `dead-events-guard.test.ts` | events cards listen for but nothing emits | **8 events / 33 cards** |
+| `dead-events-guard.test.ts` | events cards listen for but nothing emits | **7 events / 29 cards** |
 | `parser-coverage-guard.test.ts` | songs that parse but do nothing | **5** |
 | `no-swallowed-errors.test.ts` | catch blocks that swallow | **0 unjustified** |
 | `manual-overrides-integrity.test.ts` | drift in the 83 manual overrides | — |

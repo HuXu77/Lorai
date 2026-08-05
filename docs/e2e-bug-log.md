@@ -591,3 +591,25 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
+
+### APP-614 follow-up — `on_quest` fixed 2026-08-05 (4 cards)
+`GameEvent.ON_QUEST` is documented in `events.ts` as *"Alias for CARD_QUESTED"*, but nothing
+emitted it. `quest-action.ts` now emits both. A card's ability carries exactly one event
+value, so it registers under one name only and cannot double-trigger.
+
+⚠️ **The one-line version of this fix would have been a bug.** The event bus checked
+`mine`/`opponent`/`type`/`cost`/`keyword` but **ignored `name`, `subtype` and `condition`**.
+Firing the event without them would have made *"Whenever a character of yours named HeiHei
+quests"* (Maui - Soaring Demigod) trigger on **every** friendly quest, and the two
+*"while at a location"* cards trigger anywhere. **Unfiltered triggering is silently wrong;
+no triggering is merely silently absent.** Those three filters were implemented first, and an
+unknown `condition` now refuses to trigger and warns rather than firing unfiltered.
+
+Verified in `src/tests/engine/quest-trigger-filters.test.ts`, positive **and** negative:
+Maui gains +1 lore when HeiHei quests, gains nothing when a different character quests, the
+location-gated trigger stays silent off-location, and ordinary questing still awards lore.
+
+**Remaining dead: 7 events / 29 cards.** Note `card_enters_play` is **not** the easy alias it
+looks like — *"This character may enter play exerted to give chosen character Resist +2"* is a
+play-time **choice**, not an enters-play trigger; mapping it to `card_played` would apply the
+effect without the player ever opting in.

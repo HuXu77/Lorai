@@ -15,9 +15,12 @@ import { parseToAbilityDefinition } from '../../engine/ability-parser';
  * `CHALLENGE_BANISH` ("when this character banishes ANOTHER"). Cheshire Cat, Helga Sinclair,
  * Kuzco and Marshmallow simply did nothing when banished. (APP-614)
  *
- * Several remaining entries are alias mismatches rather than missing features — `on_quest`
- * vs the emitted `card_quested`, `card_enters_play` vs `card_played`. Those are usually a
- * one-line fix at the parser or a second emit; check before assuming a feature is missing.
+ * `on_quest` was one of these and is now fixed — the enum documented it as an alias of
+ * `card_quested`, so quest-action emits both. ⚠️ But check before assuming any remaining
+ * entry is "just an alias": `card_enters_play` reads like one and is NOT (see its note
+ * below). And fixing an alias is only safe once the trigger FILTERS work — firing an event
+ * whose `name`/`subtype`/`condition` filters are ignored makes the ability do the wrong
+ * thing, which is worse than doing nothing.
  */
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -30,15 +33,18 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_put_under',                  // 9 cards, e.g. Simba - King in the Making
     'card_healed',                     // 6 cards, e.g. Rapunzel - Gifted Artist
     'card_moved_to_location',          // 5 cards, e.g. Cubby - Mighty Lost Boy
-    'on_quest',                        // 4 cards — ALIAS of the emitted 'card_quested'
     'card_returned_to_hand',           // 3 cards, e.g. Merlin - Shapeshifter
     'character_chosen_for_support',    // 2 cards, e.g. Prince Phillip - Gallant Defender
     'card_chosen',                     // 2 cards, e.g. Archimedes - Exceptional Owl
-    'card_enters_play',                // 2 cards — ALIAS of the emitted 'card_played'
+    // NOT a simple alias despite the name: "This character MAY ENTER PLAY EXERTED to give
+    // chosen character Resist +2" is a play-time CHOICE, not an enters-play trigger. Mapping
+    // it onto card_played would fire the effect unconditionally, without the player ever
+    // opting to enter exerted. Needs real handling, not a rename.
+    'card_enters_play',                // 2 cards, e.g. Lord Macintosh - Wiry and High-Strung
 ]);
 
-const MAX_DEAD_EVENTS = 8;
-const MAX_AFFECTED_CARDS = 33;
+const MAX_DEAD_EVENTS = 7;
+const MAX_AFFECTED_CARDS = 29;
 
 /** Event string values the engine actually emits, read from the source. */
 function emittedEvents(): Set<string> {
