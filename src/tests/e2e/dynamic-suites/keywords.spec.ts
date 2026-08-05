@@ -43,7 +43,7 @@ if (grouped.has('Evasive')) {
     test.describe('Dynamic Suite: Evasive @keyword', () => {
         for (const card of grouped.get('Evasive')!.slice(0, 1)) {
             test(`${card.fullName} - Cannot be challenged without Evasive`, async ({ gamePage }) => {
-                test.fixme(true, 'APP-605: Evasive restriction is bypassed in UI challenge target selection');
+                test.fixme(true, 'APP-615: setup fails — injectState leaves an empty board, so this test times out in clickAction before Evasive is ever exercised. The original APP-605 reason was never reproduced.');
                 await gamePage.loadTestGame();
                 await gamePage.injectState({
                     player1: {
@@ -247,7 +247,7 @@ if (grouped.has("Challenger")) {
     test.describe("Dynamic Suite: Challenger @keyword", () => {
         for (const card of grouped.get("Challenger")!.slice(0, 1)) {
             test(card.fullName + " - Gets strength bonus when challenging", async ({ gamePage }) => {
-                test.fixme(true, 'APP-606: UI prevents characters with 0 strength from challenging');
+                test.fixme(true, 'APP-615: setup fails — same empty-board symptom as the Evasive test. The original APP-606 reason was never reproduced.');
                 await gamePage.loadTestGame();
                 await gamePage.injectState({
                     player1: {

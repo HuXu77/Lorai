@@ -27,8 +27,8 @@ to all ~4,800 passing tests — see APP-610 through APP-614.
 |----------------|------:|-------|
 | **app-bug — FIXED** | **17** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 602, 610, 611, 613, 614 (partial) (+INFRA-001) |
 | **app-bug — open** | **4** | APP-601 (Boost UI), APP-603 (Shift variants), APP-604 (Vanish), APP-608 (Shift condition dropped) |
-| **app-bug — open, ratcheted** | **2** | APP-612 (125 cards resolve to no target), APP-614 (33 cards listen for a dead event) |
-| **app-bug — UNVERIFIED, do not trust** | **2** | APP-605, APP-606 — never reproduced; written in the session that fabricated two other bug reasons |
+| **app-bug — open, ratcheted** | **2** | APP-612 (125 cards resolve to no target), APP-614 (29 cards listen for a dead event) |
+| **test-bug — open** | **1** | APP-615 (dynamic-suite setup: injectState leaves an empty board) — replaces the withdrawn APP-605/606 |
 | **test-bug** — wrong targeting / ink / broad locators | ~27 | all repaired |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
 | **metric integrity** | 2 | METRIC-001 (fake 100%), METRIC-002 (name-manifest "coverage") — both reverted |
@@ -522,7 +522,36 @@ dump and drive the modal first.**
   a pre-supplied `eventContext.targetCard` or a `mockPendingChoice` — it never prompts. Cards
   relying on it depend on the caller providing the target. Tracked under APP-612.
 
-## APP-605 / APP-606 — ⚠️ UNVERIFIED claims, do not trust as written
+## APP-615 — dynamic-suite tests fail at SETUP, not at the mechanic · test-bug · open
+- **Layer/Type:** test (e2e fixture/devtools) · Status: **open, reproduced 2026-08-05**
+- **Symptom:** `dynamic-suites/keywords.spec.ts` tests time out inside `clickAction`
+  (`game-fixture.ts:304`) after 30s. The failure is NOT in the mechanic under test.
+- **Evidence:** the Playwright error-context snapshot at the moment of failure shows an
+  **empty board** — `0 Cards`, both players' Hand/Deck/Lore at 0, no characters in play. The
+  `injectState` call silently did nothing, so the test clicks a card that was never there.
+  The card names are valid (`Meeko - Skittish Scrounger`, `Maui - Hero to All`,
+  `Rabbit - Fed Up` all exist in `allCards.json`), so it is not a bad-name problem.
+- **Blast radius:** 6 of the file's 8 tests (Evasive, Rush, Bodyguard, Support, Resist,
+  Challenger). Likely a chunk of the 26 `test:e2e:fast` failures share this cause — check
+  before diagnosing them individually.
+- **Next step:** find why `injectState` no-ops for these specs while it works elsewhere.
+  Compare against a passing spec's setup; suspect a missing `deck`/`inkwell` field or a
+  silent failure inside `StateManipulator`. **If `injectState` can fail silently, that is
+  itself a bug worth fixing** — it should throw.
+
+## ~~APP-605 / APP-606~~ — WITHDRAWN 2026-08-05, never reproduced
+- **Status:** **withdrawn.** Both were written in the session that also fabricated APP-607 and
+  APP-609 (see METRIC-002), and neither was ever logged here with a repro.
+- **Verified 2026-08-05:** the two tests do fail — but at setup, on an empty board, long
+  before Evasive or Challenger is exercised (see APP-615). The stated causes — *"Evasive
+  restriction is bypassed in UI challenge target selection"* and *"UI prevents characters
+  with 0 strength from challenging"* — are **unsupported by any evidence**.
+- The `test.fixme` reasons in `keywords.spec.ts` now cite APP-615 and say so plainly.
+- ⚠️ Note the dynamic suites are non-deterministic, so the cards these tests exercise today
+  (Meeko, Rabbit) may not be the ones the original claims referred to. That is itself a
+  reason to distrust bug reports generated from these suites — see H5 in the handoff queue.
+
+## ~~APP-605 / APP-606~~ — superseded (original text below, kept for provenance)
 - **Status:** **unverified** — recorded here only because two tests are currently
   `test.fixme`'d against these IDs in `src/tests/e2e/dynamic-suites/keywords.spec.ts`.
 - `APP-605` — "Evasive restriction is bypassed in UI challenge target selection"

@@ -38,8 +38,9 @@ Read this before telling anyone the engine "works".
 - **Bugs of this class hide behind passing tests by design.** Every defect found on
   2026-08-05 — an infinite loop, a keyword-buff that hit the opponent's board, 12 cards
   broken by one stray space — was invisible to the entire suite and to the coverage matrix.
-- **The UI layer is the least verified.** 26 `test:e2e:fast` tests currently fail and two
-  of the bug IDs they reference (APP-605, APP-606) have never been reproduced.
+- **The UI layer is the least verified.** 26 `test:e2e:fast` tests currently fail. At least
+  6 of them fail at SETUP rather than at the mechanic — `injectState` silently leaves an
+  empty board (APP-615) — so rule that out before diagnosing any of them individually.
 - **Coverage counts name references, not behaviour.** 75.6% means a test file mentions the
   card. `src/tests/abilities/auto/batch-*.test.ts` supplies ~6% of that each while only
   asserting parse counts — the coverage matrix now warns about exactly this concentration.
@@ -334,12 +335,12 @@ order**; each says what "done" means. Tick and add a Progress-log row as you go.
       bigger bug underneath — see APP-614: the engine never emitted the banish-in-challenge
       events at all, so 26 cards were dead regardless of the target type.
 
-- [ ] **H3 — Verify or delete APP-605 / APP-606.** Two e2e tests are `test.fixme`'d against
-      bug IDs that were **never reproduced**, written in the same session that fabricated two
-      other bug reasons (see METRIC-002). Reproduce each; either write a real bug-log entry
-      or delete the `fixme`. **Done =** no unverified fixme remains.
+- [x] **H3 — Verify or delete APP-605 / APP-606.** ✅ DONE 2026-08-05 — both WITHDRAWN. The
+      tests fail at SETUP on an empty board (injectState no-ops), never reaching the claimed
+      behaviour. Re-filed as APP-615; the fixme reasons in keywords.spec.ts now say so.
 
-- [ ] **H4 — Triage the 26 `test:e2e:fast` failures.** Do NOT fix yet — categorise into
+- [ ] **H4 — Triage the 26 `test:e2e:fast` failures.** ⚠️ Start with APP-615: at least 6
+      fail at setup on an empty board, so they are one bug, not six. Do NOT fix yet — categorise into
       test-bug vs engine-bug with one line of evidence each, and write the table into section
       E. Several will share a cause. **Done =** section E replaced with a current, evidenced
       table.
