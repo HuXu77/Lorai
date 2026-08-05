@@ -19,19 +19,33 @@ can be handed to separate agents.
 
 ## Summary counts
 
-The 37 baseline e2e failures are fully triaged and resolved. A later session added keyword,
-triggered-ability and turn-manager coverage and surfaced **4 new bugs** (APP-601…604), one of
-which (Alert) is already fixed.
+*Last reconciled 2026-08-05.* The 37 baseline e2e failures are resolved. A 2026-08-05 session
+audited the engine for **silent failures** and found several classes of bug that were invisible
+to all ~4,800 passing tests — see APP-610 through APP-614.
 
 | Classification | Count | Notes |
 |----------------|------:|-------|
-| **test-bug** — wrong targeting interaction (board-click vs modal picker) | ~18 | app targeting works; tests drove it wrong — repaired |
-| **test-bug** — insufficient ink / wrong card-cost assumption | 6 | auto-flagged by the fixture — repaired |
-| **test-bug** — over-broad locator (strict-mode violation) | ~3 | matched ability badge + modal — repaired |
-| **app-bug — FIXED** | **12** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 602 (+INFRA-001) |
-| **app-bug — open** | **3** | APP-601 (Boost UI), APP-603 (Shift variants), APP-604 (Vanish) |
+| **app-bug — FIXED** | **17** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 602, 610, 611, 613, 614 (partial) (+INFRA-001) |
+| **app-bug — open** | **4** | APP-601 (Boost UI), APP-603 (Shift variants), APP-604 (Vanish), APP-608 (Shift condition dropped) |
+| **app-bug — open, ratcheted** | **2** | APP-612 (125 cards resolve to no target), APP-614 (33 cards listen for a dead event) |
+| **app-bug — UNVERIFIED, do not trust** | **2** | APP-605, APP-606 — never reproduced; written in the session that fabricated two other bug reasons |
+| **test-bug** — wrong targeting / ink / broad locators | ~27 | all repaired |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
-| **metric integrity** | 1 | coverage script was rewritten to report a fake 100% — reverted, see METRIC-001 |
+| **metric integrity** | 2 | METRIC-001 (fake 100%), METRIC-002 (name-manifest "coverage") — both reverted |
+
+### The silent-failure classes found on 2026-08-05
+
+All four were invisible to a fully green suite. Read these before assuming the engine works:
+
+1. **Unknown target type → `default: return []`.** The ability "succeeded" while doing
+   nothing. 264 card-instances. (APP-612)
+2. **Event listened for but never emitted.** The trigger waits forever. 40 cards. (APP-614)
+3. **Targeting approximated rather than filtered.** Static buffs treated `all_characters` as
+   "everything", so a subtype-limited buff hit the opponent's board. (APP-613)
+4. **Errors swallowed at `debug` level.** A failed prompt silently picked a game outcome.
+
+**The common shape: a failure that returns a plausible-looking empty/neutral result.** When
+auditing, grep for `return []`, `return false`, and `catch` — not for thrown exceptions.
 
 ### The most important lesson (APP-201)
 A "confirmed" bug turned out to be a diagnostic error: the repro asserted on engine state
