@@ -708,9 +708,14 @@ export async function executeResolveEffect(
                             targetCardId = response.selectedIds[0];
                         }
                     } catch (e) {
-                        turnManager.logger.debug(`[${player.name}] Choice request failed/modal handling not fully integrated.`, e);
-                        // If headless/test, maybe we need to rely on payload being pre-filled?
-                        // Tests usually pre-fill payload if they know choice is needed, OR we auto-select if bot/test mode?
+                        // targetCardId stays undefined and resolution continues WITHOUT a
+                        // target — the effect then quietly does nothing. Report it as the
+                        // failure it is; "not fully integrated" at debug level hid this.
+                        turnManager.logger.error(
+                            `[${player.name}] Choice request FAILED — continuing with no ` +
+                            `target, so this effect will not apply.`,
+                            e
+                        );
                     }
                 }
             }
@@ -1317,7 +1322,9 @@ export async function executeResolveEffect(
                 try {
                     await turnManager.requestChoice(infoRequest);
                 } catch (e) {
-                    // Ignore if player doesn't have a handler or timeouts
+                    // benign: informational modal only — no game state depends on the
+                    // answer. Logged rather than swallowed.
+                    turnManager.logger.debug(`[${player.name}] Informational modal was not acknowledged; continuing.`, e);
                 }
             }
 

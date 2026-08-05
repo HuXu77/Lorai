@@ -27,7 +27,9 @@ export class DeckLoader {
         try {
             deckData = JSON.parse(content);
         } catch (e) {
-            // Not JSON, continue to text parsing
+            // benign: JSON.parse failing IS the signal that this file is the text deck
+            // format. Falling through to text parsing below is the intended control flow,
+            // and a genuinely malformed file surfaces as a load error there.
         }
 
         if (deckData && deckData.cards && Array.isArray(deckData.cards)) {

@@ -555,7 +555,14 @@ async function handlePermanentCard(
             bodyguardExerted = response.selectedIds?.includes('yes') && !response.declined;
             logger.debug(`[Bodyguard] Player chose: ${bodyguardExerted ? 'exerted' : 'ready'}`);
         } catch (e) {
-            logger.debug(`[Bodyguard] Choice request failed, defaulting to ready`);
+            // This is not benign: the player never answered, yet the game still commits to
+            // one of the two legal outcomes. Say which one we picked and why, at error level
+            // — a rules outcome decided by a failed prompt must never be invisible.
+            logger.error(
+                `[Bodyguard] Choice request FAILED for ${card.name} — entering play READY ` +
+                `without asking. The player did not make this choice.`,
+                e
+            );
         }
     }
 

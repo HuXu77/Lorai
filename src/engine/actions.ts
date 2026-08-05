@@ -2567,7 +2567,13 @@ export class TurnManager {
                             targetCardId = response.selectedIds[0];
                         }
                     } catch (e) {
-                        this.logger.debug(`[${player.name}] Choice request failed.`);
+                        // We abandon the whole ability here. At debug level that abort was
+                        // invisible — the ability simply never happened and nothing said so.
+                        this.logger.error(
+                            `[${player.name}] Choice request FAILED — ability aborted and ` +
+                            `no effect was applied.`,
+                            e
+                        );
                         return;
                     }
                 }
@@ -2681,7 +2687,10 @@ export class TurnManager {
                 try {
                     await this.requestChoice(revealRequest);
                 } catch (e) {
-                    // Ignore if handler doesn't acknowledge
+                    // benign: informational modal (a reveal the opponent merely acknowledges).
+                    // No game state depends on the answer, so continuing is correct. Still
+                    // logged, because silence is indistinguishable from a real failure.
+                    this.logger.debug(`[${player.name}] Informational reveal modal was not acknowledged; continuing.`, e);
                 }
             }
 
@@ -3097,7 +3106,9 @@ export class TurnManager {
                     try {
                         await this.requestChoice(infoRequest);
                     } catch (e) {
-                        // Ignore if player doesn't have a handler or timeouts
+                        // benign: informational modal only — no game state depends on the
+                        // answer. Logged rather than swallowed.
+                        this.logger.debug(`[${player.name}] Informational modal was not acknowledged; continuing.`, e);
                     }
                 }
 

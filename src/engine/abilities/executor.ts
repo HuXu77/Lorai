@@ -3437,8 +3437,8 @@ export class EffectExecutor {
                 `ability could not be resolved (unsupported target '${targetType}')`
             );
         } catch {
-            // The engine log above is the authoritative report; never let logging
-            // failures mask the original problem.
+            // benign: the logger.error above is the authoritative report. A failure in
+            // the secondary player-facing log must never mask the original problem.
         }
     }
 

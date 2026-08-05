@@ -88,6 +88,8 @@ export async function cardImageExists(
         const response = await fetch(path, { method: 'HEAD' });
         return response.ok;
     } catch {
+        // benign: this function's contract is "does an image exist at this path".
+        // A failed HEAD request (404, offline, CORS) IS the negative answer, not an error.
         return false;
     }
 }

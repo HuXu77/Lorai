@@ -214,10 +214,15 @@ async function handleSupport(
                 return; // Successfully applied via choice
             }
         } catch (e) {
-            logger.debug(`[Support] Choice request failed or timed out`);
-            // If strictly optional and failed, maybe we shouldn't fallback?
-            // But tests/bots might rely on fallback if they don't implement choice handler.
-            // If exception was "No handler", we fallback.
+            // Falls through to the automatic fallback target below. That is a real game
+            // decision made without the player, so it is reported at error level rather
+            // than debug — bots and headless tests rely on the fallback, but a human game
+            // hitting this path has silently lost a choice.
+            logger.error(
+                `[Support] Choice request FAILED for ${card.name} — falling back to an ` +
+                `automatically selected target. The player did not choose it.`,
+                e
+            );
         }
     }
 
