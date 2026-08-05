@@ -3341,6 +3341,32 @@ export class EffectExecutor {
                     return context.player.play.filter((c: any) => c.type === 'Character');
                 }
                 return [];
+
+            // "Your characters gain X" / "Your other Seven Dwarfs characters get +1 ¤".
+            // Both resolve to the controller's characters in play; `other_characters` always
+            // excludes the source, `your_characters` only when the text said "other"
+            // (parsed as filter.other). Previously neither had a case, so 50 cards' static
+            // buffs and keyword grants silently applied to nobody.
+            case 'your_characters':
+            case 'other_characters': {
+                if (!this.turnManager) return [];
+
+                const filter: any = (target as any).filter || {};
+                const excludeSelf = target.type === 'other_characters' || filter.other === true;
+                const sourceId = (context as any).card?.instanceId;
+
+                return context.player.play.filter((c: any) => {
+                    if (c.type !== 'Character') return false;
+                    if (excludeSelf && sourceId && c.instanceId === sourceId) return false;
+                    return this.checkFilter(c, filter, context);
+                });
+            }
+
+            // The controlling player, as an effect target ("⟳ — Draw a card", "gain 1 lore").
+            // Synonym of `self`; it existed in parser output but not here, so 21 cards'
+            // draw/lore effects resolved to no player and did nothing.
+            case 'self_player':
+                return [context.player];
             case 'each_opponent':
             case 'opponent':
                 // Return all opponents or single opponent

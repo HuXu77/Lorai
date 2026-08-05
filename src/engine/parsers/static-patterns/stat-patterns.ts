@@ -237,7 +237,17 @@ export const statModificationPatterns: PatternHandler[] = [
                 }
 
                 if (subtypeText) {
-                    const subtypes = subtypeText.split(/,?\s+(?:and\s+)?/).map(s => s.trim()).filter(s => s);
+                    // Ability names are often still glued to the effect text
+                    // ("YES, YOUR MAJESTY Your Prince, Princess, King, and Queen characters
+                    // get +1"), so the capture can begin mid-name. The real subtype list starts
+                    // after the LAST "your ", so re-anchor there before splitting.
+                    const lastYour = subtypeText.toLowerCase().lastIndexOf('your ');
+                    if (lastYour >= 0) subtypeText = subtypeText.substring(lastYour + 5).trim();
+                    // Split on commas and "and" ONLY — never on bare whitespace. The old
+                    // pattern split on any space, so multi-word subtypes were shredded:
+                    // "Seven Dwarfs" became ["Seven","Dwarfs"], and since checkFilter
+                    // requires exact subtype membership, those cards matched NOTHING.
+                    const subtypes = subtypeText.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(s => s.trim()).filter(s => s);
                     if (subtypes.length > 0) {
                         target.filter.subtypes = subtypes;
                     }

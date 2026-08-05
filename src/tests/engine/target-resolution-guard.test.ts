@@ -25,10 +25,7 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // so those abilities currently DO NOTHING. This list must only ever get shorter.
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
-    'your_characters', // 35 card(s), e.g. Aurora - Dreaming Guardian
-    'self_player', // 20 card(s), e.g. The Queen - Wicked and Vain
     'chosen_card', // 14 card(s), e.g. Let It Go
-    'other_characters', // 14 card(s), e.g. Mickey Mouse - Musketeer
     'specific_card', // 12 card(s), e.g. Part of Your World
     'next_card_played', // 8 card(s), e.g. Lantern
     'trigger_source', // 8 card(s), e.g. Madam Mim - Rival of Merlin
@@ -94,8 +91,8 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
-const MAX_UNIMPLEMENTED_TYPES = 66;
-const MAX_AFFECTED_CARDS = 206;
+const MAX_UNIMPLEMENTED_TYPES = 63;
+const MAX_AFFECTED_CARDS = 139;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

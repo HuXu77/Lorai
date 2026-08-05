@@ -828,25 +828,7 @@ export class AbilitySystemManager {
                         }
 
                         // Determine if this card is the target
-
-                        let isTarget = false;
-                        const targetType = (effect as any).target;
-
-
-                        // Handle both string 'self' and object { type: 'self' }
-                        const isSelfTarget = !targetType || targetType === 'self' || targetType.type === 'self';
-                        const isAllCharacters = targetType === 'all_characters' || targetType?.type === 'all_characters';
-
-                        if (sourceCard.instanceId === card.instanceId && isSelfTarget) {
-                            isTarget = true;
-                        } else if (isAllCharacters) {
-                            isTarget = true;
-                        }
-
-
-
-
-                        // Add other target types if needed (e.g. 'all_opposing_characters')
+                        const isTarget = this.staticEffectTargets(card, (effect as any).target, sourceCard);
 
                         // If target, apply amount
                         if (isTarget) {
@@ -1240,6 +1222,82 @@ export class AbilitySystemManager {
     /**
      * Check if a card matches a filter
      */
+    /**
+     * Does a continuous (static) effect's target spec include `card`?
+     *
+     * This used to be two lines inline: `self` matched the source, `all_characters` matched
+     * EVERYTHING, and every other target type matched nothing. Both halves were wrong:
+     *
+     *  - Grand Duke ("Your OTHER Prince, Princess, King, and Queen characters get +1 ¤")
+     *    parses to `all_characters` + `{mine: true, subtypes: [...], other: true}`. With the
+     *    filter ignored it buffed the Grand Duke himself, unrelated non-royal characters,
+     *    and the OPPONENT'S characters. Silently wrong in the player's favour.
+     *  - `your_characters` / `other_characters` matched nothing, so ~50 cards' buffs and
+     *    keyword grants silently applied to nobody.
+     *
+     * Ownership, "other", and subtype filters are all honoured here. An unrecognised target
+     * type returns false and is reported — never silently treated as "everything".
+     */
+    private staticEffectTargets(card: any, targetSpec: any, sourceCard: any): boolean {
+        const type = typeof targetSpec === 'string' ? targetSpec : targetSpec?.type;
+        const filter = (typeof targetSpec === 'object' && targetSpec?.filter) || {};
+
+        // No target, or an explicit self target, means the source card only.
+        if (!type || type === 'self') {
+            return card.instanceId === sourceCard.instanceId;
+        }
+
+        const sameOwner = card.ownerId === sourceCard.ownerId;
+
+        let inScope: boolean;
+        switch (type) {
+            case 'all_characters':
+                inScope = true;
+                break;
+            case 'all_friendly_characters':
+            case 'your_characters':
+            case 'other_characters':
+                inScope = sameOwner;
+                break;
+            case 'all_opposing_characters':
+            case 'each_opposing_character':
+                inScope = !sameOwner;
+                break;
+            default:
+                this.turnManager.logger.error(
+                    `[AbilitySystem] UNIMPLEMENTED static target type '${type}' on ` +
+                    `"${sourceCard.fullName || sourceCard.name}" — this continuous effect ` +
+                    `applies to nobody. This is a bug, not a rules outcome.`
+                );
+                return false;
+        }
+
+        if (!inScope) return false;
+        if (card.type !== 'Character') return false;
+
+        // "your OTHER characters" excludes the source card.
+        if ((type === 'other_characters' || filter.other === true)
+            && card.instanceId === sourceCard.instanceId) {
+            return false;
+        }
+
+        // Ownership filters carried on the filter rather than the target type.
+        if (filter.mine === true && !sameOwner) return false;
+        if ((filter.opponent === true || filter.opposing === true) && sameOwner) return false;
+
+        // Subtype list ("Prince, Princess, King, and Queen"). cardMatchesFilter only
+        // understands the singular `subtype`, so the array form is handled here.
+        if (Array.isArray(filter.subtypes) && filter.subtypes.length > 0) {
+            const cardSubtypes = (card.subtypes || []).map((s: string) => s.toLowerCase());
+            const matches = filter.subtypes.some(
+                (s: string) => cardSubtypes.includes(String(s).toLowerCase())
+            );
+            if (!matches) return false;
+        }
+
+        return this.cardMatchesFilter(card, filter);
+    }
+
     private cardMatchesFilter(card: any, filter: any): boolean {
         if (!filter) return true;
 

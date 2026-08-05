@@ -40,6 +40,8 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // groups
     'all_characters',
     'all_friendly_characters',
+    'your_characters',
+    'other_characters',
     'all_opposing_cards',
     'all_opposing_characters',
     'each_opposing_character',
@@ -58,6 +60,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'card_in_discard',
     'chosen_card_in_discard',
     'self',
+    'self_player',
     'top_card_of_deck',
     'trigger_card',
 

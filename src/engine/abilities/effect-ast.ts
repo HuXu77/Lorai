@@ -43,6 +43,12 @@ export type TargetAST =
     | { type: 'chosen_opposing_location', filter?: any }
     | { type: 'card_in_discard', filter?: any, mockChoices?: string[] }
     | { type: 'chosen_card_in_discard', filter?: any }
+    // The controller's characters in play. `other_characters` always excludes the source
+    // card; `your_characters` excludes it when the card text said "other" (filter.other).
+    | { type: 'your_characters', filter?: any }
+    | { type: 'other_characters', filter?: any }
+    // The controlling player as an effect target ("⟳ — Draw a card"). Synonym of 'self'.
+    | { type: 'self_player' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;
