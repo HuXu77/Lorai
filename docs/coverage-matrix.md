@@ -7,7 +7,7 @@ Generated: 2026-08-05
 Cross-references every card against the test corpus. A card is "covered" by a layer
 when its exact `fullName` appears as a string literal in that layer's tests.
 
-- **engine** — 487 vitest files (`*.test.ts`)
+- **engine** — 489 vitest files (`*.test.ts`)
 - **ui** — 100 Playwright specs (`src/tests/e2e/**/*.spec.ts`)
 
 ## Summary
@@ -18,10 +18,10 @@ when its exact `fullName` appears as a string literal in that layer's tests.
 | …with abilities (testable) | 2253 | 100% |
 | …vanilla (no abilities) | 294 | — |
 | Covered by engine tests | 1570 | 69.7% |
-| Covered by UI tests | 390 | 17.3% |
+| Covered by UI tests | 391 | 17.4% |
 | Covered by **both** layers | 377 | 16.7% |
-| Covered by **either** layer | 1583 | 70.3% |
-| **Not covered anywhere** | **670** | **29.7%** |
+| Covered by **either** layer | 1584 | 70.3% |
+| **Not covered anywhere** | **669** | **29.7%** |
 | …of which the parser cannot parse | 3 | 0.1% |
 
 > **Integrity note:** coverage means *a test references the card by exact name*.
@@ -43,7 +43,7 @@ place to add tests.
 | Ward | 56 | 41 | 14 | 41 | 73.2% |
 | Rush | 52 | 36 | 13 | 36 | 69.2% |
 | Resist | 39 | 27 | 7 | 27 | 69.2% |
-| Challenger | 38 | 27 | 10 | 28 | 73.7% |
+| Challenger | 38 | 27 | 11 | 29 | 76.3% |
 | Boost | 32 | 18 | 1 | 18 | 56.3% |
 | Singer | 29 | 20 | 7 | 20 | 69.0% |
 | Reckless | 20 | 15 | 7 | 15 | 75.0% |
@@ -67,8 +67,8 @@ place to add tests.
 | 12 | 186 |
 | 11 | 181 |
 | 13 | 180 |
-| 4 | 18 |
 | 3 | 17 |
+| 4 | 17 |
 | 5 | 17 |
 | 6 | 14 |
 | 10 | 14 |
