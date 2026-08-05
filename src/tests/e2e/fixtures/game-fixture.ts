@@ -452,6 +452,31 @@ export class GamePage {
     }
 
     /**
+     * True when the named action is not available on the open action menu.
+     *
+     * "Not available" covers both shapes the UI uses: the button is absent, or it is
+     * present but disabled / rendered as an explanatory blocker. Reckless, for example,
+     * renders "🚫 Reckless - Cannot Quest" — which still CONTAINS the word "Quest", so
+     * a naive name match would wrongly conclude questing is offered.
+     */
+    async expectActionMissing(actionName: string): Promise<boolean> {
+        const pattern = new RegExp(actionName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const candidates = this.page.getByRole('button', { name: pattern });
+        const count = await candidates.count();
+
+        for (let i = 0; i < count; i++) {
+            const btn = candidates.nth(i);
+            if (!(await btn.isVisible().catch(() => false))) continue;
+            if (await btn.isDisabled().catch(() => false)) continue;
+            const label = (await btn.textContent().catch(() => '')) || '';
+            // A blocker chip explains why the action can't be taken; it isn't the action.
+            if (/🚫|can'?t|cannot|unavailable/i.test(label)) continue;
+            return false; // a genuinely usable action button exists
+        }
+        return true;
+    }
+
+    /**
      * Pick a defender in the challenge overlay.
      *
      * After clicking "Challenge", the UI shows a "Challenge with <attacker>…" panel

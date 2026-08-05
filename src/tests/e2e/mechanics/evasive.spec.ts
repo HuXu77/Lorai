@@ -42,9 +42,11 @@ test.describe('Mechanic: Evasive @keyword', () => {
                 // If not disabled, clicking should show no valid targets
                 await challengeBtn.click();
 
-                // Verify Tinker Bell is NOT in the selectable targets
-                const tinkerBellTarget = gamePage.page.getByTestId('challenge-target-Tinker Bell - Peter Pan\'s Ally');
-                await expect(tinkerBellTarget).not.toBeVisible();
+                // Verify Tinker Bell is NOT offered as a legal defender.
+                // NOTE: this previously used a `challenge-target-*` test id that does
+                // not exist in the app, so `.not.toBeVisible()` passed trivially — the
+                // assertion could never fail regardless of behaviour.
+                await gamePage.expectNotChallengeable("Tinker Bell - Peter Pan's Ally");
             }
         } else {
             // Challenge button doesn't exist - this is correct behavior (no valid targets)
