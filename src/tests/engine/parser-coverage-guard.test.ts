@@ -68,9 +68,12 @@ describe('Parser coverage guards', () => {
     });
 
     it('does not add new inert songs (ratchet — lower this when you fix one)', () => {
-        // Baseline captured 2026-08-04. These songs parse their sing clause but their
-        // actual effect is dropped, so playing them does nothing. Each is a real bug.
-        const KNOWN_INERT = 9;
+        // Baseline lowered 2026-08-04: 9 -> 5 after fixing Sing Together song detection
+        // and adding generic mill parsing. The remaining five need more involved shapes
+        // (chosen-player draw, search/shuffle, discard->inkwell, play-from-discard).
+        // These songs parse their sing clause but their real effect is dropped, so
+        // playing them does nothing. Each is a real bug.
+        const KNOWN_INERT = 5;
 
         expect(
             inertSongs.length,

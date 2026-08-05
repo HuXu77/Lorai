@@ -159,9 +159,23 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         if ((card as any).fullTextSections && (card as any).fullTextSections.length > 0) {
             const sections = (card as any).fullTextSections.filter((t: string) => t && t.length > 0);
 
-            // Detect if this is a Song: Action type + has Singer ability text
-            const isSong = card.type === 'Action' && card.abilities.some((a: any) =>
-                (a.effect || a.fullText || '').match(/sing this song for free/i)
+            // Detect if this is a Song: an Action whose text offers the sing discount.
+            //
+            // The reminder text can live in EITHER place:
+            //  - classic Singer songs put it on the ability ("A character with cost N or
+            //    more can ⟳ to sing this song for free.")
+            //  - "Sing Together" songs carry a `keyword` ability with an EMPTY `effect`
+            //    and keep the reminder in fullTextSections instead.
+            // Checking only the abilities array missed the whole Sing Together family, so
+            // their sections were never merged and the song's real effect was silently
+            // dropped — the card could be sung but did nothing (APP-701).
+            const singRe = /sing this song/i;
+            const isSong = card.type === 'Action' && (
+                card.abilities.some((a: any) =>
+                    singRe.test(a.effect || a.fullText || '') ||
+                    /^sing together$/i.test(a.keyword || '')
+                ) ||
+                sections.some((s: string) => singRe.test(s))
             );
 
             // Only merge additional sections for Songs

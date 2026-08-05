@@ -5208,38 +5208,66 @@ export function parseStaticEffects(text: string): any[] {
     // Composing a known verb with the shared parseTarget() grammar means a new card
     // that recombines existing concepts works without new code, which is the point.
     // Add verbs here rather than adding another anchored one-off regex.
-    const genericVerbs: { re: RegExp; build: (targetText: string) => any }[] = [
+    // Each entry maps a phrasing to an effect. `needsCardTarget` entries go through
+    // parseTarget() and the two safety guards below; entries that resolve their own
+    // target (e.g. player-scoped effects) skip them.
+    const genericVerbs: {
+        re: RegExp;
+        needsCardTarget?: boolean;
+        build: (m: RegExpMatchArray) => any;
+    }[] = [
         // "Banish all characters." / "Banish each opposing character."
         // Capture the WHOLE target phrase (including any all/each/every) — parseTarget
         // keys off those words to distinguish mass effects from single-target ones.
         {
             re: /^banish (.+?)\.?$/i,
-            build: (t) => ({ type: 'banish', target: parseTarget(t) })
+            needsCardTarget: true,
+            build: (m) => ({ type: 'banish', target: parseTarget(m[1].trim()) })
         },
         // "Return chosen opposing character to their player's hand."
         {
             re: /^return (.+?) to (?:their|its|his|her)(?: player'?s?)? hand\.?$/i,
-            build: (t) => ({ type: 'return_to_hand', target: parseTarget(t) })
+            needsCardTarget: true,
+            build: (m) => ({ type: 'return_to_hand', target: parseTarget(m[1].trim()) })
+        },
+        // Mill: "Each opponent puts the top 2 cards of their deck into their discard."
+        // Only a campaign-specific variant was handled before, so ordinary mill wording
+        // parsed to nothing (e.g. "A Very Merry Unbirthday" did nothing when played).
+        {
+            re: /^(each opponent|each player|you)?\s*puts?\s+the top (\d+) cards?\s+of\s+(?:their|your|each player's)\s+decks?\s+into\s+(?:their|your)\s+discard\.?$/i,
+            build: (m) => ({
+                type: 'mill',
+                amount: parseInt(m[2], 10),
+                target: {
+                    type: /each opponent/i.test(m[1] || '') ? 'all_opponents'
+                        : /each player/i.test(m[1] || '') ? 'all_players'
+                            : 'self_player'
+                }
+            })
         },
     ];
 
-    for (const { re, build } of genericVerbs) {
+    for (const { re, build, needsCardTarget } of genericVerbs) {
         const m = text.trim().match(re);
-        if (!m || !m[1]) continue;
-        const targetText = m[1].trim();
+        if (!m) continue;
 
-        // Guard 1: the phrase must actually name a card kind. Without this we would
-        // happily turn arbitrary trailing prose into a target.
-        if (!/\b(character|item|location|card)s?\b/i.test(targetText)) continue;
+        if (needsCardTarget) {
+            const targetText = (m[1] || '').trim();
+            if (!targetText) continue;
 
-        // Guard 2: parseTarget() falls back to `chosen_character` for anything it does
-        // not recognise, which is silently WRONG for mass effects — "Banish each
-        // character." would banish exactly one card. Only accept a target whose phrase
-        // contains a quantifier/selector parseTarget genuinely keys off, so an
-        // unrecognised phrasing fails to parse (loud) instead of mis-targeting (quiet).
-        if (!/\b(chosen|all|each|every|another|other|your|opposing)\b/i.test(targetText)) continue;
+            // Guard 1: the phrase must actually name a card kind. Without this we would
+            // happily turn arbitrary trailing prose into a target.
+            if (!/\b(character|item|location|card)s?\b/i.test(targetText)) continue;
 
-        effects.push(build(targetText));
+            // Guard 2: parseTarget() falls back to `chosen_character` for anything it does
+            // not recognise, which is silently WRONG for mass effects — "Banish each
+            // character." would banish exactly one card. Only accept a target whose phrase
+            // contains a quantifier/selector parseTarget genuinely keys off, so an
+            // unrecognised phrasing fails to parse (loud) instead of mis-targeting (quiet).
+            if (!/\b(chosen|all|each|every|another|other|your|opposing)\b/i.test(targetText)) continue;
+        }
+
+        effects.push(build(m));
         return effects;
     }
 
