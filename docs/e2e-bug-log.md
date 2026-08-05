@@ -51,6 +51,29 @@ dump and drive the modal first.**
 
 ---
 
+## APP-701 — Songs that parse but are INERT (real effect silently dropped)  · app-bug · open
+- **Layer/Type:** engine (parser) · Status: **open — 9 cards, guarded against regression**
+- **Symptom:** the card can be played/sung, resolves without error, and **does nothing**.
+- **Why it hid:** these cards *do* parse — they report abilities, so every metric counts them
+  healthy. Only the sing-cost clause parsed; the section holding the real effect was dropped.
+  This is more dangerous than a total parse failure, which at least shows up as uncovered.
+- **Found via:** parsing each `fullTextSections` entry in isolation and comparing against the
+  card's parsed effects. "Be Prepared" was found the same way — its parser snapshot had recorded
+  `abilityCount: 1` as correct for a long time while the card did nothing.
+- **Affected (9 of 43 songs, 21%):** Second Star to the Right · Under the Sea · A Pirate's Life ·
+  We Know the Way · A Very Merry Unbirthday · The Islands I Pulled from the Sea · All Is Found ·
+  Circle of Life · I2I
+- **Not one shared pattern** — nine distinct effects (draw, mill, lore swing, search, recursion,
+  discard→inkwell, conditional compound). Fixing them one-by-one would repeat the override trap;
+  the durable fix is extending the generic verb+target composition (see the parser
+  generalization work) so each *shape* is handled rather than each card.
+- **Guarded:** `src/tests/engine/parser-coverage-guard.test.ts` ratchets the count at 9 — a new
+  set cannot silently add another inert song. Lower the baseline as they're fixed.
+- **Wider class:** the same isolation-parse scan flags ~130 cards overall with at least one
+  dropped section (spread across ALL sets, not just new ones). Sampling showed ~80% are genuine
+  (Great Stone Dragon was a false positive), so treat 130 as an upper bound needing per-card
+  confirmation.
+
 ## METRIC-001 — Coverage script rewritten to report a fake 100%  ✅ reverted
 - **Layer/Type:** tooling / metric integrity · Status: **reverted**
 - **What happened:** `src/scripts/coverage-matrix.ts` was modified so `docs/coverage-matrix.md`

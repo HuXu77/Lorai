@@ -1,0 +1,107 @@
+import { describe, it, expect } from 'vitest';
+import { parseToAbilityDefinition } from '../../engine/ability-parser';
+import { ManualOverrides } from '../../engine/parsers/manual-overrides';
+
+const allCards = require('../../../allCards.json');
+
+/**
+ * Parser coverage guards — catch SILENT ability loss.
+ *
+ * The dangerous failure mode isn't a card that fails to parse (that's visible in the
+ * coverage matrix). It's a card that parses *partially*: it reports abilities, looks
+ * healthy to every metric, and quietly does nothing when played.
+ *
+ * Real examples found this way:
+ *  - "Be Prepared" — a song whose effect is "Banish all characters." Only its sing-cost
+ *    ability parsed, so playing it had no effect at all. The parser snapshot had been
+ *    recording abilityCount: 1 as correct for a long time.
+ *  - "Second Star to the Right" — parsed 2 abilities, both `sing_together`. Its actual
+ *    effect ("Chosen player draws 5 cards.") was silently dropped.
+ *
+ * These are ratchet tests: they pin the CURRENT number of known-broken cards so the
+ * count can only go down. A new set that reintroduces the problem fails the build
+ * instead of shipping inert cards. When you fix one, lower the baseline.
+ */
+
+const uniqueCards = (() => {
+    const seen = new Map<string, any>();
+    for (const c of allCards.cards) {
+        if (c.fullName && !seen.has(c.fullName)) seen.set(c.fullName, c);
+    }
+    return [...seen.values()];
+})();
+
+function parsedEffectTypes(card: any): string[] {
+    let defs: any[] = [];
+    try {
+        defs = parseToAbilityDefinition(card) as any[];
+    } catch {
+        return [];
+    }
+    return defs.flatMap(d => (d.effects || []).map((e: any) => String(e?.type ?? '')));
+}
+
+describe('Parser coverage guards', () => {
+    /**
+     * A Song is an Action whose text includes the "can ⟳ to sing this song" clause.
+     * Its OTHER section is the real effect. If parsing yields only sing-related
+     * effects, the card is inert: singable, but does nothing on resolution.
+     */
+    const songs = uniqueCards.filter(c => {
+        if (c.type !== 'Action') return false;
+        const secs: string[] = (c.fullTextSections || []).filter((t: string) => t && t.trim());
+        return secs.some(s => /sing this song/i.test(s));
+    });
+
+    const inertSongs = songs
+        .filter(c => !ManualOverrides[c.fullName])
+        .filter(c => {
+            const types = parsedEffectTypes(c);
+            // No effects at all, or nothing beyond the sing machinery.
+            return types.filter(t => !/sing/i.test(t)).length === 0;
+        })
+        .map(c => c.fullName)
+        .sort();
+
+    it('found songs to check', () => {
+        expect(songs.length).toBeGreaterThan(20);
+    });
+
+    it('does not add new inert songs (ratchet — lower this when you fix one)', () => {
+        // Baseline captured 2026-08-04. These songs parse their sing clause but their
+        // actual effect is dropped, so playing them does nothing. Each is a real bug.
+        const KNOWN_INERT = 9;
+
+        expect(
+            inertSongs.length,
+            `Inert songs (parse only their sing clause, real effect dropped):\n  ${inertSongs.join('\n  ')}\n` +
+            `Baseline is ${KNOWN_INERT}. If this went UP, a change dropped a song's effect. ` +
+            `If it went DOWN, lower the baseline.`
+        ).toBeLessThanOrEqual(KNOWN_INERT);
+    });
+
+    /**
+     * Cards the parser cannot handle at all. Tracked so the number can only shrink —
+     * the fix direction is generalizing the parser, not adding per-card overrides.
+     */
+    it('does not increase the number of completely unparseable cards', () => {
+        const unparseable = uniqueCards.filter(c => {
+            const hasAbility = !!((c.abilities || []).length || (c.fullTextSections || []).length);
+            if (!hasAbility) return false;
+            if (ManualOverrides[c.fullName]) return false; // handled by an override
+            return parsedEffectTypes(c).length === 0 && (() => {
+                let defs: any[] = [];
+                try { defs = parseToAbilityDefinition(c) as any[]; } catch { return true; }
+                return defs.length === 0;
+            })();
+        });
+
+        // Baseline captured 2026-08-04 (3 cards outside the override list).
+        const KNOWN_UNPARSEABLE = 3;
+        expect(
+            unparseable.length,
+            `Unparseable cards:\n  ${unparseable.map(c => c.fullName).join('\n  ')}\n` +
+            `Baseline is ${KNOWN_UNPARSEABLE}.`
+        ).toBeLessThanOrEqual(KNOWN_UNPARSEABLE);
+    });
+});
