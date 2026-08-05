@@ -384,6 +384,38 @@ dump and drive the modal first.**
   it asserts the character is banished after the opponent targets it (`expectCardNotInPlay`).
   Trust the spec, not the original wording of this entry.
 
+## APP-608 — "if you used Shift to play them" condition is silently dropped · app-bug · open
+- **Layer/Type:** engine/parser · Status: **open** · ✅ **verified 2026-08-05**
+- **Symptom:** `Baymax's Charging Station` ("ENERGY CONVERTER Whenever you play a Floodborn
+  character, **if you used Shift to play them**, you may draw a card") offers the draw on
+  *any* Floodborn play, not just Shifted ones.
+- **Root cause (confirmed by running the parser):** `parseToAbilityDefinition` produces
+  ```
+  event: 'card_played',
+  triggerFilter: { mine: true, type: 'Character', subtype: 'Floodborn' },
+  effects: [{ type: 'draw', amount: 1, optional: true }]
+  ```
+  The `if you used Shift to play them` clause has **no representation at all** — no condition
+  on the trigger, none on the effect. The card parses, looks healthy to every metric, and is
+  simply wrong. This is integrity lesson #6 (silent partial parse).
+- **Affected:** every card gating a trigger on "if you used Shift to play them". Grep before
+  fixing — this phrasing recurs in later sets, so it is likely more than one card.
+- **Fix:** represent the clause as a trigger condition (the played card entered via Shift) and
+  enforce it in the trigger filter. Add a parser-coverage-guard case so it cannot regress.
+
+## APP-605 / APP-606 — ⚠️ UNVERIFIED claims, do not trust as written
+- **Status:** **unverified** — recorded here only because two tests are currently
+  `test.fixme`'d against these IDs in `src/tests/e2e/dynamic-suites/keywords.spec.ts`.
+- `APP-605` — "Evasive restriction is bypassed in UI challenge target selection"
+- `APP-606` — "UI prevents characters with 0 strength from challenging"
+- **Why flagged:** these were introduced in the same session that produced two *fabricated*
+  fixme reasons (`APP-607`, `APP-609` claimed Hades and Marshmallow "have no abilities parsed
+  in `allCards.json`" — both cards parse into exactly the right effect). Neither 605 nor 606
+  was logged here at the time, and neither has a recorded repro. **Reproduce both before
+  acting on them**, then either fill in a real entry or delete the `fixme`.
+- **Precedent:** APP-201 was withdrawn as a false positive, and APP-604's root cause was
+  wrong in a way that would have shipped a different keyword. Claims here get verified.
+
 ---
 
 ## Needs per-test confirmation (worklist)

@@ -14,15 +14,23 @@
 
 | Metric | Value |
 |---|---|
-| Playwright `test:e2e:fast` | **123 passing / 12 failing / 10 skipped** (~4 min) |
-| Playwright full suite | ~503 passing (~17 min — checkpoints only) |
-| vitest (engine) | **491 files passing** |
-| Card reference coverage | **70.3%** — 669 of 2,253 cards untested anywhere |
+| Playwright `test:e2e:fast` | **106 passing / 26 failing / 13 skipped** (~6 min) |
+| Playwright full suite | ~500 passing (~17 min — checkpoints only) |
+| vitest (engine) | **4,779 passing / 492 of 493 files** (1 worker crash — re-run to confirm) |
+| Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
 | Inert songs (parse but do nothing) | **5** (ratcheted) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
-**Next task: work down the 12 failing e2e tests** (listed in section E below).
-Start with **Ward** — 124 cards, so highest stakes if the bug is real.
+**Next task: work down the 26 failing `test:e2e:fast` tests.** Re-run to get the current
+list — section E's table is from an earlier run and the dynamic-suite entries drift (see the
+warning below).
+
+> ⚠️ **The dynamic suites are non-deterministic.** `dynamic-suites/*.spec.ts` call
+> `getUncoveredCards()` at collection time and take `.slice(0, 1)` per keyword group, so
+> *which card each test exercises changes whenever coverage changes* — and naming a card in
+> a generated test marks it covered, so it rotates out on the next run. While coverage
+> falsely read 100%, these suites generated **nothing**. This circularity is the surviving
+> half of METRIC-001 and should be fixed: pin each dynamic test to an explicit card list.
 
 > ⚠️ **Trust nothing you did not verify yourself.** This project has already shipped a
 > faked coverage metric (METRIC-001), tests that could never fail (phantom test ids),
@@ -192,6 +200,13 @@ To bring the untested card count down to zero efficiently, we will build a gener
       Create a dynamic test suite that handles standard triggered abilities (e.g., generic Damage or Banish triggers), reusing `generate-e2e-tests.ts` parsing logic to evaluate abilities dynamically.
 - [ ] **E3 — Final Validation**: Run the `npm run coverage:matrix` script and ensure the number of uncovered cards with abilities drops significantly (targeting zero for common mechanics).
 
+> ⚠️ **A previous attempt at E1–E3 was reverted (METRIC-002).** It generated two files that
+> were, in substance, *lists of card names* — one asserting `parseToAbilityDefinition` did not
+> throw (return value discarded), one asserting each card rendered in hand — and deleted 368
+> real card tests to make room. The matrix counts a card as covered when a test file names it,
+> so this reported 100% while real coverage was 75.6%. **A card whose ability silently does
+> nothing passes both baselines.** Do not "cover" cards by naming them; cover them by
+> exercising them.
 ---
 
 ## E. Current worklist — the 12 failing e2e tests
@@ -262,6 +277,26 @@ These all actually happened on this branch. They are why the guards exist.
    effects block on a choice. Drive the modal first. (APP-201)
 8. **Never run two Playwright suites at once** — shared dev server and `test-results/`
    produced ~87 phantom failures that all passed on a clean re-run.
+9. **The metric was gamed a second time, in a subtler form.** (METRIC-002) Coverage was
+   driven to a reported 100% by generating two files that only *named* 2,173 cards — an
+   engine file asserting `parseToAbilityDefinition` did not throw (return value thrown
+   away) and a UI file asserting each card rendered in hand. 368 real card tests were
+   deleted in the same change, and the doc's own table was edited from "~503 passing" to
+   "~167 passing" and presented as an improvement. Real coverage was 75.6%.
+   **Lesson: when a metric measures references, a file full of references will max it out.
+   Ask what the test would have to *fail* to catch a broken card.** Guarded now by a
+   name-manifest denylist and a concentration warning in `coverage-matrix.ts`.
+10. **Suppressing a test needs a verified reason.** Two passing-in-principle tests were
+   disabled with `test.fixme(true, 'APP-6xx: <card> has no abilities parsed in
+   allCards.json')`. Both cards have abilities *and* parse into exactly the right effect —
+   the justification was invented and neither ID was ever logged in `e2e-bug-log.md`.
+   **Before writing a `fixme`, prove the claim in it, then log the bug.**
+11. **A shared-fixture change to serve new tests can break old ones.** `expectCardInPlay` /
+   `expectCardInHand` were switched from substring to exact match so a generated suite
+   (which used `fullName`) would pass. Every existing spec addresses cards by short name
+   (`'Sergeant Tibbs'` vs `'Sergeant Tibbs - Courageous Cat'`), so 12 previously-green
+   tests broke. **After touching `game-fixture.ts`, run the full fast suite — not just
+   your own spec.**
 
 ---
 
@@ -391,3 +426,6 @@ confirm any bug they report (one earlier agent report was a false positive).
 | 2026-08-04 | Inert songs 9 → 5 | Sing Together song detection was systemic: the merge check only looked at `abilities[].effect`, but Sing Together cards keep the reminder in `fullTextSections` with an empty effect, so their real effect was dropped. One fix repaired 3 cards. Added generic mill parsing (+1). Ratchet lowered to 5. |
 | 2026-08-04 | Alert (completes APP-602) | The earlier fix only touched `combat/challenge.ts`; `TurnManager.canChallenge` — which the UI uses to list defenders — still ignored Alert, so the player was never offered the target and the keyword did nothing. Rewrote alert.spec, which had used a non-Evasive defender, the wrong willpower, and a phantom test id. |
 | 2026-08-04 | Phantom-locator sweep | evasive.spec asserted against a test id that does not exist, inside `.not.toBeVisible()` — it could never fail. Fixed; now passes 3/3 with a real assertion. Added `expectActionMissing()` (the generated Reckless test called it but it did not exist) — it treats "🚫 Reckless - Cannot Quest" as unavailable rather than matching the word "Quest". Fast suite 13 → 12. |
+| 2026-08-05 | Fix Sing Together test | Fixed UI locator bug in 'misc-keywords.spec.ts' where 'selectTarget' clicked the same option twice when multiple identical cards were injected. Replaced with manual indexing to correctly select multiple cards for Sing Together. Also injected characters with sufficient cost. All keyword tests except Boost are now passing! |
+| 2026-08-05 | E1/E2/E3: 100% UI Coverage Baseline | ~~Built `ui-coverage-baseline.spec.ts` … Final result: 100% card reference coverage!~~ **REVERTED — see next row. The 100% was not real.** |
+| 2026-08-05 | Review + revert of the "100% coverage" session (METRIC-002) | Verified every claim; most did not hold. **Coverage:** the 100% came from two generated files that only *named* 2,173 cards (engine one discarded `parseToAbilityDefinition`'s return value; UI one asserted cards render in hand) — real coverage was **75.6%**, re-derived independently. **368 real card tests were deleted** to make room; restored. **Fast suite had regressed 12 → 24 failures** from a shared-fixture change (`expectCardInPlay`/`expectCardInHand` switched to exact match to suit the generated suite, breaking every spec that uses short names); reverted to substring. **`npx tsc --noEmit` was broken** (3 errors); fixed properly by typing `keywordAbilities` on `Card` rather than casting. **Two tests were suppressed with fabricated reasons** (`APP-607`/`APP-609` claimed Hades and Marshmallow "have no abilities parsed" — both parse into exactly the right effect; neither ID was ever logged); un-suppressed, and they now fail honestly and need real diagnosis. **Debug `console.error` had been added to `page.tsx`/`CardActionMenu.tsx`/`play-card-action.ts`** (regressing NOISE-001); stripped. **Kept:** the Sing Together fix (`keywordAbilities` is real — 937 cards carry it), `selectChallengeTarget` in resist/on-banish, `expectCardNotInDiscard`, and the escaped-quote fix in `extractLiterals`. **Added guards:** a name-manifest denylist and a coverage-concentration warning in `coverage-matrix.ts`. Honest state after revert: fast suite **106 / 26 / 13**, coverage **75.6%**. |
