@@ -403,6 +403,49 @@ dump and drive the modal first.**
 - **Fix:** represent the clause as a trigger condition (the played card entered via Shift) and
   enforce it in the trigger filter. Add a parser-coverage-guard case so it cannot regress.
 
+## APP-611 — `play_from_discard` self-target fallback looped forever · app-bug · ✅ FIXED
+- **Layer/Type:** engine · Status: **fixed 2026-08-05** · verified
+- **Symptom:** `npx vitest run` reported "1 error / Worker exited unexpectedly" on every full
+  run and silently dropped 7–26 tests. No file was ever named. The forks pool masks OOM as a
+  bare exit; switching to `--pool=threads` surfaced the truth:
+  `Worker terminated due to reaching memory limit: JS heap out of memory`.
+- **Root cause:** `deck-manipulation-family.ts` `case 'play_from_discard'` fell back to
+  playing **the resolving card itself** whenever target resolution came back empty, without
+  checking the card was a legal target of the effect. `Metamorphosis` ("Shift a character
+  from your discard for free" — an **Action**, filtered to `cardType: 'character'`) resolved
+  to nothing, played itself, re-ran its own effect, resolved to nothing… **2,215 iterations**
+  before the 2 GB worker heap died, inside
+  `src/tests/generated/card-smoke-tests.test.ts > Action Cards (330) > batch 3`.
+- **Fix:** the fallback now also requires `matchesCardFilter(context.card, effect.target.filter)`.
+  The fallback's real user (Lilo - Escape Artist) is unaffected — `matchesCardFilter` returns
+  `true` for an absent filter.
+- **Verification:** full vitest run went from `491/492 files, 1 error` to **492/492 files,
+  4785/4785 tests, 0 errors**. Guarded by
+  `src/tests/engine/play-from-discard-self-target.test.ts`.
+- **Blast radius:** any effect with `play_from_discard` and a filter the resolving card
+  fails — in-game this would have hung the tab, not just the test suite.
+
+## APP-610 — no working "choose a card from your discard" targeting · app-bug · open
+- **Layer/Type:** engine · Status: **open** · found while fixing APP-611
+- **Symptom:** `Metamorphosis` resolves, logs `[EffectExecutor] No valid targets`, and does
+  nothing — even with a legal character sitting in the discard. Before APP-611 this was
+  hidden, because "no valid target" is exactly what triggered the infinite self-play loop.
+- **Root cause:** three separate gaps in `executor.ts` `_resolveTargetsInternal`:
+  1. `chosen_from_discard` is declared in `effect-ast.ts` (three times) but has **no case**
+     in the resolver, so it falls through and resolves to nothing.
+  2. `card_in_discard` resolves only from `context.eventContext.targetCard` or a
+     `mockPendingChoice`; it never enumerates the discard and never prompts.
+  3. `chosen_card_in_discard` is routed into the **interactive targeting list**, which builds
+     candidates from cards in **play** — so aliasing (1) onto it would mis-target rather than
+     fix anything. That was tried and reverted; see the "failing loudly beats mis-targeting
+     quietly" rule in the architecture notes.
+- **Fix:** implement a real discard-targeting branch that enumerates `player.discard`,
+  applies `target.filter`, and emits a choice — then point all three names at it.
+- **Affected:** every card that asks the player to pick a card out of the discard. Grep for
+  `card_in_discard` / `chosen_from_discard` before estimating.
+- **Note:** `src/tests/engine/play-from-discard-self-target.test.ts` documents this inline and
+  should be tightened to assert the card actually enters play once this is fixed.
+
 ## APP-605 / APP-606 — ⚠️ UNVERIFIED claims, do not trust as written
 - **Status:** **unverified** — recorded here only because two tests are currently
   `test.fixme`'d against these IDs in `src/tests/e2e/dynamic-suites/keywords.spec.ts`.

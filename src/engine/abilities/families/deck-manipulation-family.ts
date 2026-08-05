@@ -1,6 +1,7 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
+import { matchesCardFilter } from '../filters';
 
 /**
  * Deck Manipulation Family Handler
@@ -571,8 +572,26 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Play card from discard (paying cost or free)
                 let playTargets = await this.executor.resolveTargets(effect.target, context);
 
-                // If no target specified, check if context card is in discard (Self-targeting like Lilo)
-                if (playTargets.length === 0 && context.card && (context.card.zone === ZoneType.Discard || context.card.zone === 'discard')) {
+                // Self-target fallback, for cards whose own ability plays them out of the
+                // discard (Lilo - Escape Artist: "if this card is in your discard, you may
+                // play her").
+                //
+                // The card must actually be a LEGAL target of this effect. Without that
+                // check, an effect that found no valid target fell back to replaying the
+                // card that was resolving it — which re-ran that card's own effect, found
+                // no target again, and looped until the process died.
+                //
+                // Metamorphosis ("Shift a character from your discard for free", an Action
+                // filtered to cardType 'character') did exactly this whenever the discard
+                // held no character: it played *itself* 2,215 times and OOM-killed the
+                // vitest worker, which surfaced only as a silent "Worker exited
+                // unexpectedly" and quietly dropped 7-26 tests from every full run.
+                const selfIsInDiscard = context.card
+                    && (context.card.zone === ZoneType.Discard || context.card.zone === 'discard');
+                const selfIsLegalTarget = context.card
+                    && matchesCardFilter(context.card, (effect.target as any)?.filter);
+
+                if (playTargets.length === 0 && selfIsInDiscard && selfIsLegalTarget) {
                     playTargets = [context.card];
                 }
 
