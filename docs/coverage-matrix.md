@@ -7,7 +7,7 @@ Generated: 2026-08-05
 Cross-references every card against the test corpus. A card is "covered" by a layer
 when its exact `fullName` appears as a string literal in that layer's tests.
 
-- **engine** — 489 vitest files (`*.test.ts`)
+- **engine** — 493 vitest files (`*.test.ts`)
 - **ui** — 100 Playwright specs (`src/tests/e2e/**/*.spec.ts`)
 
 ## Summary

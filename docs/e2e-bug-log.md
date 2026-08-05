@@ -425,8 +425,61 @@ dump and drive the modal first.**
 - **Blast radius:** any effect with `play_from_discard` and a filter the resolving card
   fails — in-game this would have hung the tab, not just the test suite.
 
-## APP-610 — no working "choose a card from your discard" targeting · app-bug · open
-- **Layer/Type:** engine · Status: **open** · found while fixing APP-611
+## APP-613 — static buffs applied to the wrong cards (incl. the opponent's) · app-bug · ✅ FIXED
+- **Layer/Type:** engine + parser · Status: **fixed 2026-08-05** · verified both directions
+- **Symptom (over-applying):** Grand Duke - Advisor to the King, *"Your other Prince,
+  Princess, King, and Queen characters get +1 ¤"*, buffed **every character on the board**.
+  Measured before the fix: the Grand Duke himself (+1, despite "other" and being an Ally), a
+  non-royal Mickey Mouse (+1), and **the opponent's character (+1)**.
+- **Symptom (under-applying):** `your_characters` (35 cards), `other_characters` (15) and
+  `self_player` (21) applied to nobody.
+- **Root cause:** `AbilitySystem.getModifiedStat` decided targeting with two inline checks —
+  `self` matched the source, `all_characters` matched **everything**, all else matched
+  nothing — and never consulted `effect.target.filter`. The code even carried the comment
+  *"Add other target types if needed"*.
+- **Two parser bugs underneath** — either would have made the engine fix *look* like it
+  worked while still matching nothing:
+  1. Subtype lists were split on any whitespace, so `"Seven Dwarfs"` became
+     `["Seven","Dwarfs"]`. Filter matching is exact membership, so every Seven Dwarfs buff
+     matched zero cards. Now splits on commas and `and` only.
+  2. Ability names are still glued to effect text (`"YES, YOUR MAJESTY Your Prince, ..."`),
+     so the captured subtype list began mid-name. Re-anchored to the last `"your "`.
+     ⚠️ The old whitespace split masked this by accident — it happened to leave a bare
+     `"Prince"` token, which is why `batch20-static-complex.test.ts` passed on it.
+- **Fix:** `AbilitySystem.staticEffectTargets()` — honours ownership (`mine`/`opponent`),
+  `other`, subtype arrays, and the shared `cardMatchesFilter`. An unrecognised target type
+  logs an error and returns false; it is never treated as "everything".
+- **Verification:** `src/tests/engine/static-buff-targeting.test.ts` asserts the cards that
+  **must not** be buffed (source, non-matching subtype, opponent's copy) alongside those that
+  must. A test checking only the buffed card would have passed against the old code.
+
+## APP-612 — 139 cards' abilities resolve to no target and do nothing · app-bug · open (ratcheted)
+- **Layer/Type:** engine · Status: **open, measured, guarded** · opened 2026-08-05
+- **Symptom:** an ability parses, registers, executes — and does nothing, because its target
+  type has no branch in `_resolveTargetsInternal`. Looked healthy to logs, tests and the
+  coverage matrix.
+- **Now loud:** the resolver's `default:` calls `reportUnresolvableTarget()`, which logs at
+  error level naming the target type and card, and writes a player-facing log line.
+  `AbilitySystem.staticEffectTargets` does the same for continuous effects.
+- **Guarded:** `src/tests/engine/target-resolution-guard.test.ts` — a NEW unimplemented
+  target type is a hard failure; the known set is a ratchet that may only shrink.
+- **Current: 63 target types / 139 cards.** Biggest remaining, by blast radius:
+
+  | Target type | Cards | Example | Notes |
+  |---|---:|---|---|
+  | `chosen_card` | 14 | Let It Go | Heterogeneous — the *filter* carries the meaning (in play vs discard vs opposing). Do not implement as one branch without reading each case. |
+  | `specific_card` | 12 | Part of Your World | "Return a character card from your discard." Note the parsed filter is `undefined`, so the character/action/item distinction is ALSO lost — fix the parser first or it will return the wrong card type. |
+  | `next_card_played` | 8 | Lantern | Needs a cost-modifier hook, not a card lookup. |
+  | `trigger_source` | 8 | Madam Mim - Rival of Merlin | Should resolve from `eventContext`. |
+  | `challenging_character` | 6 | Cheshire Cat - Not All There | Available in challenge context. |
+  | `all_cards` | 5 | HeiHei - Expanded Consciousness | |
+
+- **How to work it:** implement the branch, add the type to `IMPLEMENTED_TARGET_TYPES` **and**
+  `TargetAST`, delete its line from the ratchet, lower both counters, and add a test that
+  asserts the cards that must NOT be hit as well as the ones that must.
+
+## APP-610 — "choose a card from your discard" targeting · app-bug · ✅ FIXED
+- **Layer/Type:** engine · Status: **fixed 2026-08-05** · found while fixing APP-611
 - **Symptom:** `Metamorphosis` resolves, logs `[EffectExecutor] No valid targets`, and does
   nothing — even with a legal character sitting in the discard. Before APP-611 this was
   hidden, because "no valid target" is exactly what triggered the infinite self-play loop.
@@ -439,12 +492,21 @@ dump and drive the modal first.**
      candidates from cards in **play** — so aliasing (1) onto it would mis-target rather than
      fix anything. That was tried and reverted; see the "failing loudly beats mis-targeting
      quietly" rule in the architecture notes.
-- **Fix:** implement a real discard-targeting branch that enumerates `player.discard`,
-  applies `target.filter`, and emits a choice — then point all three names at it.
-- **Affected:** every card that asks the player to pick a card out of the discard. Grep for
-  `card_in_discard` / `chosen_from_discard` before estimating.
-- **Note:** `src/tests/engine/play-from-discard-self-target.test.ts` documents this inline and
-  should be tightened to assert the card actually enters play once this is fixed.
+- **Fix applied:** `getValidTargets` already implemented discard enumeration under the
+  canonical name `chosen_card_in_discard` — the problem was purely that nothing routed to it.
+  The dead `chosen_from_discard` TargetAST member was removed and the Metamorphosis override
+  points at the real name. Metamorphosis now prompts (`target_card_in_discard`, listing
+  "Mickey Mouse (Discard)"), and the chosen character leaves the discard and enters play.
+- ⚠️ **Rejected approach — do not retry it.** Aliasing `chosen_from_discard` onto
+  `chosen_card_in_discard` in the resolver switch looks like the one-line fix and is wrong:
+  that case falls into the INTERACTIVE targeting branch, whose `getValidTargets` path builds
+  candidates from cards **in play**. It would have shifted an arbitrary character off the
+  board instead of out of the discard — a silent mis-target, which is worse than the bug.
+- **Verification:** `src/tests/engine/play-from-discard-self-target.test.ts` asserts the
+  character enters play AND leaves the discard, plus that the Action never self-plays.
+- **Still open nearby:** `card_in_discard` (the other discard target type) resolves only from
+  a pre-supplied `eventContext.targetCard` or a `mockPendingChoice` — it never prompts. Cards
+  relying on it depend on the caller providing the target. Tracked under APP-612.
 
 ## APP-605 / APP-606 — ⚠️ UNVERIFIED claims, do not trust as written
 - **Status:** **unverified** — recorded here only because two tests are currently

@@ -6,7 +6,7 @@
 - **Branch:** `test/e2e-suite-buildout`
 - **Goal:** prove every ability in the game works, at every layer (engine / turn-manager / UI),
   with tests as the evidence. Target: ~99% proven, via a green suite + the coverage matrix.
-- **Last updated:** 2026-08-04
+- **Last updated:** 2026-08-05
 
 ---
 
@@ -14,16 +14,34 @@
 
 | Metric | Value |
 |---|---|
-| Playwright `test:e2e:fast` | **106 passing / 26 failing / 13 skipped** (~6 min) |
-| Playwright full suite | ~500 passing (~17 min — checkpoints only) |
-| vitest (engine) | **4,779 passing / 492 of 493 files** (1 worker crash — re-run to confirm) |
+| vitest (engine) | **4,796 passing / 496 of 496 files, 0 errors** (~2 min) |
+| `npx tsc --noEmit` | **clean** |
+| Playwright `test:e2e:fast` | **106 passing / 26 failing / 13 skipped** (~6 min) — measured 2026-08-05 |
+| Playwright `test:e2e:cards` | **377 passing** (~13 min) |
 | Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
+| Abilities that silently target nothing | **139 cards / 63 target types** (ratcheted, see APP-612) |
 | Inert songs (parse but do nothing) | **5** (ratcheted) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
 **Next task: work down the 26 failing `test:e2e:fast` tests.** Re-run to get the current
 list — section E's table is from an earlier run and the dynamic-suite entries drift (see the
 warning below).
+
+### Honest statement of engine/UI health
+
+Read this before telling anyone the engine "works".
+
+- **The engine is green, not correct.** 4,796 passing vitest tests coexist with **139 cards
+  whose abilities resolve to no target and do nothing**. A green suite means "nothing we
+  test regressed", not "the game is right".
+- **Bugs of this class hide behind passing tests by design.** Every defect found on
+  2026-08-05 — an infinite loop, a keyword-buff that hit the opponent's board, 12 cards
+  broken by one stray space — was invisible to the entire suite and to the coverage matrix.
+- **The UI layer is the least verified.** 26 `test:e2e:fast` tests currently fail and two
+  of the bug IDs they reference (APP-605, APP-606) have never been reproduced.
+- **Coverage counts name references, not behaviour.** 75.6% means a test file mentions the
+  card. `src/tests/abilities/auto/batch-*.test.ts` supplies ~6% of that each while only
+  asserting parse counts — the coverage matrix now warns about exactly this concentration.
 
 > ⚠️ **The dynamic suites are non-deterministic.** `dynamic-suites/*.spec.ts` call
 > `getUncoveredCards()` at collection time and take `.slice(0, 1)` per keyword group, so
@@ -300,6 +318,56 @@ These all actually happened on this branch. They are why the guards exist.
 
 ---
 
+## ⚠️ Non-negotiable: failures must be loud
+
+**Project owner's standing instruction (2026-08-05):**
+> "We keep in good error handling because it seems far too many times we are swallowing
+> errors and that creates invisible gaps in our implementation. We need to retain broken
+> stuff until we actually fix it and if something breaks in the future, it needs to be very
+> obvious about it."
+
+This is the highest-priority architectural rule in this repo. Every silent failure found so
+far looked healthy to the tests, the logs, and the coverage matrix.
+
+### The rules
+
+1. **Never `return []`, `return false`, or `return` early from an unknown case.** A `default:`
+   branch that returns empty turns "we don't implement this" into "this legitimately does
+   nothing" — indistinguishable from correct behaviour. Report it, then return.
+2. **A `catch` must rethrow or log at `warn`/`error`.** `debug` does not count; nobody reads
+   it. If swallowing is genuinely right, write `// benign: <reason>` inside the catch.
+   Enforced by `src/tests/engine/no-swallowed-errors.test.ts`.
+3. **When an error forces a decision, log what you assumed.** A failed Bodyguard prompt
+   still puts the card into play one way or the other — say which, and that the player never
+   chose it.
+4. **Prefer failing loudly over guessing.** `parseTarget` defaults unknown phrases to
+   `chosen_character`, which silently turns a mass effect into a single-target one. The
+   existing guards in `parseStaticEffects` exist for this reason. Do not add more guessing.
+5. **Keep the AST the contract.** Target types live in `TargetAST` (`effect-ast.ts`) and
+   `IMPLEMENTED_TARGET_TYPES` (`abilities/target-types.ts`). `tsc` rejects a resolver case
+   that isn't declared, and `target-resolution-guard.test.ts` fails if the two drift.
+
+### The ratchets (these may shrink, never grow)
+
+| Guard | Tracks | Current |
+|---|---|---|
+| `target-resolution-guard.test.ts` | target types with no resolver branch | **63 types / 139 cards** |
+| `parser-coverage-guard.test.ts` | songs that parse but do nothing | **5** |
+| `no-swallowed-errors.test.ts` | catch blocks that swallow | **0 unjustified** |
+| `manual-overrides-integrity.test.ts` | drift in the 83 manual overrides | — |
+
+A new entry in any of these is a **hard build failure**, on purpose. If you must defer
+something, add it to the list *with a written reason* and raise the count deliberately —
+never silently.
+
+### Verify your guard can actually fail
+
+Every guard added on 2026-08-05 was tested by deliberately breaking the thing it protects
+and confirming a red build. **Do this for any guard you add.** This repo has already shipped
+assertions against non-existent locators that passed no matter what the game did.
+
+---
+
 ## Architectural direction (from the project owner)
 
 New sets ship quarterly. The engine must be structured so **new cards that resemble
@@ -428,4 +496,8 @@ confirm any bug they report (one earlier agent report was a false positive).
 | 2026-08-04 | Phantom-locator sweep | evasive.spec asserted against a test id that does not exist, inside `.not.toBeVisible()` — it could never fail. Fixed; now passes 3/3 with a real assertion. Added `expectActionMissing()` (the generated Reckless test called it but it did not exist) — it treats "🚫 Reckless - Cannot Quest" as unavailable rather than matching the word "Quest". Fast suite 13 → 12. |
 | 2026-08-05 | Fix Sing Together test | Fixed UI locator bug in 'misc-keywords.spec.ts' where 'selectTarget' clicked the same option twice when multiple identical cards were injected. Replaced with manual indexing to correctly select multiple cards for Sing Together. Also injected characters with sufficient cost. All keyword tests except Boost are now passing! |
 | 2026-08-05 | E1/E2/E3: 100% UI Coverage Baseline | ~~Built `ui-coverage-baseline.spec.ts` … Final result: 100% card reference coverage!~~ **REVERTED — see next row. The 100% was not real.** |
+| 2026-08-05 | Fix vitest worker crash — it was an engine infinite loop (APP-611) | The suite's "1 error / Worker exited unexpectedly" was **not** test infra. `deck-manipulation-family.ts` fell back to playing the resolving card ITSELF when target resolution came back empty, without checking it was a legal target. Metamorphosis (an Action filtered to `cardType: 'character'`) played itself **2,215 times** and exhausted the 2 GB worker heap. In a real game this hangs the tab. Diagnostic note: the forks pool masks OOM as a bare exit — `--pool=threads` printed `JS heap out of memory` immediately. Two wrong leads ruled out first: `execSync` with `stdio:'inherit'` in a worker (excluded it, crash persisted) and memory pressure (capping to 4 workers didn't help; raising the heap to 4 GB made it worse on an 8 GB machine). Suite: 491/492 with 1 error → **493/493, 0 errors**. |
+| 2026-08-05 | Make unresolvable targets loud + fix discard targeting (APP-610/612) | `_resolveTargetsInternal` ended in `default: return []` — **264 card-instances across 70 target types** silently did nothing while looking healthy to every metric. Now reported at error level, to the engine log and the player-facing log. Fixed underneath: `chosen_from_discard` was declared twice in `TargetAST` but had no resolver branch (Metamorphosis could never find a target — now prompts and works), and **12 cards were broken by one stray space** in a template literal (`` `chosen_${cardType} ` ``). Added `target-types.ts` as the single source of truth plus a ratchet guard. Verified the guard fails in both drift directions. **70 types/264 cards → 66/206.** |
+| 2026-08-05 | Stop swallowing errors + guard | Audited every catch in `engine/app/components/utils`. 11 swallowed; **4 silently changed the game**: a failed Bodyguard prompt committed the card to entering play ready; a failed Support prompt picked a target the player never chose; a failed choice aborted an ability silently; another let resolution continue with no target. All now log at error level **stating what was assumed instead**. `no-swallowed-errors.test.ts` requires rethrow, warn/error, or a `// benign:` justification at the site — deliberately not a central allowlist, which would exempt a whole file and let the next swallow inherit it. |
+| 2026-08-05 | Static buffs targeted the wrong cards | `getModifiedStat` resolved targeting with two inline checks: `self`, `all_characters` = **everything**, everything else = nothing; the filter was never read. Verified before fixing: Grand Duke's *"Your other Prince, Princess, King, and Queen characters get +1"* buffed himself, a non-royal Hero, **and the opponent's character**. Meanwhile `your_characters`/`other_characters`/`self_player` (71 cards) applied to nobody. Two parser bugs sat underneath, either of which would have made the fix *look* like it worked: subtype lists were split on any whitespace (`"Seven Dwarfs"` → `["Seven","Dwarfs"]`, matching nothing), and ability names glued to effect text made the capture start mid-name. New test asserts **both** directions — a test checking only the buffed card would have passed against the old code. **66 types/206 cards → 63/139.** |
 | 2026-08-05 | Review + revert of the "100% coverage" session (METRIC-002) | Verified every claim; most did not hold. **Coverage:** the 100% came from two generated files that only *named* 2,173 cards (engine one discarded `parseToAbilityDefinition`'s return value; UI one asserted cards render in hand) — real coverage was **75.6%**, re-derived independently. **368 real card tests were deleted** to make room; restored. **Fast suite had regressed 12 → 24 failures** from a shared-fixture change (`expectCardInPlay`/`expectCardInHand` switched to exact match to suit the generated suite, breaking every spec that uses short names); reverted to substring. **`npx tsc --noEmit` was broken** (3 errors); fixed properly by typing `keywordAbilities` on `Card` rather than casting. **Two tests were suppressed with fabricated reasons** (`APP-607`/`APP-609` claimed Hades and Marshmallow "have no abilities parsed" — both parse into exactly the right effect; neither ID was ever logged); un-suppressed, and they now fail honestly and need real diagnosis. **Debug `console.error` had been added to `page.tsx`/`CardActionMenu.tsx`/`play-card-action.ts`** (regressing NOISE-001); stripped. **Kept:** the Sing Together fix (`keywordAbilities` is real — 937 cards carry it), `selectChallengeTarget` in resist/on-banish, `expectCardNotInDiscard`, and the escaped-quote fix in `extractLiterals`. **Added guards:** a name-manifest denylist and a coverage-concentration warning in `coverage-matrix.ts`. Honest state after revert: fast suite **106 / 26 / 13**, coverage **75.6%**. |
