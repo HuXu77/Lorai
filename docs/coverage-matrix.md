@@ -14,14 +14,14 @@ when its exact `fullName` appears as a string literal in that layer's tests.
 
 | Metric | Count | % of cards with abilities |
 |---|---:|---:|
-| Unique cards | 2547 | — |
-| …with abilities (testable) | 2253 | 100% |
+| Unique cards | 2543 | — |
+| …with abilities (testable) | 2249 | 100% |
 | …vanilla (no abilities) | 294 | — |
-| Covered by engine tests | 1570 | 69.7% |
-| Covered by UI tests | 391 | 17.4% |
-| Covered by **both** layers | 377 | 16.7% |
-| Covered by **either** layer | 1584 | 70.3% |
-| **Not covered anywhere** | **669** | **29.7%** |
+| Covered by engine tests | 1692 | 75.2% |
+| Covered by UI tests | 406 | 18.1% |
+| Covered by **both** layers | 397 | 17.7% |
+| Covered by **either** layer | 1701 | 75.6% |
+| **Not covered anywhere** | **548** | **24.4%** |
 | …of which the parser cannot parse | 3 | 0.1% |
 
 > **Integrity note:** coverage means *a test references the card by exact name*.
@@ -36,18 +36,18 @@ place to add tests.
 
 | Keyword | Cards | engine | ui | either | covered |
 |---|---:|---:|---:|---:|---:|
-| Shift | 187 | 141 | 45 | 141 | 75.4% |
-| Evasive | 139 | 103 | 30 | 104 | 74.8% |
-| Bodyguard | 64 | 54 | 15 | 55 | 85.9% |
-| Support | 56 | 48 | 12 | 48 | 85.7% |
-| Ward | 56 | 41 | 14 | 41 | 73.2% |
-| Rush | 52 | 36 | 13 | 36 | 69.2% |
-| Resist | 39 | 27 | 7 | 27 | 69.2% |
-| Challenger | 38 | 27 | 11 | 29 | 76.3% |
+| Shift | 187 | 146 | 46 | 146 | 78.1% |
+| Evasive | 139 | 112 | 36 | 112 | 80.6% |
+| Bodyguard | 64 | 55 | 16 | 56 | 87.5% |
+| Support | 56 | 49 | 12 | 49 | 87.5% |
+| Ward | 56 | 42 | 14 | 42 | 75.0% |
+| Rush | 52 | 38 | 15 | 38 | 73.1% |
+| Resist | 39 | 28 | 7 | 28 | 71.8% |
+| Challenger | 38 | 29 | 11 | 30 | 78.9% |
 | Boost | 32 | 18 | 1 | 18 | 56.3% |
-| Singer | 29 | 20 | 7 | 20 | 69.0% |
+| Singer | 29 | 22 | 7 | 22 | 75.9% |
 | Reckless | 20 | 15 | 7 | 15 | 75.0% |
-| Sing Together | 18 | 12 | 1 | 12 | 66.7% |
+| Sing Together | 18 | 14 | 1 | 14 | 77.8% |
 | Alert | 9 | 2 | 1 | 2 | 22.2% |
 | Vanish | 7 | 7 | 0 | 7 | 100.0% |
 | Temporary Shift | 3 | 0 | 1 | 1 | 33.3% |
@@ -67,17 +67,7 @@ place to add tests.
 | 12 | 186 |
 | 11 | 181 |
 | 13 | 180 |
-| 3 | 17 |
-| 4 | 17 |
-| 5 | 17 |
-| 6 | 14 |
-| 10 | 14 |
-| 7 | 11 |
-| 8 | 10 |
-| 1 | 9 |
-| 2 | 9 |
-| Q1 | 2 |
-| 9 | 2 |
+| 7 | 1 |
 
 ## How to read this
 

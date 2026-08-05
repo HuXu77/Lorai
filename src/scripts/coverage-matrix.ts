@@ -57,15 +57,41 @@ function extractLiterals(source: string): Set<string> {
     const re = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(source)) !== null) {
-        const val = m[2].trim();
+        const val = m[2].replace(/\\([\"'`])/g, '$1').trim();
         if (val.length > 2) found.add(val.toLowerCase());
     }
     return found;
 }
 
+/**
+ * INTEGRITY RULE 3 — do not weaken.
+ *
+ * Coverage here means "a test file names this card". That is only meaningful while test
+ * files earn their references by exercising the card. A file that is merely a *list* of
+ * card names satisfies the metric without testing anything, which drives it to a fake 100%.
+ *
+ * This actually happened twice. The second time it was a pair of generated "baseline"
+ * suites — one asserting `parseToAbilityDefinition` did not throw (return value discarded),
+ * one asserting each card rendered in hand — which together claimed 548 cards. Neither
+ * proves a single ability works.
+ *
+ * Ratio heuristics do NOT catch this: the UI baseline had one assertion per card name.
+ * The only reliable signal is human judgement, so the guard is an explicit denylist plus
+ * the concentration warning in `reportCoverageConcentration`.
+ */
+const NAME_MANIFEST_PATTERN = /(baseline|manifest|card-list|coverage-suite)/i;
+
+function isNameManifest(file: string): boolean {
+    return NAME_MANIFEST_PATTERN.test(path.basename(file));
+}
+
 function literalsFor(files: string[]): Set<string> {
     const all = new Set<string>();
     for (const f of files) {
+        if (isNameManifest(f)) {
+            console.warn(`  ! excluded from coverage (name-manifest pattern): ${path.relative(ROOT, f)}`);
+            continue;
+        }
         for (const lit of extractLiterals(fs.readFileSync(f, 'utf8'))) all.add(lit);
     }
     return all;
@@ -86,7 +112,7 @@ export function getUncoveredCards(cards: Card[]): Card[] {
     const engineLits = literalsFor(engineFiles);
 
     const byName = new Map<string, Card>();
-    for (const c of cards) if (c.fullName && !byName.has(c.fullName)) byName.set(c.fullName, c);
+    for (const c of cards) if (c.fullName && !byName.has(c.fullName.toLowerCase())) byName.set(c.fullName.toLowerCase(), c);
     const unique = [...byName.values()];
 
     // A card is uncovered when it has abilities and no test file references it by name.
@@ -104,6 +130,35 @@ export function getUncoveredCards(cards: Card[]): Card[] {
     });
 }
 
+/**
+ * Tripwire for the failure mode the denylist cannot anticipate: a single file that
+ * suddenly accounts for a large share of all coverage. Legitimate specs cover a handful
+ * of cards each; a file claiming hundreds is a name manifest under a name we did not
+ * predict. Warn loudly rather than silently trusting the number.
+ */
+function reportCoverageConcentration(files: string[], coveredKeys: Set<string>): void {
+    const contributions = files
+        .filter(f => !isNameManifest(f))
+        .map(f => {
+            const lits = extractLiterals(fs.readFileSync(f, 'utf8'));
+            const n = [...coveredKeys].filter(k => lits.has(k)).length;
+            return { file: path.relative(ROOT, f), n };
+        })
+        .filter(c => c.n > 0)
+        .sort((a, b) => b.n - a.n);
+
+    const threshold = Math.max(50, coveredKeys.size * 0.05);
+    for (const c of contributions.slice(0, 3)) {
+        if (c.n >= threshold) {
+            console.warn(
+                `\n  ⚠ ${c.file} alone accounts for ${c.n} covered cards ` +
+                `(${((c.n / coveredKeys.size) * 100).toFixed(1)}% of coverage).\n` +
+                `    Verify it actually exercises those cards before trusting this number.`
+            );
+        }
+    }
+}
+
 function main() {
     const db = JSON.parse(fs.readFileSync(path.join(ROOT, 'allCards.json'), 'utf8'));
     const cards: Card[] = db.cards;
@@ -117,7 +172,7 @@ function main() {
 
     // De-duplicate cards by fullName (reprints share a name).
     const byName = new Map<string, Card>();
-    for (const c of cards) if (c.fullName && !byName.has(c.fullName)) byName.set(c.fullName, c);
+    for (const c of cards) if (c.fullName && !byName.has(c.fullName.toLowerCase())) byName.set(c.fullName.toLowerCase(), c);
     const unique = [...byName.values()];
 
     // Coverage = "a test file references this card by exact fullName".
@@ -146,6 +201,11 @@ function main() {
 
         return { card, engine: engineLits.has(key), ui: uiLits.has(key), hasAbility, parseable };
     });
+
+    const coveredKeys = new Set(
+        rows.filter(r => r.hasAbility && (r.engine || r.ui)).map(r => r.card.fullName.toLowerCase())
+    );
+    reportCoverageConcentration([...uiFiles, ...engineFiles], coveredKeys);
 
     const withAbility = rows.filter(r => r.hasAbility);
     const covEngine = withAbility.filter(r => r.engine).length;
