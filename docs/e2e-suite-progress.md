@@ -49,14 +49,34 @@ After each task, in THIS file:
    (symptom → root cause with `file:line` → fix → verification → blast radius in cards).
 5. Re-run `npm run coverage:matrix` if you added tests; note the new % in your log row.
 
-### Verify commands
+### Verify commands — run the smallest thing that proves your change
+
+**Don't run the full UI suite while developing.** `cards/` alone is **377 of ~511 tests (74%)**
+and dominates the ~15–20 min runtime. Use the narrowest scope, then widen at checkpoints:
+
 ```bash
-npx tsc --noEmit                                          # must be clean
-npx vitest run                                            # engine suite (~2 min)
-npx playwright test --workers=4                           # full UI suite (~15 min)
-npx playwright test <file> --reporter=line --workers=2    # one spec
-npm run coverage:matrix                                   # regenerate coverage-matrix.md
+# 1. while developing — seconds
+npx playwright test <file> --reporter=line --workers=2     # one spec
+npm run test:e2e:mechanics                                 # one category
+npm run test:e2e:modals | :prompts | :abilities | :core | :dynamic
+
+# 2. before committing — a few minutes
+npx tsc --noEmit                                           # must be clean
+npm run test:e2e:fast                                      # everything EXCEPT cards/ (~134 tests)
+
+# 3. checkpoints only — slow
+npm run test:e2e:cards                                     # the 377 generated card tests
+npx vitest run                                             # full engine suite (~3 min)
+npm run test:e2e                                           # full UI suite (~15-20 min)
+npm run coverage:matrix                                    # regenerate coverage-matrix.md
 ```
+
+Rule of thumb: **category while iterating → `test:e2e:fast` before commit → full suite before a
+handoff or after touching shared code** (`game-fixture.ts`, engine, or components).
+
+> ⚠️ **Never run two Playwright suites at once.** They share one dev server and the
+> `test-results/` directory; concurrent runs produce large numbers of bogus failures. (This
+> happened — ~87 phantom failures that all passed on a clean re-run.)
 
 ---
 
