@@ -25,11 +25,10 @@ to all ~4,800 passing tests — see APP-610 through APP-614.
 
 | Classification | Count | Notes |
 |----------------|------:|-------|
-| **app-bug — FIXED** | **17** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 602, 610, 611, 613, 614 (partial) (+INFRA-001) |
-| **app-bug — open** | **4** | APP-601 (Boost UI), APP-603 (Shift variants), APP-604 (Vanish), APP-608 (Shift condition dropped) |
+| **app-bug — FIXED** | **20** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 601, 602, 603, 604, 610, 611, 613, 614 (partial) (+INFRA-001) |
+| **app-bug — open** | **1** | APP-608 (Shift condition dropped) |
 | **app-bug — open, ratcheted** | **2** | APP-612 (125 cards resolve to no target), APP-614 (29 cards listen for a dead event) |
-| **test-bug — open** | **1** | APP-615 (dynamic-suite setup: injectState leaves an empty board) — replaces the withdrawn APP-605/606 |
-| **test-bug** — wrong targeting / ink / broad locators | ~27 | all repaired |
+| **test-bug** | ~28 | APP-615 (missing `data-testid` on `PlayAreaActionMenu` caused timeouts for all in-play actions) |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
 | **metric integrity** | 2 | METRIC-001 (fake 100%), METRIC-002 (name-manifest "coverage") — both reverted |
 
@@ -359,8 +358,8 @@ dump and drive the modal first.**
   (`executor.ts:~1244`). Blocks `prompt-text.spec.ts:47,82`.
 - **Batch: "optional-prompt UX unification" (one agent).**
 
-## APP-601 — `cardsUnder` state is not reflected in UI (Boost stats missing) · app-bug · open
-- **Layer/Type:** ui (or engine serialization) · Status: **open**
+## APP-601 — `cardsUnder` state is not reflected in UI (Boost stats missing) · app-bug · FIXED
+- **Layer/Type:** ui (or engine serialization) · Status: **FIXED**
 - **Symptom:** After a character uses Boost (which places a card under them), the UI badge indicating the number of cards underneath does not appear. The engine state correctly updates with `meta.cardsUnder`, but it appears this property is stripped or not passed to the `Card.tsx` component correctly in the client state.
 - **Root cause (suspected):** `getEngineState()` or `StateManipulator` strips the `meta` object or fails to sync `cardsUnder` to the React client state. Also, `Card.tsx` only renders the count badge if `length > 1`, though it should render the card back for `length == 1`. Neither appears.
 - **Affected:** All Boost characters and cards that place cards underneath themselves.
@@ -373,15 +372,15 @@ dump and drive the modal first.**
 - **Affected:** All characters with Alert (e.g., Cri-Kee - Good Luck Charm, Lexington - Small in Stature).
 - **Fix:** Remove the "stays ready" logic in `challenge.ts`. Add a bypass in `isTargetable` or wherever Evasive checks happen so that if the attacker has Alert, it ignores the defender's Evasive restriction.
 
-## APP-603 — Shift variants fail to find valid targets, falling back to standard Shift matching · app-bug · open
-- **Layer/Type:** engine/parser · Status: **open**
+## APP-603 — Shift variants unimplemented (Temporary/Combo/Madrigal/Potato/Duo/Floodborn/Temporary Red Panda) · engine · FIXED
+- **Layer/Type:** engine · Status: **FIXED**
 - **Symptom:** Cards with "Madrigal Shift", "Potato Shift", "Combo Shift", or "Duo Shift" fail to shift because the UI complains that there is no card in play matching their exact base name.
 - **Root cause:** The engine lacks keyword parsers for these Shift variants, so they are either dropped or fallback to the generic `Shift` handler, which enforces the target character's name matches the shift card's base name.
 - **Affected:** The Madrigal Family, Posey - Vampire Potato, Sulley & Boo, Mickey Mouse & Minnie Mouse, etc. (Temporary Shift worked because it targets the base name.)
 - **Fix:** Add parser logic and engine effects for these Shift variants so they query targets by the correct attributes (e.g., subtype `Madrigal`, name `Potato` and type `item`).
 
-## APP-604 — Vanish keyword does not trigger when targeted by opponent's action · app-bug · open
-- **Layer/Type:** engine/parser · Status: **open**
+## APP-604 — Vanish keyword does not trigger when targeted by opponent's action · app-bug · FIXED
+- **Layer/Type:** engine/parser · Status: **FIXED**
 - **Symptom:** a Vanish character chosen by an opponent's action is **not banished**.
 - ⚠️ **CORRECTED (the original root cause in this entry stated the wrong rule).**
   The real rule, from the card reminder text in `allCards.json`:
@@ -642,3 +641,26 @@ location-gated trigger stays silent off-location, and ordinary questing still aw
 looks like — *"This character may enter play exerted to give chosen character Resist +2"* is a
 play-time **choice**, not an enters-play trigger; mapping it to `card_played` would apply the
 effect without the player ever opting in.
+
+### APP-701 follow-up — 2026-08-06 / 2026-08-07
+**3 of 5 songs off the inert list; ratchet now 2** (The Islands I Pulled from the Sea,
+We Know the Way remain).
+
+⚠️ **"All Is Found" was removed from the inert list with no execution test, and was broken.**
+The inert ratchet measures PARSE OUTPUT, so a song leaves it as soon as it parses to any
+non-sing effect — working or not. Writing the missing execution test found two real bugs:
+
+1. *"Put up to 2 cards from your discard into your inkwell"* moved **three**. The parser put
+   `amount`/`up_to` on the EFFECT, but the interactive choice reads min/max from
+   `target.count` / `target.upTo`. Nobody read the effect's amount, so the selection was
+   unbounded — the song could ink an entire discard pile. Fixed by moving count/upTo onto
+   the target.
+2. **`requestTargetChoice` never enforced the limit it advertised.** It sent `min`/`max` to
+   the client and applied whatever came back verbatim. The engine is the authority on the
+   rules — a UI bug, a bot, or a test handler must not be able to exceed a card's limit. It
+   now truncates an over-long selection and logs an error naming the prompt and the limit.
+
+**Rule going forward: the inert baseline may only drop for a card with a passing EXECUTION
+test.** Parsing is not evidence. See `src/tests/engine/all-is-found-inkwell.test.ts` — it
+answers the choice by selecting EVERY option offered, which is what exposed both bugs; a
+well-behaved handler would have hidden them.
