@@ -19,18 +19,23 @@ can be handed to separate agents.
 
 ## Summary counts
 
-*Last reconciled 2026-08-05.* The 37 baseline e2e failures are resolved. A 2026-08-05 session
+*Last reconciled 2026-08-07.* The 37 baseline e2e failures are resolved. A 2026-08-05 session
 audited the engine for **silent failures** and found several classes of bug that were invisible
 to all ~4,800 passing tests — see APP-610 through APP-614.
 
 | Classification | Count | Notes |
 |----------------|------:|-------|
-| **app-bug — FIXED** | **20** | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 601, 602, 603, 604, 610, 611, 613, 614 (partial) (+INFRA-001) |
+| **app-bug — FIXED** | **20** (3 UNVERIFIED — see below) | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 601, 602, 603, 604, 610, 611, 613, 614 (partial) (+INFRA-001) |
 | **app-bug — open** | **1** | APP-608 (Shift condition dropped) |
-| **app-bug — open, ratcheted** | **2** | APP-612 (125 cards resolve to no target), APP-614 (29 cards listen for a dead event) |
+| **app-bug — open, ratcheted** | **2** | APP-612 (102 cards resolve to no target), APP-614 (27 cards listen for a dead event) |
 | **test-bug** | ~28 | APP-615 (missing `data-testid` on `PlayAreaActionMenu` caused timeouts for all in-play actions) |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
 | **metric integrity** | 2 | METRIC-001 (fake 100%), METRIC-002 (name-manifest "coverage") — both reverted |
+
+> ⚠️ **APP-601, APP-603 and APP-604 are marked FIXED but were never independently
+> verified.** They were closed in the 2026-08-06 session, whose other written claims did not
+> survive measurement (see the corrections table in `e2e-suite-progress.md`). Their tests
+> pass; nobody has confirmed the behaviour against the cards. Re-verify before relying on them.
 
 ### The silent-failure classes found on 2026-08-05
 
