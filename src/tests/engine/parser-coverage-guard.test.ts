@@ -73,7 +73,8 @@ describe('Parser coverage guards', () => {
         // (chosen-player draw, search/shuffle, discard->inkwell, play-from-discard).
         // These songs parse their sing clause but their real effect is dropped, so
         // playing them does nothing. Each is a real bug.
-        const KNOWN_INERT = 5;
+        const KNOWN_INERT = 2;
+
 
         expect(
             inertSongs.length,

@@ -134,7 +134,7 @@ export function parsePlayFromDiscardAction(text: string, card: Card, abilities: 
 
     // "Play a character card with cost 5 or less from your discard for free."
     // "Play an item from your hand or discard with cost 5 or less for free, exerted."
-    const match = text.match(/play (?:a|an) (character|item|action) (?:card )?(?:from your hand or discard|with cost \d+ or less from your (?:hand or )?discard) ?(with cost (\d+) or less)? for free/i);
+    const match = text.match(/play (?:a|an) (character|item|action) (?:card )?(?:from your hand or discard|with cost \d+ or less from your (?:hand or )?discard|from your discard) ?(with cost (\d+) or less)? for free/i);
 
     if (!match) {
         log(`        [HELPER] Pattern did NOT match`);
@@ -170,14 +170,15 @@ export function parsePlayFromDiscardAction(text: string, card: Card, abilities: 
         type: 'activated',
         costs: [],
         effects: [{
-            type: 'play_from_zone',
+            type: 'play_from_discard',
             free: true,
             exerted,
             sources: sources.length > 0 ? sources : ['discard'],
             target: {
-                type: 'chosen_card',
+                type: 'chosen_card_in_discard',
                 filter: {
                     cardType,
+                    zone: sources.length > 0 ? sources : ['discard'],
                     ...(cost && { cost, costComparison: 'less_or_equal' })
                 }
             }
@@ -473,11 +474,42 @@ export function parseMoveDamageAction(text: string, card: Card, abilities: Abili
 }
 
 export function parsePutIntoInkwellAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
+    console.log(`[DEBUG-INKWELL] parsePutIntoInkwellAction called with: "${text}"`);
+    // "Put up to 2 cards from your discard into your inkwell facedown and exerted." (All Is Found)
+    if (text.match(/put up to (\d+) cards from your discard into your inkwell/i)) {
+        const amount = parseInt(text.match(/put up to (\d+) cards/i)![1]);
+        abilities.push({
+            id: generateAbilityId(),
+            cardId: card.id.toString(),
+            type: 'activated',
+            costs: [],
+            effects: [{
+                type: 'put_into_inkwell',
+                // count/upTo MUST live on the TARGET, not the effect. The interactive
+                // choice derives its min/max from `target.count` / `target.upTo`; an
+                // `amount` on the effect is read by nobody, so "put up to 2 cards" offered
+                // an unbounded selection and happily inked the entire discard pile.
+                target: {
+                    type: 'chosen_card',
+                    filter: { zone: 'discard' },
+                    count: amount,
+                    upTo: true,
+                },
+                amount: amount,
+                up_to: true,
+                facedown: true,
+                exerted: text.match(/exerted/i) ? true : false
+            }],
+            rawText: text
+        } as any);
+        return true;
+    }
+
     // "Put chosen item or location into its player's inkwell facedown and exerted."
     // Sudden Scare: "Put chosen opposing character into their player's inkwell facedown. That player puts the top card of their deck into their inkwell facedown."
     if (!text.match(/put chosen (?:opposing )?(item|location|character|card).*into.*inkwell/i)) return false;
 
-    const target: any = { type: 'chosen_card', filter: {} };
+    const target: any = { type: 'chosen_card', filter: { zone: 'play' } };
 
     if (text.match(/item or location/i)) {
         target.filter.type = ['item', 'location'];

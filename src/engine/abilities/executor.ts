@@ -2442,11 +2442,18 @@ export class EffectExecutor {
      * Play card from discard
      */
     private async executePlayFromDiscard(
-        effect: { type: 'play_from_discard', target: TargetAST, free?: boolean },
+        effect: { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number },
         context: GameContext
     ): Promise<void> {
         const player = context.player;
-        const targets = await this.resolveTargets(effect.target, context);
+        
+        // Normalize filter to target if needed
+        const target = effect.target || {
+            type: 'chosen_card_in_discard',
+            filter: effect.filter || {}
+        };
+        
+        const targets = await this.resolveTargets(target, context);
 
         if (targets.length > 0) {
             const card = targets[0]; // Play first matching card (player would choose in real game)
@@ -2459,7 +2466,7 @@ export class EffectExecutor {
                 card.zone = 'play';
 
                 if (this.turnManager) {
-                    this.turnManager.logger.info(`[EffectExecutor] ${player.name} plays ${card.name} from discard${effect.free ? ' for free' : ''}`);
+                    this.turnManager.logger.action(player.name, `plays ${card.name} from discard${effect.free ? ' for free' : ''}`);
                 }
             }
         }
@@ -2847,7 +2854,24 @@ export class EffectExecutor {
         }
 
         // Convert response IDs back to option objects
-        return fullRequest.options.filter((opt: any) => response.selectedIds.includes(opt.id));
+        const selected = fullRequest.options.filter((opt: any) => response.selectedIds.includes(opt.id));
+
+        // ENFORCE the limit we advertised. `min`/`max` were sent to the client and then
+        // never checked, so whatever came back was applied verbatim — "put up to 2 cards
+        // from your discard into your inkwell" happily inked the entire discard pile if the
+        // response said so. The engine is the authority on the rules, not the responder
+        // (a UI bug, a bot, or a test handler must not be able to break a card's limit).
+        const max = typeof fullRequest.max === 'number' ? fullRequest.max : undefined;
+        if (max !== undefined && selected.length > max) {
+            this.turnManager.logger.error(
+                `[EffectExecutor] Choice response selected ${selected.length} option(s) but the ` +
+                `limit is ${max} ("${fullRequest.prompt}"). Truncating to ${max} — the caller ` +
+                `returned an illegal selection.`
+            );
+            return selected.slice(0, max);
+        }
+
+        return selected;
     }
 
     /**
@@ -2857,7 +2881,7 @@ export class EffectExecutor {
         if (!this.turnManager) return [];
 
         // Handle Discard Targeting
-        if (targetType === 'chosen_card_in_discard') {
+        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
             const options: any[] = [];
             const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
 
@@ -2881,6 +2905,39 @@ export class EffectExecutor {
                                 valid: true
                             });
                         }
+                    });
+                }
+            });
+            return options;
+        }
+
+        // Handle Player Targeting
+        if (targetType === 'chosen_player') {
+            const options: any[] = [];
+            const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
+            allPlayers.forEach((player: any) => {
+                options.push({
+                    id: player.id,
+                    display: player.name || `Player ${player.id}`,
+                    // Mock card shape for choice resolution
+                    card: { instanceId: player.id, name: player.name || `Player ${player.id}`, ownerId: player.id, isPlayerTarget: true },
+                    valid: true
+                });
+            });
+            return options;
+        }
+
+        // Handle Hand Targeting (if needed for chosen_card)
+        if (targetType === 'chosen_card' && filter?.zone?.includes('hand')) {
+            const options: any[] = [];
+            const player = context.player; // Usually you only choose from your own hand unless specified
+            player.hand.forEach((card: any) => {
+                if (this.checkFilter(card, filter, context)) {
+                    options.push({
+                        id: card.instanceId,
+                        display: `${card.name} (Hand)`,
+                        card: card,
+                        valid: true
                     });
                 }
             });
@@ -2999,6 +3056,11 @@ export class EffectExecutor {
                     if (owner) return [owner];
                 }
                 return [];
+
+            case 'chosen_player':
+                const chosenPlayers = await this._resolveTargetsInternal(target, context);
+                // The resolved targets are mock cards with instanceId = player.id
+                return chosenPlayers.map(pMock => this.turnManager.game.state.players[pMock.instanceId]).filter(p => p);
         }
 
         return [context.player];
@@ -3041,48 +3103,10 @@ export class EffectExecutor {
             case 'self':
                 resolvedTargets = [context.card];
                 break;
-            case 'card_in_discard':
-                // case 'chosen_card_in_discard': // Moved to interactive targeting list below
-                // ... existing logic needs to assign to resolvedTargets instead of return
-                // This requires refactoring the whole switch or wrapping it.
-                // Wrapping seems safer.
-
-                // Check if target provided in context
-                if (context.eventContext.targetCard) {
-                    const targetCard = context.eventContext.targetCard;
-                    if (this.checkFilter(targetCard, target.filter, context)) {
-                        return [targetCard];
-                    }
-                    if (this.turnManager) {
-                        this.turnManager.logger.warn(`[EffectExecutor] Discard target ${targetCard.name} does not match filter.`);
-                    }
-                    return [];
-                }
-
-                // Check usage of mockPendingChoice for discard targets
-                if (this.turnManager && (this.turnManager as any).mockPendingChoice) {
-                    const choiceIds = (this.turnManager as any).mockPendingChoice;
-                    const resolvedCards: any[] = [];
-                    const player = context.player;
-
-                    choiceIds.forEach((id: string) => {
-                        const card = player.discard.find((c: any) => c.instanceId === id);
-                        if (card) {
-                            if (this.checkFilter(card, target.filter, context)) {
-                                resolvedCards.push(card);
-                            } else {
-                                if (this.turnManager) this.turnManager.logger.warn(`[resolveTargets] Card ${id} in discard rejected by filter.`);
-                            }
-                        } else {
-                            if (this.turnManager) this.turnManager.logger.warn(`[resolveTargets] Card ${id} not found in discard.`);
-                        }
-                    });
-                    return resolvedCards;
-                }
-                return [];
-
             case 'chosen_character':
+            case 'chosen_card':
             case 'chosen_card_in_discard': // Added to interactive list
+            case 'card_in_discard': // Treat as interactive choice
             case 'chosen_opposing_character':
             case 'chosen_item':
             case 'chosen_opposing_item':
@@ -3092,6 +3116,7 @@ export class EffectExecutor {
             case 'chosen_character_item_or_location':
             case 'chosen_character_or_location':  // ADDED: For Emily Quackfaster's put_card_under effect
             case 'chosen_permanent':
+            case 'chosen_player':
             case 'chosen':
                 // Check payload first (UI/Test injection)
                 if ((context as any).payload && (context as any).payload.targets) {
@@ -3122,7 +3147,7 @@ export class EffectExecutor {
                     }
 
                     // Apply implied filters based on target type
-                    let effectiveFilter = target.filter || {};
+                    let effectiveFilter = (target as any).filter || {};
                     if (target.type === 'chosen_opposing_character') {
                         effectiveFilter = { ...effectiveFilter, opposing: true };
                     }
@@ -3146,7 +3171,7 @@ export class EffectExecutor {
                     choiceIds.forEach((id: string) => {
                         let found = false;
                         Object.values(this.turnManager.game.state.players).forEach((p: any) => {
-                            const card = p.play.find((c: any) => c.instanceId === id);
+                            const card = p.play.find((c: any) => c.instanceId === id) || p.discard.find((c: any) => c.instanceId === id);
                             if (card) {
                                 // Check Ward
                                 if (card.keywords && card.keywords.includes('Ward')) {
@@ -3155,7 +3180,7 @@ export class EffectExecutor {
                                         return; // Skip this card
                                     }
                                 }
-                                let effectiveFilter = target.filter || {};
+                                let effectiveFilter = (target as any).filter || {};
                                 if (target.type === 'chosen_opposing_character') {
                                     effectiveFilter = { ...effectiveFilter, opposing: true };
                                 }
@@ -3177,7 +3202,7 @@ export class EffectExecutor {
 
                 // ===== NEW: REQUEST CHOICE (SYNCHRONOUS) =====
                 // Generate valid target options
-                const validOptions = this.getValidTargets(target.type, target.filter, context);
+                const validOptions = this.getValidTargets(target.type, (target as any).filter, context);
 
                 if (validOptions.length === 0) {
                     if (this.turnManager) {
@@ -3208,12 +3233,13 @@ export class EffectExecutor {
                 if (target.type === 'chosen_opposing_character') choiceType = 'target_opposing_character';
                 if (target.type === 'chosen_item') choiceType = 'target_item';
                 if (target.type === 'chosen_location') choiceType = 'target_location';
+                if (target.type === 'chosen_player') choiceType = 'target_player';
 
                 const chosenOptions = await this.requestTargetChoice({
                     type: choiceType as any,
                     prompt,
                     options: validOptions,
-                    filter: target.filter,
+                    filter: (target as any).filter,
                     min,
                     max
                 }, context);
@@ -3234,7 +3260,7 @@ export class EffectExecutor {
                     const player = context.player;
                     if (player && player.play) {
                         return player.play.filter((c: any) =>
-                            c.type === 'Item' && this.checkFilter(c, target.filter, context)
+                            c.type === 'Item' && this.checkFilter(c, (target as any).filter, context)
                         );
                     }
                 }
@@ -3247,24 +3273,24 @@ export class EffectExecutor {
                     });
 
                     // Apply filters
-                    if (target.filter) {
+                    if ((target as any).filter) {
                         // Support both owner='self' and mine=true
-                        if (target.filter.owner === 'self' || target.filter.mine === true) {
+                        if ((target as any).filter.owner === 'self' || (target as any).filter.mine === true) {
                             allChars = allChars.filter(c => c.ownerId === context.player.id);
-                        } else if (target.filter.owner === 'opponent' || target.filter.opposing === true) {
+                        } else if ((target as any).filter.owner === 'opponent' || (target as any).filter.opposing === true) {
                             allChars = allChars.filter(c => c.ownerId !== context.player.id);
                         }
 
-                        if (target.filter.excludeSelf) {
+                        if ((target as any).filter.excludeSelf) {
                             allChars = allChars.filter(c => c.instanceId !== context.card.instanceId);
                         }
 
-                        if (target.filter.damaged === true) {
+                        if ((target as any).filter.damaged === true) {
                             allChars = allChars.filter(c => c.damage > 0);
                         }
 
                         // Apply generic filter checks (subtypes, stats, etc.)
-                        allChars = allChars.filter(c => this.checkFilter(c, target.filter, context));
+                        allChars = allChars.filter(c => this.checkFilter(c, (target as any).filter, context));
                     }
                     return allChars;
                 }
@@ -3279,7 +3305,7 @@ export class EffectExecutor {
                         items.push(...p.play.filter((c: any) => c.type === 'Character'));
                     });
 
-                    const filter = target.filter || {};
+                    const filter = (target as any).filter || {};
                     if (filter.controller === 'self' || filter.mine === true) {
                         items = items.filter(c => c.ownerId === context.player.id);
                     }
@@ -3426,14 +3452,14 @@ export class EffectExecutor {
                         }
                     });
 
-                    if (target.filter) {
+                    if ((target as any).filter) {
                         cards = cards.filter((card: any) => {
                             // Check cost with comparison
-                            if (target.filter.cost !== undefined && target.filter.costComparison) {
+                            if ((target as any).filter.cost !== undefined && (target as any).filter.costComparison) {
                                 const cost = card.cost || 0;
-                                const targetCost = target.filter.cost;
+                                const targetCost = (target as any).filter.cost;
 
-                                switch (target.filter.costComparison) {
+                                switch ((target as any).filter.costComparison) {
                                     case 'less_or_equal': if (cost > targetCost) return false; break;
                                     case 'greater_or_equal': if (cost < targetCost) return false; break;
                                     case 'equal': if (cost !== targetCost) return false; break;
@@ -3442,7 +3468,7 @@ export class EffectExecutor {
                             }
 
                             // Other filters
-                            return this.checkFilter(card, target.filter, context);
+                            return this.checkFilter(card, (target as any).filter, context);
                         });
                     }
 
