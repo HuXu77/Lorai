@@ -523,7 +523,8 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                             filter: {
                                 opponent: true,
                                 maxCost: maxCost,
-                                type: targetType.includes('character') ? 'character' : undefined // Simplified
+                                type: targetType.includes('character') ? 'character' : undefined, // Simplified
+                                zone: 'play'
                             }
                         }
                     }

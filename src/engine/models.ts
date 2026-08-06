@@ -310,6 +310,7 @@ export enum ChoiceType {
     TARGET_CARD = 'target_card',
     TARGET_CARD_IN_HAND = 'target_card_in_hand',
     TARGET_CARD_IN_DISCARD = 'target_card_in_discard',
+    TARGET_PLAYER = 'target_player',
 
     // Legacy / Generic / Other
     DISCARD_FROM_HAND = 'discard_from_hand',

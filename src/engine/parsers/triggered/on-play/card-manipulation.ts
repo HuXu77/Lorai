@@ -162,7 +162,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
     {
         pattern: /when you play this character, you may put chosen (item or location|item|location|character) into its player's inkwell/i,
         handler: (match, card, text) => {
-            const target: any = { type: 'chosen_card', filter: {} };
+            const target: any = { type: 'chosen_card', filter: { zone: 'play' } };
             if (match[1].includes('item or location')) {
                 target.filter.type = ['item', 'location'];
             } else if (match[1].includes('item')) {

@@ -22,11 +22,13 @@ export type Expression =
  */
 export type TargetAST =
     | { type: 'self' }
+    | { type: 'chosen_card', filter?: any }
     | { type: 'chosen_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'chosen_opposing_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'all_characters', filter?: any }
     | { type: 'all_opposing_characters' }
     | { type: 'player' }
+    | { type: 'chosen_player' }
     | { type: 'all_opponents' }
     | { type: 'chosen', filter?: any }
     | { type: 'self_and_chosen_other' }
@@ -193,7 +195,7 @@ export type EffectAST =
 
     // Batch 7 Recursion types
     | { type: 'play_action_from_discard_then_bottom_deck', target: TargetAST }
-    | { type: 'play_from_discard', target: TargetAST, free?: boolean, costAdjust?: number } // Ensure play_from_discard has properties
+    | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number } // Ensure play_from_discard has properties
 
     // Batch 4: Remaining trigger variations
 
@@ -443,7 +445,6 @@ export type EffectAST =
     | { type: 'search_deck', filter: any, destination: string, shuffle?: boolean, reveal?: boolean }
     | { type: 'opponent_choice', target: TargetAST, action: EffectAST }
     | { type: 'look_at_top_deck', amount: number, destination?: string }
-    | { type: 'play_from_discard', target: TargetAST, free?: boolean }
     | { type: 'reveal_and_draw', amount: number, filter: any, destination: 'hand' | 'top' | 'bottom' }
     | { type: 'modify_stats_by_count', stat: string, amountMultiplier: number, countTarget: TargetAST, target: TargetAST, duration?: string }
     | { type: 'return_from_discard', target: TargetAST, destination?: string }
@@ -465,7 +466,6 @@ export type EffectAST =
     | { type: 'opponent_pay_to_banish_self', cost: { type: 'lore', amount: number } }
     | { type: 'opponent_together_choice_banish', target: TargetAST, amount: number }
     | { type: 'prevent_ability_use', target: TargetAST, abilityType: string }
-    | { type: 'play_from_discard', filter?: any, free?: boolean }
     | { type: 'prevent_discard', source: string, duration?: string }
     | { type: 'opponent_choice_return_to_hand', target: TargetAST, filter: any }
     | { type: 'ready_after_challenge', target: TargetAST }

@@ -26,6 +26,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 
     // single chosen permanents
     'chosen',
+    'chosen_card',
     'chosen_character',
     'chosen_character_item_or_location',
     'chosen_character_or_location',
@@ -36,6 +37,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'chosen_opposing_character',
     'chosen_opposing_item',
     'chosen_opposing_location',
+    'chosen_player',
 
     // groups
     'all_characters',

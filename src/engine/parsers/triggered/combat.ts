@@ -396,6 +396,7 @@ export function getCombatPatterns(): TriggerPattern[] {
                         cardId: card.id.toString(),
                         type: 'triggered',
                         event: GameEvent.CHARACTER_BANISHED_IN_CHALLENGE,
+                        triggerFilter: { target: 'self' },
                         effects,
                         rawText: text
                     } as any;
@@ -414,6 +415,7 @@ export function getCombatPatterns(): TriggerPattern[] {
                     cardId: card.id.toString(),
                     type: 'triggered',
                     event: GameEvent.CHARACTER_BANISHED_IN_CHALLENGE,
+                    triggerFilter: { target: 'self' },
                     effects: [{
                         type: 'return_from_discard',
                         amount: 1,

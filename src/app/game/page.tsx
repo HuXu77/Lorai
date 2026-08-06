@@ -587,6 +587,7 @@ function GamePageInner() {
                                     discard: p.discard ? [...p.discard] : [],
                                     play: p.play ? p.play.map((c: any) => ({
                                         ...c,
+                                        cardsUnder: c.cardsUnder ? [...c.cardsUnder] : undefined,
                                         meta: c.meta ? {
                                             ...c.meta,
                                             // Deep-clone cardsUnder so boost UI updates correctly

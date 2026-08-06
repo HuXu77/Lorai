@@ -39,15 +39,15 @@ export function canShift(
     if (shiftingCard.parsedEffects) {
         for (const effect of shiftingCard.parsedEffects) {
             if (typeof effect.keyword === 'string' && effect.keyword.endsWith('shift')) {
-                lowerKeywords.add(effect.keyword.toLowerCase().replace('_', ' '));
+                lowerKeywords.add(effect.keyword.toLowerCase().replace(/_/g, ' '));
             }
             if (typeof effect.type === 'string' && effect.type.endsWith('shift')) {
-                lowerKeywords.add(effect.type.toLowerCase().replace('_', ' '));
+                lowerKeywords.add(effect.type.toLowerCase().replace(/_/g, ' '));
             }
             if (effect.effects && Array.isArray(effect.effects)) {
                 for (const eff of effect.effects) {
                     if (typeof eff.type === 'string' && eff.type.endsWith('shift')) {
-                        lowerKeywords.add(eff.type.toLowerCase().replace('_', ' '));
+                        lowerKeywords.add(eff.type.toLowerCase().replace(/_/g, ' '));
                     }
                 }
             }
@@ -73,18 +73,26 @@ export function canShift(
         return { valid: true };
     }
 
-    if (hasKeyword('combo shift')) {
+    if (hasKeyword('combo shift') || hasKeyword('duo shift')) {
         const targetName = targetCard.name?.split(' - ')[0];
-        if (targetName !== 'Sulley' && targetName !== 'Boo') {
-            return { valid: false, reason: 'Target must be named Sulley or Boo' };
+        const shiftingBaseName = shiftingCard.name?.split(' - ')[0] || '';
+        const validNames = shiftingBaseName.split(' & ').map((n: string) => n.trim());
+        if (!validNames.includes(targetName)) {
+            return { valid: false, reason: `Target must be named ${validNames.join(' or ')}` };
         }
         return { valid: true };
     }
 
-    if (hasKeyword('duo shift')) {
-        const targetName = targetCard.name?.split(' - ')[0];
-        if (targetName !== 'Mickey Mouse' && targetName !== 'Minnie Mouse') {
-            return { valid: false, reason: 'Target must be named Mickey Mouse or Minnie Mouse' };
+    if (hasKeyword('floodborn shift')) {
+        if (!targetCard.subtypes?.includes('Floodborn')) {
+            return { valid: false, reason: 'Target must be a Floodborn character' };
+        }
+        return { valid: true };
+    }
+
+    if (hasKeyword('temporary red panda shift')) {
+        if (!targetCard.subtypes?.includes('Red Panda')) {
+            return { valid: false, reason: 'Target must be a Red Panda character' };
         }
         return { valid: true };
     }

@@ -1312,7 +1312,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     effects: [{
                         type: 'gain_control',
                         target: {
-                            type: 'specific_card',
+                            type: 'chosen_item',
                             filter: { name: itemName }
                         }
                     }],

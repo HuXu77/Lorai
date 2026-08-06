@@ -405,6 +405,25 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
+    // "Chosen player draws X cards" (Second Star to the Right)
+    const chosenPlayerDrawsMatch = text.match(/^chosen player draws (\d+) cards?\.?$/i);
+    if (chosenPlayerDrawsMatch) {
+        const amount = parseInt(chosenPlayerDrawsMatch[1]);
+        abilities.push({
+            id: generateAbilityId(),
+            cardId: card.id.toString(),
+            type: 'activated',
+            costs: [],
+            effects: [{
+                type: 'draw',
+                amount,
+                target: { type: 'chosen_player' }
+            }],
+            rawText: text
+        } as any);
+        return true;
+    }
+
     // "Each player may reveal a character card from their hand and play it for free" (The Return of Hercules)
     if (text.match(/^each player may reveal a character card from their hand and play it for free\.?$/i)) {
         abilities.push({
@@ -483,8 +502,11 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     }
 
     // "Put into inkwell" patterns
-    if (text.match(/^put chosen (?:opposing )?(item|location|character|card).*into.*inkwell/i)) {
+    if (text.match(/^put (chosen|up to) (?:opposing )?(item|location|character|card|\d+ cards).*into.*inkwell/i)) {
+        console.log(`[DEBUG-ACTIVATED] Matched 'put into inkwell' pattern: "${text}"`);
         return parsePutIntoInkwellAction(text, card, abilities);
+    } else if (text.startsWith("put up to")) {
+        console.log(`[DEBUG-ACTIVATED] FAILED TO MATCH 'put into inkwell' pattern, text: "${text}"`);
     }
 
     // "Reveal top card" patterns
@@ -1714,12 +1736,16 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 subtype = returnDiscardMatch[1].trim().toLowerCase();
             }
 
+            const filter: any = {};
+            if (cardType) filter.cardType = cardType;
+            if (subtype) filter.subtype = subtype;
+            if (returnDiscardMatch[3]) filter.name = returnDiscardMatch[3].trim();
+
             effects.push({
                 type: 'return_from_discard',
                 target: {
-                    type: 'specific_card',
-                    cardType: cardType,
-                    subtype
+                    type: 'chosen_card_in_discard',
+                    filter
                 }
             });
         }

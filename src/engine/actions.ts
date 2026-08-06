@@ -1,6 +1,7 @@
 import { GameStateManager, PlayerState } from './state';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, ActionType, GameAction, ActivationCost, ChoiceRequest, ChoiceType } from './models';
 import { canBeChallenged, canInitiateChallenge } from './turn-manager/combat-helpers';
+import { canShift } from './turn-manager/card-play-helpers';
 import { EventBus, AbilityBag, EffectExecutor, GameEvent, EventContext } from './abilities';
 import { AbilitySystemManager } from './abilities/ability-system';
 import type { ILogger } from './logger';
@@ -161,7 +162,21 @@ export class TurnManager {
         }
 
         this.logger.debug(`[TurnManager] Routing choice request: ${request.prompt}`);
-        return await handler(request);
+        const response = await handler(request);
+        
+        // Emit CARD_CHOSEN event if a card was selected
+        for (const selectedId of response.selectedIds) {
+            const option = request.options.find(o => o.id === selectedId);
+            if (option?.card) {
+                this.abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+                    player: this.game.getPlayer(request.playerId),
+                    card: option.card,
+                    sourceCard: request.source?.card,
+                }).catch(e => this.logger.error("Error emitting CARD_CHOSEN", e));
+            }
+        }
+        
+        return response;
     }
 
     // =========================================================================
@@ -243,7 +258,7 @@ export class TurnManager {
     /**
      * Emit a choice request and wait for response
      */
-    async emitChoiceRequest(choice: ChoiceRequest): Promise<import('./models').ChoiceResponse> {
+    async emitChoiceRequest(choice: import('./models').ChoiceRequest): Promise<import('./models').ChoiceResponse> {
         const handler = this.choiceHandlers.get(choice.playerId);
         if (!handler) {
             // Fallback: random selection for testing
@@ -252,7 +267,21 @@ export class TurnManager {
         }
 
         this.logger.debug(`[ChoiceSystem] Requesting choice from player ${choice.playerId}: ${choice.prompt}`);
-        return await handler(choice);
+        const response = await handler(choice);
+        
+        // Emit CARD_CHOSEN event if a card was selected
+        for (const selectedId of response.selectedIds) {
+            const option = choice.options.find(o => o.id === selectedId);
+            if (option?.card) {
+                this.abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+                    player: this.game.getPlayer(choice.playerId),
+                    card: option.card,
+                    sourceCard: choice.source?.card,
+                }).catch(e => this.logger.error("Error emitting CARD_CHOSEN", e));
+            }
+        }
+        
+        return response;
     }
 
     /**
@@ -4318,13 +4347,13 @@ export class TurnManager {
                 const shiftCost = this.abilitySystem ? this.abilitySystem.getModifiedShiftCost(card, player, baseShiftCost) : baseShiftCost;
 
                 if (shiftCost <= readyInk) {
-                    // Find valid shift targets (characters with same name in play)
+                    // Find valid shift targets (characters with same name in play, or matching shift variant)
                     const shiftTargets = player.play.filter(c => {
                         if (isUniversalShift) {
                             // Universal Shift can target any character
                             return c.type === 'Character';
                         }
-                        return c.name === card.name;
+                        return canShift(card, c).valid;
                     });
 
                     shiftTargets.forEach(target => {

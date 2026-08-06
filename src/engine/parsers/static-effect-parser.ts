@@ -3523,7 +3523,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type,
             action: 'banish',
-            target: { type: 'chosen_card', filter: { cardType, mine: true } }
+            target: { type: 'chosen_card', filter: { cardType, mine: true, zone: 'play' } }
         });
         return effects;
     }
@@ -4609,7 +4609,8 @@ export function parseStaticEffects(text: string): any[] {
                 type: 'chosen_card',
                 filter: {
                     cardType: ['character', 'item', 'location'],
-                    mine: true
+                    mine: true,
+                    zone: 'play'
                 }
             }
         });

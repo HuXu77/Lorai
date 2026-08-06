@@ -1,6 +1,7 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, ZoneType, ActivationCost, GameAction, ActionType, CardType } from '../models';
+import { canShift } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
     // CRITICAL: If game is already over, no actions are valid
@@ -92,13 +93,13 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             const shiftCost = manager.abilitySystem ? manager.abilitySystem.getModifiedShiftCost(card, player, baseShiftCost) : baseShiftCost;
 
             if (shiftCost <= readyInk) {
-                // Find valid shift targets (characters with same name in play)
+                // Find valid shift targets (characters with same name in play, or matching shift variant)
                 const shiftTargets = player.play.filter(c => {
                     if (isUniversalShift) {
                         // Universal Shift can target any character
                         return c.type === 'Character';
                     }
-                    return c.name === card.name;
+                    return canShift(card, c).valid;
                 });
 
                 shiftTargets.forEach(target => {

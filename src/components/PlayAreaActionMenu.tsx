@@ -182,6 +182,7 @@ export default function PlayAreaActionMenu({
             <div
                 role="dialog"
                 aria-modal="true"
+                data-testid="card-action-menu"
                 className="bg-slate-900 border border-slate-600 rounded-xl p-6 shadow-2xl max-w-md w-full animate-in fade-in zoom-in duration-150"
                 onClick={(e) => e.stopPropagation()}
             >

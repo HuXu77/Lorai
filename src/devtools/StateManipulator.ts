@@ -475,8 +475,8 @@ export class StateManipulator {
                 playerId: string,
                 cards: (string | CardSetup)[],
                 zone: 'hand' | 'play' | 'inkwell' | 'deck' | 'discard'
-            ) => {
-                if (!cards) return;
+            ): boolean => {
+                if (!cards) return true;
                 for (const card of cards) {
                     const name = typeof card === 'string' ? card : card.name;
                     const options = typeof card === 'string' ? {} : {
@@ -485,36 +485,41 @@ export class StateManipulator {
                         turnPlayed: card.turnPlayed
                     };
 
+                    let result: any = null;
                     switch (zone) {
                         case 'hand':
-                            this.addToHand(playerId, name);
+                            result = this.addToHand(playerId, name);
                             break;
                         case 'play':
-                            this.addToPlay(playerId, name, options);
+                            result = this.addToPlay(playerId, name, options);
                             break;
                         case 'inkwell':
-                            this.addToInkwell(playerId, name);
+                            result = this.addToInkwell(playerId, name);
                             break;
                         case 'deck':
-                            this.setDeckTop(playerId, [name]);
+                            result = this.setDeckTop(playerId, [name]);
                             break;
                         case 'discard':
-                            this.addToDiscard(playerId, name);
+                            result = this.addToDiscard(playerId, name);
                             break;
                     }
+                    if (!result) {
+                        throw new Error(`[StateManipulator] injectState failed: could not add card "${name}" to ${zone}. Verify the card name exists in allCards.json.`);
+                    }
                 }
+                return true;
             };
 
             // Set up player 1
             if (preset.setup.player1) {
-                processCardSetup('player1', preset.setup.player1.hand, 'hand');
-                processCardSetup('player1', preset.setup.player1.play, 'play');
-                processCardSetup('player1', preset.setup.player1.inkwell, 'inkwell');
+                if (!processCardSetup('player1', preset.setup.player1.hand, 'hand')) return false;
+                if (!processCardSetup('player1', preset.setup.player1.play, 'play')) return false;
+                if (!processCardSetup('player1', preset.setup.player1.inkwell, 'inkwell')) return false;
                 if (preset.setup.player1.discard) {
-                    processCardSetup('player1', preset.setup.player1.discard, 'discard');
+                    if (!processCardSetup('player1', preset.setup.player1.discard, 'discard')) return false;
                 }
                 if (preset.setup.player1.deck) {
-                    processCardSetup('player1', preset.setup.player1.deck, 'deck');
+                    if (!processCardSetup('player1', preset.setup.player1.deck, 'deck')) return false;
                 }
                 if (preset.setup.player1.lore !== undefined) {
                     this.setLore('player1', preset.setup.player1.lore);
@@ -523,14 +528,14 @@ export class StateManipulator {
 
             // Set up player 2
             if (preset.setup.player2) {
-                processCardSetup('player2', preset.setup.player2.hand, 'hand');
-                processCardSetup('player2', preset.setup.player2.play, 'play');
-                processCardSetup('player2', preset.setup.player2.inkwell, 'inkwell');
+                if (!processCardSetup('player2', preset.setup.player2.hand, 'hand')) return false;
+                if (!processCardSetup('player2', preset.setup.player2.play, 'play')) return false;
+                if (!processCardSetup('player2', preset.setup.player2.inkwell, 'inkwell')) return false;
                 if (preset.setup.player2.discard) {
-                    processCardSetup('player2', preset.setup.player2.discard, 'discard');
+                    if (!processCardSetup('player2', preset.setup.player2.discard, 'discard')) return false;
                 }
                 if (preset.setup.player2.deck) {
-                    processCardSetup('player2', preset.setup.player2.deck, 'deck');
+                    if (!processCardSetup('player2', preset.setup.player2.deck, 'deck')) return false;
                 }
                 if (preset.setup.player2.lore !== undefined) {
                     this.setLore('player2', preset.setup.player2.lore);

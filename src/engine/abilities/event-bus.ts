@@ -60,6 +60,14 @@ export class EventBus {
                         }
                     }
 
+                    // Check notSelf filter (e.g., "whenever another character...")
+                    if (filter.notSelf === true) {
+                        const eventSourceCard = context.sourceCard || context.card;
+                        if (eventSourceCard === this.card) {
+                            return false;
+                        }
+                    }
+
                     // ===== CRITICAL FIX: Check mine/opponent filters =====
                     // "Whenever YOU play" = filter.mine: true
                     // "Whenever an opponent plays" = filter.opponent: true

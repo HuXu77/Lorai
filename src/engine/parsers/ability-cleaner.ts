@@ -148,7 +148,7 @@ export function stripAbilityName(text: string): string {
     // IMPORTANT: Don't strip ability text that starts with action keywords  
     // Action cards often start with "Banish chosen...", "Exert chosen...", "Chosen opponent...", etc and this is the actual effect
     // These are direct effects, not ability names to be stripped
-    if (text.match(/^(banish|exert|ready|deal|draw|look|reveal|return|put|remove|gain|chosen|choose|move|prevent|skip|each|your|sing|during|if)/i)) {
+    if (text.match(/^(play|banish|exert|ready|deal|draw|look|reveal|return|put|remove|gain|chosen|choose|move|prevent|skip|each|your|sing|during|if)/i)) {
         log(`  [STRIP] Skipping strip - text starts with action keyword`);
         return text; // Don't strip - this is likely an action card effect
     }

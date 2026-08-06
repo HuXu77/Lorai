@@ -138,7 +138,12 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
             abilities.push({
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
-                type: 'static',
+                type: 'triggered',
+                event: 'card_chosen',
+                triggerFilter: {
+                    target: 'self',
+                    opponent: true
+                },
                 keyword: 'vanish',
                 effects: [{ type: 'vanish' }],
                 rawText: match[0]
@@ -178,7 +183,7 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
 
         // 6. Shift and Shift Variants Keywords
         // "Shift 4", "Madrigal Shift 3", "Potato Shift 5", "Combo Shift 4", "Duo Shift 0"
-        if (process(/^(universal |madrigal |potato |combo |duo )?shift(?: |: ?)(?:(\d+)(?: ⬡)?|([^(]+))/i, (match) => {
+        if (process(/^(universal |madrigal |potato |combo |duo |floodborn |temporary |temporary red panda )?shift(?: |: ?)(?:(\d+)(?: ⬡)?|([^(]+))/i, (match) => {
             const variantPrefix = match[1] ? match[1].trim().toLowerCase() : '';
             const shiftType = variantPrefix ? `${variantPrefix}_shift` : 'shift';
             
@@ -249,7 +254,12 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
             abilities.push({
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
-                type: 'static',
+                type: 'triggered',
+                event: 'card_chosen',
+                triggerFilter: {
+                    target: 'self',
+                    opponent: true
+                },
                 keyword: 'vanish',
                 effects: [{ type: 'vanish' }],
                 rawText: match[0]
