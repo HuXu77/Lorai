@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/game-fixture';
-import { getUncoveredCards } from '../../../scripts/coverage-matrix';
+
 import { withInk, enoughFor } from '../utils/scenarios';
 import { parseToAbilityDefinition } from '../../../engine/ability-parser';
 import { GameEvent } from '../../../engine/abilities/events';
@@ -11,32 +11,35 @@ const cardsPath = path.join(__dirname, '../../../../allCards.json');
 const cardsData = JSON.parse(fs.readFileSync(cardsPath, 'utf8'));
 const allCards = cardsData.cards;
 
-// Get uncovered cards
-const uncovered = getUncoveredCards(allCards as any);
+// Pin the suite to explicit card lists to avoid non-determinism (H5)
+const pinnedCards: Record<string, string> = {
+    "damage": "Stegmutt - Clumsy Dinosaur",
+    "banish": "Donald Duck - Along for the Ride",
+    "draw": "Pleakley - Arctic Naturalist"
+};
 
-// Group uncovered cards by standard On Play effects
 const grouped = new Map<string, any[]>();
 grouped.set("damage", []);
 grouped.set("banish", []);
 grouped.set("draw", []);
 grouped.set("lore", []);
 
-for (const card of uncovered) {
-    try {
-        const defs = parseToAbilityDefinition(card as any);
-        for (const def of defs) {
-            // GameEvent.CARD_PLAYED is the string 'card_played' — comparing against
-            // the UPPERCASE enum *key* never matched, so this suite silently
-            // generated zero tests.
-            if (def.type === "triggered" && def.event === GameEvent.CARD_PLAYED) {
-                const eff = def.effects?.[0];
-                if (eff && ["damage", "banish", "draw", "lore"].includes(eff.type)) {
-                    grouped.get(eff.type)!.push({ card, def, effect: eff });
+for (const [kw, cardName] of Object.entries(pinnedCards)) {
+    const card = allCards.find((c: any) => c.fullName === cardName);
+    if (card) {
+        try {
+            const defs = parseToAbilityDefinition(card as any);
+            for (const def of defs) {
+                if (def.type === "triggered" && def.event === GameEvent.CARD_PLAYED) {
+                    const eff = def.effects?.[0];
+                    if (eff && eff.type === kw) {
+                        grouped.get(eff.type)!.push({ card, def, effect: eff });
+                    }
                 }
             }
+        } catch (e) {
+            // Skip cards that fail to parse cleanly
         }
-    } catch (e) {
-        // Skip cards that fail to parse cleanly
     }
 }
 
@@ -159,8 +162,7 @@ if (grouped.get("draw")!.length > 0) {
 
                 // Initial hand was 1, we played 1, then we drew X
                 const expectedHand = effect.amount || 1;
-                const handCards = await gamePage.getCardsInHand(1);
-                expect(handCards.length).toBe(expectedHand);
+                await gamePage.expectHandSize(1, expectedHand);
             });
         }
     });
@@ -199,6 +201,3 @@ if (grouped.get("lore")!.length > 0) {
     });
 }
 
-console.log("Found Damage:", grouped.get("damage").length);
-
-console.log("Uncovered Length:", uncovered.length);

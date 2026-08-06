@@ -3,7 +3,6 @@ import { test, expect } from '../fixtures/game-fixture';
 test.describe('Mechanic: Vanish @keyword', () => {
 
     test('Vanish character is banished when chosen by an opponent', async ({ gamePage }) => {
-        test.fixme(true, 'APP-604: Vanish not triggering when targeted by action');
         // Iago - Giant Spectral Parrot has Vanish.
         // If Player 2 plays an action (e.g. Dragon Fire) and chooses Iago, Iago vanishes.
         // Wait, Dragon Fire would banish him anyway. Let's use an action that doesn't banish, like Let It Go, or freeze him with Elsa.
@@ -13,23 +12,25 @@ test.describe('Mechanic: Vanish @keyword', () => {
         await gamePage.loadTestGame();
         await gamePage.injectState({
             player1: {
-                play: [
-                    { name: 'Iago - Giant Spectral Parrot', ready: true, turnPlayed: 0 }
-                ],
-                deck: Array(10).fill('Generic Ink')
+                hand: ['Smash'],
+                inkwell: ['Ink', 'Ink', 'Ink', 'Ink', 'Ink'],
+                play: [],
+                deck: Array(10).fill('Smash')
             },
             player2: {
-                hand: ['Smash'],
-                inkwell: Array(5).fill('Generic Ink'),
-                deck: Array(10).fill('Generic Ink')
+                play: [{ name: 'Iago - Giant Spectral Parrot', ready: true, damage: 0 }],
+                hand: [],
+                deck: [],
+                inkwell: []
             },
-            turnPlayer: 'player2'
+            turnPlayer: 'player1'
         });
 
         await gamePage.page.waitForTimeout(3000);
 
-        // Player 2 plays Smash
-        await gamePage.playCardFromHand('Smash');
+        // Player 1 plays Smash
+        await gamePage.clickCardInHand('Smash');
+        await gamePage.clickAction('Play Card');
 
         // Target Iago
         const targetModal = gamePage.page.locator('[data-testid="choice-modal"], [role="dialog"]').first();

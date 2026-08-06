@@ -2,7 +2,6 @@ import { test, expect } from '../fixtures/game-fixture';
 
 test.describe('Mechanic: Boost @keyword', () => {
     test('should allow character to use Boost and place a card underneath', async ({ gamePage }) => {
-        // test.fixme(true, 'APP-601: cardsUnder is not reflected in UI (likely stripped from client state)');
         
         const gastonName = 'Gaston - Frightful Bully';   // Boost 2
 

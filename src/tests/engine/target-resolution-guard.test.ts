@@ -25,8 +25,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // so those abilities currently DO NOTHING. This list must only ever get shorter.
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
-    'chosen_card', // 14 card(s), e.g. Let It Go
-    'specific_card', // 12 card(s), e.g. Part of Your World
     'next_card_played', // 8 card(s), e.g. Lantern
     'all_cards', // 5 card(s), e.g. HeiHei - Expanded Consciousness
     'affected_characters', // 4 card(s), e.g. Fan the Flames
@@ -36,7 +34,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'revealed_card', // 3 card(s), e.g. Queen's Sensor Core
-    'chosen_player', // 3 card(s), e.g. Mad Hatter - Eccentric Host
     'challenging_player', // 2 card(s), e.g. Flynn Rider - Charming Rogue
     'card_from_discard', // 2 card(s), e.g. Dragon Gem
     'chosen_other_character', // 2 card(s), e.g. Yzma - Scary Beyond All Reason
@@ -89,8 +86,8 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
-const MAX_UNIMPLEMENTED_TYPES = 61;
-const MAX_AFFECTED_CARDS = 125;
+const MAX_UNIMPLEMENTED_TYPES = 59;
+const MAX_AFFECTED_CARDS = 102;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

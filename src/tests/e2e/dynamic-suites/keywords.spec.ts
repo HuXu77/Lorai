@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/game-fixture';
-import { getUncoveredCards } from '../../../scripts/coverage-matrix';
+
 import { withInk, enoughFor } from '../utils/scenarios';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -9,28 +9,26 @@ const cardsPath = path.join(__dirname, '../../../../allCards.json');
 const cardsData = JSON.parse(fs.readFileSync(cardsPath, 'utf8'));
 const allCards = cardsData.cards;
 
-// Get uncovered cards
-const uncovered = getUncoveredCards(allCards as any);
-
-// Helper to get keywords for a card
-function getKeywords(card: any): Set<string> {
-    return new Set<string>([
-        ...(card.keywordAbilities || []),
-        ...((card.abilities || []).filter((a: any) => a.type === 'keyword' && a.keyword).map((a: any) => a.keyword)),
-    ]);
-}
-
 // Group uncovered cards by keyword
 const keywordsToTest = ['Evasive', 'Rush', 'Ward', 'Bodyguard', 'Support', 'Resist', 'Challenger', 'Reckless', 'Vanish'];
-const grouped = new Map<string, any[]>();
 
-for (const card of uncovered) {
-    const kws = getKeywords(card);
-    for (const kw of keywordsToTest) {
-        if (kws.has(kw)) {
-            if (!grouped.has(kw)) grouped.set(kw, []);
-            grouped.get(kw)!.push(card);
-        }
+// Pin the suite to explicit card lists to avoid non-determinism (H5)
+const pinnedCards: Record<string, string> = {
+    'Evasive': 'Meeko - Skittish Scrounger',
+    'Rush': 'Darkwing Duck - Darkwolf Dog',
+    'Ward': 'Big Mama - Clever and Calming',
+    'Bodyguard': 'David - Protective Snowboarder',
+    'Support': 'Tiana - Warm and Happy',
+    'Resist': 'Judy Hopps - Snowball Patrol',
+    'Challenger': 'Rabbit - Fed Up',
+    'Reckless': 'Copper - On the Scent'
+};
+
+const grouped = new Map<string, any[]>();
+for (const [kw, cardName] of Object.entries(pinnedCards)) {
+    const card = allCards.find((c: any) => c.fullName === cardName);
+    if (card) {
+        grouped.set(kw, [card]);
     }
 }
 
@@ -43,14 +41,16 @@ if (grouped.has('Evasive')) {
     test.describe('Dynamic Suite: Evasive @keyword', () => {
         for (const card of grouped.get('Evasive')!.slice(0, 1)) {
             test(`${card.fullName} - Cannot be challenged without Evasive`, async ({ gamePage }) => {
-                test.fixme(true, 'APP-615: setup fails — injectState leaves an empty board, so this test times out in clickAction before Evasive is ever exercised. The original APP-605 reason was never reproduced.');
                 await gamePage.loadTestGame();
                 await gamePage.injectState({
                     player1: {
                         play: [{ name: "Maui - Hero to All", ready: true, turnPlayed: 0 }]
                     },
                     player2: {
-                        play: [{ name: card.fullName || card.name, ready: false, turnPlayed: 0 }]
+                        play: [
+                            { name: card.fullName || card.name, ready: false, turnPlayed: 0 },
+                            { name: "Simba - Protective Cub", ready: false, turnPlayed: 0 } // Add valid target so modal opens
+                        ]
                     },
                     turnPlayer: 'player1'
                 });
@@ -247,7 +247,6 @@ if (grouped.has("Challenger")) {
     test.describe("Dynamic Suite: Challenger @keyword", () => {
         for (const card of grouped.get("Challenger")!.slice(0, 1)) {
             test(card.fullName + " - Gets strength bonus when challenging", async ({ gamePage }) => {
-                test.fixme(true, 'APP-615: setup fails — same empty-board symptom as the Evasive test. The original APP-606 reason was never reproduced.');
                 await gamePage.loadTestGame();
                 await gamePage.injectState({
                     player1: {
