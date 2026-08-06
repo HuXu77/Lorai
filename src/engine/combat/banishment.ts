@@ -84,24 +84,49 @@ export async function banishCard(
 ): Promise<void> {
     const logger = turnManager.logger;
 
-    if (card.zone === ZoneType.Play) {
+    // Board membership is the authority, not the `zone` field.
+    //
+    // These two can disagree — a card can sit in `player.play` while `card.zone` still says
+    // Hand (the test harness's createCard defaults to Hand, and callers push into play
+    // without updating it). Gating solely on `card.zone` therefore silently refuses to
+    // banish a card that IS on the board, which is how Benja's "banish chosen item" broke.
+    //
+    // Gating solely on the array would hide the opposite problem, so do both: act on array
+    // membership, and report the disagreement loudly rather than quietly papering over it.
+    const isOnBoard = player.play.some(c => c.instanceId === card.instanceId);
+
+    if (isOnBoard) {
+        if (card.zone !== ZoneType.Play) {
+            logger.error(
+                `[banishCard] STATE INCONSISTENCY: ${card.name} is in ${player.name}'s play ` +
+                `array but card.zone === '${card.zone}'. Banishing it (the board is the ` +
+                `authority) — but something moved this card without updating its zone.`
+            );
+        }
+
         player.play = player.play.filter(c => c.instanceId !== card.instanceId);
+
+        // Add to discard
+        card.zone = ZoneType.Discard;
+        card.ready = true;
+        card.damage = 0;
+        card.turnPlayed = 0;
+
+        // Reset stats
+        if (card.baseStrength !== undefined) card.strength = card.baseStrength;
+        if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
+        if (card.baseLore !== undefined) card.lore = card.baseLore;
+
+        player.discard.push(card);
     } else {
-        logger.warn(`[banishCard] Card ${card.name} not in Play (Zone: ${card.zone})`);
+        // Genuinely not on the board — do NOT move it to discard. Banishing a card from
+        // hand/deck/discard as a side effect of a play-targeting effect is a real bug, and
+        // the previous code did exactly that whenever the zone check failed.
+        logger.warn(
+            `[banishCard] ${card.name} is not in ${player.name}'s play area ` +
+            `(zone: ${card.zone}) — nothing banished.`
+        );
     }
-
-    // Add to discard
-    card.zone = ZoneType.Discard;
-    card.ready = true;
-    card.damage = 0;
-    card.turnPlayed = 0;
-
-    // Reset stats
-    if (card.baseStrength !== undefined) card.strength = card.baseStrength;
-    if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
-    if (card.baseLore !== undefined) card.lore = card.baseLore;
-
-    player.discard.push(card);
     logger.effect(player.name, 'Banish', card.name, {
         card,
         type: 'banish',

@@ -45,7 +45,12 @@ describe('Batch 33: Look & Move, Play from Discard', () => {
 
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
-            expect((abilities[0] as any).effects[0].type).toBe('play_from_zone');
+
+            // Was 'play_from_zone', which has NO handler anywhere in the engine — Revive
+            // parsed cleanly and then did nothing. 'play_from_discard' is the implemented
+            // effect (deck-manipulation-family.ts) and is what Metamorphosis uses. This
+            // assertion previously pinned the broken behaviour in place.
+            expect((abilities[0] as any).effects[0].type).toBe('play_from_discard');
             expect((abilities[0] as any).effects[0].target.filter.cost).toBe(5);
             expect((abilities[0] as any).effects[0].target.filter.costComparison).toBe('less_or_equal');
             expect((abilities[0] as any).effects[0].free).toBe(true);
