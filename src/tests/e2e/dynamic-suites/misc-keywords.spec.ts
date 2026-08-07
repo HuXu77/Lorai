@@ -143,26 +143,45 @@ if (singTogetherCard) {
 // 4. Boost
 const boostCard = getCardWithKeyword("boost");
 if (boostCard) {
-    test.skip(`Dynamic Suite: Boost @keyword - ${boostCard.fullName}`, async ({ gamePage }) => {
+    test(`Dynamic Suite: Boost @keyword - ${boostCard.fullName}`, async ({ gamePage }) => {
         // Boost is an activated ability "Exert, pay X -> gain lore" or similar.
         // We just exert it.
         await gamePage.loadTestGame();
         await gamePage.injectState({
             player1: {
                 play: [{ name: boostCard.fullName, ready: true, turnPlayed: 0 }],
-                inkwell: withInk(10)
+                inkwell: withInk(10),
+                // Boost puts a card from the DECK facedown under the character, so an empty
+                // deck makes it a no-op. The old version of this test had no deck and still
+                // "passed", because its assertion could not fail.
+                deck: Array(5).fill("Mickey Mouse - True Friend")
+            },
+            player2: {
+                deck: Array(5).fill("Mickey Mouse - True Friend")
             },
             turnPlayer: "player1"
         });
 
         await gamePage.clickCardInPlay(boostCard.fullName, 1);
-        try {
-            await gamePage.clickAction("Boost");
-        } catch(e) {
-            // Might be named something else or we can't easily parse it
-        }
-        
-        await gamePage.expectCardInPlay(boostCard.fullName, 1, { ready: false });
+
+        // The action is labelled by its effect text, not "Boost".
+        const boostBtn = gamePage.page.getByRole('button', { name: /Boost.*Place card/i });
+        await expect(boostBtn, 'a Boost character should offer the Boost action').toBeVisible();
+        await boostBtn.click();
+
+        // Assert the mechanic actually happened. This previously swallowed the click in a
+        // try/catch and then asserted via `expectCardInPlay(name, 1, { ready: false })` —
+        // that helper ignores extra arguments, so the test only checked the card was still
+        // on screen, which was true before the click. It passed no matter what Boost did.
+        const state = await gamePage.getEngineState();
+        const booster = state.players.player1.play.find(
+            (c: any) => (c.fullName || c.name) === boostCard.fullName
+        );
+        expect(booster, 'the Boost character should still be in play').toBeTruthy();
+        expect(
+            booster.meta?.cardsUnder?.length,
+            'Boost should place a card facedown underneath the character'
+        ).toBe(1);
     });
 }
 

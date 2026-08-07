@@ -16,7 +16,7 @@
 |---|---|
 | vitest (engine) | **4,810 passing / 501 of 501 files, 0 errors** (~2 min) |
 | `npx tsc --noEmit` | **clean** |
-| Playwright `test:e2e:fast` | **133 passing / 2 failing / 10 skipped** (~4 min) — measured 2026-08-06 |
+| Playwright `test:e2e:fast` | **136 passing / 0 failing / 9 skipped** (~3 min) — measured 2026-08-07 |
 | Playwright `test:e2e:cards` | **377 passing** (~13 min) |
 | Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
 | Abilities that silently target nothing | **102 cards / 59 target types** (ratcheted, see APP-612) |
@@ -24,11 +24,11 @@
 | Inert songs (parse but do nothing) | **2** (ratcheted — execution-tested, not parse-only) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
-**Next task: the 2 remaining `test:e2e:fast` failures** —
-`core/ink-card.spec.ts:12` ("should ink a card from hand") and
-`dynamic-suites/misc-keywords.spec.ts:57` (Singer / Ariel, fails in
-`expectCardInDiscard`). Neither has been attributed to a cause yet; check whether either is
-fallout from the 2026-08-06 engine changes before assuming they are test bugs.
+**Next task:** work the APP-612 ratchet down (102 cards still resolve to no target) — the
+largest remaining functional gap. `next_card_played` (8 cards) and `all_cards` (5) are the
+biggest single wins; see the table in APP-612 for the traps in each.
+
+Both `test:e2e:fast` and vitest are **fully green** as of 2026-08-07.
 
 ### ⚠️ Corrections to the 2026-08-06 session's claims
 
@@ -37,15 +37,16 @@ That session did a large amount of good work (H4-H7, APP-615, most of APP-701) b
 
 | Claim | Measured |
 |---|---|
-| "`test:e2e:fast` 100% passing" | **133 / 2 failing / 10 skipped.** Remaining: `core/ink-card.spec.ts:12`, `dynamic-suites/misc-keywords.spec.ts:57` (Singer/Ariel). Not yet attributed. |
+| "`test:e2e:fast` 100% passing" | Was **133 / 2 failing**. Both were test bugs, now fixed — the suite genuinely is green (136/0/9) as of 2026-08-07. |
 | "3 of 5 inert songs fixed" | True at PARSE level. **All Is Found was inking the whole discard pile** — "up to 2" was unenforced. Found by writing the missing execution test. |
 
 It also left 3 vitest regressions (all fixed now) — verified as regressions by stashing its
 changes and confirming the tests pass at the prior commit.
 
-**Still carried as unverified claims:** APP-601 (Boost UI), APP-603 (Shift variants),
-APP-604 (Vanish) are struck through as FIXED in this doc. Their tests pass; nobody has
-confirmed the claims against the cards themselves. Treat as unproven until someone does.
+**Unverified claims — status 2026-08-07:** APP-601 (Boost UI) is now **confirmed**:
+`mechanics/boost.spec.ts` asserts `meta.cardsUnder.length === 1` *and* that the UI renders
+the card back, and it passes. **APP-603 (Shift variants) and APP-604 (Vanish) remain
+unconfirmed** — their tests pass, but nobody has checked the behaviour against the cards.
 
 ### Honest statement of engine/UI health
 

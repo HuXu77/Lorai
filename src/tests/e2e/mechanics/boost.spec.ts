@@ -5,8 +5,6 @@ test.describe('Mechanic: Boost @keyword', () => {
         
         const gastonName = 'Gaston - Frightful Bully';   // Boost 2
 
-        gamePage.page.on("console", msg => console.log("[BROWSER CONSOLE] " + msg.text()));
-
         await gamePage.loadTestGame();
 
         await gamePage.injectState({
@@ -44,13 +42,9 @@ test.describe('Mechanic: Boost @keyword', () => {
         expect(gaston.meta.cardsUnder, 'Gaston should have a card under him').toBeDefined();
         expect(gaston.meta.cardsUnder.length, 'Gaston should have 1 card under him').toBe(1);
         
-        // Assert the UI updated with the Boost stats (the card back image rendered behind)
-        // BUG: This fails because the UI does not receive or render cardsUnder.
-        const playArea = gamePage.page.locator('[data-testid="play-area"]');
-        const html = await playArea.innerHTML();
-        console.log("PLAY AREA HTML:", html);
-console.log("GASTON OBJECT:", JSON.stringify(gaston, null, 2));
-
+        // The UI half of APP-601: cardsUnder must reach the client and render as a card
+        // back behind the character. This assertion is what closed that bug — engine state
+        // alone was already correct while the UI showed nothing.
         const cardBack = gamePage.page.locator('img[alt="Card Back"]');
         await expect(cardBack).toBeAttached();
     });
