@@ -61,18 +61,39 @@ if (singerCard) {
                 play: [{ name: singerCard.fullName, ready: true, turnPlayed: 0 }],
                 hand: ["Let It Go"] // A generic song card
             },
+            player2: {
+                // "Let It Go" is "Put chosen character into their player's inkwell." It needs
+                // a target, and it must NOT be the singer — otherwise the singer leaves play
+                // and the exerted assertion below has nothing to check.
+                play: [{ name: "Mickey Mouse - True Friend", ready: true, turnPlayed: 0 }]
+            },
             turnPlayer: "player1"
         });
 
         await gamePage.clickCardInHand("Let It Go");
         await gamePage.clickAction("Sing");
-        
-        try {
-            await gamePage.selectTarget(singerCard.fullName);
-        } catch(e) {}
-        
+
+        // Choose who sings.
+        await gamePage.selectTarget(singerCard.fullName);
+
+        // Then answer the SONG'S OWN target prompt. The previous version stopped after
+        // picking the singer and wrapped it in `try {} catch {}`, so the unanswered modal
+        // sat over the board intercepting every later click — the test then timed out in
+        // expectCardInDiscard against an overlay, and the catch hid the real cause.
+        await gamePage.selectTarget("Mickey Mouse - True Friend");
+
         await gamePage.expectCardInDiscard("Let It Go", 1);
-        await gamePage.expectCardInPlay(singerCard.fullName, 1, { ready: false }); // Should be exerted
+        await gamePage.expectCardInPlay(singerCard.fullName, 1);
+
+        // The actual Singer mechanic: the singer EXERTS to sing. Asserted against engine
+        // state because expectCardInPlay silently ignores any extra options passed to it,
+        // so `expectCardInPlay(name, 1, { ready: false })` checked nothing.
+        const state = await gamePage.getEngineState();
+        const singerInPlay = state.players.player1.play.find(
+            (c: any) => (c.fullName || c.name)?.includes(singerCard.fullName.split(' - ')[0])
+        );
+        expect(singerInPlay, 'singer should still be in play').toBeTruthy();
+        expect(singerInPlay.ready, 'the singer should be exerted after singing').toBe(false);
     });
 }
 
