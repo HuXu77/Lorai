@@ -71,6 +71,17 @@ knowing `type`/`damaged`/`classifications`) and an inline one in `actions.ts`. S
 **five**, not three. Both now delegate; `damaged` was folded into the canonical predicate
 under the superset rule.
 
+**APP-618 — `controller` was implemented in exactly one place.**
+Found later, while measuring §3. `base-family-handler` understood `filter.controller`
+(`'opponent'`/`'self'`/`'you'`) and nothing else did — so on every other path *"chosen
+opposing item"* silently widened to *"chosen ANY item"*. 5 cards emit it (Raya - Fierce
+Protector, Maleficent - Formidable Queen, HeiHei - Not-So-Tricky Chicken, Bolt - Superdog,
+Ice Spikes). Now a synonym of `owner` in the canonical predicate, with a unit test.
+
+**The general rule this keeps proving: a filter key implemented in only one place is a
+silently-WIDER match everywhere else.** `describeUnknownKeys` exists to catch this; wiring it
+into a guard is worthwhile follow-up.
+
 ## Rules for this work
 
 1. **Superset, never "pick one."** Any key any implementation understood must keep working.

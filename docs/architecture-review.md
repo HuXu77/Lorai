@@ -78,7 +78,7 @@ targets. See [`filter-unification.md`](filter-unification.md).
 
 ---
 
-## 3. 🔴 Three target-resolution implementations
+## 3. 🔴 Target-resolution implementations — measured as FIVE, not three
 
 | Implementation | Used for | Notes |
 |---|---|---|
@@ -95,10 +95,21 @@ Both now call `staticEffectTargets`. That leaves three target-resolution paths, 
 Same concept, three code paths, three sets of supported target types. Every target type must
 be taught to each path independently, and nothing enforces that they agree.
 
+**Update 2026-08-07 — a detector found two more:** `base-family-handler._resolveTargetsInternal`
+(inherited by all 16 family handlers, and handling only 4 target types) and an inline block in
+`effects/recalculate.ts`. **Third time a detector has out-counted this review** — write the
+detector before planning.
+
+That measurement also turned up a live bug (APP-618, fixed): `base-family-handler` was the
+only implementation understanding `filter.controller`, so on every other path *"chosen
+opposing item"* silently widened to *"chosen ANY item"*. 5 cards affected.
+
 **Recommendation:** one `resolveTargets(spec, context, { forChoice?: boolean })`. The choice
 path differs only in wanting *options* rather than *resolved cards* — that is a projection of
 the same query, not a second implementation. `IMPLEMENTED_TARGET_TYPES` should then have
-exactly one consumer.
+exactly one consumer. Full plan and ordering in
+[`target-resolution-unification.md`](target-resolution-unification.md) — start with the
+family-handler resolver, not the executor.
 
 ---
 
@@ -193,9 +204,10 @@ adopt it first.
 
 Ordered by *bug classes eliminated per unit of risk*, not by size:
 
-1. **Unify filter matching** (§2) — removes the single largest bug generator.
-2. **De-duplicate the AST union** (§4) — mechanical, restores type checking.
-3. **Unify target resolution** (§3) — depends on 1; makes `IMPLEMENTED_TARGET_TYPES` truthful.
+1. ~~**Unify filter matching** (§2)~~ — ✅ done 2026-08-07 (APP-616).
+2. ~~**De-duplicate the AST union** (§4)~~ — ✅ done 2026-08-07 (APP-617).
+3. **Unify target resolution** (§3) — **next.** Measured at five implementations; see
+   [`target-resolution-unification.md`](target-resolution-unification.md).
 4. **AST constructors for parsers** (§8) — stops new silent no-ops at the source.
 5. **Finish the family migration** (§5) — ratchet `executor.ts` case count downward.
 6. **Single `moveCard`** (§6) — removes the zone/array split.

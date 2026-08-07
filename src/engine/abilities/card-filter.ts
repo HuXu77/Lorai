@@ -37,7 +37,7 @@ export interface FilterLogger {
 }
 
 /** Keys that cannot be evaluated without a `FilterContext`. */
-const CONTEXT_REQUIRED_KEYS = ['mine', 'opposing', 'opponent', 'owner', 'other', 'excludeSelf'] as const;
+const CONTEXT_REQUIRED_KEYS = ['mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf'] as const;
 
 /** Every key this predicate understands. Used by the unknown-key report. */
 const KNOWN_KEYS = new Set([
@@ -47,7 +47,7 @@ const KNOWN_KEYS = new Set([
     'name', 'cardType', 'subtype', 'subtypes', 'classification', 'classifications',
     'keyword', 'hasKeyword',
     // ownership / exclusion
-    'mine', 'opposing', 'opponent', 'owner', 'other', 'excludeSelf', 'excludeIds',
+    'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds',
     // state
     'damaged',
     // numeric
@@ -133,12 +133,18 @@ export function matchesFilter(
     }
 
     // ---- ownership -------------------------------------------------------------
-    if (filter.opposing || filter.opponent || filter.owner === 'opponent') {
-        if (card.ownerId === context?.player?.id) return false;
-    }
-    if (filter.mine || filter.owner === 'self') {
-        if (card.ownerId !== context?.player?.id) return false;
-    }
+    // `controller` is base-family-handler's spelling of `owner`. It was understood ONLY
+    // there, so on every other path "chosen opposing item" (filter.controller === 'opponent')
+    // silently widened to "chosen ANY item" — you could target your own. 5 cards emit it:
+    // Raya - Fierce Protector, Maleficent - Formidable Queen, HeiHei - Not-So-Tricky Chicken,
+    // Bolt - Superdog, Ice Spikes. (APP-618)
+    const wantsOpponent = filter.opposing || filter.opponent
+        || filter.owner === 'opponent' || filter.controller === 'opponent';
+    const wantsMine = filter.mine
+        || filter.owner === 'self' || filter.controller === 'self' || filter.controller === 'you';
+
+    if (wantsOpponent && card.ownerId === context?.player?.id) return false;
+    if (wantsMine && card.ownerId !== context?.player?.id) return false;
 
     // ---- exclusions ------------------------------------------------------------
     if ((filter.other || filter.excludeSelf) && context?.card?.instanceId) {

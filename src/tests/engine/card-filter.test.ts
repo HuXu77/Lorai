@@ -102,6 +102,16 @@ describe('matchesFilter', () => {
             expect(matchesFilter(mkCard({ instanceId: 'c2' }), { other: true }, ctx)).toBe(true);
         });
 
+        it("controller is a synonym of owner ('opponent'/'self')", () => {
+            // base-family-handler understood this key and nothing else did, so on every other
+            // path "chosen opposing item" silently widened to "chosen any item". (APP-618)
+            expect(matchesFilter(mkCard({ ownerId: 'p2' }), { controller: 'opponent' }, { player: ME })).toBe(true);
+            expect(matchesFilter(mkCard({ ownerId: 'p1' }), { controller: 'opponent' }, { player: ME })).toBe(false);
+            expect(matchesFilter(mkCard({ ownerId: 'p1' }), { controller: 'self' }, { player: ME })).toBe(true);
+            expect(matchesFilter(mkCard({ ownerId: 'p2' }), { controller: 'self' }, { player: ME })).toBe(false);
+            expect(matchesFilter(mkCard({ ownerId: 'p1' }), { controller: 'you' }, { player: ME })).toBe(true);
+        });
+
         it('excludeIds drops explicit instances', () => {
             expect(matchesFilter(mkCard(), { excludeIds: ['c1'] })).toBe(false);
             expect(matchesFilter(mkCard(), { excludeIds: ['zz'] })).toBe(true);
