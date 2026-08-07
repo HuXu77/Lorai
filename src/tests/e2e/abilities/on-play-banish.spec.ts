@@ -118,7 +118,8 @@ test.describe('Abilities: On Play - Banish', () => {
 
         await gamePage.clickCardInHand('Dragon Fire');
         await gamePage.clickAction('Play Card');
-        await gamePage.selectModalOption('Mickey Mouse');
+        await gamePage.expectNotTargetable('Mickey Mouse - True Friend');
+        await gamePage.selectModalOption('Mickey Mouse - Brave Little Tailor');
         await gamePage.confirmModal();
         await gamePage.page.waitForTimeout(1000);
         await expect(gamePage.page.locator('text=Opponent Discard').locator('..').locator('img[alt*="Mickey Mouse"]')).toBeVisible();
@@ -136,7 +137,13 @@ test.describe('Abilities: On Play - Banish', () => {
                 deck: []
             },
             player2: {
-                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 0 }],
+                // "chosen DAMAGED opposing character" — the `damaged` filter key used to be
+                // ignored by checkFilter, so an undamaged character was wrongly targetable
+                // and this spec asserted exactly that. (APP-616-b)
+                play: [
+                    { name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 1 },
+                    { name: 'Mickey Mouse - True Friend', ready: true, damage: 0 }
+                ],
                 hand: [],
                 deck: [],
                 inkwell: []
@@ -149,8 +156,14 @@ test.describe('Abilities: On Play - Banish', () => {
         await gamePage.selectModalOption('Mickey Mouse');
         await gamePage.confirmModal();
         await gamePage.page.waitForTimeout(1000);
-        const mickeyCard = gamePage.page.locator('[data-card-name="Mickey Mouse - Brave Little Tailor"]');
-        await expect(mickeyCard.locator('text="1"')).toBeVisible();
+        // Target starts on 1 damage (it has to, to be a legal "damaged" target), so the
+        // ability's 1 damage takes it to 2. Read from engine state rather than matching a
+        // digit in the DOM, which silently passed on the wrong number before.
+        const stateQ = await gamePage.getEngineState();
+        const targetQ = stateQ.players.player2.play.find(
+            (c: any) => (c.fullName || c.name)?.includes('Brave Little Tailor')
+        );
+        expect(targetQ?.damage, 'started on 1, ability deals 1').toBe(2);
     });
 
     test('Jetsam - Opportunistic Eel should deal 3 damage on play', async ({ gamePage }) => {
@@ -165,7 +178,11 @@ test.describe('Abilities: On Play - Banish', () => {
                 deck: []
             },
             player2: {
-                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 0 }],
+                // "chosen DAMAGED opposing character" — see the Queen of Hearts note above.
+                play: [
+                    { name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 1 },
+                    { name: 'Mickey Mouse - True Friend', ready: true, damage: 0 }
+                ],
                 hand: [],
                 deck: [],
                 inkwell: []
@@ -175,11 +192,16 @@ test.describe('Abilities: On Play - Banish', () => {
 
         await gamePage.clickCardInHand('Jetsam - Opportunistic Eel');
         await gamePage.clickAction('Play Card');
-        await gamePage.selectModalOption('Mickey Mouse');
+        await gamePage.expectNotTargetable('Mickey Mouse - True Friend');
+        await gamePage.selectModalOption('Mickey Mouse - Brave Little Tailor');
         await gamePage.confirmModal();
         await gamePage.page.waitForTimeout(1000);
-        const mickeyCard = gamePage.page.locator('[data-card-name="Mickey Mouse - Brave Little Tailor"]');
-        await expect(mickeyCard.locator('text="3"')).toBeVisible();
+        const stateJ = await gamePage.getEngineState();
+        const targetJ = stateJ.players.player2.play.find(
+            (c: any) => (c.fullName || c.name)?.includes('Brave Little Tailor')
+        );
+        // started on 1, ability deals 3 -> 4 (willpower 5, so it survives)
+        expect(targetJ?.damage).toBe(4);
     });
 
 });

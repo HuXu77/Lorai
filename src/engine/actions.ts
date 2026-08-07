@@ -1,4 +1,5 @@
 import { GameStateManager, PlayerState } from './state';
+import { matchesFilter as matchesCardFilterPredicate } from './abilities/card-filter';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, ActionType, GameAction, ActivationCost, ChoiceRequest, ChoiceType } from './models';
 import { canBeChallenged, canInitiateChallenge } from './turn-manager/combat-helpers';
 import { canShift } from './turn-manager/card-play-helpers';
@@ -2976,11 +2977,12 @@ export class TurnManager {
 
             // Verify it matches the filter (if provided)
             if (filter) {
-                const matchesFilter =
-                    filter === 'song' ? cardInDiscard.subtypes?.includes('Song') :
-                        cardInDiscard.type.toLowerCase() === filter.toLowerCase();
+                // Uses the canonical predicate so 'song' means the same thing here as
+                // everywhere else (an Action with the Song subtype), rather than a local
+                // re-implementation. See docs/filter-unification.md.
+                const isMatch = matchesCardFilterPredicate(cardInDiscard, { cardType: filter });
 
-                if (!matchesFilter) {
+                if (!isMatch) {
                     this.logger.debug(`[${player.name}] Selected card ${cardInDiscard.name} is not a ${filter}.`);
                     return;
                 }

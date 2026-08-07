@@ -48,6 +48,8 @@ const KNOWN_KEYS = new Set([
     'keyword', 'hasKeyword',
     // ownership / exclusion
     'mine', 'opposing', 'opponent', 'owner', 'other', 'excludeSelf', 'excludeIds',
+    // state
+    'damaged',
     // numeric
     'cost', 'costComparison', 'maxCost', 'minCost',
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
@@ -176,6 +178,12 @@ export function matchesFilter(
             target = target.slice(6);
         }
         if (!subtypesOf(card).includes(target)) return false;
+    }
+
+    // ---- damage state ----------------------------------------------------------
+    // From damage-family's private matcher, folded in here per the superset rule.
+    if (filter.damaged !== undefined) {
+        if (((card.damage ?? 0) > 0) !== Boolean(filter.damaged)) return false;
     }
 
     // ---- numeric bounds --------------------------------------------------------

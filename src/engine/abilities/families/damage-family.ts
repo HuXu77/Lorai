@@ -1,4 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
+import { matchesFilter } from '../card-filter';
 import type { GameContext } from '../executor';
 import { ChoiceType } from '../../models';
 
@@ -101,26 +102,15 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
         return 0;
     }
 
+    /**
+     * Delegates to the single predicate in `card-filter.ts`.
+     *
+     * This was a fourth independent matcher, understanding only `type` (case-SENSITIVELY),
+     * `damaged` and `classifications`. `damaged` has been folded into the canonical
+     * predicate; the rest it already handled — and handled better.
+     */
     private matchesFilter(card: any, filter: any): boolean {
-        // Simple filter matching - can be expanded
-        if (filter.type && card.type !== filter.type) {
-            return false;
-        }
-
-        if (filter.damaged !== undefined) {
-            const isDamaged = (card.damage || 0) > 0;
-            if (filter.damaged !== isDamaged) {
-                return false;
-            }
-        }
-
-        if (filter.classifications && filter.classifications.length > 0) {
-            if (!card.classifications || !card.classifications.some((c: string) => filter.classifications.includes(c))) {
-                return false;
-            }
-        }
-
-        return true;
+        return matchesFilter(card, filter, undefined, this.turnManager?.logger);
     }
 
     // Removed duplicate getOpponent - using inherited method from BaseFamilyHandler

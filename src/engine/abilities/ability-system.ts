@@ -6,6 +6,7 @@
  */
 
 import { EventBus } from './event-bus';
+import { matchesFilter } from './card-filter';
 import { EffectExecutor, GameContext } from './executor';
 import { ActionType, Card, CardInstance, ContinuousEffect, GameAction, ZoneType } from '../models';
 import { parseToAbilityDefinition } from '../ability-parser';
@@ -14,6 +15,12 @@ import { GameEvent, EventContext } from './events';
 import { AbilityDefinition, TriggeredAbility, QueuedAbility, StaticAbility } from './types';
 import { EffectAST } from './effect-ast';
 import { getCurrentStrength, getCurrentWillpower, getCurrentLore, ActiveEffect } from '../stat-calculator';
+
+
+/** Build a FilterContext from the card an ability is resolving from. */
+function ctxOf(sourceCard: any) {
+    return sourceCard ? { player: { id: sourceCard.ownerId }, card: sourceCard } : undefined;
+}
 
 export class AbilitySystemManager {
     private eventBus: EventBus;
@@ -519,7 +526,7 @@ export class AbilitySystemManager {
                             continue; // Skip if condition not met
                         }
                         // Check if this reduction applies to this card
-                        if (this.cardMatchesFilter(card, effect.filter)) {
+                        if (this.cardMatchesFilter(card, effect.filter, ctxOf(sourceCard))) {
                             const amount = effect.amount || 1;
                             modification -= amount;
                             this.turnManager.logger.debug(`[AbilitySystem] Cost reduction: -${amount} from ${sourceCard.name}`);
@@ -532,7 +539,7 @@ export class AbilitySystemManager {
                         if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player)) {
                             continue;
                         }
-                        if (this.cardMatchesFilter(card, (effect as any).filter)) {
+                        if (this.cardMatchesFilter(card, (effect as any).filter, ctxOf(sourceCard))) {
                             const amount = (effect as any).cost || 1;
                             modification -= amount;
                             this.turnManager.logger.debug(`[AbilitySystem] Cost modification: -${amount} from ${sourceCard.name}`);
@@ -679,7 +686,7 @@ export class AbilitySystemManager {
                         if (effectAny.condition && !this.evaluatePresenceConditionForCost(effectAny.condition, player)) {
                             continue;
                         }
-                        if (this.cardMatchesFilter(card, effectAny.filter)) {
+                        if (this.cardMatchesFilter(card, effectAny.filter, ctxOf(sourceCard))) {
                             const amount = effectAny.amount || 1;
                             modification -= amount;
                             this.turnManager.logger.debug(`[AbilitySystem] Shift cost reduction: -${amount} from ${sourceCard.name}`);
@@ -958,9 +965,9 @@ export class AbilitySystemManager {
                             isTarget = true;
                         } else if (target) {
                             if (target.type === 'your_characters' && sourceCard.ownerId === card.ownerId && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter);
+                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
                             } else if (target.type === 'all_characters' && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter);
+                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
                             }
                             // Add other target types as needed
                         }
@@ -1096,9 +1103,9 @@ export class AbilitySystemManager {
                         // Area targeting
                         else if (target) {
                             if (target.type === 'your_characters' && sourceCard.ownerId === card.ownerId && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter);
+                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
                             } else if (target.type === 'all_characters' && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter);
+                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
                             }
                             // Add more target types as needed
                         }
@@ -1295,66 +1302,23 @@ export class AbilitySystemManager {
             if (!matches) return false;
         }
 
-        return this.cardMatchesFilter(card, filter);
+        return this.cardMatchesFilter(card, filter, ctxOf(sourceCard));
     }
 
-    private cardMatchesFilter(card: any, filter: any): boolean {
-        if (!filter) return true;
-
-        // Check card type
-        if (filter.cardType && card.type !== filter.cardType) {
-            return false;
-        }
-
-        // Check cost
-        if (filter.maxCost !== undefined && (card.cost || 0) > filter.maxCost) {
-            return false;
-        }
-
-        if (filter.minCost !== undefined && (card.cost || 0) < filter.minCost) {
-            return false;
-        }
-
-        // Check Strength (using base stats for now, ideally should use effective stats)
-        if (filter.minStrength !== undefined) {
-            if ((card.strength || 0) < filter.minStrength) return false;
-        }
-        if (filter.maxStrength !== undefined && (card.strength || 0) > filter.maxStrength) return false;
-
-        // Check Willpower
-        if (filter.maxWillpower !== undefined && (card.willpower || 0) > filter.maxWillpower) return false;
-        if (filter.minWillpower !== undefined && (card.willpower || 0) < filter.minWillpower) return false;
-
-        // Check Lore
-        if (filter.maxLore !== undefined && (card.lore || 0) > filter.maxLore) return false;
-        if (filter.minLore !== undefined && (card.lore || 0) < filter.minLore) return false;
-
-        // Check subtypes/classifications
-        if (filter.subtype) {
-            let targetSubtype = filter.subtype;
-            const lowerSubtype = targetSubtype.toLowerCase();
-
-            // Handle "exerted" prefix
-            if (lowerSubtype.startsWith('exerted ')) {
-                if (card.ready) return false;
-                targetSubtype = targetSubtype.substring(8);
-            }
-
-            // Handle "ready" prefix
-            else if (lowerSubtype.startsWith('ready ')) {
-                if (!card.ready) return false;
-                targetSubtype = targetSubtype.substring(6);
-            }
-
-            // Check if card has the subtype (case-sensitive check as per existing logic, or loose?)
-            // Existing logic used .includes(filter.subtype).
-            // We'll stick to that but use the stripped subtype.
-            if (!card.classifications || !card.classifications.some((c: string) => c === targetSubtype || c.toLowerCase() === targetSubtype.toLowerCase())) {
-                return false;
-            }
-        }
-
-        return true;
+    /**
+     * Card-filter predicate. Delegates to the single implementation in `card-filter.ts`.
+     *
+     * This used to be its own matcher understanding ONLY cardType/subtype/stat-bounds — it
+     * did not know `mine`, `other`, `subtypes` or `name`, so those keys were silently
+     * ignored on every static-ability path. That is APP-613 (Grand Duke buffing the
+     * opponent's board). See docs/filter-unification.md.
+     *
+     * `context` is optional only because not every call site has a source card in scope.
+     * Where a filter uses an ownership key and no context is supplied, the unified predicate
+     * reports it and fails the match rather than silently passing.
+     */
+    private cardMatchesFilter(card: any, filter: any, context?: { player?: { id: string }, card?: any }): boolean {
+        return matchesFilter(card, filter, context, this.turnManager?.logger);
     }
 
     /**

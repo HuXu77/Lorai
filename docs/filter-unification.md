@@ -4,7 +4,7 @@
 means the same thing everywhere. See §2 of [`architecture-review.md`](architecture-review.md)
 for why this is the top-priority change.
 
-**Status:** ⏳ in progress — see the chunk table.
+**Status:** ✅ **complete.** One predicate, five call-sites delegating, guarded.
 
 ---
 
@@ -40,10 +40,10 @@ These three do **not** agree on what the same key means. Decisions taken:
 |---|---|---|
 | 1 | New `abilities/card-filter.ts` — superset implementation + unit tests covering every key and every conflict above | ✅ |
 | 2 | Point `executor.checkFilter` at it (keep the method as a thin wrapper for its 27 call sites) | ✅ |
-| 3 | Point `ability-system.cardMatchesFilter` at it, threading context so ownership keys finally work | ⏳ |
-| 4 | Point `filters.ts:matchesCardFilter` at it | ⏳ |
-| 5 | Guard test: no file outside `card-filter.ts` may define a filter-matching function | ⏳ |
-| 6 | Verify: full vitest + `test:e2e:fast` green, ratchets unmoved or improved | ⏳ |
+| 3 | Point `ability-system.cardMatchesFilter` at it, threading context so ownership keys finally work | ✅ |
+| 4 | Point `filters.ts:matchesCardFilter` at it | ✅ |
+| 5 | Guard test: no file outside `card-filter.ts` may define a filter-matching function | ✅ |
+| 6 | Verify: full vitest + `test:e2e:fast` green, ratchets unmoved or improved | ✅ |
 
 ## Bugs found by unifying (the payoff)
 
@@ -56,6 +56,20 @@ strength-5 character and asserted it was banished, i.e. the test encoded the rul
 
 Fixed by the unification itself. The spec now injects both a legal (3 ¤) and an illegal
 (5 ¤) target, asserts the illegal one is **not offered**, and asserts it survives.
+
+**APP-616-b — `damaged` was silently ignored too.**
+Queen of Hearts - Quick-Tempered and Jetsam - Opportunistic Eel are both *"deal N damage to
+chosen **damaged** opposing character"*, parsing to `{ damaged: true }`. Only
+`damage-family`'s private matcher implemented that key, and it is not on the targeting path —
+so an **undamaged** character was a legal target. Both specs injected an undamaged character
+and asserted it was hit. Both now inject a damaged target plus an undamaged decoy and assert
+the decoy is not offered.
+
+**The guard found two more implementations than the review did.**
+`no-duplicate-filters.test.ts` immediately flagged `damage-family.ts` (a private matcher
+knowing `type`/`damaged`/`classifications`) and an inline one in `actions.ts`. So there were
+**five**, not three. Both now delegate; `damaged` was folded into the canonical predicate
+under the superset rule.
 
 ## Rules for this work
 
@@ -74,4 +88,6 @@ Fixed by the unification itself. The spec now injects both a legal (3 ¤) and an
 | baseline | 502/502 files, 4,815 tests | 136/0/9 | starting point |
 | 1 | 503/503 files, 4,838 tests | n/a (nothing wired) | 23 unit tests for the new module |
 | 2 | 503/503 files, 4,838 tests | 136/0/9 | executor delegates; **found a real rules bug** (below) |
+| 3 | 503/503 files, 4,838 tests | — | ability-system delegates, context threaded via `ctxOf(sourceCard)` |
+| 4-5 | 504/504 files, 4,841 tests | 136/0/9 | filters.ts + damage-family + actions.ts delegate; guard added |
 | 1 | new module only,  unit tests | n/a (nothing wired yet) | superset built; conflicts resolved per the table above |

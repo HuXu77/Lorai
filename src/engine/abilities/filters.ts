@@ -1,27 +1,18 @@
 /**
- * Filter utilities for card matching
+ * Filter utilities for card matching.
+ *
+ * ⚠️ This was once a third, independent filter implementation understanding only `cardType`
+ * and `subtype` — and matching `subtype` case-SENSITIVELY, unlike the other two. It is now a
+ * thin alias over the single predicate in `card-filter.ts`.
+ *
+ * Do not add matching logic here. `no-duplicate-filters.test.ts` will fail.
  */
-export function matchesCardFilter(card: any, filter: { cardType?: string; subtype?: string }): boolean {
-    if (!filter) return true;
+import { matchesFilter } from './card-filter';
 
-    // Check card type
-    if (filter.cardType) {
-        if (filter.cardType === 'song') {
-            // Songs are Action cards with Song subtype
-            if (card.type !== 'Action' || !card.subtypes?.includes('Song')) {
-                return false;
-            }
-        } else if (card.type?.toLowerCase() !== filter.cardType.toLowerCase()) {
-            return false;
-        }
-    }
-
-    // Check subtype
-    if (filter.subtype) {
-        if (!card.subtypes || !card.subtypes.includes(filter.subtype)) {
-            return false;
-        }
-    }
-
-    return true;
+/** @deprecated Prefer importing `matchesFilter` from './card-filter' directly. */
+export function matchesCardFilter(
+    card: any,
+    filter: { cardType?: string; subtype?: string } | any
+): boolean {
+    return matchesFilter(card, filter);
 }
