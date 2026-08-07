@@ -111,6 +111,17 @@ exactly one consumer. Full plan and ordering in
 [`target-resolution-unification.md`](target-resolution-unification.md) — start with the
 family-handler resolver, not the executor.
 
+**Progress 2026-08-07 (APP-619):** the two small paths are folded. **#4**
+`base-family-handler._resolveTargetsInternal` — measured reached **zero** times (every family
+handler already delegates to the executor; the base 4-type resolver was dead code with a silent
+`return []`). Collapsed the 15 delegation overrides into one base method that delegates and
+throws loudly if no executor is present. **#5** `recalculate.ts` — its two inline loops
+hand-rolled filter matching that ignored `name`, so *"your characters named Jetsam gain X"* hit
+your whole board; both now call the canonical `matchesFilter` (shadow-diff proved all 66
+divergences were corrections). Guards: `family-handler-resolution-guard.test.ts`,
+`bugs/recalculate-name-filter.test.ts`. **Remaining: #1/#2**, the executor ↔ `getValidTargets`
+merge — the largest and most entangled, explicitly last.
+
 ---
 
 ## 4. ✅ DONE — The AST had 115 redundant union declarations
