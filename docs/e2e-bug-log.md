@@ -669,3 +669,31 @@ non-sing effect — working or not. Writing the missing execution test found two
 test.** Parsing is not evidence. See `src/tests/engine/all-is-found-inkwell.test.ts` — it
 answers the choice by selecting EVERY option offered, which is what exposed both bugs; a
 well-behaved handler would have hidden them.
+
+### APP-612 progress — 2026-08-07: 102 → 81 cards
+Wired up 8 target types that were parser output with no resolver branch. **Each was checked
+against every card that produces it first** — a rename that looks obvious can be wrong
+(`card_enters_play` reads like an alias of `card_played` and is not).
+
+| Type | Cards | Resolves to |
+|---|---:|---|
+| `all` | 8 | The controller's characters. All four producers say "Ready all **your** characters" — never the whole board. |
+| `event_target` / `trigger_target` | 6 | The card the event acted ON (vs `trigger_source`, the card that caused it). |
+| `my_characters` | 2 | Controller's characters, filters honoured. |
+| `opposing_characters` | 2 | Opponent's board only. |
+| `opponents` | 2 | All opponents. |
+| `cards_in_hand` | 2 | Controller's hand. |
+| `card_from_discard` | 2 | Interactive discard pick — routed to the existing `chosen_card_in_discard` machinery. |
+
+Verified in `src/tests/engine/target-alias-resolution.test.ts`, which asserts ownership
+rather than membership: `all` must return the controller's characters **and not the
+opponent's**, `opposing_characters` the reverse.
+
+⚠️ **Noted while testing:** `TestHarness.setPlay` generates instanceIds positionally
+(`play-0-Mickey-Mouse`), so the same card on both boards gets the **same instanceId**.
+instanceIds should be unique game-wide — worth fixing separately, and worth knowing about
+before writing any test that identifies cards by instanceId.
+
+**Remaining 81 cards need real implementation, not aliasing:** `next_card_played` (8) wants
+a cost-modifier hook rather than a card lookup; `all_cards` (5) needs zone-scoped groups;
+`affected_characters` (4) and `player_move_cost` (4) follow.

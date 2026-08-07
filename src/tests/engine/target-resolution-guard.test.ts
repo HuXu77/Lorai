@@ -29,26 +29,18 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'all_cards', // 5 card(s), e.g. HeiHei - Expanded Consciousness
     'affected_characters', // 4 card(s), e.g. Fan the Flames
     'player_move_cost', // 4 card(s), e.g. The Sorcerer's Tower - Wondrous Workspace
-    'all', // 4 card(s), e.g. On Your Feet! Now!
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'revealed_card', // 3 card(s), e.g. Queen's Sensor Core
     'challenging_player', // 2 card(s), e.g. Flynn Rider - Charming Rogue
-    'card_from_discard', // 2 card(s), e.g. Dragon Gem
     'chosen_other_character', // 2 card(s), e.g. Yzma - Scary Beyond All Reason
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
-    'trigger_target', // 2 card(s), e.g. Ursula's Lair - Eye of the Storm
-    'cards_in_hand', // 2 card(s), e.g. Hidden Inkcaster
-    'event_target', // 2 card(s), e.g. Triton - Young Prince
     'opposing_character', // 2 card(s), e.g. Gaston - Egotistical Bully
-    'my_characters', // 2 card(s), e.g. Kenai - Big Brother
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'all_inkwell_cards', // 2 card(s), e.g. Mufasa - Ruler of Pride Rock
-    'opponents', // 2 card(s), e.g. Donald Duck - Flustered Sorcerer
-    'opposing_characters', // 2 card(s), e.g. Pete - Space Pirate
     'all_opponents_characters', // 2 card(s), e.g. Sandblast
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
     'all_friendly_locations', // 2 card(s), e.g. Launchpad - Hideout Defender
@@ -86,8 +78,8 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
-const MAX_UNIMPLEMENTED_TYPES = 59;
-const MAX_AFFECTED_CARDS = 102;
+const MAX_UNIMPLEMENTED_TYPES = 50;
+const MAX_AFFECTED_CARDS = 81;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

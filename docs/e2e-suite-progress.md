@@ -14,19 +14,20 @@
 
 | Metric | Value |
 |---|---|
-| vitest (engine) | **4,810 passing / 501 of 501 files, 0 errors** (~2 min) |
+| vitest (engine) | **4,815 passing / 502 of 502 files, 0 errors** (~2 min) |
 | `npx tsc --noEmit` | **clean** |
 | Playwright `test:e2e:fast` | **136 passing / 0 failing / 9 skipped** (~3 min) — measured 2026-08-07 |
 | Playwright `test:e2e:cards` | **377 passing** (~13 min) |
 | Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
-| Abilities that silently target nothing | **102 cards / 59 target types** (ratcheted, see APP-612) |
+| Abilities that silently target nothing | **81 cards / 50 target types** (ratcheted, see APP-612) |
 | Triggered abilities listening for a never-emitted event | **27 cards / 6 events** (ratcheted, see APP-614) |
 | Inert songs (parse but do nothing) | **2** (ratcheted — execution-tested, not parse-only) |
 | Cards the parser cannot parse | 3 + 83 handled by manual overrides |
 
-**Next task:** work the APP-612 ratchet down (102 cards still resolve to no target) — the
-largest remaining functional gap. `next_card_played` (8 cards) and `all_cards` (5) are the
-biggest single wins; see the table in APP-612 for the traps in each.
+**Next task:** keep working APP-612 down (81 cards remain). The pure aliases are done; what
+is left needs real implementation, not renaming. Biggest: `next_card_played` (8 cards —
+needs a cost-modifier hook, not a card lookup), `all_cards` (5 — zone-scoped groups),
+`affected_characters` (4), `player_move_cost` (4). See the APP-612 table for the trap in each.
 
 Both `test:e2e:fast` and vitest are **fully green** as of 2026-08-07.
 
@@ -52,7 +53,7 @@ unconfirmed** — their tests pass, but nobody has checked the behaviour against
 
 Read this before telling anyone the engine "works".
 
-- **The engine is green, not correct.** 4,810 passing vitest tests coexist with **102 cards
+- **The engine is green, not correct.** 4,815 passing vitest tests coexist with **81 cards
   whose abilities resolve to no target** and **27 more whose triggers can never fire**. A
   green suite means "nothing we test regressed", not "the game is right".
 - **Bugs of this class hide behind passing tests by design.** Every defect found on
@@ -406,7 +407,7 @@ far looked healthy to the tests, the logs, and the coverage matrix.
 
 | Guard | Tracks | Current |
 |---|---|---|
-| `target-resolution-guard.test.ts` | target types with no resolver branch | **59 types / 102 cards** |
+| `target-resolution-guard.test.ts` | target types with no resolver branch | **50 types / 81 cards** |
 | `dead-events-guard.test.ts` | events cards listen for but nothing emits | **6 events / 27 cards** |
 | `parser-coverage-guard.test.ts` | songs that parse but do nothing | **2** |
 | `no-swallowed-errors.test.ts` | catch blocks that swallow | **0 unjustified** |

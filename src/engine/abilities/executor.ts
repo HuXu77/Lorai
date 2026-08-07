@@ -2881,7 +2881,7 @@ export class EffectExecutor {
         if (!this.turnManager) return [];
 
         // Handle Discard Targeting
-        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
+        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || targetType === 'card_from_discard' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
             const options: any[] = [];
             const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
 
@@ -3107,6 +3107,9 @@ export class EffectExecutor {
             case 'chosen_card':
             case 'chosen_card_in_discard': // Added to interactive list
             case 'card_in_discard': // Treat as interactive choice
+            // "Return a character card from your discard to your hand" (Dragon Gem,
+            // I Won't Give In) — same interactive discard pick under another name.
+            case 'card_from_discard':
             case 'chosen_opposing_character':
             case 'chosen_item':
             case 'chosen_opposing_item':
@@ -3393,6 +3396,68 @@ export class EffectExecutor {
             // draw/lore effects resolved to no player and did nothing.
             case 'self_player':
                 return [context.player];
+
+            // ---- Aliases the parser emits for already-implemented scopes (APP-612) ----
+            //
+            // Each was checked against EVERY card that produces it before being aliased —
+            // a rename that looks obvious can be wrong (see `card_enters_play`, which reads
+            // like an alias of `card_played` and is not).
+            //
+            // `all`: all 4 producers say "Ready all YOUR characters" (On Your Feet! Now!,
+            // Don't Let the Frostbite Bite, We've Got Company!, Nothing We Won't Do) — it is
+            // never "all characters on the board".
+            case 'all':
+            case 'my_characters': {
+                if (!this.turnManager) return [];
+                const filter: any = (target as any).filter || {};
+                return context.player.play.filter(
+                    (c: any) => c.type === 'Character' && this.checkFilter(c, filter, context)
+                );
+            }
+
+            // "opposing characters can't ..." / "opposing characters enter play exerted"
+            case 'opposing_characters': {
+                if (!this.turnManager) return [];
+                const filter: any = (target as any).filter || {};
+                const out: any[] = [];
+                Object.values(this.turnManager.game.state.players).forEach((p: any) => {
+                    if (p.id === context.player.id) return;
+                    p.play.forEach((c: any) => {
+                        if (c.type === 'Character' && this.checkFilter(c, filter, context)) out.push(c);
+                    });
+                });
+                return out;
+            }
+
+            // "Opponents need 25 lore to win"
+            case 'opponents':
+                if (!this.turnManager) return [];
+                return Object.values(this.turnManager.game.state.players)
+                    .filter((p: any) => p.id !== context.player.id);
+
+            // "All cards in your hand count as having ◉"
+            case 'cards_in_hand': {
+                const filter: any = (target as any).filter || {};
+                return (context.player.hand || []).filter(
+                    (c: any) => this.checkFilter(c, filter, context)
+                );
+            }
+
+            // "them"/"they" — the card the triggering event acted ON, as opposed to
+            // `trigger_source` which is the card that caused it. Ursula's Lair returns the
+            // character banished while here; Mirabel readies the character you just healed.
+            case 'event_target':
+            case 'trigger_target': {
+                const evt: any = context.eventContext || {};
+                const resolved = evt.target ?? evt.targetCard ?? evt.card;
+                if (resolved) return [resolved];
+                this.turnManager?.logger.error(
+                    `[EffectExecutor] '${target.type}' could not resolve on ` +
+                    `"${(context as any).card?.fullName || (context as any).card?.name || 'unknown card'}" — ` +
+                    `the event context carries no target. The ability did nothing.`
+                );
+                return [];
+            }
             case 'each_opponent':
             case 'opponent':
                 // Return all opponents or single opponent

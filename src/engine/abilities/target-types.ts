@@ -44,6 +44,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'all_friendly_characters',
     'your_characters',
     'other_characters',
+    'all',
+    'my_characters',
+    'opposing_characters',
     'all_opposing_cards',
     'all_opposing_characters',
     'each_opposing_character',
@@ -51,6 +54,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 
     // players
     'all_opponents',
+    'opponents',
     'all_players',
     'chosen_opponent',
     'each_opponent',
@@ -66,6 +70,10 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'top_card_of_deck',
     'trigger_card',
     'trigger_source',
+    'trigger_target',
+    'event_target',
+    'cards_in_hand',
+    'card_from_discard',
     'challenging_character',
 
     // numeric / comparison operands used in target position

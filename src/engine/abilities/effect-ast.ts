@@ -53,6 +53,13 @@ export type TargetAST =
     | { type: 'self_player' }
     // The card that caused the trigger ("they" in "Whenever you play a character, they...").
     | { type: 'trigger_source' }
+    // APP-612 aliases, each verified against every card that produces it.
+    | { type: 'all', filter?: any }                 // "Ready all YOUR characters"
+    | { type: 'my_characters', filter?: any }
+    | { type: 'opposing_characters', filter?: any }
+    | { type: 'opponents' }
+    | { type: 'card_from_discard', filter?: any }
+    | { type: 'trigger_target' }                    // the card the event acted ON
     // The attacker in a challenge (eventContext.challenger).
     | { type: 'challenging_character' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
