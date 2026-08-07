@@ -1,0 +1,200 @@
+# Architecture Review — 2026-08-07
+
+**Scope:** engine, ability system, parsers, test suite. Written after a stretch of bug-fixing
+that kept surfacing the *same* structural causes, to answer: are we building, or bandaiding?
+
+**Verdict:** the layering is sound and the AST/effect-handler design is the right one. But
+three core concepts are each implemented **two or three times independently**, and that —
+not the parser's regex count — is what is generating the recurring silent-failure bugs. Fix
+the duplication and a whole bug class disappears; keep patching per-site and it will keep
+producing one bug per site, forever.
+
+Everything below is measured, not estimated. Commands are given so it can be re-derived.
+
+---
+
+## 1. The numbers
+
+| Measure | Value |
+|---|---|
+| Source (excl. tests) | **70,182 lines** |
+| Tests | **343,144 lines** (4.9× the source) |
+| ...of which generated/auto | **283,580 lines — 82%** |
+| Parser files | 40, with **738 regex match sites** |
+| Top 4 files | **16,574 lines = 23% of all source** |
+| AST effect declarations | 482 |
+| `case` labels in `executor.ts` | 350 |
+| Family handlers | 16 |
+| Executor sites routing to a family | **26** |
+
+Largest files:
+
+```
+5,286  src/engine/parsers/static-effect-parser.ts
+4,567  src/engine/actions.ts
+4,400  src/engine/abilities/executor.ts
+2,321  src/engine/parsers/triggered/misc.ts
+2,249  src/engine/effects/resolve.ts
+```
+
+---
+
+## 2. 🔴 The main finding: three filter implementations with near-disjoint capabilities
+
+There are three independent "does this card match this filter" functions:
+
+| Function | File | Keys it understands |
+|---|---|---|
+| `checkFilter` | `abilities/executor.ts:1910` | cardType, type, name, subtype, **subtypes**, keyword, hasKeyword, **mine**, **other**, **opposing**, opponent, owner, excludeSelf, excludeIds |
+| `cardMatchesFilter` | `abilities/ability-system.ts:1301` | cardType, subtype, **maxCost/minCost**, **max/minStrength**, **max/minWillpower**, **max/minLore** |
+| `matchesCardFilter` | `abilities/filters.ts:4` | cardType, subtype |
+
+**The overlap is `cardType` and `subtype`. That is all.**
+
+The consequences are not hypothetical — they are the bugs fixed this week:
+
+- Stat filters (`maxCost`, `minStrength`) work **only** on the static-ability path.
+- Ownership/identity filters (`mine`, `other`, `subtypes`, `name`) work **only** on the
+  executor path.
+- A card whose filter combines both — *"your other Musketeer characters with cost 3 or
+  less"* — is **silently wrong on both paths**.
+
+This is the engine of the whole silent-failure class. APP-613 (Grand Duke buffing the
+opponent's board) was exactly this: `subtypes` and `mine` are invisible to the static path,
+so the filter evaluated to "everything".
+
+### Recommendation (highest leverage in this document)
+
+Collapse to **one** `CardFilter` module exposing a single `matches(card, filter, context)`,
+supporting the union of all keys, with the two old functions deleted rather than delegated.
+Add a guard test asserting no other file defines a filter-matching function.
+
+**Why this first:** it is the only change that removes a bug *class* instead of a bug. Every
+filter fix so far had to be applied per-path, and the next one will too.
+
+---
+
+## 3. 🔴 Three target-resolution implementations
+
+| Implementation | Used for | Notes |
+|---|---|---|
+| `_resolveTargetsInternal` | effect targets | the canonical one, ~350-line switch |
+| `getValidTargets` | building interactive choice options | separate zone logic; the two disagreed on discard, which is why APP-610's "one-line alias fix" would have mis-targeted |
+| `staticEffectTargets` | continuous/static effects | was 2 inline checks until APP-613; still separate |
+
+Same concept, three code paths, three sets of supported target types. Every target type must
+be taught to each path independently, and nothing enforces that they agree.
+
+**Recommendation:** one `resolveTargets(spec, context, { forChoice?: boolean })`. The choice
+path differs only in wanting *options* rather than *resolved cards* — that is a projection of
+the same query, not a second implementation. `IMPLEMENTED_TARGET_TYPES` should then have
+exactly one consumer.
+
+---
+
+## 4. 🟠 The AST has 115 redundant union declarations
+
+```bash
+grep -oE "\{ type: '[a-z_]+'" src/engine/abilities/effect-ast.ts | sort | uniq -c | awk '$1>1'
+```
+
+`return_from_discard`, `quest_play_ally_free` and `mill` are each declared **three times**;
+another ~50 twice. TypeScript accepts duplicate union members silently, so when the same name
+is declared with *different shapes* the compiler cannot catch a mismatch — which is how
+`play_from_discard` ended up with three different declared shapes, and how the dead
+`chosen_from_discard` target survived unnoticed.
+
+**Recommendation:** de-duplicate, then add a guard test that fails on any repeated `type:`
+literal in the file. Cheap, mechanical, and restores the type system as a real check.
+
+---
+
+## 5. 🟠 The family-handler migration is half-finished
+
+16 handlers exist under `abilities/families/`, but `executor.ts` still carries **350 case
+labels** and only **26** route to a family. So there are two competing dispatch mechanisms,
+and which one owns a given effect is arbitrary — decided by whenever that effect was last
+touched.
+
+This is why `play_from_discard` lives in `deck-manipulation-family.ts` while structurally
+identical effects are handled inline in the executor.
+
+**Recommendation:** finish or abandon it — do not leave it half-done. Finishing is better:
+move each remaining case into its family and reduce `executor.ts` to routing. Track it with a
+ratchet (`case labels in executor.ts`, must only decrease), the same mechanism already
+working for the other three ratchets.
+
+---
+
+## 6. 🟠 Dual sources of truth for card location
+
+A card's zone is represented **twice**: by which array it is in (`player.play`, `hand`,
+`discard`) and by `card.zone`. Nothing keeps them in sync. `banishCard` gated on `card.zone`
+and silently refused to banish cards that were sitting in `player.play` with a stale zone.
+
+Current fix treats array membership as authoritative and logs the disagreement loudly — a
+mitigation, not a cure.
+
+**Recommendation:** make zone derived (a getter that finds the card's array) or make all
+movement go through one `moveCard(card, from, to)` that maintains both. Never let callers
+push into an array directly.
+
+Related: `TestHarness.setPlay` generates instanceIds positionally, so **the same card on
+both boards gets the same instanceId**. IDs should be unique game-wide.
+
+---
+
+## 7. 🟡 Test suite: 82% generated, and the generated part is shallow
+
+283,580 of 343,144 test lines are generated. Those tests assert parse *counts*, not
+behaviour — which is precisely why 4,800 passing tests coexisted with 264 cards whose
+abilities did nothing, and why both faked-coverage incidents (METRIC-001, METRIC-002) were
+possible.
+
+The hand-written specs and the four ratchet guards carry nearly all the real signal.
+
+**Recommendation:** stop growing the generated tier. It costs runtime and creates false
+confidence. Prefer one execution test per *mechanic* over one shallow test per card — the
+pattern that found the All Is Found bug. The ratchets are the right model; extend that idea
+rather than the generated tier.
+
+---
+
+## 8. 🟡 Parser: 738 regex sites across 40 files
+
+The owner's existing direction — composition over anchored regexes — is correct and already
+has a foothold (the generic verb+target fallback). The recurring failure mode is *not* the
+regex count itself but that each site independently constructs AST fragments, so mistakes are
+local and invisible: a stray space in one template literal (`` `chosen_${cardType} ` ``) broke
+12 cards, and `amount` placed on the effect instead of the target broke All Is Found.
+
+**Recommendation:** parsers should build AST through small typed **constructors**
+(`targets.chosenCharacter({count, upTo})`, `effects.putIntoInkwell({...})`) rather than object
+literals. A typo becomes a compile error instead of a silent no-op. This is the highest-value
+parser change and does not require touching the 738 sites at once — new and edited sites
+adopt it first.
+
+---
+
+## Recommended sequence
+
+Ordered by *bug classes eliminated per unit of risk*, not by size:
+
+1. **Unify filter matching** (§2) — removes the single largest bug generator.
+2. **De-duplicate the AST union** (§4) — mechanical, restores type checking.
+3. **Unify target resolution** (§3) — depends on 1; makes `IMPLEMENTED_TARGET_TYPES` truthful.
+4. **AST constructors for parsers** (§8) — stops new silent no-ops at the source.
+5. **Finish the family migration** (§5) — ratchet `executor.ts` case count downward.
+6. **Single `moveCard`** (§6) — removes the zone/array split.
+
+Items 1–3 are the ones that convert this from bandaiding to building. Nothing after §3 is
+urgent; nothing before it should wait.
+
+### What NOT to do
+
+- **Don't rewrite the parser.** It is 40 files and 738 sites, and it mostly works — sets 1–10
+  parse at ~100%. The problem is fragment construction, not the regex approach.
+- **Don't split the god-files for their own sake.** `executor.ts` shrinks naturally from §3
+  and §5. Splitting first just moves the duplication around.
+- **Don't add another abstraction layer.** There are already two dispatch mechanisms; a third
+  makes it worse. Finish one.

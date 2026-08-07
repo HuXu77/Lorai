@@ -374,6 +374,27 @@ order**; each says what "done" means. Tick and add a Progress-log row as you go.
 
 ---
 
+## 🏛 Architecture review (2026-08-07)
+
+See [`architecture-review.md`](architecture-review.md). Headline: the recurring silent-failure
+bugs are not a parser problem — **three core concepts are each implemented 2–3 times
+independently**, so every fix has to be applied per-path and nothing enforces agreement.
+
+- **Filter matching exists 3× with near-disjoint key sets** — the only overlap is `cardType`
+  and `subtype`. Stat filters work only on the static path; ownership/identity filters only on
+  the executor path. A card combining both is silently wrong on both. **This is the top fix.**
+- **Target resolution exists 3×** (`_resolveTargetsInternal`, `getValidTargets`,
+  `staticEffectTargets`).
+- **115 redundant AST union declarations** — duplicates are silently accepted by TS, so the
+  compiler can't catch shape mismatches.
+- **The family-handler migration is half-done** — 16 handlers, but 350 case labels still in
+  `executor.ts` and only 26 route to a family.
+
+Recommended order: unify filters → de-duplicate the AST → unify target resolution. Those three
+convert this from bandaiding to building; the rest can wait.
+
+---
+
 ## ⚠️ Non-negotiable: failures must be loud
 
 **Project owner's standing instruction (2026-08-05):**
