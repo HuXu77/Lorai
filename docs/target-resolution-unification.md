@@ -3,8 +3,31 @@
 **Goal:** one target resolver, so a target type means the same thing everywhere. §3 of
 [`architecture-review.md`](architecture-review.md).
 
-**Status:** ⏳ **not started.** Scope measured; one live bug found and fixed while measuring
-(APP-618, below). Read this before starting.
+**Status:** 🚧 **in progress (APP-619).** #4 (base-family-handler) measured and being folded
+first. Scope measured; one live bug found and fixed while measuring (APP-618, below). Read this
+before starting.
+
+## 🔬 #4 blast radius — MEASURED 2026-08-07 (surprising result)
+
+The handoff feared `base-family-handler._resolveTargetsInternal` "may be the largest silent
+gap left." **Measured, it is reached ZERO times** — in the full vitest suite (4,846 tests) and
+in the `test:e2e:fast` browser path. Method: a `console.error` marker inside
+`_resolveTargetsInternal`, full suite + e2e run, `grep -c` the output → **0 hits**. The marker
+was proven able to fire first (a throwaway probe constructing a handler with no executor logged
+it), so 0 is a real measurement, not a broken detector.
+
+**Why:** all 15 `BaseFamilyHandler` subclasses override `resolveTargets` to delegate to
+`this.executor.resolveTargets` (the canonical ~60-type resolver), and in production
+`executor.ts` constructs every handler with a real executor (`new X(this)`). The base's
+4-type reimplementation is therefore **dead code** — but dead code whose fallthrough is a
+silent `return []`, i.e. a latent instance of exactly the forbidden pattern. The only
+constructions without a real executor are 3 test files, and they either override
+`resolveTargets` on the instance or never reach it.
+
+**Fold:** collapse the 15 identical delegation overrides into one `BaseFamilyHandler.resolveTargets`
+that delegates to the executor and **throws loudly** if no executor is present (instead of the
+old silent `return []`). Delete `_resolveTargetsInternal`. Net effect: exactly one resolver,
+loud failure, ~130 lines of duplicate resolution logic removed.
 
 ---
 

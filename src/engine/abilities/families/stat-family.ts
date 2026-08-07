@@ -23,29 +23,13 @@ import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 
 export class StatFamilyHandler extends BaseFamilyHandler {
-    private executor: any;
 
     constructor(executor: any) {
-        super(executor.turnManager);
-        this.executor = executor;
+        super(executor);
     }
-
-
 
     setTurnManager(turnManager: any): void {
         this.turnManager = turnManager;
-    }
-
-    /**
-     * Override to use executor's full resolveTargets implementation
-     * which supports all target types including all_friendly_characters
-     */
-    protected async resolveTargets(target: any, context: any): Promise<any[]> {
-        if (this.executor?.resolveTargets) {
-            return this.executor.resolveTargets(target, context);
-        }
-        // Fallback to base implementation
-        return super.resolveTargets(target, context);
     }
 
     /**

@@ -20,16 +20,10 @@ import { matchesCardFilter } from '../filters';
  * - reveal_top_and_gain_lore
  */
 export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
-    constructor(private executor: any) {
-        super(executor.turnManager);
+    constructor(executor: any) {
+        super(executor);
     }
 
-    protected async resolveTargets(target: any, context: GameContext): Promise<any[]> {
-        if (this.executor?.resolveTargets) {
-            return this.executor.resolveTargets(target, context);
-        }
-        return super.resolveTargets(target, context);
-    }
 
     async execute(effect: any, context: GameContext): Promise<void> {
         const player = context.player;

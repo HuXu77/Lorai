@@ -22,26 +22,15 @@ import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
-    private executor: any;
 
     constructor(executor: any) {
-        super(executor.turnManager);
-        this.executor = executor;
+        super(executor);
     }
 
     setTurnManager(turnManager: any): void {
         this.turnManager = turnManager;
     }
 
-    /**
-     * Override to use executor's full resolveTargets implementation
-     */
-    protected async resolveTargets(target: any, context: any): Promise<any[]> {
-        if (this.executor?.resolveTargets) {
-            return this.executor.resolveTargets(target, context);
-        }
-        return super.resolveTargets(target, context);
-    }
 
     /**
      * Route zone-related effects to handlers
