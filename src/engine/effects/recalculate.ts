@@ -12,6 +12,7 @@
 import { PlayerState } from '../state';
 import { CardInstance, CardType, ZoneType } from '../models';
 import type { TurnManager } from '../actions';
+import { matchesFilter } from '../abilities/card-filter';
 
 /**
  * Recalculate all effects in the game state
@@ -235,13 +236,8 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                                     // Let's use the existing target iteration logic, just passed `amount`.
 
                                     player.play.forEach(targetCard => {
-                                        // Skip self if filter says so
-                                        if (filter?.other && targetCard.instanceId === card.instanceId) {
-                                            return;
-                                        }
-
-                                        // CRITICAL FIX: Respect 'self' target type (or lack of target which implies self)
-                                        // This prevents "While X, get +1 Lore" from applying to ALL cards
+                                        // Respect 'self' target type (or a missing target, which implies self):
+                                        // "While X, this gets +1 Lore" must not apply to every card.
                                         const targetType = target?.type || target;
                                         const isSelfTarget = !targetType || targetType === 'self';
 
@@ -249,31 +245,14 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                                             return;
                                         }
 
-                                        // Check if target matches filter
-                                        let matches = true;
-
-                                        // Filter by mine
-                                        if (filter?.mine !== undefined) {
-                                            const isMine = targetCard.ownerId === player.id;
-                                            if (filter.mine !== isMine) {
-                                                matches = false;
-                                            }
-                                        }
-
-                                        // Filter by subtype (single)
-                                        if (filter?.subtype) {
-                                            if (!targetCard.subtypes || !targetCard.subtypes.includes(filter.subtype)) {
-                                                matches = false;
-                                            }
-                                        }
-
-                                        // Filter by subtypes (multiple - match any)
-                                        if (filter?.subtypes && Array.isArray(filter.subtypes)) {
-                                            const hasAnySubtype = filter.subtypes.some((sub: string) =>
-                                                targetCard.subtypes && targetCard.subtypes.includes(sub)
-                                            );
-                                            if (!hasAnySubtype) matches = false;
-                                        }
+                                        // Filter matching goes through THE canonical predicate. The inline
+                                        // version here understood only mine/subtype/subtypes/other and
+                                        // silently ignored `name` — so "your characters named Jetsam get +3"
+                                        // was buffing every one of your characters. See docs/filter-unification.md.
+                                        const matches = matchesFilter(targetCard, filter, {
+                                            player: { id: player.id },
+                                            card: { instanceId: card.instanceId },
+                                        }, turnManager.logger);
 
                                         // Apply stat modification if matches
                                         if (matches) {
@@ -297,36 +276,13 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
 
                                     if (keyword) {
                                         player.play.forEach(targetCard => {
-                                            // Skip self if filter says so
-                                            if (filter?.other && targetCard.instanceId === card.instanceId) {
-                                                return;
-                                            }
-
-                                            // Check if target matches filter
-                                            let matches = true;
-
-                                            // Filter by mine
-                                            if (filter?.mine !== undefined) {
-                                                const isMine = targetCard.ownerId === player.id;
-                                                if (filter.mine !== isMine) {
-                                                    matches = false;
-                                                }
-                                            }
-
-                                            // Filter by subtype (single)
-                                            if (filter?.subtype) {
-                                                if (!targetCard.subtypes || !targetCard.subtypes.includes(filter.subtype)) {
-                                                    matches = false;
-                                                }
-                                            }
-
-                                            // Filter by subtypes (multiple - match any)
-                                            if (filter?.subtypes && Array.isArray(filter.subtypes)) {
-                                                const hasAnySubtype = filter.subtypes.some((sub: string) =>
-                                                    targetCard.subtypes && targetCard.subtypes.includes(sub)
-                                                );
-                                                if (!hasAnySubtype) matches = false;
-                                            }
+                                            // Same canonical filter predicate as the stat path above.
+                                            // The inline version ignored `name`, so "your characters
+                                            // named Jetsam gain X" granted to your whole board.
+                                            const matches = matchesFilter(targetCard, filter, {
+                                                player: { id: player.id },
+                                                card: { instanceId: card.instanceId },
+                                            }, turnManager.logger);
 
                                             // Apply keyword if matches
                                             if (matches && targetCard.type === CardType.Character) {

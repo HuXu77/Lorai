@@ -75,6 +75,34 @@ target types actually reach `this.resolveTargets` and how many are outside
 `self`/`all_characters`/`chosen`/`chosen_character`. That number is the blast radius, and it
 should be measured before any refactor is designed.
 
+## 🔬 #5 (recalculate.ts) — MEASURED + FOLDED 2026-08-07
+
+The inline block turned out to be TWO near-identical loops (static `modify_stats` and
+`grant_keyword`) that each iterate `player.play` and hand-roll filter matching understanding
+only `mine`/`subtype`/`subtypes`/`other`. It is **not** foldable into `staticEffectTargets`:
+recalculate resolves target shapes that predicate doesn't model (`chosen_character` keyword
+grants from items, `per_character` dynamic amounts, location stat buffs), and folding into it
+would break those and flood loud errors.
+
+The real duplication is the **filter matching**, and it was the "silently-wider" bug: the
+inline matcher ignored `name`, so *"your characters named Jetsam gain Rush"* granted to your
+whole board. A shadow-diff (compute the inline decision AND the canonical `matchesFilter`
+decision for every candidate across the full vitest suite, log disagreements) found **66
+disagreements, all corrections toward the rules** — 17 distinct `name`-filter over-matches plus
+one case-sensitivity fix (Hiro Hamada's `subtype:"floodborn"` vs stored `"Floodborn"`). None
+were protected by a behavioural test (only parse-count batches), so the fold is safe.
+
+**Fold:** both loops now call the canonical `matchesFilter` for the filter decision, keeping
+their existing iteration and `self` scope handling. Guarded by
+`bugs/recalculate-name-filter.test.ts`, whose **negative** assertion (a non-Jetsam own
+character must NOT gain Rush) fails against the old inline code — proven by reverting.
+
+**Left for the executor/getValidTargets merge (#1/#2, the big one):** recalculate's opposing
+static buffs (Triton "opposing characters get -1") still iterate only `player.play`, so they
+apply to the wrong board — a scope bug, not a filter bug, entangled with the recalculate ↔
+`getModifiedStat` dual-application of static stats (an architecture-review §6-class issue).
+Documented, not silently fixed.
+
 ## Recommended approach
 
 1. **Measure #4's blast radius** (above) — it may be the largest single silent gap left.
