@@ -46,6 +46,7 @@
  */
 
 import type { EffectAST, TargetAST, ConditionAST, Expression } from './effect-ast';
+import { matchesFilter } from './card-filter';
 import { GameEvent } from './events';
 import { Card, CardInstance, Player, ChoiceType, ChoiceRequest, ChoiceResponse, ChoiceOption, ZoneType } from '../models';
 import { EventContext } from './events';
@@ -1907,156 +1908,21 @@ export class EffectExecutor {
         }
     }
 
+    /**
+     * Card-filter predicate. Delegates to the single implementation in `card-filter.ts`.
+     *
+     * This method used to BE an implementation — one of three, each understanding a
+     * different set of keys (see docs/filter-unification.md). It is kept as a thin wrapper
+     * because 27 call sites use it and because it is the natural place to supply the
+     * executor's context and logger.
+     */
     private checkFilter(card: any, filter: any, context: GameContext): boolean {
-        if (!filter) return true;
-
-        // Recursive filters (not, and, or)
-        if (filter.type === 'not' && filter.filter) {
-            return !this.checkFilter(card, filter.filter, context);
-        }
-        if (filter.type === 'and' && filter.filters && Array.isArray(filter.filters)) {
-            return filter.filters.every((f: any) => this.checkFilter(card, f, context));
-        }
-        if (filter.type === 'or' && filter.filters && Array.isArray(filter.filters)) {
-            return filter.filters.some((f: any) => this.checkFilter(card, f, context));
-        }
-
-        if (filter.type === 'or' && filter.filters && Array.isArray(filter.filters)) {
-            return filter.filters.some((f: any) => this.checkFilter(card, f, context));
-        }
-
-        // Check name (Lorcana rule: 'named X' matches 'X' or 'X - Subtitle')
-        if (filter.name) {
-            const requiredName = filter.name;
-            if (card.name !== requiredName && !card.name.startsWith(requiredName + ' -')) {
-                return false;
-            }
-        }
-
-        // Check cardType (from EffectAST)
-        if (filter.cardType) {
-            const lowerType = filter.cardType.toLowerCase();
-            if (lowerType === 'song') {
-                // Songs are Action cards with Song subtype
-                const isSong = card.type === 'Action' && card.subtypes?.some((s: string) => s.toLowerCase() === 'song');
-                if (!isSong) return false;
-            } else if ((card.type || '').toLowerCase() !== lowerType) {
-                return false;
-            }
-        }
-
-        // Check type
-        if (filter.type && filter.type !== 'card') {
-            if (Array.isArray(filter.type)) {
-                const cardType = (card.type || '').toLowerCase();
-                const allowedTypes = filter.type.map((t: string) => t.toLowerCase());
-                if (!allowedTypes.includes(cardType)) {
-                    return false;
-                }
-            } else if ((card.type || '').toLowerCase() !== filter.type.toLowerCase()) {
-                if (this.turnManager) this.turnManager.logger.debug(`[DEBUG] checkFilter failed: singular type check. Expected: ${filter.type.toLowerCase()}, Got: ${card.type}`);
-                console.log(`[Executor] checkFilter failed: type mismatch ${card.type} != ${filter.type}`);
-                return false;
-            }
-        }
-
-        // Check owner (opposing/mine/owner property)
-        if (filter.opposing || filter.owner === 'opponent' || filter.opponent) {
-            if (card.ownerId === context.player.id) {
-                console.log(`[Executor] checkFilter failed: opposing check. cardOwner=${card.ownerId} player=${context.player.id}`);
-                return false;
-            }
-        }
-        if (filter.mine || filter.owner === 'self') {
-            if (card.ownerId !== context.player.id) {
-                return false;
-            }
-        }
-
-        // Check other (exclude self)
-        if (filter.other || filter.excludeSelf) {
-            if (context.card && card.instanceId === context.card.instanceId) {
-                console.log(`[Executor] checkFilter failed: excludeSelf`);
-                return false;
-            }
-        }
-
-        // Check explicit ID exclusions
-        if (filter.excludeIds && Array.isArray(filter.excludeIds)) {
-            if (filter.excludeIds.includes(card.instanceId)) {
-                return false;
-            }
-        }
-        // ... (skipping some)
-
-        // Check keyword
-        if (filter.keyword || filter.hasKeyword) {
-            const filterKeyword = (filter.keyword || filter.hasKeyword).toLowerCase();
-            const cardKeywords = (card.keywords || []).map((k: string) => k.toLowerCase());
-            if (!cardKeywords.includes(filterKeyword)) {
-                return false;
-            }
-        }
-
-        // Check subtypes (array - card must have at least one of the subtypes)
-        if (filter.subtypes && Array.isArray(filter.subtypes)) {
-            const cardSubtypes = (card.subtypes || []).map((s: string) => s.toLowerCase());
-            const hasMatch = filter.subtypes.some((subtype: string) =>
-                cardSubtypes.includes(subtype.toLowerCase())
-            );
-            if (!hasMatch) {
-                return false;
-            }
-        }
-
-        // Check subtype (singular - complex parsing e.g. "exerted Princess")
-        if (filter.subtype) {
-            let targetSubtype = filter.subtype.toLowerCase();
-            let checkReady = false;
-
-            // Handle "exerted X" pattern
-            if (targetSubtype.startsWith('exerted ')) {
-                if (card.ready) return false;
-                targetSubtype = targetSubtype.substring(8);
-            }
-            // Handle "ready X" pattern
-            else if (targetSubtype.startsWith('ready ')) {
-                if (!card.ready) return false;
-                targetSubtype = targetSubtype.substring(6);
-            }
-
-            // Check if card has this subtype
-            // Check if card has this subtype
-            const matches = card.subtypes && card.subtypes.some((c: string) => c.toLowerCase() === targetSubtype);
-
-            if (!matches) {
-                return false;
-            }
-        }
-
-        // Check stats
-        if (filter.stats) {
-            const statName = filter.stats.stat;
-            const operator = filter.stats.operator;
-            const value = filter.stats.value;
-
-            const cardValue = (card as any)[statName] || 0;
-
-            let matches = false;
-            switch (operator) {
-                case '>=': matches = cardValue >= value; break;
-                case '<=': matches = cardValue <= value; break;
-                case '>': matches = cardValue > value; break;
-                case '<': matches = cardValue < value; break;
-                case '=': matches = cardValue === value; break;
-                case '!=': matches = cardValue !== value; break;
-                default: matches = false;
-            }
-
-            if (!matches) return false;
-        }
-
-        return true;
+        return matchesFilter(
+            card,
+            filter,
+            { player: context?.player, card: (context as any)?.card },
+            this.turnManager?.logger
+        );
     }
 
     // ============================================================================

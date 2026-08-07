@@ -14,7 +14,15 @@ test.describe('Abilities: On Play - Banish', () => {
                 deck: []
             },
             player2: {
-                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 0 }],
+                // Medusa is "banish chosen opposing character WITH 3 ¤ OR LESS".
+                // True Friend has 3 strength (legal); Brave Little Tailor has 5 (NOT legal).
+                // This spec used to inject only the strength-5 character and banish it —
+                // the engine allowed it because checkFilter never implemented maxStrength,
+                // so the test was asserting a rules violation. (APP-616)
+                play: [
+                    { name: 'Mickey Mouse - True Friend', ready: true, damage: 0 },
+                    { name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 0 }
+                ],
                 hand: [],
                 deck: [],
                 inkwell: []
@@ -24,10 +32,25 @@ test.describe('Abilities: On Play - Banish', () => {
 
         await gamePage.clickCardInHand('Madame Medusa - The Boss');
         await gamePage.clickAction('Play Card');
-        await gamePage.selectModalOption('Mickey Mouse');
+
+        // The over-strength character must NOT be offered as a target.
+        await gamePage.expectNotTargetable('Mickey Mouse - Brave Little Tailor');
+
+        await gamePage.selectModalOption('Mickey Mouse - True Friend');
         await gamePage.confirmModal();
         await gamePage.page.waitForTimeout(1000);
-        await expect(gamePage.page.locator('text=Opponent Discard').locator('..').locator('img[alt*="Mickey Mouse"]')).toBeVisible();
+
+        const state = await gamePage.getEngineState();
+        const discard = state.players.player2.discard || [];
+        const play = state.players.player2.play || [];
+        expect(
+            discard.some((c: any) => (c.fullName || c.name)?.includes('True Friend')),
+            'the legal (3 ¤) target should be banished'
+        ).toBe(true);
+        expect(
+            play.some((c: any) => (c.fullName || c.name)?.includes('Brave Little Tailor')),
+            'the 5 ¤ character must survive — it was never a legal target'
+        ).toBe(true);
     });
 
     test('Minnie Mouse - Musketeer Champion should banish opposing character with cost 5 or more', async ({ gamePage }) => {
