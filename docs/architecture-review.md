@@ -39,7 +39,7 @@ Largest files:
 
 ---
 
-## 2. 🔴 The main finding: three filter implementations with near-disjoint capabilities
+## 2. ✅ DONE — three filter implementations with near-disjoint capabilities (there were five)
 
 There are three independent "does this card match this filter" functions:
 
@@ -69,8 +69,12 @@ Collapse to **one** `CardFilter` module exposing a single `matches(card, filter,
 supporting the union of all keys, with the two old functions deleted rather than delegated.
 Add a guard test asserting no other file defines a filter-matching function.
 
-**Why this first:** it is the only change that removes a bug *class* instead of a bug. Every
-filter fix so far had to be applied per-path, and the next one will too.
+**Done 2026-08-07 (APP-616).** One predicate in `abilities/card-filter.ts`; five call sites
+delegate. The guard found **two more implementations than this review did** —
+`damage-family.ts` and an inline one in `actions.ts`. Unifying immediately surfaced two real
+rules bugs that green tests were protecting: a "3 ¤ or less" banish that ignored the strength
+limit, and two "chosen **damaged** opposing character" effects that accepted undamaged
+targets. See [`filter-unification.md`](filter-unification.md).
 
 ---
 
@@ -82,6 +86,12 @@ filter fix so far had to be applied per-path, and the next one will too.
 | `getValidTargets` | building interactive choice options | separate zone logic; the two disagreed on discard, which is why APP-610's "one-line alias fix" would have mis-targeted |
 | `staticEffectTargets` | continuous/static effects | was 2 inline checks until APP-613; still separate |
 
+**Update 2026-08-07:** two *further* copies were found and folded in — `getModifiedStat`'s
+Resist path and `getModifiedKeywords`, each carrying its own `self`/`your_characters`/
+`all_characters` approximation and an "add other target types as needed" comment. So a Resist
+or keyword grant aimed at `other_characters` / `opposing_characters` applied to **nobody**.
+Both now call `staticEffectTargets`. That leaves three target-resolution paths, not five.
+
 Same concept, three code paths, three sets of supported target types. Every target type must
 be taught to each path independently, and nothing enforces that they agree.
 
@@ -92,7 +102,7 @@ exactly one consumer.
 
 ---
 
-## 4. 🟠 The AST has 115 redundant union declarations
+## 4. ✅ DONE — The AST had 115 redundant union declarations
 
 ```bash
 grep -oE "\{ type: '[a-z_]+'" src/engine/abilities/effect-ast.ts | sort | uniq -c | awk '$1>1'
@@ -104,8 +114,11 @@ is declared with *different shapes* the compiler cannot catch a mismatch — whi
 `play_from_discard` ended up with three different declared shapes, and how the dead
 `chosen_from_discard` target survived unnoticed.
 
-**Recommendation:** de-duplicate, then add a guard test that fails on any repeated `type:`
-literal in the file. Cheap, mechanical, and restores the type system as a real check.
+**Done 2026-08-07 (APP-617).** 101 redundant declarations removed — 97 duplicated names in
+`EffectAST`, 75 of them with genuinely *different* shapes, plus 1 in `ConditionAST`. Merged
+least-restrictively (union of properties; required only where required in every variant) so
+no call site could break. Guarded by `no-duplicate-ast-members.test.ts`.
+See [`ast-dedup.md`](ast-dedup.md).
 
 ---
 

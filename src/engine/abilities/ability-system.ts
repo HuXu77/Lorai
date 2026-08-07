@@ -961,16 +961,12 @@ export class AbilitySystemManager {
                         // Determine target - check if 'target' exists on the effect type
                         const target = 'target' in effect ? effect.target : undefined;
 
-                        if (sourceCard.instanceId === card.instanceId && (!target || target.type === 'self')) {
-                            isTarget = true;
-                        } else if (target) {
-                            if (target.type === 'your_characters' && sourceCard.ownerId === card.ownerId && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
-                            } else if (target.type === 'all_characters' && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
-                            }
-                            // Add other target types as needed
-                        }
+                        // Uses the shared static-target matcher. This block used to handle
+                        // only self/your_characters/all_characters and carried an "add other
+                        // target types as needed" comment, so a Resist grant aimed at
+                        // other_characters, opposing_characters or all_friendly_characters
+                        // silently applied to NOBODY. (APP-617)
+                        isTarget = this.staticEffectTargets(card, target, sourceCard);
 
                         if (isTarget) {
                             resist += amount;
@@ -1096,19 +1092,10 @@ export class AbilitySystemManager {
 
                         const target = 'target' in effect ? effect.target : undefined;
 
-                        // Self targeting (implied or explicit)
-                        if (sourceCard.instanceId === card.instanceId && (!target || target.type === 'self')) {
-                            isTarget = true;
-                        }
-                        // Area targeting
-                        else if (target) {
-                            if (target.type === 'your_characters' && sourceCard.ownerId === card.ownerId && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
-                            } else if (target.type === 'all_characters' && card.type === 'Character') {
-                                isTarget = this.cardMatchesFilter(card, target.filter, ctxOf(sourceCard));
-                            }
-                            // Add more target types as needed
-                        }
+                        // Shared static-target matcher — see the note on the Resist path.
+                        // Keyword grants had the same two-case approximation, so
+                        // "your other X characters gain Evasive" granted it to nobody.
+                        isTarget = this.staticEffectTargets(card, target, sourceCard);
 
                         if (isTarget) {
                             if ('keyword' in effect && effect.keyword) keywords.add(effect.keyword);

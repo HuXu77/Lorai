@@ -80,3 +80,42 @@ describe('Static buff targeting', () => {
         expect(dopey.subtypes).not.toContain('Dwarfs');
     });
 });
+
+/**
+ * Keyword and Resist grants used their own two-case target matcher (self /
+ * your_characters / all_characters), separate from the stat path, and carried an
+ * "add other target types as needed" comment. So a grant aimed at `other_characters`
+ * applied to NOBODY — the same failure as APP-613, one layer over. (APP-617)
+ */
+describe('Static keyword grants use the shared target matcher', () => {
+    let h: TestHarness;
+
+    beforeEach(async () => {
+        h = new TestHarness();
+        await h.initialize();
+    });
+
+    it('"your other characters gain Ward" reaches allies but not the source or opponent', async () => {
+        // Aurora - Dreaming Guardian: "PROTECTIVE EMBRACE Your other characters gain Ward."
+        const p1 = h.getPlayer(h.p1Id);
+        const p2 = h.getPlayer(h.p2Id);
+
+        h.setPlay(h.p1Id, ['Aurora - Dreaming Guardian', 'Mickey Mouse - True Friend']);
+        h.setPlay(h.p2Id, ['Mickey Mouse - True Friend']);
+
+        const [aurora, ally] = p1.play;
+        const [theirs] = p2.play;
+
+        // getModifiedKeywords is the accessor the grant path feeds. (An earlier draft of
+        // this test used `abilitySystem.getActiveKeywords?.(c) ?? []`, which does not exist
+        // there — the `?? []` silently produced an empty list and made the test look like a
+        // product failure. Exactly the swallow this codebase keeps getting bitten by.)
+        const keywordsOf = (c: any) =>
+            h.turnManager.abilitySystem.getModifiedKeywords(c, p1)
+                .map((k: string) => String(k).toLowerCase());
+
+        expect(keywordsOf(ally), 'your other character should gain Ward').toContain('ward');
+        expect(keywordsOf(aurora), '"other" must exclude the source').not.toContain('ward');
+        expect(keywordsOf(theirs), "the opponent's character must not gain it").not.toContain('ward');
+    });
+});

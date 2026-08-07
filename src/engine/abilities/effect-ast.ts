@@ -127,7 +127,6 @@ export type ConditionAST =
     | { type: 'min_other_characters', amount: number }
     | { type: 'hand_size', amount: number, comparison: string }
     | { type: 'relative_hand_size', comparison: string, opponent: string }
-    | { type: 'relative_hand_size', comparison: string, opponent: string }
     | { type: 'has_card_under' }
     | { type: 'has_target' }
     | { type: 'has_no_damage', target?: 'self' };
@@ -177,16 +176,15 @@ export type EffectAST =
     | { type: 'look_and_rearrange', amount: number }
     | { type: 'scry', amount: number, mode?: string }
     | { type: 'exert_characters', amount: number, optional?: boolean }
-    | { type: 'play_for_free', filter: { cardType: string, maxCost?: number } }
+    | { type: 'play_for_free', filter: any, optional?: boolean }
     | { type: 'play_revealed_card_for_free' }
-    | { type: 'reveal_top_card', amount: number }
-    | { type: 'shuffle_from_discard', optional?: boolean }
+    | { type: 'reveal_top_card', amount?: number }
+    | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }
     | { type: 'cost_reduction', amount: number, filter?: { cardType?: string }, duration?: string, condition?: any }
     | { type: 'ink_from_hand', optional?: boolean }
     | { type: 'discard_hand_draw', amount: number, target?: TargetAST }
     | { type: 'heal_and_draw', amount: number, target: TargetAST }
 
-    | { type: 'ink_from_hand', optional?: boolean }
     | { type: 'reveal_top_deck_always', target?: TargetAST }
 
     // Batch 3 Aliases
@@ -207,7 +205,7 @@ export type EffectAST =
     // Batch 4: Remaining trigger variations
 
     // Batch 4: Remaining trigger variations
-    | { type: 'return_from_discard', filter?: { cardType?: string, name?: string }, optional?: boolean }
+    | { type: 'return_from_discard', filter?: { cardType?: string, name?: string }, optional?: boolean, target?: TargetAST, destination?: 'hand' | 'deck' | string }
 
     // Batch 8 Location types
     | { type: 'move_to_location', target: TargetAST, destination?: TargetAST | 'self', free?: boolean }
@@ -223,11 +221,10 @@ export type EffectAST =
     // Tier 1 critical effects
     | { type: 'exert_self' }
     | { type: 'ready_self' }
-    | { type: 'shuffle_into_deck', target: TargetAST }
     | { type: 'put_on_top', target: TargetAST }
     | { type: 'put_on_bottom', target: TargetAST }
     | { type: 'create_token', tokenType?: string, amount?: number, strength?: number, willpower?: number, lore?: number }
-    | { type: 'search_deck', filter?: any, amount?: number }
+    | { type: 'search_deck', filter?: any, amount?: number, destination?: string, shuffle?: boolean, reveal?: boolean }
     | { type: 'set_strength', target: TargetAST, value: number | Expression }
     | { type: 'set_willpower', target: TargetAST, value: number | Expression }
     | { type: 'add_counter', target: TargetAST, counterType?: string, amount?: number }
@@ -243,7 +240,6 @@ export type EffectAST =
     | { type: 'must_challenge', target: TargetAST, duration?: string }
     | { type: 'force_quest', target: TargetAST, duration?: string }
     | { type: 'unexertable', target: TargetAST, duration?: string }
-    | { type: 'return_from_discard', target: TargetAST, destination: 'hand' | 'deck' }
     | { type: 'hexproof', target: TargetAST }
     | { type: 'lose_all_abilities', target: TargetAST }
     | { type: 'double_lore', target: TargetAST }
@@ -267,7 +263,6 @@ export type EffectAST =
     | { type: 'mill_until', condition: any }
     | { type: 'play_additional_card', cardType?: string }
     | { type: 'sacrifice', target: TargetAST, amount?: number }
-    | { type: 'tutor_specific', filter: any }
     | { type: 'ready_card', target: TargetAST }
     | { type: 'ward', target: TargetAST, amount?: number }
 
@@ -284,7 +279,7 @@ export type EffectAST =
     | { type: 'choose_keyword_to_grant', target: TargetAST, keywords: string[] }
     | { type: 'optional_trigger', effect: EffectAST }
     | { type: 'choose_zone_target', zones: string[] }
-    | { type: 'opponent_reveal_and_discard', filter?: any }
+    | { type: 'opponent_reveal_and_discard', filter?: any, target?: TargetAST, chooser?: string }
     | { type: 'opponent_reveal_top', target?: TargetAST, amount?: number }
 
     // Complex gameplay effects
@@ -302,7 +297,7 @@ export type EffectAST =
     | { type: 'opponent_return_to_hand', target: TargetAST }
     | { type: 'opponent_choice_action', action: string, target?: any }
     | { type: 'exert_all', filter?: { damaged?: boolean, opposing?: boolean } }
-    | { type: 'reveal_and_conditional', filter: any, destination: string, optional?: boolean }
+    | { type: 'reveal_and_conditional', filter?: any, destination?: string, optional?: boolean, condition?: any, effect?: EffectAST }
     | { type: 'prevent_damage', source: string }
 
     // Batch 6: Advanced trigger variations
@@ -312,257 +307,171 @@ export type EffectAST =
     | { type: 'can_challenge_ready' }
     | { type: 'move_damage', amount: number, from: TargetAST, to: TargetAST }
     | { type: 'prevent_damage_from_source', source: string }
-    | { type: 'prevent_play', target: TargetAST, filter?: any }
-    | { type: 'inkwell_enters_exerted', target: string }
-    | { type: 'reveal_and_put_multiple', amount: number, filter: any }
-    | { type: 'move_to_location', target: TargetAST, free?: boolean }
-    | { type: 'name_and_reveal' }
+    | { type: 'prevent_play', target?: TargetAST, filter?: any }
+    | { type: 'inkwell_enters_exerted', target?: string }
+    | { type: 'reveal_and_put_multiple', amount: number, filter?: any, destination?: string }
+    | { type: 'name_and_reveal', promptForName?: boolean }
     | { type: 'move_cost_reduction', amount: number | 'free', target: TargetAST }
     | { type: 'challenge_banish_both' }
     | { type: 'challenge_banish_both_characters' }
-    | { type: 'challenge_damage_all_damaged' }
-    | { type: 'damage_on_being_challenged', amount: number }
-    | { type: 'return_character_banished_in_challenge' }
-    | { type: 'while_challenging_debuff_challenger', amount: number }
+    | { type: 'challenge_damage_all_damaged', damage?: number }
+    | { type: 'damage_on_being_challenged', amount?: number, damage?: number, target?: string }
+    | { type: 'return_character_banished_in_challenge', target?: TargetAST }
+    | { type: 'while_challenging_debuff_challenger', amount: number, stat?: string }
 
     // Batch 10: Quest/Draw/Lore
     | { type: 'gain_lore_when_damaged', amount?: number }
     | { type: 'draw_when_damaged', amount?: number }
     | { type: 'draw_on_sing', amount?: number }
-    | { type: 'prevent_lore_loss' }
+    | { type: 'prevent_lore_loss', target?: TargetAST, duration?: string }
     | { type: 'draw_equal_to_count', count: any }
     | { type: 'gain_lore_equal_to_cost' }
     | { type: 'double_lore_gain' }
     | { type: 'lore_cost_to_activate', cost: number }
-    | { type: 'quest_debuff_chosen', target: TargetAST, amount: number, stat: 'strength' | 'willpower' }
+    | { type: 'quest_debuff_chosen', target: TargetAST, amount: number, stat: 'strength' | 'willpower' | string }
     | { type: 'quest_gain_equal_cost_ink' }
     | { type: 'quest_gain_ink_equal_cost' }
-    | { type: 'quest_play_ally_free', filter?: any }
     | { type: 'quest_play_ally_free', filter?: any }
     | { type: 'quest_play_item_free', filter?: any }
 
     // Batch 11: Advanced Card Manipulation
-    | { type: 'look_and_distribute', amount: number, destination: 'top' | 'bottom' }
-    | { type: 'look_and_rearrange', amount: number }
-    | { type: 'scry', amount: number, mode?: string }
+    | { type: 'look_and_distribute', amount: number, destination?: 'top' | 'bottom', distribution?: any }
     | { type: 'play_with_top_card_revealed' }
     | { type: 'reveal_hand_opponent_choice_discard', amount?: number }
     | { type: 'play_reveal_opponent_hand_choice_discard', filter?: any }
 
     // Batch 12: Static Abilities & Conditional Buffs
-    | { type: 'conditional_buff_subtype_in_play', subtype: string, strength?: number, willpower?: number }
-    | { type: 'conditional_multi_buff_subtype_count', subtype: string, strengthPerCount?: number, willpowerPerCount?: number }
-    | { type: 'conditional_stat_buff_while_item_in_discard', strength?: number, willpower?: number }
+    | { type: 'conditional_buff_subtype_in_play', subtype: string, strength?: number, willpower?: number, stat?: string, amount?: number, count?: number }
+    | { type: 'conditional_multi_buff_subtype_count', subtype: string, strengthPerCount?: number, willpowerPerCount?: number, stats?: any[], minCount?: number }
+    | { type: 'conditional_stat_buff_while_item_in_discard', strength?: number, willpower?: number, stat?: string, amount?: number }
     | { type: 'conditional_gain_keyword_while_damaged', keyword: string }
-    | { type: 'conditional_resist_no_damage' }
-    | { type: 'stat_buff_per_damage', strengthPerDamage?: number, willpowerPerDamage?: number }
-    | { type: 'while_exerted_buff_others', target: TargetAST, strength?: number, willpower?: number }
-    | { type: 'singing_power_buff', amount: number }
+    | { type: 'conditional_resist_no_damage', resistAmount?: number }
+    | { type: 'stat_buff_per_damage', strengthPerDamage?: number, willpowerPerDamage?: number, stat?: string, scaling?: any }
+    | { type: 'while_exerted_buff_others', target?: TargetAST, strength?: number, willpower?: number, stat?: string, amount?: number, filter?: any }
+    | { type: 'singing_power_buff', amount: number, target?: TargetAST }
 
     // Batch 13: Inkwell & Special Mechanics
     | { type: 'all_inkwell' }
-    | { type: 'hand_to_inkwell_all' }
-    | { type: 'inkwell_trigger_debuff', target: TargetAST, amount: number, stat: 'strength' | 'willpower' }
+    | { type: 'hand_to_inkwell_all', target?: TargetAST, facedown?: boolean, exerted?: boolean }
+    | { type: 'inkwell_trigger_debuff', target?: TargetAST, amount: number, stat: 'strength' | 'willpower' | string }
     | { type: 'grant_inkable', target: TargetAST }
-    | { type: 'add_name', name: string }
+    | { type: 'add_name', name?: string, names?: string[] }
     | { type: 'add_name_for_shift', name: string }
-    | { type: 'name_and_reveal', promptForName?: boolean }
 
     // Batch 14: Prevention & Restriction Effects
     | { type: 'prevent_ability_use', target?: TargetAST, abilityType?: string }
-    | { type: 'prevent_discard', target: TargetAST }
+    | { type: 'prevent_discard', target?: TargetAST, source?: string, duration?: string }
     | { type: 'prevent_discard_effects' }
     | { type: 'prevent_lore_at_location', location?: string }
-    | { type: 'prevent_play', target?: TargetAST, filter?: any }
-    | { type: 'prevent_selection', target: TargetAST }
-    | { type: 'play_trigger_draw_opponent', amount: number }
-    | { type: 'play_trigger_opponent_draws', amount: number }
-    | { type: 'play_action_trigger_buff', target: TargetAST, strength?: number, willpower?: number }
+    | { type: 'prevent_selection', target: TargetAST, source?: string }
+    | { type: 'play_trigger_draw_opponent', amount?: number }
+    | { type: 'play_trigger_opponent_draws', amount?: number }
+    | { type: 'play_action_trigger_buff', target: TargetAST, strength?: number, willpower?: number, stat?: string, amount?: number }
 
     // Batch 15: Advanced Opponent Interactions
     | { type: 'opponent_choice_damage', amount: number, filter?: any }
-    | { type: 'opponent_choice_return_to_hand', filter?: any }
-    | { type: 'opponent_discard_excess_hand', maxHandSize: number }
-    | { type: 'opponent_pay_to_banish_self', cost: number }
+    | { type: 'opponent_choice_return_to_hand', filter?: any, target?: TargetAST }
+    | { type: 'opponent_discard_excess_hand', maxHandSize?: number, limit?: number }
+    | { type: 'opponent_pay_to_banish_self', cost: number | { type: 'lore', amount: number } }
     | { type: 'opponent_play_return_self', filter?: any }
-    | { type: 'opponent_together_choice_banish', amount: number }
-    | { type: 'opponent_reveal_conditional_hand_bottom', condition: any }
+    | { type: 'opponent_together_choice_banish', amount: number, target?: TargetAST }
+    | { type: 'opponent_reveal_conditional_hand_bottom', condition?: any, filter?: any, target?: TargetAST }
 
     // Batch 16: Utility & Miscellaneous Effects
     | { type: 'cards_in_hand' }
     | { type: 'cards_in_opponent_hand' }
     | { type: 'attribute_of_target', target: TargetAST, attribute: string }
     | { type: 'deck_copy_limit', cardName: string, limit: number }
-    | { type: 'deck_limit_increase', amount: number }
-    | { type: 'deck_limit_override', cardName: string, limit: number }
+    | { type: 'deck_limit_increase', amount: number, cardName?: string }
+    | { type: 'deck_limit_override', cardName: string, limit?: number }
     | { type: 'ink', amount: number }
     | { type: 'lore', amount: number }
     | { type: 'self_status', status: string, value: any }
-    | { type: 'grant_activated_ability', target: TargetAST, ability: any }
-    | { type: 'choice', options: any[] }
+    | { type: 'grant_activated_ability', target: TargetAST, ability?: any, cost?: any, effect?: EffectAST, duration?: string }
+    | { type: 'choice', options?: any[], choices?: EffectAST[] }
     | { type: 'event_target' }
 
     // Batch 17: Final Consolidation - Specialized Effects (100% Coverage)
     // Return Mechanics
     | { type: 'return_damaged_character_to_hand', target?: TargetAST }
     | { type: 'return_multiple_items', amount: number }
-    | { type: 'return_to_hand_on_banish' }
+    | { type: 'return_to_hand_on_banish', target?: TargetAST }
     | { type: 'return_triggered_card_from_discard' }
-    | { type: 'activated_return_subtype_from_discard', subtype: string }
-    | { type: 'item_banish_return_item' }
+    | { type: 'activated_return_subtype_from_discard', subtype: string, cost?: any }
+    | { type: 'item_banish_return_item', filter?: any }
     | { type: 'one_to_hand_rest_bottom', amount: number }
     | { type: 'mill_to_inkwell', amount: number, facedown?: boolean, exerted?: boolean, target?: TargetAST }
     // Reveal & Play Mechanics
-    | { type: 'reveal_and_conditional', condition: any, effect: EffectAST }
-    | { type: 'reveal_and_put_multiple', amount: number, destination: string }
-    | { type: 'reveal_top_and_play_if_name', cardName: string }
-    | { type: 'reveal_top_multi_name_conditional', names: string[] }
-    | { type: 'recursive_reveal_conditional', condition: any }
-    | { type: 'reveal_opponent_hand_on_sing' }
+    | { type: 'reveal_top_and_play_if_name', cardName?: string, name?: string }
+    | { type: 'reveal_top_multi_name_conditional', names: string[], destination?: string }
+    | { type: 'recursive_reveal_conditional', condition?: any, filter?: any, successEffect?: EffectAST, failEffect?: EffectAST }
+    | { type: 'reveal_opponent_hand_on_sing', target?: TargetAST }
     | { type: 'look_at_hand', target: TargetAST }
     // Conditional Play
-    | { type: 'play_from_hand', filter?: any }
+    | { type: 'play_from_hand', filter?: any, free?: boolean }
     | { type: 'conditional_play_for_free', condition: any, filter?: any }
-    | { type: 'play_named_card_free', cardName: string }
-    | { type: 'play_same_name_as_banished' }
-    | { type: 'pay_to_resolve', cost: number }
+    | { type: 'play_named_card_free', cardName: string, filter?: any }
+    | { type: 'play_same_name_as_banished', free?: boolean }
+    | { type: 'pay_to_resolve', cost: number | { type: 'ink' | 'discard' | 'lore' | 'banish_self' | 'mill', amount: number }, effect?: EffectAST }
     // Challenge & Lore
-    | { type: 'challenge_trigger_buff_others', target: TargetAST, strength?: number, willpower?: number }
-    | { type: 'gain_lore_on_character_play', amount: number }
-    | { type: 'lose_lore_equal_to_stat', stat: string }
+    | { type: 'challenge_trigger_buff_others', target?: TargetAST, strength?: number, willpower?: number, stat?: string, amount?: number, duration?: string }
+    | { type: 'gain_lore_on_character_play', amount: number, filter?: any }
+    | { type: 'lose_lore_equal_to_stat', stat: string, target?: TargetAST, sourceTarget?: TargetAST, duration?: string }
     // Edge Cases
-    | { type: 'change_win_condition', newCondition: any }
+    | { type: 'change_win_condition', newCondition?: any, loreRequired?: number }
     | { type: 'chosen_character_at_self' }
     | { type: 'chosen_from_discard', filter?: any }
     | { type: 'opposing_character_lowest_cost' }
     | { type: 'self_and_chosen_other', target: TargetAST }
-    | { type: 'self_damage_cost_for_effect', damageAmount: number, effect: EffectAST }
+    | { type: 'self_damage_cost_for_effect', damageAmount?: number, effect: EffectAST, damage?: number }
     | { type: 'card_put_under_this_turn' }
-    | { type: 'inkwell_enters_exerted' }
     | { type: 'opponent_choice_discard', target: TargetAST }
     | { type: 'conditional_action', base_action: EffectAST, condition: ConditionAST, replacement_action: EffectAST }
     | { type: 'additional_ink' }
-    | { type: 'opponent_reveal_and_discard', target: TargetAST, filter: any, chooser: string }
-    | { type: 'opponent_reveal_conditional_hand_bottom', filter: any, target: TargetAST }
-    | { type: 'deck_limit_increase', amount: number, cardName: string }
     | { type: 'ready', target: TargetAST }
     | { type: 'lore_loss', amount: number, target: TargetAST }
     | { type: 'enters_with_damage', amount: number }
     | { type: 'look_and_move', amount: number, filter?: any, destination: 'hand' | 'top' | 'bottom', restDestination?: 'top' | 'bottom' | 'deck', moveAmount?: number, optional?: boolean }
-    | { type: 'search_deck', filter: any, destination: string, shuffle?: boolean, reveal?: boolean }
     | { type: 'opponent_choice', target: TargetAST, action: EffectAST }
     | { type: 'look_at_top_deck', amount: number, destination?: string }
     | { type: 'reveal_and_draw', amount: number, filter: any, destination: 'hand' | 'top' | 'bottom' }
     | { type: 'modify_stats_by_count', stat: string, amountMultiplier: number, countTarget: TargetAST, target: TargetAST, duration?: string }
-    | { type: 'return_from_discard', target: TargetAST, destination?: string }
     | { type: 'each_player_chooses_action', action: EffectAST }
-    | { type: 'play_from_hand', filter: any, free?: boolean }
-    | { type: 'look_and_move_to_top_or_bottom', amount: number, source: string }
-    | { type: 'singing_power_buff', amount: number, target: TargetAST }
-    | { type: 'add_name', names: string[] }
-    | { type: 'look_at_hand', target: TargetAST }
-    | { type: 'grant_inkable', target: TargetAST }
+    | { type: 'look_and_move_to_top_or_bottom', amount: number, source?: string, target?: TargetAST }
     | { type: 'prevent_damage_removal', target: TargetAST }
-    | { type: 'prevent_selection', target: TargetAST, source: string }
     | { type: 'damage_reflection', target: TargetAST }
     | { type: 'mill', amount: number, target: TargetAST }
-    | { type: 'mill', amount: number, target: TargetAST }
-    | { type: 'pay_to_resolve', cost: { type: 'ink' | 'discard' | 'lore' | 'banish_self' | 'mill', amount: number }, effect: EffectAST }
-    | { type: 'prevent_lore_loss', target: TargetAST, duration?: string }
-    | { type: 'conditional_play_for_free', condition: ConditionAST }
-    | { type: 'opponent_pay_to_banish_self', cost: { type: 'lore', amount: number } }
-    | { type: 'opponent_together_choice_banish', target: TargetAST, amount: number }
-    | { type: 'prevent_ability_use', target: TargetAST, abilityType: string }
-    | { type: 'prevent_discard', source: string, duration?: string }
-    | { type: 'opponent_choice_return_to_hand', target: TargetAST, filter: any }
     | { type: 'ready_after_challenge', target: TargetAST }
-    | { type: 'play_same_name_as_banished', free?: boolean }
-    | { type: 'opponent_discard_excess_hand', limit: number }
-    | { type: 'add_name_for_shift', name: string }
-    | { type: 'return_to_hand_on_banish', target: TargetAST }
     | { type: 'exert_and_damage_to_move', damage: number, free?: boolean }
-    | { type: 'play_with_top_card_revealed' }
-    | { type: 'reveal_top_and_play_if_name', name: string }
-    | { type: 'grant_activated_ability', target: TargetAST, cost: any, effect: EffectAST, duration?: string }
     | { type: 'singing_cost_modifier', target: TargetAST, amount: number, duration?: string }
-    | { type: 'deck_limit_override', cardName: string }
-    | { type: 'play_named_card_free', cardName: string, filter?: any }
     | { type: 'damage_equal_to_count', target: TargetAST, countFilter: any }
     | { type: 'remove_all_damage', target: TargetAST }
-    | { type: 'lose_lore_equal_to_stat', target: TargetAST, sourceTarget: TargetAST, stat: string, duration?: string }
     | { type: 'return_multiple_with_cost_filter', amount: number, filter: any, maxCost: number }
-    | { type: 'deck_copy_limit', cardName: string, limit: number }
     | { type: 'vanish' }
 
-    | { type: 'return_triggered_card_from_discard' }
-    | { type: 'look_at_top_and_choose_placement', target: TargetAST }
-    | { type: 'reveal_top_multi_name_conditional', names: string[], destination: string }
-    | { type: 'self_damage_cost_for_effect', damage: number, effect: EffectAST }
-    | { type: 'recursive_reveal_conditional', filter: any, successEffect: EffectAST, failEffect: EffectAST }
-    | { type: 'prevent_discard_effects' }
-    | { type: 'change_win_condition', loreRequired: number }
-    | { type: 'reveal_opponent_hand_on_sing', target: TargetAST }
     | { type: 'discard_hand' }
-    | { type: 'prevent_ready', target: TargetAST, duration: string }
     | { type: 'damage_on_any_play' }
     | { type: 'challenge_ready_damaged' }
-    | { type: 'return_character_banished_in_challenge', target: TargetAST }
-    | { type: 'return_damaged_character_to_hand', target: TargetAST }
     | { type: 'damage_on_character_play' }
-    | { type: 'gain_lore_when_damaged' }
-    | { type: 'prevent_lore_at_location' }
-    | { type: 'draw_on_sing' }
-    | { type: 'gain_lore_on_character_play', amount: number, filter?: any }
     | { type: 'exert_to_deal_damage', damage: number, target: TargetAST }
     | { type: 'location_damage_all_characters', damage: number }
     | { type: 'ready_inkwell', amount: number, target?: TargetAST }
     | { type: 'exert_inkwell', amount: number, target?: TargetAST }
-    | { type: 'conditional_stat_buff_while_item_in_discard', stat: string, amount: number }
     | { type: 'ability_cost_reduction', abilityName: string, amount: 'free' | number }
-    | { type: 'challenge_trigger_buff_others', stat: string, amount: number, duration: string }
     | { type: 'prevent_damage_high_strength', minStrength: number }
-    | { type: 'play_action_trigger_buff', stat: string, amount: number, target: TargetAST }
-    | { type: 'item_banish_return_item', filter: any }
-    | { type: 'return_multiple_items', amount: number }
-    | { type: 'quest_play_item_free' }
-    | { type: 'quest_debuff_chosen', stat: string, amount: number, target: TargetAST }
-    | { type: 'inkwell_trigger_debuff', stat: string, amount: number }
-    | { type: 'conditional_resist_no_damage', resistAmount: number }
-    | { type: 'quest_play_ally_free', filter: any }
     | { type: 'increase_play_cost', amount: number, filter: any }
-    | { type: 'stat_buff_per_damage', stat: string, scaling: any }
     | { type: 'opponent_play_reveal_and_discard' }
-    | { type: 'opponent_play_return_self' }
-    | { type: 'while_challenging_debuff_challenger', stat: string, amount: number }
-    | { type: 'conditional_buff_subtype_in_play', stat: string, amount: number, subtype: string, count?: number }
-    | { type: 'conditional_multi_buff_subtype_count', stats: any[], subtype: string, minCount: number }
-    | { type: 'activated_return_subtype_from_discard', cost: any, subtype: string }
-    | { type: 'conditional_gain_keyword_while_damaged', keyword: string }
     | { type: 'multi_target_damage', targets: TargetAST[], damage: number }
-    | { type: 'quest_gain_equal_cost_ink' }
     | { type: 'exert_banish_damaged' }
-    | { type: 'play_trigger_draw_opponent' }
-    | { type: 'reveal_hand_opponent_choice_discard' }
     | { type: 'shift_cost_reduction_subtype', amount: number, subtype: string }
-    | { type: 'challenge_banish_both' }
-    | { type: 'quest_gain_ink_equal_cost' }
     | { type: 'exert_banish_chosen_damaged' }
-    | { type: 'play_trigger_opponent_draws' }
-    | { type: 'play_reveal_opponent_hand_choice_discard' }
     | { type: 'reduce_shift_cost_subtype', amount: number, subtype: string }
-    | { type: 'challenge_banish_both_characters' }
     | { type: 'deal_damage_each_exerted', damage: number }
     | { type: 'play_trigger_damage_self', damage: number }
-    | { type: 'challenge_damage_all_damaged', damage: number }
-    | { type: 'damage_on_being_challenged', damage: number, target: string }
-    | { type: 'while_exerted_buff_others', stat: string, amount: number, filter: any }
 
     // Batch 7: Complex "When You Play"
-    | { type: 'choice', choices: EffectAST[] }
-    | { type: 'restriction', restriction: string, target: TargetAST, duration?: string }
 
     | { type: 'play_from_inkwell', filter?: any, free?: boolean }
-    | { type: 'shuffle_from_discard', target: TargetAST }
     | { type: 'move_hand_to_bottom_deck' }
     | { type: 'balance_hand', amount: number }
     | { type: 'move_to_top_or_bottom', target: TargetAST, destination: 'top' | 'bottom' }
@@ -572,19 +481,9 @@ export type EffectAST =
     | { type: 'conditional', condition: ConditionAST, effect: EffectAST, else?: EffectAST }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }
     | { type: 'area_effect', target: TargetAST }
-    | { type: 'return_multiple_with_cost_filter', amount: number, maxCost: number, filter: any }
     | { type: 'put_top_card_under', target: TargetAST }
-    | { type: 'play_for_free', filter: any, optional?: boolean }
-    | { type: 'reveal_top_card', amount?: number }
-    | { type: 'mill', amount: number, target: TargetAST }
-    | { type: 'look_and_move_to_top_or_bottom', amount: number, target: TargetAST }
-    | { type: 'play_revealed_card_for_free' }
     | { type: 'modal', options: { description?: string, effects: EffectAST[] }[] }
-    | { type: 'opponent_choice_damage', amount: number }
-    | { type: 'one_to_hand_rest_bottom', amount: number }
     | { type: 'exert_ally_for_damage', target: TargetAST }
-    | { type: 'look_and_distribute', amount: number, distribution: any }
-    | { type: 'hand_to_inkwell_all', target: TargetAST, facedown?: boolean, exerted?: boolean }
 
     // Metadata effects (not executable, just informational)
     | { type: 'alternate_sing_cost', cost?: any }
