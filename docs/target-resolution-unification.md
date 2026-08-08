@@ -121,13 +121,17 @@ improvement (recalculate syncs `keywords` from `baseKeywords`, so the old Ward g
 currently manifest). Guard: `chosen-target-predicate-guard.test.ts` (three paths must delegate;
 no re-inlined `keywords.includes('Ward')`), proven able to fail by re-inlining.
 
-**Measured but NOT folded (documented findings):**
-- The **type gate** diverges too: the preset/mock paths never gate on card type, so a
-  `chosen_item` effect with an event-supplied *Character* target is accepted (shadow saw this,
-  e.g. Stitch-as-item). Imposing getValidTargets's type gate on preset/mock would reject that —
-  correct — but also rejects typeless test mocks (`type: undefined`) and breaks green tests that
-  assert the buggy acceptance. That is a real bug + test-quality issue for a dedicated task,
-  not a blind flip here.
+**Type gate — FOLDED 2026-08-07 (second slice).** The preset/mock paths never gated on card
+type, so a `chosen_item` effect with an event-supplied *Character* target was accepted — a card
+the options list would never offer. The gate now lives in `passesChosenTargetFilter`
+(`chosenTargetTypeMatches`), so all three paths gate identically. Folding it broke exactly the 4
+tests the shadow predicted — all **incomplete fixtures** (mock cards used as `chosen_character`
+targets but missing `type: 'Character'`), not assertions of the buggy behaviour; corrected by
+completing the fixtures. Behavioural proof + guard: `chosen-target-type-gate.test.ts` (a
+Character preset/mock-chosen for `chosen_item` must resolve to `[]`, an Item must resolve to
+itself), proven able to fail by deleting the gate (3 of 5 flip red).
+
+**Still NOT folded:**
 - The **full projection** (`resolveTargets(spec, ctx, { forChoice })` — one query yielding
   either options or cards, so getValidTargets's zone/type selection is derived from the resolver
   rather than reimplemented) is still open. The group cases in `_resolveTargetsInternal` also

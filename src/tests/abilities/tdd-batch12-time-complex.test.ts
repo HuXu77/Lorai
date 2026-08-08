@@ -72,7 +72,7 @@ describe('TDD Batch 12: Time & Complex Triggers', () => {
                 exerted: true
             };
 
-            const targetCard = { instanceId: 'target_c1', name: 'Ink Target', zone: 'play', ready: true };
+            const targetCard = { instanceId: 'target_c1', name: 'Ink Target', type: 'Character', zone: 'play', ready: true };
             mockPlayer.play = [targetCard];
 
             const context: GameContext = {
@@ -105,7 +105,7 @@ describe('TDD Batch 12: Time & Complex Triggers', () => {
                 duration: 'next_turn'
             };
 
-            const targetCard = { instanceId: 'target_c2', name: 'Stuck Target' };
+            const targetCard = { instanceId: 'target_c2', name: 'Stuck Target', type: 'Character', zone: 'play' };
             const context: GameContext = {
                 player: mockPlayer,
                 card: mockCard,

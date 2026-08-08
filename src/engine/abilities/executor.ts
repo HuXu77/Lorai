@@ -2753,6 +2753,12 @@ export class EffectExecutor {
      * this is correct without a surrounding per-player loop.
      */
     private passesChosenTargetFilter(card: any, targetType: string, filter: any, context: GameContext): boolean {
+        // Type gate: which card types this target type may pick. The preset and mock paths
+        // used to SKIP this, so a `chosen_item` effect with an event-supplied Character target
+        // (or a `chosen_character` with a typeless card) was accepted — the options list would
+        // never have offered it. Folded in here so all three paths gate identically.
+        if (!this.chosenTargetTypeMatches(card, targetType)) return false;
+
         // Ownership implied by the target type, folded into the filter so a single
         // checkFilter enforces it (matching the player-loop skip getValidTargets used, and
         // the ad-hoc `{ opposing: true }` the preset/mock paths added only for
@@ -2768,6 +2774,29 @@ export class EffectExecutor {
         if (isOpponent && hasAbilityKeyword(card, 'ward')) return false;
 
         return true;
+    }
+
+    /**
+     * Does `card`'s type satisfy the card-kind implied by a `chosen*` target type?
+     * `chosen`/`chosen_card`, discard picks and `chosen_player` impose no card-kind gate
+     * (any card / a player mock is fine); the rest require the matching kind in play.
+     */
+    private chosenTargetTypeMatches(card: any, targetType: string): boolean {
+        const UNGATED = new Set([
+            'chosen', 'chosen_card', 'chosen_card_in_discard', 'card_in_discard',
+            'card_from_discard', 'chosen_player',
+        ]);
+        if (UNGATED.has(targetType)) return true;
+
+        const cardType = (card.type || '').toLowerCase();
+        if (targetType.includes('character') && cardType === 'character') return true;
+        if (targetType.includes('item') && cardType === 'item') return true;
+        if (targetType.includes('location') && cardType === 'location') return true;
+        if (targetType === 'chosen_permanent' &&
+            (cardType === 'character' || cardType === 'item' || cardType === 'location')) {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -2857,20 +2886,7 @@ export class EffectExecutor {
                     return;
                 }
 
-                // Type gate: which card types this target type may pick.
-                const cardType = (card.type || '').toLowerCase();
-                let validParams = false;
-                if (targetType.includes('character') && cardType === 'character') validParams = true;
-                if (targetType.includes('item') && cardType === 'item') validParams = true;
-                if (targetType.includes('location') && cardType === 'location') validParams = true;
-                if (targetType === 'chosen_permanent' &&
-                    (cardType === 'character' || cardType === 'item' || cardType === 'location')) {
-                    validParams = true;
-                }
-                if (targetType === 'chosen' || targetType === 'chosen_card') validParams = true;
-                if (!validParams) return;
-
-                // Filter + ownership + Ward: the shared predicate.
+                // Type gate + filter + ownership + Ward: the shared predicate.
                 if (!this.passesChosenTargetFilter(card, targetType, filter, context)) return;
 
                 options.push({

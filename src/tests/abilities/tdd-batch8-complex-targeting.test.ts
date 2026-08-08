@@ -31,6 +31,7 @@ describe('TDD Batch 8: Complex Targeting & Edge Cases', () => {
         mockSourceCard = {
             instanceId: 'source1',
             name: 'Source Char',
+            type: 'Character',
             ownerId: 'p1',
             zone: 'play',
             ready: true,
@@ -39,6 +40,7 @@ describe('TDD Batch 8: Complex Targeting & Edge Cases', () => {
         mockTargetCard = {
             instanceId: 'target1',
             name: 'Target Char',
+            type: 'Character',
             ownerId: 'p1',
             zone: 'play',
             strength: 2,
@@ -50,6 +52,7 @@ describe('TDD Batch 8: Complex Targeting & Edge Cases', () => {
         mockOpposingCard = {
             instanceId: 'opp1',
             name: 'Opp Char',
+            type: 'Character',
             ownerId: 'p2',
             zone: 'play',
             ready: true,
