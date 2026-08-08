@@ -131,12 +131,31 @@ completing the fixtures. Behavioural proof + guard: `chosen-target-type-gate.tes
 Character preset/mock-chosen for `chosen_item` must resolve to `[]`, an Item must resolve to
 itself), proven able to fail by deleting the gate (3 of 5 flip red).
 
-**Still NOT folded:**
-- The **full projection** (`resolveTargets(spec, ctx, { forChoice })` — one query yielding
-  either options or cards, so getValidTargets's zone/type selection is derived from the resolver
-  rather than reimplemented) is still open. The group cases in `_resolveTargetsInternal` also
-  each re-iterate players/zones; collapsing those into shared candidate selection is the bulk
-  that remains.
+**Projection — FOLDED 2026-08-07 (third slice).** One reusable primitive,
+`selectCandidateCards(scope, filter, context)`, is now the single "select cards from the board"
+query, described by a declarative `CandidateScope` ({owner, kinds, zones?, excludeSource?}).
+`chosenTargetScope(type)` is the single source of truth for what a `chosen*` type selects, and
+both `getValidTargets` (select-many) and `chosenTargetTypeMatches` (validate-one) derive from it.
+
+- **getValidTargets's** hand-rolled per-player play loop → a projection of `selectCandidateCards`
+  plus the two choice-only concerns (leaving-play exclusion, Ward). Shadow-diff over the full
+  suite: **zero** divergence.
+- **The group cases** (`all_characters`, `all_opposing_characters`, `each_opposing_character`,
+  `all_friendly_characters`, `your_characters`/`other_characters`, `all`/`my_characters`,
+  `opposing_characters`, `my_items`) — each re-iterated players/zones — now call
+  `selectCandidateCards`. Shadow-diff surfaced a **real silently-wider bug**:
+  `all_opposing_characters`, `each_opposing_character` and `all_friendly_characters` had NO
+  `checkFilter` call at all, so they **ignored their filter** — *"your Princess characters"* hit
+  all your characters, *"damaged opposing"* / *"opposing with 2 ¤ or less"* hit everyone. A green
+  test with `lore >= 2` was hiding the Princess case (the buggy 3 passed `>= 2`); tightened to
+  `toBe(2)`, which fails on the old code. Guarded by `group-target-filters.test.ts`.
+
+Left bespoke (not board-card selection, so out of the primitive's scope): player targets,
+event-context single targets (`trigger_card`, `event_target`, `challenging_character`, …),
+`count`/`variable`, `top_card_of_deck`, `cards_in_hand`, and `all_opposing_cards` (custom
+cost-comparison logic). The `{ forChoice }` unification of #1/#2 is effectively achieved: the
+options list and the resolver now share the selection query; a separate public `forChoice`
+parameter was not needed.
 
 ## Recommended approach
 

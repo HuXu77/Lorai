@@ -155,8 +155,9 @@ describe('Opponent Interaction Integration', () => {
 
             await turnManager.abilitySystem.executor.execute(forEachEffect, context);
 
-            // Should gain lore for each eligible character found
-            expect(player1.lore).toBeGreaterThanOrEqual(2);
+            // Exactly the two Princesses — NOT the Villain. The old `>= 2` let the buggy
+            // "hit all 3" pass; `all_friendly_characters` used to ignore its filter (APP-619).
+            expect(player1.lore).toBe(2);
         });
     });
 

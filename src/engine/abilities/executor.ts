@@ -3185,45 +3185,11 @@ export class EffectExecutor {
                 // Usually eventContext.targetCard is populated by TurnManager.
                 return [];
             case 'my_items':
-                if (this.turnManager) {
-                    const player = context.player;
-                    if (player && player.play) {
-                        return player.play.filter((c: any) =>
-                            c.type === 'Item' && this.checkFilter(c, (target as any).filter, context)
-                        );
-                    }
-                }
-                return [];
+                return this.selectCandidateCards({ owner: 'self', kinds: ['item'] }, (target as any).filter, context);
             case 'all_characters':
-                if (this.turnManager) {
-                    let allChars: any[] = [];
-                    Object.values(this.turnManager.game.state.players).forEach((p: any) => {
-                        allChars.push(...p.play.filter((c: any) => c.type === 'Character' || c.type === 'character'));
-                    });
-
-                    // Apply filters
-                    if ((target as any).filter) {
-                        // Support both owner='self' and mine=true
-                        if ((target as any).filter.owner === 'self' || (target as any).filter.mine === true) {
-                            allChars = allChars.filter(c => c.ownerId === context.player.id);
-                        } else if ((target as any).filter.owner === 'opponent' || (target as any).filter.opposing === true) {
-                            allChars = allChars.filter(c => c.ownerId !== context.player.id);
-                        }
-
-                        if ((target as any).filter.excludeSelf) {
-                            allChars = allChars.filter(c => c.instanceId !== context.card.instanceId);
-                        }
-
-                        if ((target as any).filter.damaged === true) {
-                            allChars = allChars.filter(c => c.damage > 0);
-                        }
-
-                        // Apply generic filter checks (subtypes, stats, etc.)
-                        allChars = allChars.filter(c => this.checkFilter(c, (target as any).filter, context));
-                    }
-                    return allChars;
-                }
-                return [];
+                // Ownership (mine/opposing/owner), excludeSelf and damaged all live in the
+                // shared filter (card-filter); no need to pre-filter here.
+                return this.selectCandidateCards({ owner: 'any', kinds: ['character'] }, (target as any).filter, context);
             case 'count':
                 // Handle { type: 'count', what: 'characters', filter: ... }
                 // Returns the actual items to iterate over, or an array of length N if items aren't retrievable
@@ -3252,16 +3218,7 @@ export class EffectExecutor {
                 return [];
 
             case 'all_opposing_characters':
-                if (this.turnManager) {
-                    const opposingChars: any[] = [];
-                    Object.values(this.turnManager.game.state.players).forEach((p: any) => {
-                        if (p.id !== context.player.id) {
-                            opposingChars.push(...p.play.filter((c: any) => c.type === 'Character'));
-                        }
-                    });
-                    return opposingChars;
-                }
-                return [];
+                return this.selectCandidateCards({ owner: 'opponent', kinds: ['character'] }, (target as any).filter, context);
             case 'player':
                 if ((target as any).value === 'opponent') {
                     if (this.turnManager) {
@@ -3281,21 +3238,9 @@ export class EffectExecutor {
 
             case 'each_opposing_character':
                 // Same as all_opposing_characters but semantically "each" for clarity
-                if (this.turnManager) {
-                    const opposingChars: any[] = [];
-                    Object.values(this.turnManager.game.state.players).forEach((p: any) => {
-                        if (p.id !== context.player.id) {
-                            opposingChars.push(...p.play.filter((c: any) => c.type === 'Character'));
-                        }
-                    });
-                    return opposingChars;
-                }
-                return [];
+                return this.selectCandidateCards({ owner: 'opponent', kinds: ['character'] }, (target as any).filter, context);
             case 'all_friendly_characters':
-                if (this.turnManager) {
-                    return context.player.play.filter((c: any) => c.type === 'Character');
-                }
-                return [];
+                return this.selectCandidateCards({ owner: 'self', kinds: ['character'] }, (target as any).filter, context);
 
             // "Your characters gain X" / "Your other Seven Dwarfs characters get +1 ¤".
             // Both resolve to the controller's characters in play; `other_characters` always
@@ -3308,13 +3253,8 @@ export class EffectExecutor {
 
                 const filter: any = (target as any).filter || {};
                 const excludeSelf = target.type === 'other_characters' || filter.other === true;
-                const sourceId = (context as any).card?.instanceId;
-
-                return context.player.play.filter((c: any) => {
-                    if (c.type !== 'Character') return false;
-                    if (excludeSelf && sourceId && c.instanceId === sourceId) return false;
-                    return this.checkFilter(c, filter, context);
-                });
+                return this.selectCandidateCards(
+                    { owner: 'self', kinds: ['character'], excludeSource: excludeSelf }, filter, context);
             }
 
             // The controlling player, as an effect target ("⟳ — Draw a card", "gain 1 lore").
@@ -3333,27 +3273,12 @@ export class EffectExecutor {
             // Don't Let the Frostbite Bite, We've Got Company!, Nothing We Won't Do) — it is
             // never "all characters on the board".
             case 'all':
-            case 'my_characters': {
-                if (!this.turnManager) return [];
-                const filter: any = (target as any).filter || {};
-                return context.player.play.filter(
-                    (c: any) => c.type === 'Character' && this.checkFilter(c, filter, context)
-                );
-            }
+            case 'my_characters':
+                return this.selectCandidateCards({ owner: 'self', kinds: ['character'] }, (target as any).filter, context);
 
             // "opposing characters can't ..." / "opposing characters enter play exerted"
-            case 'opposing_characters': {
-                if (!this.turnManager) return [];
-                const filter: any = (target as any).filter || {};
-                const out: any[] = [];
-                Object.values(this.turnManager.game.state.players).forEach((p: any) => {
-                    if (p.id === context.player.id) return;
-                    p.play.forEach((c: any) => {
-                        if (c.type === 'Character' && this.checkFilter(c, filter, context)) out.push(c);
-                    });
-                });
-                return out;
-            }
+            case 'opposing_characters':
+                return this.selectCandidateCards({ owner: 'opponent', kinds: ['character'] }, (target as any).filter, context);
 
             // "Opponents need 25 lore to win"
             case 'opponents':
