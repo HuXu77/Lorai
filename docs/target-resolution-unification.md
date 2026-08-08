@@ -103,6 +103,37 @@ apply to the wrong board — a scope bug, not a filter bug, entangled with the r
 `getModifiedStat` dual-application of static stats (an architecture-review §6-class issue).
 Documented, not silently fixed.
 
+## 🔬 #1/#2 (executor ↔ getValidTargets) — STARTED 2026-08-07
+
+`getValidTargets` has exactly one caller: the resolver's own interactive `chosen*` branch.
+It is not a rival resolver — it is the **options projection**. Measured, the real duplication
+is the per-card *"is this a legal chosen target?"* decision, implemented THREE times with
+divergent logic: `getValidTargets`, the preset path (event-supplied target), and the mock path
+(test choice). They even used different Ward checks — `hasAbilityKeyword` vs raw
+`keywords.includes('Ward')` (the latter misses Ward in `keywordAbilities`) — and different
+ownership handling (`{opposing:true}` added only for `chosen_opposing_character`, not item/location).
+
+**Folded (first slice):** one predicate `passesChosenTargetFilter` (implied-ownership +
+`checkFilter` + Ward via `hasAbilityKeyword`) now backs all three paths. A shadow-diff over the
+full vitest suite (compute old and new decisions for every candidate, log disagreements) showed
+**zero** divergence on live data — the change is a de-duplication plus a latent-correctness
+improvement (recalculate syncs `keywords` from `baseKeywords`, so the old Ward gap doesn't
+currently manifest). Guard: `chosen-target-predicate-guard.test.ts` (three paths must delegate;
+no re-inlined `keywords.includes('Ward')`), proven able to fail by re-inlining.
+
+**Measured but NOT folded (documented findings):**
+- The **type gate** diverges too: the preset/mock paths never gate on card type, so a
+  `chosen_item` effect with an event-supplied *Character* target is accepted (shadow saw this,
+  e.g. Stitch-as-item). Imposing getValidTargets's type gate on preset/mock would reject that —
+  correct — but also rejects typeless test mocks (`type: undefined`) and breaks green tests that
+  assert the buggy acceptance. That is a real bug + test-quality issue for a dedicated task,
+  not a blind flip here.
+- The **full projection** (`resolveTargets(spec, ctx, { forChoice })` — one query yielding
+  either options or cards, so getValidTargets's zone/type selection is derived from the resolver
+  rather than reimplemented) is still open. The group cases in `_resolveTargetsInternal` also
+  each re-iterate players/zones; collapsing those into shared candidate selection is the bulk
+  that remains.
+
 ## Recommended approach
 
 1. **Measure #4's blast radius** (above) — it may be the largest single silent gap left.

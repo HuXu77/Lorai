@@ -2741,6 +2741,36 @@ export class EffectExecutor {
     }
 
     /**
+     * THE single "is this card a legal chosen target" decision, for an interactive
+     * `chosen*` target type. Used by every path that picks or validates a chosen card:
+     * the options list (`getValidTargets`), a preset target from the event, and a mock
+     * choice in tests. Those three used to decide validity independently — with different
+     * Ward checks (`hasAbilityKeyword` vs `keywords.includes('Ward')`) and different
+     * ownership handling — so a card offered by one could be rejected by another. That
+     * divergence is the APP-610 class.
+     *
+     * Self-contained: ownership implied by the target type is folded into the filter, so
+     * this is correct without a surrounding per-player loop.
+     */
+    private passesChosenTargetFilter(card: any, targetType: string, filter: any, context: GameContext): boolean {
+        // Ownership implied by the target type, folded into the filter so a single
+        // checkFilter enforces it (matching the player-loop skip getValidTargets used, and
+        // the ad-hoc `{ opposing: true }` the preset/mock paths added only for
+        // chosen_opposing_CHARACTER — this extends it to opposing item/location too).
+        const effectiveFilter = { ...(filter || {}) };
+        if (targetType.includes('opposing')) effectiveFilter.opposing = true;
+        if (!this.checkFilter(card, effectiveFilter, context)) return false;
+
+        // Ward: an opponent cannot choose a character with Ward. Unified on
+        // `hasAbilityKeyword` — the preset/mock paths used `keywords.includes('Ward')`, which
+        // missed Ward carried in keywordAbilities.
+        const isOpponent = context.player.id !== card.ownerId;
+        if (isOpponent && hasAbilityKeyword(card, 'ward')) return false;
+
+        return true;
+    }
+
+    /**
      * Get valid targets for a choice
      */
     private getValidTargets(targetType: string, filter: any, context: GameContext): any[] {
@@ -2815,7 +2845,6 @@ export class EffectExecutor {
         const isOpposing = targetType.includes('opposing');
 
         allPlayers.forEach((player: any) => {
-            console.log(`[getValidTargets] Checking player ${player.name} (${player.id})`);
             if (isOpposing && player.id === context.player.id) return;
             if (!isOpposing && targetType.includes('your') && player.id !== context.player.id) return;
 
@@ -2828,41 +2857,21 @@ export class EffectExecutor {
                     return;
                 }
 
-                let validParams = false;
+                // Type gate: which card types this target type may pick.
                 const cardType = (card.type || '').toLowerCase();
+                let validParams = false;
                 if (targetType.includes('character') && cardType === 'character') validParams = true;
                 if (targetType.includes('item') && cardType === 'item') validParams = true;
                 if (targetType.includes('location') && cardType === 'location') validParams = true;
-
-                // chosen_permanent covers Character, Item, Location
                 if (targetType === 'chosen_permanent' &&
                     (cardType === 'character' || cardType === 'item' || cardType === 'location')) {
                     validParams = true;
                 }
-                // Fallback for generic 'chosen' or 'chosen_card' which implies any type?
                 if (targetType === 'chosen' || targetType === 'chosen_card') validParams = true;
+                if (!validParams) return;
 
-                if (!validParams) {
-                    console.log(`[getValidTargets] Invalid params`);
-                    return;
-                }
-                if (!this.checkFilter(card, filter, context)) {
-                    console.log(`[getValidTargets] Filter mismatch`);
-                    return;
-                }
-
-                // Ward Check: Opponents cannot choose characters with Ward
-                const isOpponent = context.player.id !== player.id;
-                // Only apply Ward check for "chosen" targets (abilities), not if we are just listing for other reasons?
-                // But getValidTargets is primarily for choices.
-                // Exception: "except to challenge". If targetType is for challenge, we might need to skip this.
-                // Asking: Is this method used for challenge targeting?
-                // Usually challenge targets are validated separately.
-                // Safe assumption: getValidTargets is for Ability/Effect choices.
-                if (isOpponent && hasAbilityKeyword(card, 'ward')) {
-                    console.log(`[getValidTargets] Skipping ${card.name} due to Ward`);
-                    return;
-                }
+                // Filter + ownership + Ward: the shared predicate.
+                if (!this.passesChosenTargetFilter(card, targetType, filter, context)) return;
 
                 options.push({
                     id: card.instanceId,
@@ -2873,7 +2882,6 @@ export class EffectExecutor {
             });
         });
 
-        console.log(`[getValidTargets] Found ${options.length} options`);
         return options;
     }
 
@@ -3007,25 +3015,14 @@ export class EffectExecutor {
                 if (presetTarget && !isPresetTargetTheSourceCard) {
                     const targetCard = presetTarget;
 
-                    // Check Ward: Opponents cannot choose a character with Ward
-                    if (targetCard.keywords && targetCard.keywords.includes('Ward')) {
-                        if (context.player.id !== targetCard.ownerId) {
-                            if (this.turnManager) this.turnManager.logger.warn(`[EffectExecutor] Ward prevents choosing ${targetCard.name}`);
-                            return [];
-                        }
-                    }
-
-                    // Apply implied filters based on target type
-                    let effectiveFilter = (target as any).filter || {};
-                    if (target.type === 'chosen_opposing_character') {
-                        effectiveFilter = { ...effectiveFilter, opposing: true };
-                    }
-
-                    if (this.checkFilter(targetCard, effectiveFilter, context)) {
+                    // Same filter + ownership + Ward decision as the options list and the mock
+                    // path — one predicate, so a preset target cannot be accepted where the
+                    // offered list would have excluded it.
+                    if (this.passesChosenTargetFilter(targetCard, target.type, (target as any).filter, context)) {
                         return [targetCard];
                     }
                     if (this.turnManager) {
-                        this.turnManager.logger.warn(`[EffectExecutor] Target ${targetCard.name} (${targetCard.instanceId}) logic check.`);
+                        this.turnManager.logger.warn(`[EffectExecutor] Preset target ${targetCard.name} (${targetCard.instanceId}) rejected by filter/Ward.`);
                     }
                     return [];
                 }
@@ -3042,22 +3039,11 @@ export class EffectExecutor {
                         Object.values(this.turnManager.game.state.players).forEach((p: any) => {
                             const card = p.play.find((c: any) => c.instanceId === id) || p.discard.find((c: any) => c.instanceId === id);
                             if (card) {
-                                // Check Ward
-                                if (card.keywords && card.keywords.includes('Ward')) {
-                                    if (context.player.id !== card.ownerId) {
-                                        if (this.turnManager) this.turnManager.logger.warn(`[EffectExecutor] Ward prevents choosing ${card.name} (Mock)`);
-                                        return; // Skip this card
-                                    }
-                                }
-                                let effectiveFilter = (target as any).filter || {};
-                                if (target.type === 'chosen_opposing_character') {
-                                    effectiveFilter = { ...effectiveFilter, opposing: true };
-                                }
-
-                                if (this.checkFilter(card, effectiveFilter, context)) {
+                                // Same shared predicate as the options list and the preset path.
+                                if (this.passesChosenTargetFilter(card, target.type, (target as any).filter, context)) {
                                     resolvedCards.push(card);
-                                } else {
-                                    if (this.turnManager) this.turnManager.logger.warn(`[resolveTargets] Card ${card.name} (${id}) rejected by filter.`);
+                                } else if (this.turnManager) {
+                                    this.turnManager.logger.warn(`[resolveTargets] Mock choice ${card.name} (${id}) rejected by filter/Ward.`);
                                 }
                                 found = true;
                             }
