@@ -3,23 +3,21 @@ import * as path from 'path';
 import { describe, it, expect } from 'vitest';
 
 /**
- * Guard for the chosen-target validity unification (APP-619, executor/getValidTargets).
+ * Guard for the chosen-target resolution unification (APP-619, executor/getValidTargets).
  *
- * "Is this card a legal chosen target?" used to be decided in THREE places, independently:
- *   - `getValidTargets`  (builds the options list)     — Ward via `hasAbilityKeyword`
- *   - the preset path     (event-supplied target)      — Ward via `keywords.includes('Ward')`
- *   - the mock path       (test-supplied choice)        — Ward via `keywords.includes('Ward')`
- * The three could disagree: a card offered by the options list could be rejected by the
- * preset path, and the preset/mock Ward check missed Ward carried in `keywordAbilities`.
- * That divergence is the APP-610 class.
+ * "What does a chosen* target select, and is a given card a legal pick?" used to be decided
+ * independently in the options list, the preset path (event-supplied target) and the mock
+ * path (test choice) — with divergent Ward checks (`hasAbilityKeyword` vs
+ * `keywords.includes('Ward')`) and divergent ownership/kind handling. That is the APP-610 class.
  *
- * They now share ONE predicate, `passesChosenTargetFilter`. This guard locks that:
- *   1. the predicate exists,
- *   2. all three paths delegate to it (>= 3 call sites), and
- *   3. no chosen-target path re-inlines the old divergent `keywords.includes('Ward')` check.
+ * They now share ONE source of truth:
+ *   - `chosenTargetScope(type)`   — owner + card kinds a chosen* type selects,
+ *   - `selectCandidateCards(scope)` — the reusable board-card query behind the options list,
+ *   - `passesChosenTargetFilter`  — the validate-one predicate (preset/mock), whose kind and
+ *                                    ownership BOTH derive from `chosenTargetScope`.
  *
- * Proven able to fail: re-inline `keywords.includes('Ward')` in executor.ts, or delete a
- * delegation, and this goes red.
+ * This guard locks that structure. Each assertion is proven able to fail: re-inline a Ward
+ * check, hand-roll the options loop, or hard-code kinds off the scope, and it goes red.
  */
 
 const EXECUTOR = path.resolve(__dirname, '../../engine/abilities/executor.ts');
@@ -36,22 +34,49 @@ function codeOnly(src: string): string {
         .join('\n');
 }
 
-describe('Chosen-target validity has one predicate', () => {
+describe('Chosen-target resolution has one source of truth', () => {
     const src = fs.readFileSync(EXECUTOR, 'utf8');
     const code = codeOnly(src);
 
-    it('defines passesChosenTargetFilter exactly once', () => {
-        const defs = (src.match(/private\s+passesChosenTargetFilter\s*\(/g) || []).length;
-        expect(defs, 'passesChosenTargetFilter should be defined exactly once').toBe(1);
+    it('defines the scope source, the candidate query and the validate-one predicate once each', () => {
+        const once = (re: RegExp, name: string) =>
+            expect((src.match(re) || []).length, `${name} should be defined exactly once`).toBe(1);
+        once(/private\s+chosenTargetScope\s*\(/g, 'chosenTargetScope');
+        once(/private\s+selectCandidateCards\s*\(/g, 'selectCandidateCards');
+        once(/private\s+passesChosenTargetFilter\s*\(/g, 'passesChosenTargetFilter');
     });
 
-    it('all three chosen-target paths delegate to it', () => {
+    it('the validate-one predicate derives its kinds from the scope, not its own copy', () => {
+        // Slice the DEFINITION of chosenTargetTypeMatches (not a call site) and require it to
+        // call chosenTargetScope rather than re-listing kinds.
+        const defStart = code.indexOf('private chosenTargetTypeMatches(');
+        expect(defStart, 'chosenTargetTypeMatches definition not found').toBeGreaterThan(-1);
+        const defEnd = code.indexOf('\n    private ', defStart + 1);
+        const body = code.slice(defStart, defEnd);
+        expect(
+            /this\.chosenTargetScope\(/.test(body),
+            'chosenTargetTypeMatches must derive kinds from chosenTargetScope so the ' +
+            'validate-one and select-many paths cannot disagree.'
+        ).toBe(true);
+    });
+
+    it('the options list selects through the shared candidate query', () => {
+        const gvtStart = code.indexOf('private getValidTargets(');
+        const gvtEnd = code.indexOf('private ', gvtStart + 1);
+        const gvt = code.slice(gvtStart, gvtEnd);
+        expect(
+            /this\.selectCandidateCards\(/.test(gvt),
+            'getValidTargets must build its play-zone options from selectCandidateCards, ' +
+            'not a hand-rolled per-player loop.'
+        ).toBe(true);
+    });
+
+    it('both the preset and mock paths delegate to the validate-one predicate', () => {
         const calls = (code.match(/this\.passesChosenTargetFilter\(/g) || []).length;
         expect(
             calls,
-            'The options list, the preset path, and the mock path must each call ' +
-            'passesChosenTargetFilter — found fewer than 3 delegations.'
-        ).toBeGreaterThanOrEqual(3);
+            'The preset path and the mock path must each validate via passesChosenTargetFilter.'
+        ).toBeGreaterThanOrEqual(2);
     });
 
     it('no chosen-target path re-inlines the old divergent Ward check', () => {
@@ -64,8 +89,8 @@ describe('Chosen-target validity has one predicate', () => {
         expect(
             offenders,
             'A raw `keywords.includes("Ward")` reappeared in executor.ts. Ward for chosen ' +
-            'targets must go through passesChosenTargetFilter (which uses hasAbilityKeyword, ' +
-            'covering baseKeywords/keywordAbilities too):\n' + offenders.join('\n')
+            'targets must go through opponentCannotChoose / hasAbilityKeyword (which covers ' +
+            'baseKeywords/keywordAbilities too):\n' + offenders.join('\n')
         ).toEqual([]);
     });
 });

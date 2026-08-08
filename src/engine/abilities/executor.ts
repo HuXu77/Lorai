@@ -98,6 +98,21 @@ export interface GameContext {
     variables?: Record<string, any>; // Local variables for loops and complex effects
 }
 
+/**
+ * A declarative description of a board-card query, consumed by
+ * `EffectExecutor.selectCandidateCards`. See that method for semantics.
+ */
+export interface CandidateScope {
+    /** Whose cards: the controller's, the opponents', or everyone's. */
+    owner: 'self' | 'opponent' | 'any';
+    /** Allowed card kinds (lowercased `type`), or `'any'` for no kind gate. */
+    kinds: 'any' | string[];
+    /** Zones to scan; defaults to `['play']`. */
+    zones?: ('play' | 'discard' | 'hand')[];
+    /** Exclude the effect's own source card (for "your *other* characters"). */
+    excludeSource?: boolean;
+}
+
 export class EffectExecutor {
     private turnManager: any = null; // TurnManager reference for game methods
     private familyHandlers: Map<string, any> = new Map();
@@ -2760,11 +2775,12 @@ export class EffectExecutor {
         if (!this.chosenTargetTypeMatches(card, targetType)) return false;
 
         // Ownership implied by the target type, folded into the filter so a single
-        // checkFilter enforces it (matching the player-loop skip getValidTargets used, and
-        // the ad-hoc `{ opposing: true }` the preset/mock paths added only for
-        // chosen_opposing_CHARACTER — this extends it to opposing item/location too).
+        // checkFilter enforces it (the preset/mock paths have no player loop to skip on).
+        // Derived from the same scope the options list uses, so the two cannot disagree.
+        const scope = this.chosenTargetScope(targetType);
         const effectiveFilter = { ...(filter || {}) };
-        if (targetType.includes('opposing')) effectiveFilter.opposing = true;
+        if (scope.owner === 'opponent') effectiveFilter.opposing = true;
+        if (scope.owner === 'self') effectiveFilter.mine = true;
         if (!this.checkFilter(card, effectiveFilter, context)) return false;
 
         // Ward: an opponent cannot choose a character with Ward. Unified on
@@ -2777,26 +2793,84 @@ export class EffectExecutor {
     }
 
     /**
-     * Does `card`'s type satisfy the card-kind implied by a `chosen*` target type?
-     * `chosen`/`chosen_card`, discard picks and `chosen_player` impose no card-kind gate
-     * (any card / a player mock is fine); the rest require the matching kind in play.
+     * The single reusable query behind every "select cards from the board" target — the
+     * group cases (`all_opposing_characters`, `your_characters`, …) and the candidate list
+     * for interactive `chosen*` picks alike. Scan `zones` (default `play`) across the players
+     * `owner` selects, keep cards of the allowed `kinds` that pass `filter`.
+     *
+     * Deliberately does NOT apply Ward or the leaving-play exclusion — those are concerns of
+     * an interactive *choice*, not of "which cards match". `getValidTargets` layers them on;
+     * a static group effect ("your characters get +1") must reach Ward characters too.
      */
-    private chosenTargetTypeMatches(card: any, targetType: string): boolean {
-        const UNGATED = new Set([
+    private selectCandidateCards(scope: CandidateScope, filter: any, context: GameContext): any[] {
+        if (!this.turnManager) return [];
+        const me = context.player.id;
+        const zones = scope.zones ?? ['play'];
+        const out: any[] = [];
+        for (const p of Object.values(this.turnManager.game.state.players) as any[]) {
+            if (scope.owner === 'self' && p.id !== me) continue;
+            if (scope.owner === 'opponent' && p.id === me) continue;
+            for (const zone of zones) {
+                for (const card of (p[zone] || [])) {
+                    if (scope.kinds !== 'any' &&
+                        !scope.kinds.includes((card.type || '').toLowerCase())) continue;
+                    if (scope.excludeSource && context.card &&
+                        card.instanceId === context.card.instanceId) continue;
+                    if (!this.checkFilter(card, filter, context)) continue;
+                    out.push(card);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The single source of truth for what an interactive `chosen*` target type selects:
+     * which players own the candidates (`owner`) and which card kinds qualify (`kinds`).
+     * Both the candidate list and the validate-one predicate below derive from this, so a
+     * chosen type means the same thing whether the card is picked or supplied.
+     */
+    private chosenTargetScope(targetType: string): CandidateScope {
+        // `chosen`/`chosen_card`, discard picks and `chosen_player` impose no card-kind gate.
+        const UNGATED_KIND = new Set([
             'chosen', 'chosen_card', 'chosen_card_in_discard', 'card_in_discard',
             'card_from_discard', 'chosen_player',
         ]);
-        if (UNGATED.has(targetType)) return true;
 
-        const cardType = (card.type || '').toLowerCase();
-        if (targetType.includes('character') && cardType === 'character') return true;
-        if (targetType.includes('item') && cardType === 'item') return true;
-        if (targetType.includes('location') && cardType === 'location') return true;
-        if (targetType === 'chosen_permanent' &&
-            (cardType === 'character' || cardType === 'item' || cardType === 'location')) {
-            return true;
+        let kinds: 'any' | string[];
+        if (UNGATED_KIND.has(targetType)) {
+            kinds = 'any';
+        } else if (targetType === 'chosen_permanent') {
+            kinds = ['character', 'item', 'location'];
+        } else {
+            const k: string[] = [];
+            if (targetType.includes('character')) k.push('character');
+            if (targetType.includes('item')) k.push('item');
+            if (targetType.includes('location')) k.push('location');
+            kinds = k.length > 0 ? k : 'any';
         }
-        return false;
+
+        const owner: CandidateScope['owner'] = targetType.includes('opposing')
+            ? 'opponent'
+            : (targetType.includes('your') ? 'self' : 'any');
+
+        return { owner, kinds };
+    }
+
+    /**
+     * Does `card`'s type satisfy the card-kind a `chosen*` target type requires? Derived from
+     * `chosenTargetScope` so the validate-one path (preset/mock) and the select-many path
+     * (the options list) can never disagree on kinds.
+     */
+    private chosenTargetTypeMatches(card: any, targetType: string): boolean {
+        const { kinds } = this.chosenTargetScope(targetType);
+        if (kinds === 'any') return true;
+        return kinds.includes((card.type || '').toLowerCase());
+    }
+
+    /** An opponent cannot *choose* a character with Ward. (Ward never blocks group effects.) */
+    private opponentCannotChoose(card: any, context: GameContext): boolean {
+        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward');
     }
 
     /**
@@ -2869,36 +2943,20 @@ export class EffectExecutor {
             return options;
         }
 
-        const options: any[] = [];
-        const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
-        const isOpposing = targetType.includes('opposing');
+        // The candidate list for an interactive pick is the shared query plus the two
+        // choice-only concerns: a card mid-exit from play can't be chosen, and an opponent
+        // can't choose a Ward character.
+        const leavingPlay = (card: any) => context.eventContext
+            && context.eventContext.event === GameEvent.CARD_LEAVES_PLAY
+            && context.eventContext.card
+            && context.eventContext.card.instanceId === card.instanceId;
 
-        allPlayers.forEach((player: any) => {
-            if (isOpposing && player.id === context.player.id) return;
-            if (!isOpposing && targetType.includes('your') && player.id !== context.player.id) return;
-
-            player.play.forEach((card: any) => {
-                // Bug Fix: Exclude card if it is leaving play
-                if (context.eventContext &&
-                    context.eventContext.event === GameEvent.CARD_LEAVES_PLAY &&
-                    context.eventContext.card &&
-                    context.eventContext.card.instanceId === card.instanceId) {
-                    return;
-                }
-
-                // Type gate + filter + ownership + Ward: the shared predicate.
-                if (!this.passesChosenTargetFilter(card, targetType, filter, context)) return;
-
-                options.push({
-                    id: card.instanceId,
-                    display: `${card.name} (${player.name})`,
-                    card: card,
-                    valid: true
-                });
+        return this.selectCandidateCards(this.chosenTargetScope(targetType), filter, context)
+            .filter((card: any) => !leavingPlay(card) && !this.opponentCannotChoose(card, context))
+            .map((card: any) => {
+                const owner = this.turnManager.game.state.players[card.ownerId];
+                return { id: card.instanceId, display: `${card.name} (${owner?.name ?? card.ownerId})`, card, valid: true };
             });
-        });
-
-        return options;
     }
 
     /**
