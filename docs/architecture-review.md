@@ -111,6 +111,17 @@ exactly one consumer. Full plan and ordering in
 [`target-resolution-unification.md`](target-resolution-unification.md) — start with the
 family-handler resolver, not the executor.
 
+**✅ DONE 2026-08-07 (APP-619).** All three paths unified onto one canonical resolver plus one
+reusable candidate query. The executor ↔ getValidTargets merge (#1/#2) landed as: a shared
+`passesChosenTargetFilter` predicate for chosen-target validity (Ward/ownership/type gate — fixed
+a latent Ward gap and a preset/mock type-gate bug), then a reusable `selectCandidateCards(scope,
+filter, context)` primitive that both the options list and the resolver's ~8 board-card group
+cases derive from. Folding the group cases surfaced a real silently-wider bug — three group types
+(`all_opposing_characters`, `each_opposing_character`, `all_friendly_characters`) ignored their
+filter entirely. Guards: `chosen-target-predicate-guard`, `chosen-target-type-gate`,
+`group-target-filters`, `family-handler-resolution-guard`. Full detail in
+[`target-resolution-unification.md`](target-resolution-unification.md).
+
 **Progress 2026-08-07 (APP-619):** the two small paths are folded. **#4**
 `base-family-handler._resolveTargetsInternal` — measured reached **zero** times (every family
 handler already delegates to the executor; the base 4-type resolver was dead code with a silent
