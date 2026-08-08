@@ -170,6 +170,18 @@ move each remaining case into its family and reduce `executor.ts` to routing. Tr
 ratchet (`case labels in executor.ts`, must only decrease), the same mechanism already
 working for the other three ratchets.
 
+**🚧 Started 2026-08-07 (APP-621).** The ~185 case labels whose entire body was
+`familyHandlers.get('X').execute(...)` boilerplate — 21 near-identical blocks — were not logic,
+they were a lookup table written longhand. Collapsed into the declarative `EFFECT_FAMILY` map;
+`execute()` consults it first and routes, and the switch keeps only genuine inline logic (plus
+the two adapter cases `heal_and_draw` and `look_at_top_deck`). **Case labels 344 → 128** (‑63%),
+behaviour verified identical (full suite green with the table in place *before* the dead blocks
+were deleted). This is NOT a third dispatch mechanism — it is the existing family mechanism as
+data. Ratchet + integrity guard: `family-routing-guard.test.ts` (case count may only shrink; no
+type handled in both table and switch; every routed family is registered), each proven able to
+fail. **Remaining:** the ~128 inline cases still hold real logic; migrating each into its family
+drops the ratchet further — the ongoing incremental work.
+
 ---
 
 ## 6. 🟠 Dual sources of truth for card location
@@ -244,7 +256,8 @@ Ordered by *bug classes eliminated per unit of risk*, not by size:
    [`target-resolution-unification.md`](target-resolution-unification.md).
 4. **AST constructors for parsers** (§8) — 🚧 started 2026-08-07 (APP-620): module + composition
    foothold adopted; incremental adoption ongoing.
-5. **Finish the family migration** (§5) — ratchet `executor.ts` case count downward.
+5. **Finish the family migration** (§5) — 🚧 started 2026-08-07 (APP-621): routing boilerplate
+   collapsed to a table, case labels 344 → 128; inline-logic migration ongoing.
 6. **Single `moveCard`** (§6) — removes the zone/array split.
 
 Items 1–3 are the ones that convert this from bandaiding to building. Nothing after §3 is

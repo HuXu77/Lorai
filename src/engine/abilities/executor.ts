@@ -113,6 +113,140 @@ export interface CandidateScope {
     excludeSource?: boolean;
 }
 
+/**
+ * Declarative effect-type → family routing (architecture-review §5).
+ *
+ * The `execute()` switch used to carry ~185 case labels whose whole body was the same
+ * boilerplate — `const h = familyHandlers.get('X'); if (h) await h.execute(...)` — repeated 21
+ * times, one block per family. That is not logic, it is a lookup table written longhand. It now
+ * IS a lookup table: `execute()` consults this map first and routes, leaving the switch for
+ * effects with genuine inline logic (or special adaptation, e.g. `heal_and_draw`'s fallback and
+ * `look_at_top_deck`'s type rewrite, which stay explicit cases).
+ *
+ * This is not a third dispatch mechanism — it is the existing family mechanism, expressed as
+ * data instead of 185 case labels. Add a row here to route a new effect type to a family.
+ */
+export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
+    // zone
+    banish: 'zone', return_self: 'zone', return_to_hand: 'zone', return_from_discard: 'zone',
+    bounce_all: 'zone', exile: 'zone', return_from_exile: 'zone', return_multiple_with_cost_filter: 'zone',
+
+    // stat
+    modify_stats: 'stat', grant_keyword: 'stat', grant_ability: 'stat', permanent_buff: 'stat',
+    temporary_buff: 'stat', copy_stats: 'stat', set_cost: 'stat', double_lore: 'stat',
+    lose_all_abilities: 'stat', transform: 'stat',
+
+    // damage
+    damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
+    redirect_damage: 'damage', prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
+    multi_target_damage: 'damage', damage_on_any_play: 'damage', damage_on_character_play: 'damage',
+    deal_damage_each_exerted: 'damage', play_trigger_damage_self: 'damage',
+    location_damage_all_characters: 'damage', damage_from_trigger: 'damage',
+
+    // ready_exert
+    prevent_ready: 'ready_exert', ready_after_challenge: 'ready_exert', exert_characters: 'ready_exert',
+    exert_all: 'ready_exert', exert_banish_damaged: 'ready_exert', exert_banish_chosen_damaged: 'ready_exert',
+    exert_to_deal_damage: 'ready_exert', exert_ally_for_damage: 'ready_exert',
+    exert_and_damage_to_move: 'ready_exert', can_challenge_ready: 'ready_exert',
+    challenge_ready_damaged: 'ready_exert', ready_inkwell: 'ready_exert', exert_inkwell: 'ready_exert',
+
+    // deck_manipulation
+    search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
+    look_at_cards: 'deck_manipulation', look_at_top_of_deck: 'deck_manipulation',
+    discard_hand_draw: 'deck_manipulation', shuffle_into_deck: 'deck_manipulation',
+    shuffle_self_into_deck: 'deck_manipulation', discard_hand: 'deck_manipulation',
+    play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
+    move_hand_to_bottom_deck: 'deck_manipulation', balance_hand: 'deck_manipulation',
+    move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
+    look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation',
+    look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
+    play_from_discard: 'deck_manipulation', play_action_from_discard_then_bottom_deck: 'deck_manipulation',
+    look_and_distribute: 'deck_manipulation', look_and_rearrange: 'deck_manipulation',
+    play_with_top_card_revealed: 'deck_manipulation', reveal_hand_opponent_choice_discard: 'deck_manipulation',
+    play_reveal_opponent_hand_choice_discard: 'deck_manipulation', all_inkwell: 'deck_manipulation',
+    hand_to_inkwell_all: 'deck_manipulation', inkwell_trigger_debuff: 'deck_manipulation',
+    put_into_inkwell: 'deck_manipulation', grant_inkable: 'deck_manipulation', add_name: 'deck_manipulation',
+    add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
+
+    // opponent_interaction
+    opponent_choice: 'opponent_interaction', opponent_discard: 'opponent_interaction',
+    opponent_play_reveal_and_discard: 'opponent_interaction', opponent_choice_banish: 'opponent_interaction',
+    opponent_discard_from_hand: 'opponent_interaction', opponent_loses_lore: 'opponent_interaction',
+    opponent_banish_character: 'opponent_interaction', pay_lore_to_prevent_banish: 'opponent_interaction',
+    opponent_reveals_hand_you_choose_discard: 'opponent_interaction', opponent_pays_ink_or_discard: 'opponent_interaction',
+    prevent_opponent_lore_gain: 'opponent_interaction', steal_lore_from_opponent: 'opponent_interaction',
+    force_opponent_to_choose: 'opponent_interaction', opponent_return_to_hand: 'opponent_interaction',
+    opponent_choice_action: 'opponent_interaction', opponent_choice_damage: 'opponent_interaction',
+    opponent_choice_return_to_hand: 'opponent_interaction', opponent_discard_excess_hand: 'opponent_interaction',
+    opponent_pay_to_banish_self: 'opponent_interaction', opponent_play_return_self: 'opponent_interaction',
+    opponent_together_choice_banish: 'opponent_interaction', opponent_reveal_conditional_hand_bottom: 'opponent_interaction',
+    opponent_reveal_top: 'opponent_interaction',
+
+    // location
+    move_to_location: 'location', move_characters: 'location', free_move_to_location: 'location',
+
+    // challenge
+    challenge_banish_both: 'challenge', challenge_banish_both_characters: 'challenge',
+    challenge_damage_all_damaged: 'challenge', damage_on_being_challenged: 'challenge',
+    return_character_banished_in_challenge: 'challenge', while_challenging_debuff_challenger: 'challenge',
+
+    // draw_lore
+    gain_lore_when_damaged: 'draw_lore', draw_when_damaged: 'draw_lore', draw_on_sing: 'draw_lore',
+    prevent_lore_loss: 'draw_lore', draw_equal_to_count: 'draw_lore', gain_lore_equal_to_cost: 'draw_lore',
+    double_lore_gain: 'draw_lore', lore_cost_to_activate: 'draw_lore', quest_debuff_chosen: 'draw_lore',
+    quest_gain_equal_cost_ink: 'draw_lore', quest_gain_ink_equal_cost: 'draw_lore',
+    quest_play_ally_free: 'draw_lore', quest_play_item_free: 'draw_lore',
+
+    // static_effect
+    conditional_buff_subtype_in_play: 'static_effect', conditional_multi_buff_subtype_count: 'static_effect',
+    conditional_stat_buff_while_item_in_discard: 'static_effect', conditional_gain_keyword_while_damaged: 'static_effect',
+    conditional_resist_no_damage: 'static_effect', stat_buff_per_damage: 'static_effect',
+    while_exerted_buff_others: 'static_effect', singing_power_buff: 'static_effect',
+
+    // prevention
+    prevent_damage: 'prevention', restriction: 'prevention', cant_quest: 'prevention', cant_challenge: 'prevention',
+    must_challenge: 'prevention', force_quest: 'prevention', unexertable: 'prevention', hexproof: 'prevention',
+    prevent_damage_from_source: 'prevention', prevent_ability_use: 'prevention', prevent_discard: 'prevention',
+    prevent_discard_effects: 'prevention', prevent_lore_at_location: 'prevention', prevent_play: 'prevention',
+    prevent_selection: 'prevention', play_trigger_draw_opponent: 'prevention',
+    play_trigger_opponent_draws: 'prevention', play_action_trigger_buff: 'prevention',
+
+    // utility
+    cards_in_hand: 'utility', cards_in_opponent_hand: 'utility', attribute_of_target: 'utility',
+    deck_copy_limit: 'utility', deck_limit_increase: 'utility', deck_limit_override: 'utility',
+    ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'utility',
+    choice: 'utility', event_target: 'utility',
+
+    // specialized
+    mill_to_inkwell: 'specialized', return_damaged_character_to_hand: 'specialized',
+    return_multiple_items: 'specialized', return_to_hand_on_banish: 'specialized',
+    return_triggered_card_from_discard: 'specialized', activated_return_subtype_from_discard: 'specialized',
+    item_banish_return_item: 'specialized', one_to_hand_rest_bottom: 'specialized',
+    reveal_and_conditional: 'specialized', reveal_and_put_multiple: 'specialized',
+    reveal_top_and_play_if_name: 'specialized', reveal_top_multi_name_conditional: 'specialized',
+    recursive_reveal_conditional: 'specialized', reveal_opponent_hand_on_sing: 'specialized',
+    look_at_hand: 'specialized', play_from_hand: 'specialized', conditional_play_for_free: 'specialized',
+    play_named_card_free: 'specialized', play_same_name_as_banished: 'specialized', pay_to_resolve: 'specialized',
+    draw_and_discard_by_count: 'specialized', challenge_trigger_buff_others: 'specialized',
+    gain_lore_on_character_play: 'specialized', lose_lore_equal_to_stat: 'specialized',
+    change_win_condition: 'specialized', chosen_character_at_self: 'specialized', chosen_from_discard: 'specialized',
+    opposing_character_lowest_cost: 'specialized', self_and_chosen_other: 'specialized',
+    self_damage_cost_for_effect: 'specialized', card_put_under_this_turn: 'specialized',
+    inkwell_enters_exerted: 'specialized',
+
+    // choice
+    choose_and_discard: 'choice', choose_one: 'choice', opponent_choose_and_discard: 'choice',
+    choose_card_from_discard: 'choice', choose_to_play_for_free: 'choice', look_and_choose: 'choice',
+    reveal_and_choose: 'choice', choose_target_effect: 'choice', distribute_damage_choice: 'choice',
+    choose_keyword_to_grant: 'choice', optional_trigger: 'choice', choose_zone_target: 'choice',
+    opponent_discard_choice: 'choice', opponent_reveal_and_discard: 'choice',
+
+    // cost
+    cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
+    shift_cost_reduction_subtype: 'cost', reduce_shift_cost_subtype: 'cost', move_cost_reduction: 'cost',
+    increase_play_cost: 'cost',
+};
+
 export class EffectExecutor {
     private turnManager: any = null; // TurnManager reference for game methods
     private familyHandlers: Map<string, any> = new Map();
@@ -216,6 +350,26 @@ export class EffectExecutor {
         if ((effect as any).optional && !typesWithInternalCheck.includes(effect.type) && !(await this.checkOptional(effect, context))) {
             return false;
         }
+
+        // Table-driven family routing (§5). Effects whose only job is "hand off to family X"
+        // are routed here instead of via 185 identical case labels. Genuine inline logic and
+        // the two adapter cases (heal_and_draw, look_at_top_deck) remain in the switch below.
+        const routedFamily = EFFECT_FAMILY[effect.type];
+        if (routedFamily) {
+            const handler = this.familyHandlers.get(routedFamily);
+            if (handler) {
+                await handler.execute(effect, context);
+                return;
+            }
+            // Every family is registered in the constructor, so this is a real defect, not a
+            // "not implemented" — say so loudly rather than letting the effect vanish.
+            this.turnManager?.logger.error(
+                `[EffectExecutor] '${effect.type}' routes to family '${routedFamily}', but that ` +
+                `handler is not registered. The effect did nothing.`
+            );
+            return;
+        }
+
         switch (effect.type) {
             // Handle ability definitions that wrap effects
             case 'activated':
@@ -257,48 +411,8 @@ export class EffectExecutor {
                     }
                 }
                 break;
-            // === ZONE FAMILY === (Routing to zone-family.ts)
-            case 'banish':
-            case 'return_self':
-            case 'return_to_hand':
-            case 'return_from_discard':
-            case 'bounce_all':
-            case 'exile':
-            case 'return_from_exile':
-            case 'return_multiple_with_cost_filter':
-                // Note: put_into_inkwell is handled by deck_manipulation family
-                {
-                    const handler = this.familyHandlers.get('zone');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Zone family handler not initialized`);
-                    }
-                }
-                break;
-
             case 'discard':
                 await this.executeDiscard(effect, context);
-                break;
-            // === STAT FAMILY === (Routing to stat-family.ts)
-            case 'modify_stats':
-            case 'grant_keyword':
-            case 'grant_ability':
-            case 'permanent_buff':
-            case 'temporary_buff':
-            case 'copy_stats':
-            case 'set_cost':
-            case 'double_lore':
-            case 'lose_all_abilities':
-            case 'transform':
-                {
-                    const handler = this.familyHandlers.get('stat');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Stat family handler not initialized`);
-                    }
-                }
                 break;
             case 'gain_lore':
                 await this.executeGainLore(effect, context);
@@ -332,18 +446,6 @@ export class EffectExecutor {
                 await this.executeKeyword(effect as any, context);
                 break;
 
-            case 'opponent_choice':
-                // This is a generic opponent choice, not necessarily a discard choice.
-                // It should be routed to the opponent_interaction family.
-                {
-                    const handler = this.familyHandlers.get('opponent_interaction');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Opponent Interaction family handler not initialized`);
-                    }
-                }
-                break;
             case 'look_at_top_deck':
                 {
                     const handler = this.familyHandlers.get('deck_manipulation');
@@ -445,85 +547,15 @@ export class EffectExecutor {
             case 'discard_chosen':
                 await this.executeDiscardChosen(effect as any, context);
                 break;
-            case 'choose_and_discard':
-            case 'choose_one': // Added support for choose_one effects
-                // This is a choice, route to choice family
-                {
-                    const handler = this.familyHandlers.get('choice');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Choice family handler not initialized`);
-                    }
-                }
-                break;
             case 'ink_from_hand':
                 await this.executeInkFromHand(effect as any, context);
                 break;
-            case 'mill_to_inkwell':
-                {
-                    const handler = this.familyHandlers.get('specialized');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Specialized family handler not initialized for ${effect.type}`);
-                    }
-                }
-                break;
-
             // ====== TIER 2: SIMPLE STATE EFFECTS ======
             case 'prevent_next_damage':
                 await this.executePreventNextDamage(effect as any, context);
                 break;
             case 'cant_ready':
                 await this.executeCantReady(effect as any, context);
-                break;
-            case 'cost_reduction':
-                if (this.familyHandlers.has('cost')) {
-                    await this.familyHandlers.get('cost').execute(effect, context);
-                } else {
-                    if (this.turnManager) this.turnManager.logger.warn(`[EffectExecutor] No cost handler for ${effect.type}`);
-                }
-                break;
-            // case 'move_damage': // Already handled above
-            //     await this.executeMoveDamage(effect as any, context);
-            //     break;
-            case 'prevent_damage':
-                // Routed to the prevention family, which registers a damage shield.
-                if (this.familyHandlers.has('prevention')) {
-                    await this.familyHandlers.get('prevention').execute(effect, context);
-                }
-                break;
-
-            case 'opponent_choose_and_discard':
-            case 'choose_card_from_discard':
-            case 'choose_to_play_for_free':
-            case 'look_and_choose':
-            case 'reveal_and_choose':
-            case 'choose_target_effect':
-            case 'distribute_damage_choice':
-            case 'choose_keyword_to_grant':
-            case 'optional_trigger':
-            case 'choose_zone_target':
-            case 'opponent_discard_choice':
-            case 'opponent_reveal_and_discard':
-                // case 'choose_and_discard': // Already handled above
-                if (this.familyHandlers.has('choice')) {
-                    await this.familyHandlers.get('choice').execute(effect, context);
-                }
-                break;
-            // ====== PREVENTION & RESTRICTION FAMILY ======
-            case 'restriction':
-            case 'cant_quest':
-            case 'cant_challenge':
-            case 'must_challenge':
-            case 'force_quest':
-            case 'unexertable':
-            case 'hexproof':
-            case 'prevent_damage_from_source':
-                if (this.familyHandlers.has('prevention')) {
-                    await this.familyHandlers.get('prevention').execute(effect, context);
-                }
                 break;
             // case 'for_each': // Already handled above
             //     await this.executeForEach(effect as any, context);
@@ -611,23 +643,6 @@ export class EffectExecutor {
                 break;
 
 
-            // === COST FAMILY === (7 types) - routed to family handler
-            case 'cost_reduction':
-            case 'ability_cost_reduction':
-            case 'singing_cost_modifier':
-            case 'shift_cost_reduction_subtype':
-            case 'reduce_shift_cost_subtype':
-            case 'move_cost_reduction':
-            case 'increase_play_cost':
-                {
-                    const handler = this.familyHandlers.get('cost');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Cost family handler not initialized`);
-                    }
-                }
-                break;
             case 'discard_to_hand_size':
                 // Force player to discard down to maximum hand size
                 const handSizeLimit = (effect as any).limit || 7; // Default Lorcana hand size
@@ -658,308 +673,6 @@ export class EffectExecutor {
                 }
                 break;
 
-            // === DAMAGE FAMILY === (13 types) - routed to family handler
-            case 'damage_equal_to_count':
-            case 'remove_all_damage':
-            case 'damage_reflection':
-            case 'redirect_damage':
-            case 'prevent_damage_removal':
-            case 'prevent_damage_high_strength':
-            case 'multi_target_damage':
-            case 'damage_on_any_play':
-            case 'damage_on_character_play':
-            case 'deal_damage_each_exerted':
-            case 'play_trigger_damage_self':
-            case 'location_damage_all_characters':
-            case 'damage_from_trigger':
-                {
-                    const handler = this.familyHandlers.get('damage');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Damage family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === READY/EXERT FAMILY === - routed to family handler
-            // NOTE: 'ready' is handled above via executeReadyCard (readies chosen cards
-            // and can raise a pendingChoice), so it is intentionally not routed here.
-            case 'prevent_ready':
-            case 'ready_after_challenge':
-            case 'exert_characters':
-            case 'exert_all':
-            case 'exert_banish_damaged':
-            case 'exert_banish_chosen_damaged':
-            case 'exert_to_deal_damage':
-            case 'exert_ally_for_damage':
-            case 'exert_and_damage_to_move':
-            case 'can_challenge_ready':
-            case 'challenge_ready_damaged':
-            case 'ready_inkwell':
-            case 'exert_inkwell':
-                {
-                    const handler = this.familyHandlers.get('ready_exert');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Ready / Exert family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === DECK MANIPULATION FAMILY ===
-
-            case 'search_deck':
-            case 'reveal_top_card':
-            case 'reveal_top_deck':
-            // case 'look_and_choose': // Now routed to choice family
-            case 'look_at_cards':
-            // case 'tutor_specific': // Now handled by its own method
-            case 'look_at_top_of_deck':
-
-            // Merged cases from Block 1
-            case 'discard_hand_draw':
-            case 'shuffle_into_deck':
-            case 'shuffle_self_into_deck':
-            case 'discard_hand':
-            case 'play_from_inkwell':
-            case 'shuffle_from_discard':
-            case 'move_hand_to_bottom_deck':
-            case 'balance_hand':
-            case 'move_to_top_or_bottom':
-            case 'headless_horseman_combo':
-
-            case 'look_and_move_to_top_or_bottom':
-                console.log('[DEBUG-EXECUTOR] Route look_and_move_to_top_or_bottom');
-            case 'look_and_move':
-            case 'look_at_top_and_choose_placement':
-            // case 'return_from_discard': // Now routed to zone family
-            case 'put_from_discard':
-            case 'play_from_discard':
-            case 'play_action_from_discard_then_bottom_deck':
-            // Batch 11: Advanced Card Manipulation
-            case 'look_and_distribute':
-            case 'look_and_rearrange':
-            case 'play_with_top_card_revealed':
-            case 'reveal_hand_opponent_choice_discard':
-            case 'play_reveal_opponent_hand_choice_discard':
-            // Batch 13: Inkwell & Naming Mechanics
-            case 'all_inkwell':
-            case 'hand_to_inkwell_all':
-            case 'inkwell_trigger_debuff':
-            case 'put_into_inkwell': // Migrated from legacy
-            case 'grant_inkable':
-            case 'add_name':
-            case 'add_name_for_shift':
-            case 'name_and_reveal':
-            // 'scry' is implemented by the deck-manipulation family but was never
-            // routed here, so it fell through to "Unknown effect type" and silently
-            // did nothing (the ability cost was still spent).
-            case 'scry':
-                {
-                    const handler = this.familyHandlers.get('deck_manipulation');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Deck Manipulation family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === OPPONENT INTERACTION FAMILY === (13 types) - routed to family handler
-            case 'opponent_discard':
-            // case 'opponent_choice_discard': // Now routed to choice family
-            case 'opponent_play_reveal_and_discard':
-            case 'opponent_choice_banish':
-            case 'opponent_discard_from_hand':
-            case 'opponent_loses_lore':
-            case 'opponent_banish_character':
-            case 'pay_lore_to_prevent_banish':
-            case 'opponent_reveals_hand_you_choose_discard':
-            case 'opponent_pays_ink_or_discard':
-            case 'prevent_opponent_lore_gain':
-            case 'steal_lore_from_opponent':
-            case 'force_opponent_to_choose':
-            case 'opponent_return_to_hand':
-            case 'opponent_choice_action':
-            // Batch 15: Advanced Opponent Interactions
-            case 'opponent_choice_damage':
-            case 'opponent_choice_return_to_hand':
-            case 'opponent_discard_excess_hand':
-            case 'opponent_pay_to_banish_self':
-            case 'opponent_play_return_self':
-            case 'opponent_together_choice_banish':
-            case 'opponent_reveal_conditional_hand_bottom':
-            case 'opponent_reveal_top':
-                {
-                    const handler = this.familyHandlers.get('opponent_interaction');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Opponent Interaction family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === LOCATION FAMILY ===
-            case 'move_to_location':
-            case 'move_characters':
-            case 'free_move_to_location':
-                {
-                    const handler = this.familyHandlers.get('location');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Location family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === CHALLENGE FAMILY ===
-            case 'challenge_banish_both':
-            case 'challenge_banish_both_characters':
-            case 'challenge_damage_all_damaged':
-            case 'damage_on_being_challenged':
-            case 'return_character_banished_in_challenge':
-            case 'while_challenging_debuff_challenger':
-                {
-                    const handler = this.familyHandlers.get('challenge');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Challenge family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === DRAW / LORE FAMILY ===
-            case 'gain_lore_when_damaged':
-            case 'draw_when_damaged':
-            case 'draw_on_sing':
-            case 'prevent_lore_loss':
-            case 'draw_equal_to_count':
-            case 'gain_lore_equal_to_cost':
-            case 'double_lore_gain':
-            case 'lore_cost_to_activate':
-            case 'quest_debuff_chosen':
-            case 'quest_gain_equal_cost_ink':
-            case 'quest_gain_ink_equal_cost':
-            case 'quest_play_ally_free':
-            case 'quest_play_item_free':
-                {
-                    const handler = this.familyHandlers.get('draw_lore');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Draw/Lore family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === STATIC EFFECT FAMILY === (Batch 12)
-            case 'conditional_buff_subtype_in_play':
-            case 'conditional_multi_buff_subtype_count':
-            case 'conditional_stat_buff_while_item_in_discard':
-            case 'conditional_gain_keyword_while_damaged':
-            case 'conditional_resist_no_damage':
-            case 'stat_buff_per_damage':
-            case 'while_exerted_buff_others':
-            case 'singing_power_buff':
-                {
-                    const handler = this.familyHandlers.get('static_effect');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Static Effect family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === PREVENTION FAMILY === (Batch 14)
-            case 'prevent_ability_use':
-            case 'prevent_discard':
-            case 'prevent_discard_effects':
-            case 'prevent_lore_at_location':
-            case 'prevent_play':
-            case 'prevent_selection':
-            case 'play_trigger_draw_opponent':
-            case 'play_trigger_opponent_draws':
-            case 'play_action_trigger_buff':
-                {
-                    const handler = this.familyHandlers.get('prevention');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Prevention family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === UTILITY FAMILY === (Batch 16)
-            case 'cards_in_hand':
-            case 'cards_in_opponent_hand':
-            case 'attribute_of_target':
-            case 'deck_copy_limit':
-            case 'deck_limit_increase':
-            case 'deck_limit_override':
-            case 'ink':
-            case 'lore':
-            case 'self_status':
-            case 'grant_activated_ability':
-            case 'choice':
-            case 'event_target':
-                {
-                    const handler = this.familyHandlers.get('utility');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Utility family handler not initialized`);
-                    }
-                }
-                break;
-
-            // === SPECIALIZED EFFECTS FAMILY === (Batch 17 - Final 100% Coverage)
-            case 'return_damaged_character_to_hand':
-            case 'return_multiple_items':
-            case 'return_to_hand_on_banish':
-            case 'return_triggered_card_from_discard':
-            case 'activated_return_subtype_from_discard':
-            case 'item_banish_return_item':
-            case 'one_to_hand_rest_bottom':
-            case 'reveal_and_conditional':
-            case 'reveal_and_put_multiple':
-            case 'reveal_top_and_play_if_name':
-            case 'reveal_top_multi_name_conditional':
-            case 'recursive_reveal_conditional':
-            case 'reveal_opponent_hand_on_sing':
-            case 'look_at_hand':
-            case 'play_from_hand':
-            case 'conditional_play_for_free':
-            case 'play_named_card_free':
-            case 'play_same_name_as_banished':
-            case 'pay_to_resolve':
-            case 'draw_and_discard_by_count':
-            case 'challenge_trigger_buff_others':
-            case 'gain_lore_on_character_play':
-            case 'lose_lore_equal_to_stat':
-            case 'change_win_condition':
-            case 'chosen_character_at_self':
-            case 'chosen_from_discard':
-            case 'opposing_character_lowest_cost':
-            case 'self_and_chosen_other':
-            case 'self_damage_cost_for_effect':
-            case 'card_put_under_this_turn':
-            case 'inkwell_enters_exerted':
-                {
-                    const handler = this.familyHandlers.get('specialized');
-                    if (handler) {
-                        await handler.execute(effect, context);
-                    } else {
-                        this.turnManager?.logger.warn(`Specialized Effects family handler not initialized`);
-                    }
-                }
-                break;
 
             default:
                 // For placeholder effect types not yet in EffectAST

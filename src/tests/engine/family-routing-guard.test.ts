@@ -1,0 +1,84 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { describe, it, expect } from 'vitest';
+import { EFFECT_FAMILY } from '../../engine/abilities/executor';
+
+/**
+ * Guards for the family-migration consolidation (architecture-review §5).
+ *
+ * `execute()` used to carry ~185 case labels that were pure boilerplate routing to a family
+ * handler. Those now live in the declarative `EFFECT_FAMILY` table, and the switch keeps only
+ * genuine inline logic. This guard locks three things:
+ *
+ *   1. RATCHET — the switch's case-label count may only shrink. Migrating an inline effect into
+ *      a family removes a case and adds a table row, so this number trends down; it must never
+ *      grow. A new inline case above the baseline is a hard failure (lower the baseline when
+ *      you migrate, don't raise it).
+ *   2. No effect type is handled in BOTH the table and the switch — that would silently route
+ *      to a family and skip the intended inline logic (or vice-versa).
+ *   3. Every family the table names is actually registered on the executor, so a typo'd family
+ *      is caught here instead of failing loudly at runtime for some untested card.
+ *
+ * Each assertion is proven able to fail (see the task's verification notes): add an inline
+ * `case` to executor.ts, or a bogus table row, and the matching check goes red.
+ */
+
+const EXECUTOR = path.resolve(__dirname, '../../engine/abilities/executor.ts');
+const src = fs.readFileSync(EXECUTOR, 'utf8');
+
+// Ratchet baseline. LOWER this (never raise) as inline effects migrate into families.
+const CASE_LABEL_BASELINE = 128;
+
+describe('execute() case-label ratchet', () => {
+    it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {
+        const count = (src.match(/^\s*case '/gm) || []).length;
+        expect(
+            count,
+            `executor.ts has ${count} case labels; the ratchet is ${CASE_LABEL_BASELINE}. ` +
+            `If you migrated effects into families this should DROP — lower the baseline. ` +
+            `If it grew, you added inline dispatch that should be a family + an EFFECT_FAMILY row.`
+        ).toBeLessThanOrEqual(CASE_LABEL_BASELINE);
+    });
+});
+
+describe('EFFECT_FAMILY routing table integrity', () => {
+    it('no routed effect type is also a case in the execute() dispatch switch', () => {
+        // Scope to execute()'s dispatch switch only — other switches (modal-label generation,
+        // the target resolver) legitimately name some of the same strings as *their* cases.
+        const start = src.indexOf('async execute(effect: EffectAST');
+        const end = src.indexOf('// For placeholder effect types not yet in EffectAST');
+        expect(start, 'execute() not found').toBeGreaterThan(-1);
+        expect(end, 'execute() switch default not found').toBeGreaterThan(start);
+        const dispatch = src.slice(start, end);
+
+        const offenders = Object.keys(EFFECT_FAMILY).filter(type => {
+            const re = new RegExp(`^\\s*case '${type.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}':`, 'm');
+            return re.test(dispatch);
+        });
+        expect(
+            offenders,
+            `These types are in EFFECT_FAMILY AND still have a case in the execute() dispatch ` +
+            `switch — the table routes them first, so the case is dead: ${offenders.join(', ')}`
+        ).toEqual([]);
+    });
+
+    it('names only families that the executor registers', () => {
+        // The families registered in the constructor (mirror of familyHandlers.set(...) calls).
+        const registered = new Set([
+            'cost', 'damage', 'zone', 'prevention', 'choice', 'ready_exert', 'deck_manipulation',
+            'opponent_interaction', 'location', 'challenge', 'draw_lore', 'static_effect',
+            'utility', 'specialized', 'stat',
+        ]);
+        const unknown = [...new Set(Object.values(EFFECT_FAMILY))].filter(f => !registered.has(f));
+        expect(unknown, `EFFECT_FAMILY routes to unregistered families: ${unknown.join(', ')}`).toEqual([]);
+    });
+
+    it('every registered family name actually appears in the constructor', () => {
+        // Keeps the `registered` set above honest against executor.ts.
+        const registered = ['cost', 'damage', 'zone', 'prevention', 'choice', 'ready_exert',
+            'deck_manipulation', 'opponent_interaction', 'location', 'challenge', 'draw_lore',
+            'static_effect', 'utility', 'specialized', 'stat'];
+        const missing = registered.filter(f => !src.includes(`familyHandlers.set('${f}'`));
+        expect(missing, `Guard's family list names families not set in executor.ts: ${missing.join(', ')}`).toEqual([]);
+    });
+});
