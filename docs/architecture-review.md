@@ -220,6 +220,17 @@ literals. A typo becomes a compile error instead of a silent no-op. This is the 
 parser change and does not require touching the 738 sites at once — new and edited sites
 adopt it first.
 
+**Started 2026-08-07 (APP-620).** `src/engine/abilities/ast.ts` provides `targets.*` and
+`effects.*` constructors, each annotated to return `TargetAST` / `EffectAST` so tsc rejects a
+misspelled type or a misplaced field. Proven: typoing a constructor's type string (`'self'` →
+`'sefl'`) produces `error TS2322` — the exact silent-no-op class, now a red build. Adopted in
+the generic verb+target fallback (the composition foothold) as the reference; output verified
+identical by the full suite. Locked by `ast-builders.test.ts`. **Adoption is incremental by
+design** — the ~1,170 existing literal sites (529 target, 642 effect) migrate opportunistically;
+new and edited sites use the constructors. Measured construction hotspots to prioritise which
+constructors to add first: targets `chosen_character` (132), `self` (87), `all_characters` (72);
+effects `modify_stats` (63), `grant_keyword` (52), `damage`/`banish` (39 each).
+
 ---
 
 ## Recommended sequence
@@ -228,9 +239,11 @@ Ordered by *bug classes eliminated per unit of risk*, not by size:
 
 1. ~~**Unify filter matching** (§2)~~ — ✅ done 2026-08-07 (APP-616).
 2. ~~**De-duplicate the AST union** (§4)~~ — ✅ done 2026-08-07 (APP-617).
-3. **Unify target resolution** (§3) — **next.** Measured at five implementations; see
+3. ~~**Unify target resolution** (§3)~~ — ✅ done 2026-08-07 (APP-618/619). Five implementations
+   collapsed onto one canonical resolver + one reusable candidate query; see
    [`target-resolution-unification.md`](target-resolution-unification.md).
-4. **AST constructors for parsers** (§8) — stops new silent no-ops at the source.
+4. **AST constructors for parsers** (§8) — 🚧 started 2026-08-07 (APP-620): module + composition
+   foothold adopted; incremental adoption ongoing.
 5. **Finish the family migration** (§5) — ratchet `executor.ts` case count downward.
 6. **Single `moveCard`** (§6) — removes the zone/array split.
 

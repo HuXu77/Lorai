@@ -1,5 +1,6 @@
 import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget } from './pattern-matchers';
 import { StaticAbility } from './parser-utils';
+import * as ast from '../abilities/ast';
 
 export function parseStaticEffects(text: string): any[] {
     const effects: any[] = [];
@@ -5233,28 +5234,25 @@ export function parseStaticEffects(text: string): any[] {
         {
             re: /^banish (.+?)\.?$/i,
             needsCardTarget: true,
-            build: (m) => ({ type: 'banish', target: parseTarget(m[1].trim()) })
+            build: (m) => ast.effects.banish(parseTarget(m[1].trim()))
         },
         // "Return chosen opposing character to their player's hand."
         {
             re: /^return (.+?) to (?:their|its|his|her)(?: player'?s?)? hand\.?$/i,
             needsCardTarget: true,
-            build: (m) => ({ type: 'return_to_hand', target: parseTarget(m[1].trim()) })
+            build: (m) => ast.effects.returnToHand(parseTarget(m[1].trim()))
         },
         // Mill: "Each opponent puts the top 2 cards of their deck into their discard."
         // Only a campaign-specific variant was handled before, so ordinary mill wording
         // parsed to nothing (e.g. "A Very Merry Unbirthday" did nothing when played).
         {
             re: /^(each opponent|each player|you)?\s*puts?\s+the top (\d+) cards?\s+of\s+(?:their|your|each player's)\s+decks?\s+into\s+(?:their|your)\s+discard\.?$/i,
-            build: (m) => ({
-                type: 'mill',
-                amount: parseInt(m[2], 10),
-                target: {
-                    type: /each opponent/i.test(m[1] || '') ? 'all_opponents'
-                        : /each player/i.test(m[1] || '') ? 'all_players'
-                            : 'self_player'
-                }
-            })
+            build: (m) => ast.effects.mill(
+                parseInt(m[2], 10),
+                /each opponent/i.test(m[1] || '') ? ast.targets.allOpponents()
+                    : /each player/i.test(m[1] || '') ? ast.targets.allPlayers()
+                        : ast.targets.selfPlayer()
+            )
         },
     ];
 
