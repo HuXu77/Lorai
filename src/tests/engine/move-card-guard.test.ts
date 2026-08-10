@@ -1,0 +1,113 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { describe, it, expect } from 'vitest';
+import { PlayerState } from '../../engine/state';
+import { ZoneType, CardInstance } from '../../engine/models';
+
+/**
+ * Guards for the single-mover cure (architecture-review §6).
+ *
+ * A card's location lives twice — which zone array it's in, and `card.zone`. When those
+ * disagree, code that reads `card.zone` is silently wrong (`banishCard` gated on a stale zone
+ * and refused to banish). `PlayerState.moveCard` is the one sanctioned relocation: it removes
+ * the instance from EVERY zone and re-adds it once to the target, so the two representations
+ * cannot drift.
+ *
+ *   1. CONTRACT — moveCard keeps array membership and `card.zone` in lockstep, and a raw
+ *      `.push` (the old idiom) provably does NOT (so the cure is load-bearing, not decorative).
+ *   2. RATCHET — direct zone-array mutations in engine source may only shrink as call sites
+ *      migrate onto moveCard. A new direct `.push`/`.splice`/filter-reassign that pushes the
+ *      count above the baseline is a hard failure (use moveCard, or lower the baseline).
+ */
+
+function card(id: string, zone: ZoneType): CardInstance {
+    return { instanceId: id, name: id, zone, ownerId: 'p1' } as any;
+}
+
+/** True iff every card sits in the array its `card.zone` names, and nowhere else. */
+function zonesConsistent(p: PlayerState): boolean {
+    const arrays: [ZoneType, CardInstance[]][] = [
+        [ZoneType.Deck, p.deck], [ZoneType.Hand, p.hand], [ZoneType.Play, p.play],
+        [ZoneType.Discard, p.discard], [ZoneType.Inkwell, p.inkwell],
+    ];
+    const seen = new Set<string>();
+    for (const [zone, arr] of arrays) {
+        for (const c of arr) {
+            if (c.zone !== zone) return false;      // array says one thing, card.zone another
+            if (seen.has(c.instanceId)) return false; // same instance in two zones
+            seen.add(c.instanceId);
+        }
+    }
+    return true;
+}
+
+describe('moveCard keeps location consistent', () => {
+    it('moves a card between zones, updating both the array and card.zone', () => {
+        const p = new PlayerState('p1', 'P1');
+        const c = card('c1', ZoneType.Play);
+        p.play.push(c);
+
+        p.moveCard(c, ZoneType.Hand);
+
+        expect(p.play).toHaveLength(0);
+        expect(p.hand).toEqual([c]);
+        expect(c.zone).toBe(ZoneType.Hand);
+        expect(zonesConsistent(p)).toBe(true);
+    });
+
+    it('scrubs a stale duplicate so a card is never in two zones', () => {
+        const p = new PlayerState('p1', 'P1');
+        const c = card('c1', ZoneType.Play);
+        p.play.push(c);
+        p.discard.push(c); // stale duplicate (the exact §6 mess)
+
+        p.moveCard(c, ZoneType.Hand);
+
+        expect(p.play).toHaveLength(0);
+        expect(p.discard).toHaveLength(0);
+        expect(p.hand).toEqual([c]);
+        expect(zonesConsistent(p)).toBe(true);
+    });
+
+    it('a raw .push (the old idiom) leaves array and card.zone divergent — proving moveCard is needed', () => {
+        const p = new PlayerState('p1', 'P1');
+        const c = card('c1', ZoneType.Play);
+        p.play.push(c);
+
+        // Old idiom: push to the new zone but forget to update card.zone.
+        p.hand.push(c);
+
+        expect(zonesConsistent(p)).toBe(false); // divergent — the bug this cure removes
+    });
+});
+
+describe('direct zone-array mutation ratchet', () => {
+    // Engine source (excluding state.ts, the sanctioned home of moveCard/addCardToZone).
+    const ENGINE = path.resolve(__dirname, '../../engine');
+    const BASELINE = 383; // LOWER as sites migrate onto moveCard; never raise.
+
+    function walk(dir: string): string[] {
+        const out: string[] = [];
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, e.name);
+            if (e.isDirectory()) out.push(...walk(full));
+            else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !e.name.endsWith('.spec.ts')
+                && e.name !== 'state.ts') out.push(full);
+        }
+        return out;
+    }
+
+    it(`has at most ${BASELINE} direct zone-array mutations (may only shrink)`, () => {
+        const re = /\.(play|hand|discard|deck|inkwell)\.(push|splice|unshift)\(|\.(play|hand|discard|deck|inkwell)\s*=\s*[^;]*\.filter\(/g;
+        let count = 0;
+        for (const f of walk(ENGINE)) {
+            count += (fs.readFileSync(f, 'utf8').match(re) || []).length;
+        }
+        expect(
+            count,
+            `${count} direct zone-array mutations in engine source; ratchet is ${BASELINE}. ` +
+            `Migrating a move onto PlayerState.moveCard should DROP this — lower the baseline. ` +
+            `If it grew, a new site relocates a card by hand instead of via moveCard.`
+        ).toBeLessThanOrEqual(BASELINE);
+    });
+});

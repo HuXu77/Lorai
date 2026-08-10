@@ -20,6 +20,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
+import { moveCardToZone } from '../../state';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
 
@@ -89,17 +90,10 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
             if (!owner) return;
 
-            // Remove from all possible zones
-            owner.play = owner.play.filter((c: any) => c.instanceId !== target.instanceId);
-            owner.discard = owner.discard.filter((c: any) => c.instanceId !== target.instanceId);
-            owner.hand = owner.hand.filter((c: any) => c.instanceId !== target.instanceId);
-            owner.deck = owner.deck.filter((c: any) => c.instanceId !== target.instanceId);
-
-            // Reset card state when returning to hand
-            target.zone = ZoneType.Hand;
+            // Reset card state when returning to hand (location itself is moveCard's job).
             target.ready = true;   // Cards in hand are always ready
             target.damage = 0;     // Clear damage when leaving play
-            owner.hand.push(target);
+            moveCardToZone(owner, target, ZoneType.Hand);
         });
 
         if (this.turnManager) {

@@ -7,7 +7,7 @@
  * - Triggering on_banished and on_banish_other effects
  */
 
-import { PlayerState } from '../state';
+import { PlayerState, moveCardToZone } from '../state';
 import { CardInstance, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
@@ -104,10 +104,7 @@ export async function banishCard(
             );
         }
 
-        player.play = player.play.filter(c => c.instanceId !== card.instanceId);
-
-        // Add to discard
-        card.zone = ZoneType.Discard;
+        // Reset card state on banish (moveCard owns the location: array + card.zone).
         card.ready = true;
         card.damage = 0;
         card.turnPlayed = 0;
@@ -117,7 +114,7 @@ export async function banishCard(
         if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
         if (card.baseLore !== undefined) card.lore = card.baseLore;
 
-        player.discard.push(card);
+        moveCardToZone(player, card, ZoneType.Discard);
     } else {
         // Genuinely not on the board — do NOT move it to discard. Banishing a card from
         // hand/deck/discard as a side effect of a play-targeting effect is a real bug, and

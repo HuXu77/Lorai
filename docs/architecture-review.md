@@ -214,11 +214,22 @@ Normalized all 53 string zone literals in engine source to the `ZoneType` enum. 
 codified the inconsistency. Guarded by `zone-enum-consistency.test.ts` (no string zone literal
 may reappear in engine source), proven able to fail.
 
-**Still a mitigation, not a full cure:** array membership and `card.zone` can still diverge on
-*value* (a card in the wrong array with a correctly-cased but stale zone) — the detector saw
-real cases like a `play`-array card with `zone: Hand`. Curing that needs the single `moveCard`
-(or a derived getter); ~450 ad-hoc mutation sites remain. But the case-mismatch — the part that
-turned every zone comparison into a coin-flip — is closed.
+**🚧 The single mover — started 2026-08-07 (APP-623).** `moveCardToZone(player, card, toZone)`
+in `state.ts` (and `PlayerState.moveCard`, which delegates) is now the one sanctioned relocation:
+it removes the instance from EVERY zone array, then adds it once to the target and sets
+`card.zone` — so array membership and `card.zone` cannot drift. It works on any player-shaped
+object, so mocks stay consistent too. Adopted at the two highest-value flows first: `banishCard`
+(the function whose §6 divergence was *documented* — it no longer hand-rolls the play→discard
+move) and the zone family's return-to-hand. Contract locked + ratchet in `move-card-guard.test.ts`:
+moveCard keeps location consistent (and a raw `.push` provably does not); direct zone-array
+mutations in engine source may only shrink (baseline **383**, down from 385 as the two flows
+migrated). Both proven able to fail.
+
+**Remaining:** ~383 ad-hoc mutation sites still relocate cards by hand; each migration onto
+`moveCardToZone` drops the ratchet further — the ongoing incremental work. The value-divergence
+the detector still sees (a card in the wrong array with a stale zone) closes as those sites move
+onto the single mover. The case-mismatch half — the part that turned every zone comparison into a
+coin-flip — is already closed (APP-622).
 
 ---
 

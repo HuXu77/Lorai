@@ -13,6 +13,44 @@ import { parseToAbilityDefinition } from './ability-parser';
 // Simple ID generator if we don't want to add uuid dependency yet
 const generateId = () => Math.random().toString(36).substring(2, 15);
 
+/** The zone arrays a player holds, paired with the ZoneType each represents. */
+const ZONE_KEYS: [ZoneType, 'deck' | 'hand' | 'play' | 'discard' | 'inkwell'][] = [
+    [ZoneType.Deck, 'deck'], [ZoneType.Hand, 'hand'], [ZoneType.Play, 'play'],
+    [ZoneType.Discard, 'discard'], [ZoneType.Inkwell, 'inkwell'],
+];
+
+/**
+ * Move an EXISTING card to `toZone`, keeping array membership and `card.zone` in lockstep
+ * (architecture-review §6). Removes the instance from EVERY zone array first (so a stale
+ * duplicate can't linger), then adds it once to the target and sets `card.zone`.
+ *
+ * The §6 bug class is a card whose array and `card.zone` disagree — `banishCard` gated on the
+ * stale `card.zone` and silently did nothing. Anything routed through here can't produce that.
+ * It touches ONLY location; state resets (ready, damage) are the caller's business. Works on
+ * any player-shaped object with the five zone arrays (not just `PlayerState`), so mocks and
+ * real state alike stay consistent.
+ *
+ * @returns true if the card was found in some zone and moved; false if it was floating.
+ */
+export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType): boolean {
+    let wasSomewhere = false;
+    for (const [, key] of ZONE_KEYS) {
+        const arr = player[key];
+        if (!Array.isArray(arr)) continue;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            if (arr[i].instanceId === card.instanceId) {
+                arr.splice(i, 1);
+                wasSomewhere = true;
+            }
+        }
+    }
+    card.zone = toZone;
+    const targetKey = ZONE_KEYS.find(([z]) => z === toZone)?.[1];
+    if (!targetKey) throw new Error(`Unknown zone: ${toZone}`);
+    player[targetKey].push(card);
+    return wasSomewhere;
+}
+
 export class PlayerState implements Player {
     id: string;
     name: string;
@@ -93,6 +131,11 @@ export class PlayerState implements Player {
             case ZoneType.Inkwell: return this.inkwell;
             default: throw new Error(`Unknown zone: ${zone}`);
         }
+    }
+
+    /** Relocate an existing card to `toZone`. See {@link moveCardToZone}. */
+    moveCard(card: CardInstance, toZone: ZoneType): boolean {
+        return moveCardToZone(this, card, toZone);
     }
 }
 
