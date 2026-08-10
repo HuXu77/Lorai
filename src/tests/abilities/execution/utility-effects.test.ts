@@ -162,7 +162,9 @@ describe('Executor: Utility & Miscellaneous Effects', () => {
 
             expect(p1.deck.length).toBe(0);
             expect(p1.inkwell.length).toBe(2);
-            expect(p1.inkwell[0].zone).toBe('inkwell');
+            // Zones are the ZoneType enum ('Inkwell'), not a lowercase string — this test used
+            // to assert 'inkwell', codifying the case inconsistency the normalization fixed.
+            expect(p1.inkwell[0].zone).toBe(ZoneType.Inkwell);
 
             expect(turnManager.logger.info).toHaveBeenCalledWith(
                 expect.stringContaining('Gained 2 ink')

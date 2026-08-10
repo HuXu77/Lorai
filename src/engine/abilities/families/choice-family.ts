@@ -4,7 +4,7 @@ import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import type { ChoiceOption } from '../../models';
 import type { ChoiceRequest } from '../../models';
-import { ChoiceType } from '../../models';
+import { ChoiceType, ZoneType } from '../../models';
 import { GameEvent } from '../events';
 
 export class ChoiceFamilyHandler extends BaseFamilyHandler {
@@ -110,7 +110,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
             if (cardToDiscard) {
                 player.hand = player.hand.filter((c: any) => c.instanceId !== selectedId);
-                cardToDiscard.zone = 'discard';
+                cardToDiscard.zone = ZoneType.Discard;
                 player.discard.push(cardToDiscard);
 
                 if (this.turnManager) {
@@ -168,7 +168,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
             if (chosen) {
                 player.discard = player.discard.filter((c: any) => c !== chosen);
-                chosen.zone = 'hand';
+                chosen.zone = ZoneType.Hand;
                 player.hand.push(chosen);
 
                 if (this.turnManager) {
@@ -242,7 +242,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const randomIndex = Math.floor(Math.random() * opponent.hand.length);
             const card = opponent.hand.splice(randomIndex, 1)[0];
 
-            card.zone = 'discard';
+            card.zone = ZoneType.Discard;
             opponent.discard.push(card);
 
             if (this.turnManager) {
@@ -271,7 +271,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
             chosen.forEach((card: any) => {
                 player.deck = player.deck.filter((c: any) => c !== card);
-                card.zone = 'hand';
+                card.zone = ZoneType.Hand;
                 player.hand.push(card);
 
                 if (this.turnManager) {
@@ -297,7 +297,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const chosen = revealed[Math.floor(Math.random() * revealed.length)];
 
             player.deck = player.deck.filter((c: any) => c !== chosen);
-            chosen.zone = 'hand';
+            chosen.zone = ZoneType.Hand;
             player.hand.push(chosen);
 
             if (this.turnManager) {
@@ -506,7 +506,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
                     if (cardToDiscard) {
                         opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== cardToDiscard.instanceId);
-                        cardToDiscard.zone = 'discard';
+                        cardToDiscard.zone = ZoneType.Discard;
                         opponent.discard.push(cardToDiscard);
 
                         if (this.turnManager) {
@@ -537,7 +537,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                     for (let i = 0; i < toDiscard; i++) {
                         const randomIndex = Math.floor(Math.random() * opponent.hand.length);
                         const card = opponent.hand.splice(randomIndex, 1)[0];
-                        card.zone = 'discard';
+                        card.zone = ZoneType.Discard;
                         opponent.discard.push(card);
                         if (this.turnManager) {
                             this.turnManager.logger.info(`${opponent.name} chose to discard ${card.name}`);
@@ -636,7 +636,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                     // Validate selection again
                     if (toDiscard && finalEligible.some((c: any) => c.instanceId === toDiscard.instanceId)) {
                         opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== toDiscard.instanceId);
-                        toDiscard.zone = 'discard';
+                        toDiscard.zone = ZoneType.Discard;
                         opponent.discard.push(toDiscard);
 
                         if (this.turnManager) {
@@ -660,7 +660,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                 if (finalEligible.length > 0) {
                     const toDiscard = finalEligible[Math.floor(Math.random() * finalEligible.length)];
                     opponent.hand = opponent.hand.filter((c: any) => c !== toDiscard);
-                    toDiscard.zone = 'discard';
+                    toDiscard.zone = ZoneType.Discard;
                     opponent.discard.push(toDiscard);
 
                     if (this.turnManager) {

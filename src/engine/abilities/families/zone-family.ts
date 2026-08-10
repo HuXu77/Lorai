@@ -133,10 +133,10 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
                 if (destination === 'hand') {
                     player.hand.push(card);
-                    card.zone = 'Hand';
+                    card.zone = ZoneType.Hand;
                 } else if (destination === 'top_of_deck') {
                     player.deck.unshift(card);
-                    card.zone = 'deck';
+                    card.zone = ZoneType.Deck;
                 }
 
                 if (this.turnManager) {
@@ -198,7 +198,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 if (index !== -1) {
                     player.play.splice(index, 1);
                 }
-                card.zone = 'hand';
+                card.zone = ZoneType.Hand;
                 card.ready = true;
                 card.damage = 0;
                 player.hand.push(card);
@@ -262,7 +262,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         if (card) {
             player.exile = player.exile.filter((c: any) => c !== card);
-            card.zone = 'hand';
+            card.zone = ZoneType.Hand;
             player.hand.push(card);
 
             if (this.turnManager) {
@@ -289,7 +289,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             owner.play = owner.play.filter((c: any) => c.instanceId !== card.instanceId);
 
             // Add to inkwell
-            card.zone = 'inkwell';
+            card.zone = ZoneType.Inkwell;
             card.ready = !exerted;
             owner.inkwell.push(card);
 
@@ -348,7 +348,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             // Take from top of deck (end of array)
             const card = targetPlayer.deck.pop();
             if (card) {
-                card.zone = 'inkwell';
+                card.zone = ZoneType.Inkwell;
                 card.ready = !effect.exerted; // Facedown is visual only; ready/exerted is functional
                 targetPlayer.inkwell.push(card);
 
@@ -399,7 +399,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
             const owner = this.turnManager.game.getPlayer(target.ownerId);
             owner.play = owner.play.filter((c: any) => c.instanceId !== target.instanceId);
-            target.zone = 'hand';
+            target.zone = ZoneType.Hand;
             owner.hand.push(target);
             this.turnManager.logger.info(`[ZoneFamily] Returned ${target.name} to ${owner.name}'s hand`);
             this.turnManager.trackZoneChange(target, 'play', 'hand');

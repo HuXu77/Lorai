@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
+import { ZoneType } from '../../models';
 
 /**
  * Draw/Lore Family Handler
@@ -57,7 +58,7 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 for (let i = 0; i < count && player.deck.length > 0; i++) {
                     const card = player.deck.pop();
                     if (card) {
-                        card.zone = 'hand';
+                        card.zone = ZoneType.Hand;
                         player.hand.push(card);
                     }
                 }

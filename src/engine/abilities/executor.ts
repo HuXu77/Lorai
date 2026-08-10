@@ -1182,7 +1182,7 @@ export class EffectExecutor {
             for (let i = 0; i < amount && player.hand.length > 0; i++) {
                 const card = player.hand.pop();
                 if (card) {
-                    card.zone = 'discard';
+                    card.zone = ZoneType.Discard;
                     player.discard.push(card);
                     if (this.turnManager) {
                         this.turnManager.trackZoneChange(card, 'hand', 'discard');
@@ -1616,7 +1616,7 @@ export class EffectExecutor {
             if (cardToDiscard) {
                 // Execute discard
                 targetPlayer.hand = targetPlayer.hand.filter((c: any) => c.instanceId !== cardToDiscard.instanceId);
-                cardToDiscard.zone = 'discard';
+                cardToDiscard.zone = ZoneType.Discard;
                 targetPlayer.discard.push(cardToDiscard);
 
                 // Log and emit event
@@ -1873,7 +1873,7 @@ export class EffectExecutor {
 
             // Add to deck
             owner.deck.push(target);
-            target.zone = 'deck';
+            target.zone = ZoneType.Deck;
 
             // Shuffle
             for (let i = owner.deck.length - 1; i > 0; i--) {
@@ -1906,7 +1906,7 @@ export class EffectExecutor {
 
             // Put on top
             player.deck.unshift(target);
-            target.zone = 'deck';
+            target.zone = ZoneType.Deck;
         });
 
         if (this.turnManager) {
@@ -1933,7 +1933,7 @@ export class EffectExecutor {
 
             // Put on bottom
             player.deck.push(target);
-            target.zone = 'deck';
+            target.zone = ZoneType.Deck;
         });
 
         if (this.turnManager) {
@@ -2057,7 +2057,7 @@ export class EffectExecutor {
             if (index !== -1) {
                 player.discard.splice(index, 1);
                 player.play.push(card);
-                card.zone = 'play';
+                card.zone = ZoneType.Play;
 
                 if (this.turnManager) {
                     this.turnManager.logger.action(player.name, `plays ${card.name} from discard${effect.free ? ' for free' : ''}`);
@@ -2093,7 +2093,7 @@ export class EffectExecutor {
             if (index !== -1) {
                 player.deck.splice(index, 1);
                 player.hand.push(card);
-                card.zone = 'hand';
+                card.zone = ZoneType.Hand;
             }
         });
 
@@ -2195,10 +2195,10 @@ export class EffectExecutor {
 
                 if (destination === 'hand') {
                     player.hand.push(card);
-                    card.zone = 'Hand'; // Zone enum uses capitalized values
+                    card.zone = ZoneType.Hand; // Zone enum uses capitalized values
                 } else if (destination === 'top_of_deck') {
                     player.deck.unshift(card);
-                    card.zone = 'deck';
+                    card.zone = ZoneType.Deck;
                 }
 
                 if (this.turnManager) {
@@ -2303,7 +2303,7 @@ export class EffectExecutor {
             for (let i = 0; i < amount && player.deck.length > 0; i++) {
                 const card = player.deck.pop();
                 if (card) {
-                    card.zone = 'hand';
+                    card.zone = ZoneType.Hand;
                     player.hand.push(card);
                     drawn++;
                 }
@@ -2323,7 +2323,7 @@ export class EffectExecutor {
         // Remove from hand
         owner.hand = owner.hand.filter((c: any) => c.instanceId !== card.instanceId);
         // Add to discard
-        card.zone = 'discard';
+        card.zone = ZoneType.Discard;
         owner.discard.push(card);
     }
 
@@ -2369,7 +2369,7 @@ export class EffectExecutor {
         // Remove from hand
         owner.hand = owner.hand.filter((c: any) => c.instanceId !== card.instanceId);
         // Add to inkwell
-        card.zone = 'inkwell';
+        card.zone = ZoneType.Inkwell;
         card.ready = !exerted;
         owner.inkwell.push(card);
     }
@@ -2917,7 +2917,7 @@ export class EffectExecutor {
                     if (filter.controller === 'self' || filter.mine === true) {
                         items = items.filter(c => c.ownerId === context.player.id);
                     }
-                    if (filter.zone === 'play') {
+                    if (filter.zone === ZoneType.Play) {
                         // already filtered by source p.play
                     }
                     return items;
@@ -3253,7 +3253,7 @@ export class EffectExecutor {
         player.hand = player.hand.filter((c: any) => c.instanceId !== cardToInk.instanceId);
 
         // Add to inkwell
-        cardToInk.zone = 'inkwell';
+        cardToInk.zone = ZoneType.Inkwell;
         player.inkwell.push(cardToInk);
 
         this.turnManager.logger.info(`🖌️ ${player.name} put ${cardToInk.name} into their inkwell`);
@@ -3471,7 +3471,7 @@ export class EffectExecutor {
                 if (playerToMill.deck.length > 0) {
                     const card = playerToMill.deck.pop();
                     if (card) {
-                        card.zone = 'discard';
+                        card.zone = ZoneType.Discard;
                         playerToMill.discard.push(card);
                         if (this.turnManager) {
                             this.turnManager.trackZoneChange(card, 'deck', 'discard');
@@ -3569,7 +3569,7 @@ export class EffectExecutor {
         }
 
         // Add to play
-        revealedCard.zone = 'play';
+        revealedCard.zone = ZoneType.Play;
         revealedCard.ready = false;
 
         const instance = this.turnManager.game.addCardToZone(player, revealedCard, 'play');
@@ -3668,9 +3668,9 @@ export class EffectExecutor {
 
             // Add to same zone
             const player = context.player;
-            if (target.zone === 'play') {
+            if (target.zone === ZoneType.Play) {
                 player.play.push(copy);
-            } else if (target.zone === 'hand') {
+            } else if (target.zone === ZoneType.Hand) {
                 player.hand.push(copy);
             }
 
@@ -3776,7 +3776,7 @@ export class EffectExecutor {
             const card = player.deck.pop();
             if (!card) break;
 
-            card.zone = 'discard';
+            card.zone = ZoneType.Discard;
             player.discard.push(card);
             milled++;
 
@@ -3828,7 +3828,7 @@ export class EffectExecutor {
             player.play = player.play.filter((c: any) => c !== target);
 
             // Add to discard
-            target.zone = 'discard';
+            target.zone = ZoneType.Discard;
             player.discard.push(target);
 
             if (this.turnManager) {
@@ -3855,7 +3855,7 @@ export class EffectExecutor {
             player.deck = player.deck.filter((c: any) => c !== card);
 
             // Add to hand
-            card.zone = 'hand';
+            card.zone = ZoneType.Hand;
             player.hand.push(card);
 
             if (this.turnManager) {

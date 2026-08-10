@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
+import { ZoneType } from '../../models';
 
 /**
  * Ready/Exert Family Handler
@@ -199,7 +200,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 // If specific targets weren't resolved (e.g. self-targeting just returns player), use manual logic based on amount
                 let inkToReady: any[] = [];
 
-                if (readyInkTargets.length > 0 && readyInkTargets[0].zone === 'inkwell') {
+                if (readyInkTargets.length > 0 && readyInkTargets[0].zone === ZoneType.Inkwell) {
                     inkToReady = readyInkTargets;
                 } else if (effect.amount) {
                     const owner = this.resolvePlayer(context, effect.target);
@@ -224,7 +225,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
 
                 let inkToExert: any[] = [];
 
-                if (exertInkTargets.length > 0 && exertInkTargets[0].zone === 'inkwell') {
+                if (exertInkTargets.length > 0 && exertInkTargets[0].zone === ZoneType.Inkwell) {
                     inkToExert = exertInkTargets;
                 } else if (effect.amount) {
                     const owner = this.resolvePlayer(context, effect.target);

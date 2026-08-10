@@ -581,7 +581,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // vitest worker, which surfaced only as a silent "Worker exited
                 // unexpectedly" and quietly dropped 7-26 tests from every full run.
                 const selfIsInDiscard = context.card
-                    && (context.card.zone === ZoneType.Discard || context.card.zone === 'discard');
+                    && (context.card.zone === ZoneType.Discard || context.card.zone === ZoneType.Discard);
                 const selfIsLegalTarget = context.card
                     && matchesCardFilter(context.card, (effect.target as any)?.filter);
 

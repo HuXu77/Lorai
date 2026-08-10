@@ -200,6 +200,26 @@ push into an array directly.
 Related: `TestHarness.setPlay` generates instanceIds positionally, so **the same card on
 both boards gets the same instanceId**. IDs should be unique game-wide.
 
+**🚧 Started 2026-08-07 (APP-622) — the case-mismatch half, measured and fixed.** A detector
+run over the full suite (a `card.zone` vs array-membership check on the hot path) turned up the
+divergence, and the worst part of it was NOT stale zones — it was **casing**. Zone values lived
+in two incompatible representations: the `ZoneType` enum (`ZoneType.Play` === `'Play'`) and bare
+lowercase strings (`'play'`). Measured: **46 lowercase assignments** vs 131 enum assignments, and
+**6 lowercase comparisons** vs 19 enum comparisons. A comparison across the split silently fails —
+`card.zone !== ZoneType.Play` is TRUE for a card written `'play'` — which is precisely the
+`banishCard` gate. This is a *silent bug multiplier*, live across the suite.
+
+Normalized all 53 string zone literals in engine source to the `ZoneType` enum. One test
+(`utility-effects`) asserted the buggy `'inkwell'` and now asserts `ZoneType.Inkwell` — it had
+codified the inconsistency. Guarded by `zone-enum-consistency.test.ts` (no string zone literal
+may reappear in engine source), proven able to fail.
+
+**Still a mitigation, not a full cure:** array membership and `card.zone` can still diverge on
+*value* (a card in the wrong array with a correctly-cased but stale zone) — the detector saw
+real cases like a `play`-array card with `zone: Hand`. Curing that needs the single `moveCard`
+(or a derived getter); ~450 ad-hoc mutation sites remain. But the case-mismatch — the part that
+turned every zone comparison into a coin-flip — is closed.
+
 ---
 
 ## 7. 🟡 Test suite: 82% generated, and the generated part is shallow
