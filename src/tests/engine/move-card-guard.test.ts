@@ -84,7 +84,11 @@ describe('moveCard keeps location consistent', () => {
 describe('direct zone-array mutation ratchet', () => {
     // Engine source (excluding state.ts, the sanctioned home of moveCard/addCardToZone).
     const ENGINE = path.resolve(__dirname, '../../engine');
-    const BASELINE = 383; // LOWER as sites migrate onto moveCard; never raise.
+    // LOWER as sites migrate onto moveCard; never raise. The one site that keeps this above
+    // the migrated floor is executor.ts's play_revealed_card_for_free -> put-on-bottom-of-deck,
+    // an INTRA-deck reorder (pop top, unshift bottom). moveCardToZone only relocates BETWEEN
+    // zones and always pushes to the top, so deck-ordering can't route through it.
+    const BASELINE = 366;
 
     function walk(dir: string): string[] {
         const out: string[] = [];

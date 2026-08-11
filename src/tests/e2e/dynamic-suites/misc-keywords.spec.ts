@@ -126,13 +126,18 @@ if (singTogetherCard) {
             console.error("Sing Together test error in selectTarget:", e);
         }
         
-        // Handle any effect modals that might pop up (e.g. Scry, May choices)
-        const choiceModal = gamePage.page.locator('[data-testid="choice-modal"], [role="dialog"]').first();
-        if (await choiceModal.isVisible({ timeout: 1500 })) {
-            const btn = choiceModal.getByRole('button').filter({ hasText: /Done|Confirm|Yes|No|Cancel/i }).first();
-            if (await btn.isVisible()) {
-                await btn.click();
-            }
+        // Drain any effect modals the song may raise, in sequence. "Look at This Family"
+        // now resolves its full flow: a "reveal up to N" step (optional — we take none) and a
+        // "put the rest on the bottom in any order" step ("Confirm Order"). Older sings raised
+        // at most one modal, so a single dismissal used to suffice; loop until none remain.
+        for (let i = 0; i < 4; i++) {
+            const choiceModal = gamePage.page.locator('[data-testid="choice-modal"], [role="dialog"]').first();
+            if (!(await choiceModal.isVisible({ timeout: 1500 }))) break;
+            const btn = choiceModal.getByRole('button')
+                .filter({ hasText: /Done|Confirm|Confirm Order|Yes|No|Cancel|Skip/i })
+                .first();
+            if (!(await btn.isVisible().catch(() => false))) break;
+            await btn.click();
         }
         
         await gamePage.expectCardInDiscard(singTogetherCard.fullName, 1);

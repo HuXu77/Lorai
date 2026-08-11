@@ -3546,8 +3546,8 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // "You can't play this character unless an opposing character was damaged this turn" (Nathaniel Flint)
-    if (text.match(/you can't play this character unless an opposing character was damaged this turn/i)) {
+    // "You can't play this character unless an opposing character was damaged / took damage this turn" (Nathaniel Flint)
+    if (text.match(/you can't play this character unless an opposing character (?:was damaged|took damage) this turn/i)) {
         effects.push({
             type: 'restriction',
             restriction: 'cant_play_unless',
@@ -3692,6 +3692,19 @@ export function parseStaticEffects(text: string): any[] {
     // Note: This pattern is already covered by the global "During your turn" handler at line 34
     // which wraps the inner effect with condition: { type: 'during_your_turn' }
     // No additional pattern needed here!
+
+    // Return THIS card from discard to hand (HeiHei - Persistent Presence)
+    // "return this card from your discard to your hand"
+    // Must precede the generic "return this card to your hand" so the discard source is captured.
+    if (text.match(/(?:you may )?return this card from your discard to your hand/i)) {
+        effects.push({
+            type: 'return_from_discard',
+            target: { type: 'self' },
+            destination: 'hand',
+            optional: text.match(/you may/i) ? true : false
+        });
+        return effects;
+    }
 
     // Return to hand (Genie, etc.)
     // "return this card to your hand"

@@ -177,7 +177,7 @@ export type EffectAST =
     | { type: 'scry', amount: number, mode?: string }
     | { type: 'exert_characters', amount: number, optional?: boolean }
     | { type: 'play_for_free', filter: any, optional?: boolean }
-    | { type: 'play_revealed_card_for_free' }
+    | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, otherwise?: 'bottom' }
     | { type: 'reveal_top_card', amount?: number }
     | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }
     | { type: 'cost_reduction', amount: number, filter?: { cardType?: string }, duration?: string, condition?: any }

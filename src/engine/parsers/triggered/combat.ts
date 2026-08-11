@@ -297,12 +297,20 @@ export function getCombatPatterns(): TriggerPattern[] {
             }
         },
 
-        // Whenever an opposing character is damaged (Captain Hook)
+        // Whenever an opposing character is damaged / takes damage (Captain Hook, Beast - Relentless)
         {
-            pattern: /^whenever an opposing character is damaged, (.+)/i,
+            pattern: /^whenever an opposing character (?:is damaged|takes damage), (.+)/i,
             handler: (match, card, text) => {
-                const effectText = match[1];
+                let effectText = match[1];
+
+                // "you may ..." marks the effect optional (Beast - Relentless: "you may ready this character")
+                const optional = /^you may /i.test(effectText);
+                if (optional) {
+                    effectText = effectText.replace(/^you may /i, '');
+                }
+
                 const effects = parseStaticEffects(effectText);
+                if (optional) effects.forEach(e => e.optional = true);
 
                 if (effects.length > 0) {
                     return {
@@ -752,10 +760,11 @@ export function getCombatPatterns(): TriggerPattern[] {
             }
         },
 
-        // 16. Damage Reflect (Hydra)
+        // 16. Damage Reflect (Hydra - Ruthless Cur / Deadly Serpent)
         // "Whenever this character is dealt damage, deal that much damage to chosen opposing character."
+        // "Whenever this character takes damage, deal that much damage to chosen opposing character."
         {
-            pattern: /whenever this character is dealt damage, deal that much damage to chosen opposing character/i,
+            pattern: /whenever this character (?:is dealt damage|takes damage), deal that much damage to chosen opposing character/i,
             handler: (match, card, text) => {
                 return {
                     id: generateAbilityId(),

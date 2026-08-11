@@ -266,6 +266,39 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
         }
     },
 
+    // Let's Get Dangerous: "Each player shuffles their deck and then reveals the top card.
+    // Each player who reveals a character card may play that character for free.
+    // Otherwise, put the revealed cards on the bottom of their player's deck."
+    {
+        pattern: /^(?:when you play this action, )?each player shuffles their deck and then reveals the top card\. each player who reveals a character card may play that character for free\. otherwise, put the revealed cards on the bottom of their player[''']s deck/i,
+        handler: (match, card, text) => {
+            return {
+                id: generateAbilityId(),
+                cardId: card.id.toString(),
+                type: 'triggered',
+                event: GameEvent.CARD_PLAYED,
+                effects: [{
+                    // Resolves symmetrically for every player.
+                    type: 'each_player_chooses_action',
+                    action: {
+                        type: 'sequence',
+                        effects: [
+                            { type: 'shuffle_own_deck' },
+                            { type: 'reveal_top_card', amount: 1 },
+                            {
+                                type: 'play_revealed_card_for_free',
+                                filter: { type: 'character' },
+                                optional: true,
+                                otherwise: 'bottom'
+                            }
+                        ]
+                    }
+                }],
+                rawText: text
+            } as any;
+        }
+    },
+
     // Under The Sea: "Put all opposing characters with 2 ¤ or less on the bottom of their players' decks in any order."
     {
         pattern: /^put all opposing characters with (\d+) (?:¤|strength) or less on the bottom of their players[''] decks(?: in any order)?/i,

@@ -30,6 +30,14 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (!player) return;
 
         switch (effect.type) {
+            case 'shuffle_own_deck':
+                // Shuffle the acting player's deck in place (e.g. Let's Get Dangerous).
+                this.shuffleArray(player.deck);
+                this.turnManager.logger.info(`[DeckManipulation] 🔀 ${player.name} shuffled their deck`, {
+                    effectType: 'shuffle_own_deck'
+                });
+                break;
+
             case 'shuffle_into_deck':
                 // Shuffle cards from hand/discard/play into deck
                 const source = effect.source || 'hand';

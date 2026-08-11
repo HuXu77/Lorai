@@ -456,6 +456,42 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
+    // You've Got a Friend in Me - Reveal UP TO N
+    // "Look at the top 4 cards of your deck. You may reveal up to 2 Toy character cards and put them into your hand. Put the rest on the bottom of your deck in any order."
+    {
+        pattern: /look at the top (\d+) cards of your deck\. you may reveal up to (\d+) (.+?) cards and put them into your hand\. put the rest on the bottom of your deck(?: in any order)?/i,
+        handler: (match, card, text) => {
+            const amount = parseInt(match[1]);
+            const moveAmount = parseInt(match[2]);
+            const filterText = match[3].toLowerCase(); // e.g. "toy character"
+
+            const filter: any = {};
+            if (filterText.includes('character')) filter.type = 'character';
+            const parts = filterText.replace('character', '').trim().split(' ');
+            if (parts.length > 0 && parts[0]) {
+                filter.subtype = parts[0];
+            }
+
+            return {
+                id: generateAbilityId(),
+                cardId: card.id.toString(),
+                type: 'triggered',
+                event: GameEvent.CARD_PLAYED,
+                effects: [{
+                    type: 'look_and_move',
+                    amount,
+                    moveAmount,
+                    upTo: true,
+                    destination: 'hand',
+                    restDestination: 'bottom',
+                    optional: true,
+                    reveal: true,
+                    filter
+                }],
+                rawText: text
+            } as any;
+        }
+    },
     // Jim Hawkins / Recovered Page - Reveal MULTIPLE
     {
         pattern: /look at the top (\d+) cards of your deck\. you may reveal any number of (.+?) cards and put them into your hand\. put the rest on the bottom of your deck(?: in any order)?/i,

@@ -1,7 +1,7 @@
 # Ability Inventory
 
 **Total Cards**: 3226
-**Unique Abilities**: 2545
+**Unique Abilities**: 2544
 
 | Count | Ability Text | Example Cards |
 |-------|--------------|---------------|
@@ -2488,7 +2488,6 @@
 | 1 | Chosen character gains Alert and Challenger +2 this turn. (They can challenge as if they had Evasive. They get +2 ¤ while challenging.) | But I'm Much Faster |
 | 1 | Move up to 2 of your characters to the same location for free. That location gains Resist +2 until the start of your next turn. (Damage dealt to it is reduced by 2.) | The Game's Afoot! |
 | 1 | Ready chosen character. They can't quest for the rest of this turn. The next time they challenge a character this turn, gain 1 lore. | Next Stop, Olympus |
-| 1 | As long as he's around, newcomers to the Great Illuminary will always get a warm welcome. | Mickey Mouse - True Friend |
 | 1 | You pay 2 ⬡ less for the next character you play this turn. Draw a card. | Akood et Emuti |
 | 1 | Chosen character can't be challenged until the start of your next turn. | Mother Will Protect You |
 | 1 | For the rest of this turn, whenever one of your characters quests, you may draw a card. | Wisdom of the Willow |

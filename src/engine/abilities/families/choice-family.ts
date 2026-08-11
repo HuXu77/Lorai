@@ -1,4 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
+import { moveCardToZone } from '../../state';
 import { matchesCardFilter } from '../filters';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
@@ -109,9 +110,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const cardToDiscard = player.hand.find((c: any) => c.instanceId === selectedId);
 
             if (cardToDiscard) {
-                player.hand = player.hand.filter((c: any) => c.instanceId !== selectedId);
-                cardToDiscard.zone = ZoneType.Discard;
-                player.discard.push(cardToDiscard);
+                moveCardToZone(player, cardToDiscard, ZoneType.Discard);
 
                 if (this.turnManager) {
                     this.turnManager.trackZoneChange(cardToDiscard, 'hand', 'discard');
@@ -167,9 +166,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const chosen = eligibleCards.find((c: any) => c.instanceId === selectedId);
 
             if (chosen) {
-                player.discard = player.discard.filter((c: any) => c !== chosen);
-                chosen.zone = ZoneType.Hand;
-                player.hand.push(chosen);
+                moveCardToZone(player, chosen, ZoneType.Hand);
 
                 if (this.turnManager) {
                     this.turnManager.logger.effect(player.name, 'chose from discard', chosen.name, {
@@ -240,10 +237,9 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
         for (let i = 0; i < toDiscard; i++) {
             const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-            const card = opponent.hand.splice(randomIndex, 1)[0];
+            const card = opponent.hand[randomIndex];
 
-            card.zone = ZoneType.Discard;
-            opponent.discard.push(card);
+            moveCardToZone(opponent, card, ZoneType.Discard);
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`${opponent.name} discards ${card.name}`);
@@ -270,9 +266,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const chosen = topCards.slice(0, Math.min(effect.chooseAmount, topCards.length));
 
             chosen.forEach((card: any) => {
-                player.deck = player.deck.filter((c: any) => c !== card);
-                card.zone = ZoneType.Hand;
-                player.hand.push(card);
+                moveCardToZone(player, card, ZoneType.Hand);
 
                 if (this.turnManager) {
                     this.turnManager.logger.info(`${player.name} chose ${card.name}`);
@@ -296,9 +290,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             // Random choice (legacy)
             const chosen = revealed[Math.floor(Math.random() * revealed.length)];
 
-            player.deck = player.deck.filter((c: any) => c !== chosen);
-            chosen.zone = ZoneType.Hand;
-            player.hand.push(chosen);
+            moveCardToZone(player, chosen, ZoneType.Hand);
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`${player.name} chose ${chosen.name}`);
@@ -505,9 +497,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                     }
 
                     if (cardToDiscard) {
-                        opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== cardToDiscard.instanceId);
-                        cardToDiscard.zone = ZoneType.Discard;
-                        opponent.discard.push(cardToDiscard);
+                        moveCardToZone(opponent, cardToDiscard, ZoneType.Discard);
 
                         if (this.turnManager) {
                             this.turnManager.logger.info(`[ChoiceFamily] ${opponent.name} chose to discard ${cardToDiscard.name}`);
@@ -536,9 +526,8 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
                     for (let i = 0; i < toDiscard; i++) {
                         const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-                        const card = opponent.hand.splice(randomIndex, 1)[0];
-                        card.zone = ZoneType.Discard;
-                        opponent.discard.push(card);
+                        const card = opponent.hand[randomIndex];
+                        moveCardToZone(opponent, card, ZoneType.Discard);
                         if (this.turnManager) {
                             this.turnManager.logger.info(`${opponent.name} chose to discard ${card.name}`);
                             this.turnManager.trackZoneChange(card, 'hand', 'discard');
@@ -635,9 +624,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
                     // Validate selection again
                     if (toDiscard && finalEligible.some((c: any) => c.instanceId === toDiscard.instanceId)) {
-                        opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== toDiscard.instanceId);
-                        toDiscard.zone = ZoneType.Discard;
-                        opponent.discard.push(toDiscard);
+                        moveCardToZone(opponent, toDiscard, ZoneType.Discard);
 
                         if (this.turnManager) {
                             this.turnManager.logger.effect(context.player.name, 'opponent discarded', toDiscard.name, {
@@ -659,9 +646,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                 // Fallback for AI/No-UI: randomly pick a VALID card
                 if (finalEligible.length > 0) {
                     const toDiscard = finalEligible[Math.floor(Math.random() * finalEligible.length)];
-                    opponent.hand = opponent.hand.filter((c: any) => c !== toDiscard);
-                    toDiscard.zone = ZoneType.Discard;
-                    opponent.discard.push(toDiscard);
+                    moveCardToZone(opponent, toDiscard, ZoneType.Discard);
 
                     if (this.turnManager) {
                         this.turnManager.logger.info(`${opponent.name} discards ${toDiscard.name} (random fallback)`);

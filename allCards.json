@@ -173044,9 +173044,7 @@
       "code": "De",
       "color": "Amber",
       "cost": 3,
-      "effects": [
-        "As long as he's around, newcomers to the Great\nIlluminary will always get a warm welcome."
-      ],
+      "effects": [],
       "externalLinks": {
         "cardTraderId": 347364,
         "cardTraderUrl": "https://www.cardtrader.com/cards/347364",
@@ -173055,15 +173053,14 @@
         "tcgPlayerId": 650207,
         "tcgPlayerUrl": "https://www.tcgplayer.com/product/650207"
       },
+      "flavorText": "As long as he's around, newcomers to the Great\nIlluminary will always get a warm welcome.",
       "foilTypes": [
         "Silver"
       ],
       "fullIdentifier": "10/P3 \u2022 EN \u2022 1",
       "fullName": "Mickey Mouse - True Friend",
-      "fullText": "As long as he's around, newcomers to the Great\nIlluminary will always get a warm welcome.",
-      "fullTextSections": [
-        "As long as he's around, newcomers to the Great\nIlluminary will always get a warm welcome."
-      ],
+      "fullText": "",
+      "fullTextSections": [],
       "id": 2432,
       "images": {
         "foilMask": "https://api.lorcana.ravensburger.com/images/en/promo3/10_1d394825cf745658c1336902a9045ff9ab9a13c8.jpg",

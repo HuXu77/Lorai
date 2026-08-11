@@ -154,7 +154,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
     look_at_cards: 'deck_manipulation', look_at_top_of_deck: 'deck_manipulation',
     discard_hand_draw: 'deck_manipulation', shuffle_into_deck: 'deck_manipulation',
-    shuffle_self_into_deck: 'deck_manipulation', discard_hand: 'deck_manipulation',
+    shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation',
     play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
     move_hand_to_bottom_deck: 'deck_manipulation', balance_hand: 'deck_manipulation',
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
@@ -3546,6 +3546,45 @@ export class EffectExecutor {
                 this.turnManager.logger.info(`[EffectExecutor] No revealed card to play for free.`);
             }
             return;
+        }
+
+        // Puts the revealed card (still on top of deck) on the BOTTOM of the deck.
+        // Deck convention: end of array = top (see reveal/mill), start = bottom (see look_and_move).
+        const putRevealedOnBottom = () => {
+            if (player.deck.length > 0 && player.deck[player.deck.length - 1].instanceId === revealedCard.instanceId) {
+                player.deck.pop();
+                player.deck.unshift(revealedCard);
+                if (this.turnManager) {
+                    this.turnManager.logger.info(`[EffectExecutor] ${player.name} put revealed ${revealedCard.name} on the bottom of their deck`);
+                }
+            }
+        };
+
+        // Optional TYPE FILTER: only certain revealed cards may be played (e.g. only characters).
+        // A non-matching card goes to the bottom when `otherwise: 'bottom'`. Absent filter = play anything (legacy behaviour).
+        if (effect.filter) {
+            const wanted = String(effect.filter.type || '').toLowerCase();
+            const actual = String(revealedCard.type || '').toLowerCase();
+            if (wanted && actual !== wanted) {
+                if (this.turnManager) {
+                    this.turnManager.logger.info(`[EffectExecutor] Revealed ${revealedCard.name} is not a ${wanted}; not playable.`);
+                }
+                if (effect.otherwise === 'bottom') putRevealedOnBottom();
+                return;
+            }
+        }
+
+        // Optional "you may play it": let the player decline. Declined cards go to the bottom when `otherwise: 'bottom'`.
+        if (effect.optional) {
+            const shouldPlay = await this.checkOptional(
+                { optional: true, rawText: (effect as any).rawText },
+                context,
+                `Play revealed ${revealedCard.name} for free?`
+            );
+            if (!shouldPlay) {
+                if (effect.otherwise === 'bottom') putRevealedOnBottom();
+                return;
+            }
         }
 
         if (this.turnManager) {
