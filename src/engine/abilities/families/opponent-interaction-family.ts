@@ -1,4 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
+import { moveCardToZone } from '../../state';
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
 
@@ -137,9 +138,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         toDiscardIDs.forEach((id: string) => {
                             const card = opponent.hand.find((c: any) => c.instanceId === id);
                             if (card) {
-                                opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== id);
-                                card.zone = ZoneType.Discard;
-                                opponent.discard.push(card);
+                                moveCardToZone(opponent, card, ZoneType.Discard);
                                 discardedCards.push(card);
                             }
                         });
@@ -154,9 +153,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         const toDiscard = sortedHand.slice(0, Math.min(discardAmount, opponent.hand.length));
 
                         toDiscard.forEach((card: any) => {
-                            opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== card.instanceId);
-                            card.zone = ZoneType.Discard;
-                            opponent.discard.push(card);
+                            moveCardToZone(opponent, card, ZoneType.Discard);
                         });
                     }
                 }
@@ -202,8 +199,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             selectedIds.forEach((id: string) => {
                                 const toBanish = opponent.play.find((c: any) => c.instanceId === id);
                                 if (toBanish) {
-                                    opponent.play = opponent.play.filter((c: any) => c.instanceId !== id);
-                                    opponent.discard.push(toBanish);
+                                    moveCardToZone(opponent, toBanish, ZoneType.Discard);
                                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to banish ${toBanish.name}`);
                                 }
                             });
@@ -214,8 +210,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             );
                             const toBanish = sortedChars[0];
 
-                            opponent.play = opponent.play.filter((c: any) => c.instanceId !== toBanish.instanceId);
-                            opponent.discard.push(toBanish);
+                            moveCardToZone(opponent, toBanish, ZoneType.Discard);
 
                             this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent banished ${toBanish.name}`, {
                                 effectType: 'opponent_choice_banish'
@@ -229,8 +224,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         );
                         const toBanish = sortedChars[0];
 
-                        opponent.play = opponent.play.filter((c: any) => c.instanceId !== toBanish.instanceId);
-                        opponent.discard.push(toBanish);
+                        moveCardToZone(opponent, toBanish, ZoneType.Discard);
 
                         this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent banished ${toBanish.name}`, {
                             effectType: 'opponent_choice_banish'
@@ -303,9 +297,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     if (response && response.selectedIds && response.selectedIds.length > 0) {
                         const toDiscard = opponent.hand.find((c: any) => c.instanceId === response.selectedIds[0]);
                         if (toDiscard) {
-                            opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== toDiscard.instanceId);
-                            toDiscard.zone = ZoneType.Discard;
-                            opponent.discard.push(toDiscard);
+                            moveCardToZone(opponent, toDiscard, ZoneType.Discard);
                             this.turnManager.logger.info(`[OpponentInteraction] 🗑️ You chose opponent discards ${toDiscard.name}`);
                         }
                     } else if (!hasValidOptions) {
@@ -323,9 +315,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             const sortedByDesc = [...validCards].sort((a: any, b: any) => (b.cost || 0) - (a.cost || 0));
                             const toDiscard = sortedByDesc[0];
 
-                            opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== toDiscard.instanceId);
-                            toDiscard.zone = ZoneType.Discard;
-                            opponent.discard.push(toDiscard);
+                            moveCardToZone(opponent, toDiscard, ZoneType.Discard);
                             this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Bot chose opponent discard: ${toDiscard.name}`);
                         }
                     }
@@ -339,11 +329,10 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
             case 'opponent_discard_from_hand':
                 // Force opponent to discard (no choice)
                 const forceDiscardAmount = effect.amount || 1;
-                const discarded = opponent.hand.splice(0, Math.min(forceDiscardAmount, opponent.hand.length));
+                const discarded = opponent.hand.slice(0, Math.min(forceDiscardAmount, opponent.hand.length));
 
                 discarded.forEach((card: any) => {
-                    card.zone = ZoneType.Discard;
-                    opponent.discard.push(card);
+                    moveCardToZone(opponent, card, ZoneType.Discard);
                 });
 
                 this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent forced to discard ${discarded.length} card(s)`, {
@@ -367,8 +356,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const targetChar = (await this.resolveTargets(effect.target, context))[0];
 
                 if (targetChar) {
-                    opponent.play = opponent.play.filter((c: any) => c.instanceId !== targetChar.instanceId);
-                    opponent.discard.push(targetChar);
+                    moveCardToZone(opponent, targetChar, ZoneType.Discard);
 
                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Banished opponent's ${targetChar.name}`, {
                         effectType: 'opponent_banish_character'
@@ -390,8 +378,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         opponent.lore -= loreCost;
                         this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${loreCost} lore to save ${characterToBanish.name}`);
                     } else {
-                        opponent.play = opponent.play.filter((c: any) => c.instanceId !== characterToBanish.instanceId);
-                        opponent.discard.push(characterToBanish);
+                        moveCardToZone(opponent, characterToBanish, ZoneType.Discard);
                         this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent didn't pay, banished ${characterToBanish.name}`);
                     }
                 }
@@ -430,8 +417,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         if (response.selectedIds.length > 0) {
                             const toDiscard = opponent.hand.find((c: any) => c.instanceId === response.selectedIds[0]);
                             if (toDiscard) {
-                                opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== toDiscard.instanceId);
-                                opponent.discard.push(toDiscard);
+                                moveCardToZone(opponent, toDiscard, ZoneType.Discard);
                                 this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Chose opponent discards ${toDiscard.name}`);
                             }
                         }
@@ -459,8 +445,8 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${inkCost} ink`);
                 } else {
                     // Discard instead
-                    const toDiscard = opponent.hand.splice(0, Math.min(discardCost, opponent.hand.length));
-                    toDiscard.forEach((card: any) => opponent.discard.push(card));
+                    const toDiscard = opponent.hand.slice(0, Math.min(discardCost, opponent.hand.length));
+                    toDiscard.forEach((card: any) => moveCardToZone(opponent, card, ZoneType.Discard));
                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${toDiscard.length} card(s)`);
                 }
                 break;
@@ -565,9 +551,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         if (response.selectedIds.length > 0) {
                             const toReturn = returnCandidates.find((c: any) => c.instanceId === response.selectedIds[0]);
                             if (toReturn) {
-                                player.play = player.play.filter((c: any) => c.instanceId !== toReturn.instanceId);
-                                toReturn.zone = ZoneType.Hand;
-                                player.hand.push(toReturn);
+                                moveCardToZone(player, toReturn, ZoneType.Hand);
                                 this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent chose to return ${toReturn.name} to hand`);
                             }
                         }
@@ -583,10 +567,9 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const maxSize = effect.maxHandSize || 7;
                 const excessCount = Math.max(0, opponent.hand.length - maxSize);
                 if (excessCount > 0) {
-                    const discarded = opponent.hand.splice(0, excessCount);
+                    const discarded = opponent.hand.slice(0, excessCount);
                     discarded.forEach((c: any) => {
-                        c.zone = ZoneType.Discard;
-                        opponent.discard.push(c);
+                        moveCardToZone(opponent, c, ZoneType.Discard);
                     });
                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${excessCount} excess cards`);
                 }
@@ -617,9 +600,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 // Stub: assume opponent plays something
                 this.turnManager.logger.info(`[OpponentInteraction] 🔄 Opponent plays card, returning self to hand (stub)`);
                 if (context.card && player.play.includes(context.card)) {
-                    player.play = player.play.filter((c: any) => c.instanceId !== context.card.instanceId);
-                    context.card.zone = ZoneType.Hand;
-                    player.hand.push(context.card);
+                    moveCardToZone(player, context.card, ZoneType.Hand);
                 }
                 break;
 
@@ -750,8 +731,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
 
                     // Execute Action
                     if (action === 'banish' || action === 'discard') {
-                        candidateSource.play = candidateSource.play.filter((c: any) => c.instanceId !== chosen.instanceId);
-                        candidateSource.discard.push(chosen);
+                        moveCardToZone(candidateSource, chosen, ZoneType.Discard);
                         this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to banish ${chosen.name}`, {
                             effectType: 'opponent_choice_action',
                             action: 'banish',
@@ -761,8 +741,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         chosen.ready = false;
                         this.turnManager.logger.info(`[OpponentInteraction] 💤 Opponent chose to exert ${chosen.name}`);
                     } else if (action === 'return_to_hand') {
-                        candidateSource.play = candidateSource.play.filter((c: any) => c.instanceId !== chosen.instanceId);
-                        candidateSource.hand.push(chosen);
+                        moveCardToZone(candidateSource, chosen, ZoneType.Hand);
                         this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent chose to return ${chosen.name} to hand`);
                     } else if (action === 'damage') {
                         const amount = effect.amount || 0;
