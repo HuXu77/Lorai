@@ -89,9 +89,9 @@ describe('TDD Batch 12: Time & Complex Triggers', () => {
 
             await executor.execute(effect as any, context);
 
-            expect(mockTurnManager.game.addCardToZone).toHaveBeenCalledWith(mockPlayer, targetCard, 'Inkwell');
             expect(mockTurnManager.trackZoneChange).toHaveBeenCalledWith(targetCard, 'play', 'Inkwell');
             expect(mockPlayer.inkwell).toContain(targetCard);
+            expect(mockPlayer.play).not.toContain(targetCard);
             expect(targetCard.ready).toBe(false); // exerted: true
         });
     });

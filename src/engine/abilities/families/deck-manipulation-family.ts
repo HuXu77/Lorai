@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { matchesCardFilter } from '../filters';
+import { moveCardToZone } from '../../state';
 
 /**
  * Deck Manipulation Family Handler
@@ -45,15 +46,14 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                 if (source === 'hand') {
                     const amount = Math.min(effect.amount || 1, player.hand.length);
-                    cardsToShuffle = player.hand.splice(0, amount);
+                    cardsToShuffle = player.hand.slice(0, amount);
                 } else if (source === 'discard') {
                     const amount = Math.min(effect.amount || player.discard.length, player.discard.length);
-                    cardsToShuffle = player.discard.splice(0, amount);
+                    cardsToShuffle = player.discard.slice(0, amount);
                 }
 
                 cardsToShuffle.forEach((card: any) => {
-                    card.zone = ZoneType.Deck;
-                    player.deck.push(card);
+                    moveCardToZone(player, card, ZoneType.Deck);
                 });
 
                 // Shuffle deck
@@ -71,19 +71,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 if (context.card) {
                     const card = context.card;
                     const originalZone = card.zone;
-
-                    // Remove from current zone
-                    if (originalZone === ZoneType.Play) {
-                        player.play = player.play.filter((c: any) => c.instanceId !== card.instanceId);
-                    } else if (originalZone === ZoneType.Hand) {
-                        player.hand = player.hand.filter((c: any) => c.instanceId !== card.instanceId);
-                    } else if (originalZone === ZoneType.Discard) {
-                        player.discard = player.discard.filter((c: any) => c.instanceId !== card.instanceId);
-                    }
-
-                    // Add to deck
-                    card.zone = ZoneType.Deck;
-                    player.deck.push(card);
+                    moveCardToZone(player, card, ZoneType.Deck);
 
                     // Shuffle
                     this.shuffleArray(player.deck);
@@ -112,11 +100,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'put_from_discard_to_deck':
                 // Put cards from discard into deck (shuffled)
                 const discardAmount = Math.min(effect.amount || 1, player.discard.length);
-                const cardsFromDiscard = player.discard.splice(0, discardAmount);
+                const cardsFromDiscard = player.discard.slice(0, discardAmount);
 
                 cardsFromDiscard.forEach((card: any) => {
-                    card.zone = ZoneType.Deck;
-                    player.deck.push(card);
+                    moveCardToZone(player, card, ZoneType.Deck);
                 });
 
                 this.shuffleArray(player.deck);
@@ -130,11 +117,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'return_from_discard_to_hand':
                 // Return cards from discard to hand
                 const returnAmount = Math.min(effect.amount || 1, player.discard.length);
-                const returnedCards = player.discard.splice(player.discard.length - returnAmount, returnAmount);
+                const returnedCards = player.discard.slice(player.discard.length - returnAmount);
 
                 returnedCards.forEach((card: any) => {
-                    card.zone = ZoneType.Hand;
-                    player.hand.push(card);
+                    moveCardToZone(player, card, ZoneType.Hand);
                 });
 
                 this.turnManager.logger.info(`[DeckManipulation] ↩️ Returned ${returnedCards.length} card(s) from discard to hand`, {
@@ -172,13 +158,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const shuffleTargets = await this.resolveTargets(effect.target, context);
                 if (shuffleTargets.length > 0) {
                     shuffleTargets.forEach((card: any) => {
-                        // Remove from discard
-                        const idx = player.discard.findIndex((c: any) => c.instanceId === card.instanceId);
-                        if (idx !== -1) player.discard.splice(idx, 1);
-
-                        // Add to deck
-                        card.zone = ZoneType.Deck;
-                        player.deck.push(card);
+                        moveCardToZone(player, card, ZoneType.Deck);
                     });
                     this.shuffleArray(player.deck);
                     this.turnManager.logger.info(`[DeckManipulation] 🔀 shuffled ${shuffleTargets.length} card(s) from discard into deck`, {
@@ -234,10 +214,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     // Let's implement pseudo-choice: discard last N cards for now if no interaction.
                     // TODO: Implement choice if required by specific card (usually "Choose X cards to discard")
 
-                    const discarded = player.hand.splice(player.hand.length - discardCount, discardCount);
+                    const discarded = player.hand.slice(player.hand.length - discardCount);
                     discarded.forEach((card: any) => {
-                        card.zone = ZoneType.Discard;
-                        player.discard.push(card);
+                        moveCardToZone(player, card, ZoneType.Discard);
                     });
 
                     this.turnManager.logger.info(`[DeckManipulation] ⚖️ Balanced hand: Discarded ${discardCount} cards`, {
@@ -319,11 +298,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     if (!targetPlayer.hand || !targetPlayer.deck) continue;
 
                     const discardedCount = targetPlayer.hand.length;
-                    targetPlayer.hand.forEach((card: any) => {
-                        card.zone = ZoneType.Discard;
-                        targetPlayer.discard.push(card);
+                    [...targetPlayer.hand].forEach((card: any) => {
+                        moveCardToZone(targetPlayer, card, ZoneType.Discard);
                     });
-                    targetPlayer.hand = [];
 
                     // Draw new cards
                     const drawAmount = effect.amount || discardedCount;
@@ -338,8 +315,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         for (let i = 0; i < drawAmount && targetPlayer.deck.length > 0; i++) {
                             const card = targetPlayer.deck.pop();
                             if (card) {
-                                card.zone = ZoneType.Hand;
-                                targetPlayer.hand.push(card);
+                                moveCardToZone(targetPlayer, card, ZoneType.Hand);
                             }
                         }
                     }
@@ -389,10 +365,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'headless_horseman_combo':
                 // Shuffle hand into deck
                 const handCards = [...player.hand];
-                player.hand = [];
                 handCards.forEach((c: any) => {
-                    c.zone = ZoneType.Deck;
-                    player.deck.push(c);
+                    moveCardToZone(player, c, ZoneType.Deck);
                 });
                 this.shuffleArray(player.deck);
 
@@ -452,17 +426,12 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     }
 
                     found.forEach((card: any) => {
-                        // Remove from deck
-                        player.deck = player.deck.filter((c: any) => c.instanceId !== card.instanceId);
-
                         // Move to destination
                         const destination = effect.destination || 'hand';
                         if (destination === 'hand') {
-                            card.zone = ZoneType.Hand;
-                            player.hand.push(card);
+                            moveCardToZone(player, card, ZoneType.Hand);
                         } else if (destination === 'play') {
-                            card.zone = ZoneType.Play;
-                            player.play.push(card);
+                            moveCardToZone(player, card, ZoneType.Play);
                         }
                     });
 
@@ -538,12 +507,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const targets = await this.executor.resolveTargets(effect.target, context);
 
                 targets.forEach((card: any) => {
-                    // Remove from discard
-                    player.discard = player.discard.filter((c: any) => c.instanceId !== card.instanceId);
-
-                    // Add to hand
-                    card.zone = ZoneType.Hand;
-                    player.hand.push(card);
+                    moveCardToZone(player, card, ZoneType.Hand);
 
                     this.turnManager.logger.info(`[DeckManipulation] Returned ${card.name} from discard to hand`);
                 });
@@ -554,13 +518,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const putTargets = await this.executor.resolveTargets(effect.target, context);
 
                 putTargets.forEach((card: any) => {
-                    player.discard = player.discard.filter((c: any) => c.instanceId !== card.instanceId);
-
-                    card.zone = ZoneType.Play;
                     card.ready = !effect.exerted; // Exerted if specified
                     card.damage = 0; // Reset damage? Yes usually.
-
-                    player.play.push(card); // Or use game.addCardToZone
+                    moveCardToZone(player, card, ZoneType.Play);
 
                     // Trigger 'on_play' effects?
                     // Usually "put into play" triggers "enters play" abilities but NOT "play" triggers (cost payment etc).
@@ -605,9 +565,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                     if (hasPlayCard) {
                         // Production path: Move to hand first, then call playCard
-                        player.discard = player.discard.filter((c: any) => c.instanceId !== cardToPlay.instanceId);
-                        cardToPlay.zone = ZoneType.Hand;
-                        player.hand.push(cardToPlay);
+                        moveCardToZone(player, cardToPlay, ZoneType.Hand);
 
                         this.turnManager.logger.info(`[DeckManipulation] Playing ${cardToPlay.name} from discard (via hand)`);
                         const options = effect.free ? { free: true } : undefined;
@@ -621,17 +579,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             }
                         } else if (!success) {
                             // If failed, move back to discard
-                            player.hand = player.hand.filter((c: any) => c.instanceId !== cardToPlay.instanceId);
-                            cardToPlay.zone = ZoneType.Discard;
-                            player.discard.push(cardToPlay);
+                            moveCardToZone(player, cardToPlay, ZoneType.Discard);
                             this.turnManager.logger.warn(`[DeckManipulation] Failed to play ${cardToPlay.name} from discard.`);
                         }
                     } else {
                         // Test/Fallback path: Direct move from discard to play
-                        player.discard = player.discard.filter((c: any) => c.instanceId !== cardToPlay.instanceId);
-                        cardToPlay.zone = ZoneType.Play;
                         cardToPlay.ready = !effect.enters_exerted;
-                        player.play.push(cardToPlay);
+                        moveCardToZone(player, cardToPlay, ZoneType.Play);
                     }
                 }
                 break;
@@ -711,11 +665,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'all_inkwell':
                 // Move all cards from deck to inkwell
                 const allCards = [...player.deck];
-                player.deck = [];
                 allCards.forEach((card: any) => {
-                    card.zone = ZoneType.Inkwell;
                     card.exerted = true; // Cards enter inkwell exerted
-                    player.inkwell.push(card);
+                    moveCardToZone(player, card, ZoneType.Inkwell);
                 });
                 this.turnManager.logger.info(`[DeckManipulation] 🎨 Moved ${allCards.length} cards from deck to inkwell`);
                 break;
@@ -732,14 +684,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         const card = player.deck[player.deck.length - 1]; // Peek
                         const originalZone = card.zone || 'deck';
 
-                        if (this.turnManager.game.addCardToZone) {
-                            this.turnManager.game.addCardToZone(player, card, ZoneType.Inkwell);
-                        } else {
-                            // Fallback
-                            player.deck.pop();
-                            card.zone = ZoneType.Inkwell;
-                            player.inkwell.push(card);
-                        }
+                        moveCardToZone(player, card, ZoneType.Inkwell);
 
                         if (this.turnManager.trackZoneChange) {
                             this.turnManager.trackZoneChange(card, originalZone, ZoneType.Inkwell);
@@ -768,26 +713,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                         const originalZone = card.zone || 'play';
 
-                        if (this.turnManager.game.addCardToZone) {
-                            this.turnManager.game.addCardToZone(owner, card, ZoneType.Inkwell);
-                        } else {
-                            // Fallback: Remove from current zone logic
-                            // Ideally addCardToZone handles removal.
-                            // For manual fallback we assume play/hand/discard
-                            if (originalZone === 'play') {
-                                owner.play = owner.play.filter((c: any) => c.instanceId !== card.instanceId);
-                            } else if (originalZone === 'hand') {
-                                owner.hand = owner.hand.filter((c: any) => c.instanceId !== card.instanceId);
-                            } else if (originalZone === 'discard' || originalZone === ZoneType.Discard) {
-                                owner.discard = owner.discard.filter((c: any) => c.instanceId !== card.instanceId);
-                            } else if (originalZone === ZoneType.Deck) {
-                                // Handle deck removal
-                                const idx = owner.deck.findIndex((c: any) => c.instanceId === card.instanceId);
-                                if (idx !== -1) owner.deck.splice(idx, 1);
-                            }
-                            card.zone = ZoneType.Inkwell;
-                            owner.inkwell.push(card);
-                        }
+                        moveCardToZone(owner, card, ZoneType.Inkwell);
 
                         if (this.turnManager.trackZoneChange) {
                             this.turnManager.trackZoneChange(card, originalZone, ZoneType.Inkwell);
@@ -881,7 +807,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                     card.zone = destination === 'hand' ? ZoneType.Hand : ZoneType.Deck;
                     if (destination === 'hand') {
-                        player.hand.push(card);
+                        moveCardToZone(player, card, ZoneType.Hand);
                     } else if (destination === 'top') {
                         player.deck.push(card);
                     } else if (destination === 'bottom') {
@@ -1018,11 +944,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'hand_to_inkwell_all':
                 // Move entire hand to inkwell
                 const handToInk = [...player.hand];
-                player.hand = [];
                 handToInk.forEach((card: any) => {
-                    card.zone = ZoneType.Inkwell;
                     card.exerted = true;
-                    player.inkwell.push(card);
+                    moveCardToZone(player, card, ZoneType.Inkwell);
                 });
                 this.turnManager.logger.info(`[DeckManipulation] 🎨 Moved ${handToInk.length} cards from hand to inkwell`);
                 break;
@@ -1116,8 +1040,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             for (let i = 0; i < amount; i++) {
                 if (player.deck.length > 0) {
                     const card = player.deck.pop();
-                    card.zone = ZoneType.Hand;
-                    player.hand.push(card);
+                    moveCardToZone(player, card, ZoneType.Hand);
                 }
             }
         }
@@ -1147,8 +1070,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             const rest = lookedAt;
 
             chosen.forEach((c: any) => {
-                c.zone = ZoneType.Hand;
-                player.hand.push(c);
+                moveCardToZone(player, c, ZoneType.Hand);
             });
 
             rest.forEach((c: any) => {
@@ -1200,8 +1122,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
         // Move chosen to hand
         chosen.forEach((c: any) => {
-            c.zone = ZoneType.Hand;
-            player.hand.push(c);
+            moveCardToZone(player, c, ZoneType.Hand);
         });
 
         // Move rest to destination
@@ -1427,9 +1348,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         }
 
         if (discarded) {
-            opponent.hand = opponent.hand.filter((c: any) => c.instanceId !== discarded.instanceId);
-            discarded.zone = ZoneType.Discard;
-            opponent.discard.push(discarded);
+            moveCardToZone(opponent, discarded, ZoneType.Discard);
 
             this.turnManager.logger.info(`[DeckManipulation] 🗑️ You chose to discard ${discarded.name} from opponent hand`);
         }

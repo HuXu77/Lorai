@@ -38,7 +38,10 @@ export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType
         const arr = player[key];
         if (!Array.isArray(arr)) continue;
         for (let i = arr.length - 1; i >= 0; i--) {
-            if (arr[i].instanceId === card.instanceId) {
+            const sameInstance = card.instanceId != null
+                ? arr[i].instanceId === card.instanceId
+                : arr[i] === card;
+            if (sameInstance) {
                 arr.splice(i, 1);
                 wasSomewhere = true;
             }

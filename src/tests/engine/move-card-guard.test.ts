@@ -69,6 +69,19 @@ describe('moveCard keeps location consistent', () => {
         expect(zonesConsistent(p)).toBe(true);
     });
 
+    it('uses object identity for lightweight cards without an instanceId', () => {
+        const p = new PlayerState('p1', 'P1');
+        const existingInk = { ready: true } as CardInstance;
+        const deckCard = { name: 'Deck Card' } as CardInstance;
+        p.inkwell.push(existingInk);
+        p.deck.push(deckCard);
+
+        p.moveCard(deckCard, ZoneType.Inkwell);
+
+        expect(p.inkwell).toEqual([existingInk, deckCard]);
+        expect(p.deck).toHaveLength(0);
+    });
+
     it('a raw .push (the old idiom) leaves array and card.zone divergent — proving moveCard is needed', () => {
         const p = new PlayerState('p1', 'P1');
         const c = card('c1', ZoneType.Play);
@@ -88,7 +101,7 @@ describe('direct zone-array mutation ratchet', () => {
     // the migrated floor is executor.ts's play_revealed_card_for_free -> put-on-bottom-of-deck,
     // an INTRA-deck reorder (pop top, unshift bottom). moveCardToZone only relocates BETWEEN
     // zones and always pushes to the top, so deck-ordering can't route through it.
-    const BASELINE = 188;
+    const BASELINE = 143;
 
     function walk(dir: string): string[] {
         const out: string[] = [];
