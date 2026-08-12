@@ -155,3 +155,25 @@ also never register, so its later triggers won't fire.
 
 **Direction:** Route these through `turnManager.playCard(..., { free: true })` like the primary
 `play_from_hand` branch, instead of a bare zone move.
+
+---
+
+## F9 — `addCardToZone` used to relocate EXISTING instances re-instances the card 🟠
+
+**Where:** The draw idiom `const c = deck.pop()!; player.addCardToZone(c, ZoneType.Hand)` recurs
+throughout `effects/resolve.ts` (e.g. `draw_then_discard`, `conditional_draw_on_move`,
+`reveal_and_guess`) and elsewhere. A handful of discard sites did the same
+(`hand.filter(...)` + `addCardToZone(card, Discard)`) — those were fixed in the APP-627 §6 pass by
+routing through `moveCardToZone`; the **draw** occurrences remain.
+
+**What:** `addCardToZone(card, zone)` is built to instantiate a `Card` *definition* — it assigns a
+fresh `instanceId`, resets `ready`/`damage`, and re-parses abilities (`state.ts`). Handing it an
+existing `CardInstance` therefore creates a **second** instance with a new id; the original object
+(already popped) is dropped. So a card's `instanceId` silently changes every time it is drawn.
+
+**Why it matters:** Any effect that captured a deck card's `instanceId` (scry-then-draw, "reveal top
+then put into hand") can't find it after the draw. The scattered "don't create duplicate!" comments
+in `resolve.ts` are developers working around exactly this.
+
+**Direction:** Add a dedicated `drawCard(player)` (pop + `moveCardToZone`, preserving identity) and
+use it for all draws; reserve `addCardToZone` for genuinely new instances from a `Card` def.

@@ -1,4 +1,4 @@
-import { PlayerState, GameStateManager } from '../state';
+import { PlayerState, GameStateManager, moveCardToZone } from '../state';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
@@ -136,9 +136,7 @@ export async function executeResolveEffect(
         for (let i = 0; i < discardAmount && player.hand.length > 0; i++) {
             const sortedHand = [...player.hand].sort((a, b) => a.cost - b.cost);
             const cardToDiscard = sortedHand[0];
-            player.hand = player.hand.filter(c => c.instanceId !== cardToDiscard.instanceId);
-            cardToDiscard.zone = ZoneType.Discard;
-            player.discard.push(cardToDiscard);
+            moveCardToZone(player, cardToDiscard, ZoneType.Discard);
         }
 
         turnManager.logger.effect(player.name, `Drew ${drawAmount} and discarded ${discardAmount} card(s)`);
@@ -215,9 +213,7 @@ export async function executeResolveEffect(
         if (validCards.length > 0) {
             // Pick the highest cost card (heuristic: more valuable)
             const card = validCards.sort((a, b) => b.cost - a.cost)[0];
-            player.discard = player.discard.filter(c => c.instanceId !== card.instanceId);
-            card.zone = ZoneType.Hand;
-            player.hand.push(card);
+            moveCardToZone(player, card, ZoneType.Hand);
             turnManager.logger.effect(player.name, `Returned ${card.name} from discard to hand`);
         }
     }
@@ -236,9 +232,7 @@ export async function executeResolveEffect(
         if (validCards.length > 0) {
             // Pick the highest cost card (heuristic: more valuable)
             const card = validCards.sort((a, b) => b.cost - a.cost)[0];
-            player.discard = player.discard.filter(c => c.instanceId !== card.instanceId);
-            card.zone = ZoneType.Hand;
-            player.hand.push(card);
+            moveCardToZone(player, card, ZoneType.Hand);
             turnManager.logger.effect(player.name, `Returned ${card.name} from discard to hand (mandatory)`);
         }
     }
@@ -777,11 +771,10 @@ export async function executeResolveEffect(
             const facedown = effect.params?.facedown || false;
             const exerted = effect.params?.exerted || false;
 
-            card.zone = ZoneType.Inkwell;
             card.ready = !exerted;
             card.meta = { ...card.meta, facedown: facedown };
 
-            player.inkwell.push(card);
+            moveCardToZone(player, card, ZoneType.Inkwell);
             turnManager.logger.effect(player.name, `Ramped a card into inkwell.`);
         } else {
             turnManager.logger.debug(`[${player.name}] Deck is empty, cannot Ramp.`);
@@ -799,9 +792,7 @@ export async function executeResolveEffect(
                 const randomIndex = Math.floor(Math.random() * opponent.hand.length);
                 const discardedCard = opponent.hand[randomIndex];
 
-                opponent.hand = opponent.hand.filter((_, i) => i !== randomIndex);
-                discardedCard.zone = ZoneType.Discard;
-                opponent.discard.push(discardedCard);
+                moveCardToZone(opponent, discardedCard, ZoneType.Discard);
                 turnManager.trackZoneChange(discardedCard, ZoneType.Hand, ZoneType.Discard);
 
                 // Log with causedBy context for ability tracking
@@ -903,14 +894,10 @@ export async function executeResolveEffect(
         }
 
         // Execute
-        player.hand = player.hand.filter(c => c.instanceId !== cardToDiscardId);
-        cardToDiscard.zone = ZoneType.Discard;
-        player.discard.push(cardToDiscard);
+        moveCardToZone(player, cardToDiscard, ZoneType.Discard);
         turnManager.trackZoneChange(cardToDiscard, ZoneType.Hand, ZoneType.Discard);
 
-        player.discard = player.discard.filter(c => c.instanceId !== cardToReturnId);
-        cardToReturn.zone = ZoneType.Hand;
-        player.hand.push(cardToReturn);
+        moveCardToZone(player, cardToReturn, ZoneType.Hand);
         turnManager.trackZoneChange(cardToReturn, ZoneType.Discard, ZoneType.Hand);
 
         turnManager.logger.action(player.name, `Discarded ${cardToDiscard.name} to return ${cardToReturn.name} to hand.`);
@@ -959,9 +946,7 @@ export async function executeResolveEffect(
         }
 
         // Move
-        player.discard = player.discard.filter(c => c.instanceId !== targetCardId);
-        card.zone = ZoneType.Hand;
-        player.hand.push(card);
+        moveCardToZone(player, card, ZoneType.Hand);
         turnManager.trackZoneChange(card, ZoneType.Discard, ZoneType.Hand);
         turnManager.logger.action(player.name, `Returned ${card.name} from discard to hand.`);
     }
@@ -1008,10 +993,7 @@ export async function executeResolveEffect(
         // Or play directly.
         // Lorcana rules: from discard -> enter play.
         // We need to remove from discard.
-        player.discard = player.discard.filter(c => c.instanceId !== targetCardId);
-        cardToPlay.zone = ZoneType.Hand; // Temp
-        player.hand.push(cardToPlay);
-
+        moveCardToZone(player, cardToPlay, ZoneType.Hand); // Temp, so playCard can find it in hand
         turnManager.playCard(player, cardToPlay.instanceId);
         // Note: playCard handles entering play
     }
@@ -1035,9 +1017,7 @@ export async function executeResolveEffect(
             discardIds.forEach((id: string) => {
                 const c = player.hand.find(card => card.instanceId === id);
                 if (c) {
-                    player.hand = player.hand.filter(card => card.instanceId !== id);
-                    c.zone = ZoneType.Discard;
-                    player.discard.push(c);
+                    moveCardToZone(player, c, ZoneType.Discard);
                     turnManager.trackZoneChange(c, ZoneType.Hand, ZoneType.Discard);
                 }
             });
@@ -1046,9 +1026,7 @@ export async function executeResolveEffect(
             // Auto discard if no payload (Bot fallback)
             for (let i = 0; i < discardAmount && player.hand.length > 0; i++) {
                 const c = player.hand[0]; // Simple heuristic
-                player.hand.shift();
-                c.zone = ZoneType.Discard;
-                player.discard.push(c);
+                moveCardToZone(player, c, ZoneType.Discard);
                 turnManager.trackZoneChange(c, ZoneType.Hand, ZoneType.Discard);
             }
             turnManager.logger.action(player.name, `Drew ${drawAmount} and discarded ${discardAmount} (Auto)`);
@@ -1064,9 +1042,7 @@ export async function executeResolveEffect(
             const discardCard = player.hand.find(c => c.instanceId === discardId);
             if (discardCard) {
                 // Discard
-                player.hand = player.hand.filter(c => c.instanceId !== discardId);
-                discardCard.zone = ZoneType.Discard;
-                player.discard.push(discardCard);
+                moveCardToZone(player, discardCard, ZoneType.Discard);
                 turnManager.trackZoneChange(discardCard, ZoneType.Hand, ZoneType.Discard);
 
                 // Damage
@@ -1089,12 +1065,11 @@ export async function executeResolveEffect(
         Object.values(turnManager.game.state.players).forEach(p => {
             const handSize = p.hand.length;
             if (handSize > 0) {
-                p.hand.forEach(c => {
-                    c.zone = ZoneType.Discard;
-                    p.discard.push(c);
+                // Copy first: moveCardToZone removes each card from p.hand as it goes.
+                [...p.hand].forEach(c => {
+                    moveCardToZone(p, c, ZoneType.Discard);
                     turnManager.trackZoneChange(c, ZoneType.Hand, ZoneType.Discard);
                 });
-                p.hand = [];
                 turnManager.logger.info(`${p.name} discarded hand`);
             }
 
@@ -1102,8 +1077,7 @@ export async function executeResolveEffect(
             for (let i = 0; i < 7; i++) {
                 if (p.deck.length > 0) {
                     const c = p.deck.pop()!;
-                    c.zone = ZoneType.Hand;
-                    p.hand.push(c);
+                    moveCardToZone(p, c, ZoneType.Hand);
                 }
             }
             turnManager.logger.info(`${p.name} drew 7 cards`);
@@ -1153,9 +1127,7 @@ export async function executeResolveEffect(
         }
 
         // Return
-        player.discard = player.discard.filter(c => c.instanceId !== targetId);
-        card.zone = ZoneType.Hand;
-        player.hand.push(card);
+        moveCardToZone(player, card, ZoneType.Hand);
         turnManager.trackZoneChange(card, ZoneType.Discard, ZoneType.Hand);
         turnManager.logger.action(player.name, `Paid ${cost} ink to return ${card.name} from discard.`);
     }
@@ -1186,9 +1158,7 @@ export async function executeResolveEffect(
         if (!cardToDiscard) return;
 
         // Discard
-        opponent.hand = opponent.hand.filter(c => c.instanceId !== targetCardId);
-        cardToDiscard.zone = ZoneType.Discard;
-        opponent.discard.push(cardToDiscard);
+        moveCardToZone(opponent, cardToDiscard, ZoneType.Discard);
         turnManager.trackZoneChange(cardToDiscard, ZoneType.Hand, ZoneType.Discard);
         turnManager.logger.action(player.name, `Forced ${opponent.name} to discard ${cardToDiscard.name}`);
     }
@@ -1205,9 +1175,7 @@ export async function executeResolveEffect(
                 const cardId = choices[0];
                 const card = opp.hand.find(c => c.instanceId === cardId);
                 if (card) {
-                    opp.hand = opp.hand.filter(c => c.instanceId !== cardId);
-                    card.zone = ZoneType.Discard;
-                    opp.discard.push(card);
+                    moveCardToZone(opp, card, ZoneType.Discard);
                     turnManager.trackZoneChange(card, ZoneType.Hand, ZoneType.Discard);
                     // Include causedBy context for ability tracking
                     const abilityName = effect.trigger === 'on_challenge' ? 'When challenged' : 'ability';
@@ -1224,9 +1192,7 @@ export async function executeResolveEffect(
                 if (opp.hand.length > 0) {
                     const randInfo = Math.floor(Math.random() * opp.hand.length);
                     const card = opp.hand[randInfo];
-                    opp.hand = opp.hand.filter(c => c.instanceId !== card.instanceId);
-                    card.zone = ZoneType.Discard;
-                    opp.discard.push(card);
+                    moveCardToZone(opp, card, ZoneType.Discard);
                     turnManager.trackZoneChange(card, ZoneType.Hand, ZoneType.Discard);
                     // Include causedBy context for ability tracking (random fallback)
                     const abilityNameRandom = effect.trigger === 'on_challenge' ? 'When challenged' : 'ability';
@@ -1259,9 +1225,7 @@ export async function executeResolveEffect(
         if (targetId) {
             const card = player.discard.find(c => c.instanceId === targetId);
             if (card) {
-                player.discard = player.discard.filter(c => c.instanceId !== targetId);
-                card.zone = ZoneType.Hand;
-                player.hand.push(card);
+                moveCardToZone(player, card, ZoneType.Hand);
                 turnManager.trackZoneChange(card, ZoneType.Discard, ZoneType.Hand);
             }
         }
@@ -1369,8 +1333,7 @@ export async function executeResolveEffect(
 
             // Execute decision
             if (decision === 'hand') {
-                topCard.zone = ZoneType.Hand;
-                (opp as PlayerState).hand.push(topCard);
+                moveCardToZone(opp as PlayerState, topCard, ZoneType.Hand);
                 turnManager.logger.action(opp.name, `Put ${topCard.name} into hand`);
             } else {
                 // Put at bottom (start of array)
@@ -1437,9 +1400,7 @@ export async function executeResolveEffect(
         }
 
         // Return to owner's hand
-        targetOwner.play = targetOwner.play.filter(c => c.instanceId !== targetCardId);
-        targetCard.zone = ZoneType.Hand;
-        targetOwner.hand.push(targetCard);
+        moveCardToZone(targetOwner, targetCard, ZoneType.Hand);
         turnManager.trackZoneChange(targetCard, ZoneType.Play, ZoneType.Hand);
 
         turnManager.logger.action(player.name, `Returned ${targetCard.name} to ${targetOwner.name}'s hand`);
@@ -1462,8 +1423,7 @@ export async function executeResolveEffect(
         const randomIndex = Math.floor(Math.random() * opponent.hand.length);
         const randomCard = opponent.hand[randomIndex];
 
-        opponent.hand.splice(randomIndex, 1);
-        opponent.addCardToZone(randomCard, ZoneType.Discard);
+        moveCardToZone(opponent, randomCard, ZoneType.Discard);
 
         turnManager.logger.action(player.name, `${opponent.name} discarded ${randomCard.name} at random`);
     }
@@ -1490,8 +1450,7 @@ export async function executeResolveEffect(
                 return;
             }
 
-            challenger.hand = challenger.hand.filter(c => c.instanceId !== discardCardId);
-            challenger.addCardToZone(cardToDiscard, ZoneType.Discard);
+            moveCardToZone(challenger, cardToDiscard, ZoneType.Discard);
             turnManager.logger.action(challenger.name, `discarded ${cardToDiscard.name} to avoid giving lore`);
         } else {
             // Challenger chose not to discard
@@ -1558,21 +1517,12 @@ export async function executeResolveEffect(
             return;
         }
 
-        // Remove from current zone
-        if (targetCard.zone === ZoneType.Play) {
-            targetOwner.play = targetOwner.play.filter(c => c.instanceId !== targetCardId);
-            turnManager.trackZoneChange(targetCard, ZoneType.Play, ZoneType.Inkwell);
-        } else if (targetCard.zone === ZoneType.Hand) {
-            targetOwner.hand = targetOwner.hand.filter(c => c.instanceId !== targetCardId);
-            turnManager.trackZoneChange(targetCard, ZoneType.Hand, ZoneType.Inkwell);
-        } else if (targetCard.zone === ZoneType.Discard) {
-            targetOwner.discard = targetOwner.discard.filter(c => c.instanceId !== targetCardId);
-            turnManager.trackZoneChange(targetCard, ZoneType.Discard, ZoneType.Inkwell);
-        }
-        // Add to owner's inkwell
-        targetCard.zone = ZoneType.Inkwell;
+        // Move to owner's inkwell (facedown, exerted). moveCardToZone removes the card from
+        // whichever zone it's in, so the per-zone branching collapses to one call.
+        const fromZone = targetCard.zone;
         targetCard.ready = false;  // Exerted
-        targetOwner.inkwell.push(targetCard);
+        moveCardToZone(targetOwner, targetCard, ZoneType.Inkwell);
+        turnManager.trackZoneChange(targetCard, fromZone, ZoneType.Inkwell);
 
         turnManager.logger.effect(player.name, `Put ${targetCard.name} into ${targetOwner.name}'s inkwell facedown and exerted`);
     }
@@ -1742,8 +1692,7 @@ export async function executeResolveEffect(
         for (let i = 0; i < count; i++) {
             if (player.deck.length > 0) {
                 const card = player.deck.shift()!;
-                card.zone = ZoneType.Hand;
-                player.hand.push(card);
+                moveCardToZone(player, card, ZoneType.Hand);
             } else {
                 turnManager.logger.debug(`[${player.name}] Deck is empty, cannot draw more cards.`);
                 break;
@@ -1761,12 +1710,9 @@ export async function executeResolveEffect(
 
         // Discard selected cards
         discardCardIds.forEach((cardId: string) => {
-            const cardIndex = player.hand.findIndex(c => c.instanceId === cardId);
-            if (cardIndex !== -1) {
-                const card = player.hand.splice(cardIndex, 1)[0];
-                // Move card to discard (don't create duplicate!)
-                card.zone = ZoneType.Discard;
-                player.discard.push(card);
+            const card = player.hand.find(c => c.instanceId === cardId);
+            if (card) {
+                moveCardToZone(player, card, ZoneType.Discard);
                 turnManager.trackZoneChange(card, ZoneType.Hand, ZoneType.Discard);
                 turnManager.logger.action(player.name, `Discarded ${card.name}`);
             }
@@ -2089,14 +2035,11 @@ export async function executeResolveEffect(
         }
 
         // Execute Discard
-        player.hand = player.hand.filter(c => c.instanceId !== discardCardId);
-        player.addCardToZone(cardToDiscard, ZoneType.Discard);
+        moveCardToZone(player, cardToDiscard, ZoneType.Discard);
         turnManager.logger.action(player.name, `Discarded ${cardToDiscard.name}`);
 
         // Execute Bounce
-        targetOwner.play = targetOwner.play.filter(c => c.instanceId !== targetCardId);
-        targetCard.zone = ZoneType.Hand;
-        targetOwner.hand.push(targetCard);
+        moveCardToZone(targetOwner, targetCard, ZoneType.Hand);
         turnManager.logger.action(player.name, `Returned ${targetCard.name} to ${targetOwner.name}'s hand`);
     }
     // Heal (Generic - same as heal_character for now)
@@ -2194,9 +2137,7 @@ export async function executeResolveEffect(
         const card = player.discard[cardIndex];
 
         // Move to hand (don't create duplicate!)
-        player.discard.splice(cardIndex, 1);
-        card.zone = ZoneType.Hand;
-        player.hand.push(card);
+        moveCardToZone(player, card, ZoneType.Hand);
 
         turnManager.logger.action(player.name, `Returned ${card.name} from discard to hand`);
     }
