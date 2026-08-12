@@ -88,7 +88,7 @@ describe('direct zone-array mutation ratchet', () => {
     // the migrated floor is executor.ts's play_revealed_card_for_free -> put-on-bottom-of-deck,
     // an INTRA-deck reorder (pop top, unshift bottom). moveCardToZone only relocates BETWEEN
     // zones and always pushes to the top, so deck-ordering can't route through it.
-    const BASELINE = 254;
+    const BASELINE = 188;
 
     function walk(dir: string): string[] {
         const out: string[] = [];
