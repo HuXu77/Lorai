@@ -225,11 +225,18 @@ moveCard keeps location consistent (and a raw `.push` provably does not); direct
 mutations in engine source may only shrink (baseline **383**, down from 385 as the two flows
 migrated). Both proven able to fail.
 
-**Remaining:** ~383 ad-hoc mutation sites still relocate cards by hand; each migration onto
+**Remaining:** ad-hoc mutation sites still relocate cards by hand; each migration onto
 `moveCardToZone` drops the ratchet further — the ongoing incremental work. The value-divergence
 the detector still sees (a card in the wrong array with a stale zone) closes as those sites move
 onto the single mover. The case-mismatch half — the part that turned every zone comparison into a
 coin-flip — is already closed (APP-622).
+
+**🚧 Incremental adoption — ratchet 383 → 254 as of APP-627.** The family handlers
+(choice/opponent-interaction/specialized-effects/zone) and `effects/resolve.ts` are migrated;
+the god-files `actions.ts` (85), `deck-manipulation-family.ts` (82), and `executor.ts` (42) are
+next. **Full working state, the per-file migration recipe, the exception rules (deck ordering,
+pseudo-zones), and the gate/commit process live in
+[`movecard-migration-status.md`](movecard-migration-status.md)** — start there to continue.
 
 ---
 
