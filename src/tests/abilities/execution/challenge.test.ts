@@ -67,19 +67,6 @@ describe('Executor: Challenge & Combat Mechanics', () => {
             effect: vi.fn()
         };
 
-        // Mock game.addCardToZone
-        game.addCardToZone = vi.fn((player, card, zone) => {
-            card.zone = zone;
-            if (zone === ZoneType.Discard) {
-                // Remove from play
-                const idx = player.play.indexOf(card);
-                if (idx > -1) player.play.splice(idx, 1);
-
-                player.discard.push(card);
-            }
-            return card;
-        });
-
         // Mock getPlayer
         game.getPlayer = vi.fn((id) => game.state.players[id]);
 
@@ -115,8 +102,12 @@ describe('Executor: Challenge & Combat Mechanics', () => {
                 }
             });
 
-            expect(game.addCardToZone).toHaveBeenCalledWith(p1, attacker, ZoneType.Discard);
-            expect(game.addCardToZone).toHaveBeenCalledWith(p2, defender, ZoneType.Discard);
+            expect(p1.play).toEqual([]);
+            expect(p2.play).toEqual([]);
+            expect(p1.discard).toEqual([attacker]);
+            expect(p2.discard).toEqual([defender]);
+            expect(attacker.zone).toBe(ZoneType.Discard);
+            expect(defender.zone).toBe(ZoneType.Discard);
         });
     });
 

@@ -1,4 +1,4 @@
-import { PlayerState, GameStateManager, moveCardToZone } from '../state';
+import { PlayerState, GameStateManager, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from '../state';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
@@ -98,8 +98,7 @@ export async function executeResolveEffect(
         const amount = effect.amount || 1;
         for (let i = 0; i < amount; i++) {
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+const drawn = drawCard(player)!;
             }
         }
         const sourceName = sourceCard ? sourceCard.name : player.name;
@@ -112,8 +111,7 @@ export async function executeResolveEffect(
         // For now, auto-accept the optional draw (bot heuristic: usually beneficial)
         for (let i = 0; i < amount; i++) {
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
             }
         }
         turnManager.logger.effect(player.name, `Optionally drew ${amount} card(s)`);
@@ -127,8 +125,7 @@ export async function executeResolveEffect(
         // Draw cards
         for (let i = 0; i < drawAmount; i++) {
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
             }
         }
 
@@ -578,8 +575,7 @@ export async function executeResolveEffect(
             // Draw cards equal to healed amount
             for (let i = 0; i < actualHeal; i++) {
                 if (player.deck.length > 0) {
-                    const drawn = player.deck.pop()!;
-                    player.addCardToZone(drawn, ZoneType.Hand);
+                    const drawn = drawCard(player)!;
                 }
             }
             turnManager.logger.effect(player.name, `Drew ${actualHeal} card(s).`);
@@ -628,8 +624,7 @@ export async function executeResolveEffect(
 
             // Draw
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
                 turnManager.logger.action(player.name, `Drew a card.`);
             }
         }
@@ -729,7 +724,7 @@ export async function executeResolveEffect(
     else if (effect.action === 'boost') {
         if (sourceCard) {
             if (player.deck.length > 0) {
-                const card = player.deck.pop()!;
+                const card = takeCardFromTop(player)!;
                 if (!sourceCard.cardsUnder) sourceCard.cardsUnder = [];
                 sourceCard.cardsUnder.push(card);
 
@@ -767,7 +762,7 @@ export async function executeResolveEffect(
     // Ramp (Mickey Mouse - Detective)
     else if (effect.action === 'ramp') {
         if (player.deck.length > 0) {
-            const card = player.deck.pop()!;
+            const card = takeCardFromTop(player)!;
             const facedown = effect.params?.facedown || false;
             const exerted = effect.params?.exerted || false;
 
@@ -839,14 +834,14 @@ export async function executeResolveEffect(
 
             if (player.deck.length > 0) {
                 // Reveal top card
-                const revealedCard = player.deck.pop()!;
+                const revealedCard = takeCardFromTop(player)!;
                 turnManager.logger.info(`[${player.name}] Revealed: ${revealedCard.fullName}`);
 
                 if (revealedCard.fullName === namedCard || revealedCard.name === namedCard) {
                     turnManager.logger.info(`[${player.name}] Correct Guess!`);
                     if (matchAction === 'hand_and_lore') {
                         // Put in hand
-                        player.addCardToZone(revealedCard, ZoneType.Hand);
+moveCardToZone(player, revealedCard, ZoneType.Hand);
                         // Gain Lore
                         if (matchLore) {
                             player.lore += matchLore;
@@ -857,7 +852,7 @@ export async function executeResolveEffect(
                     turnManager.logger.info(`[${player.name}] Incorrect Guess.`);
                     if (missAction === 'top_of_deck') {
                         // Put back on top
-                        player.deck.push(revealedCard);
+                        putCardsOnTop(player, revealedCard);
                         turnManager.logger.info(`[${player.name}] Returned ${revealedCard.name} to top of deck.`);
                     }
                 }
@@ -925,7 +920,7 @@ export async function executeResolveEffect(
         // Move
         player.discard = player.discard.filter(c => c.instanceId !== targetCardId);
         cardInDiscard.zone = ZoneType.Deck;
-        player.deck.push(cardInDiscard); // Push to end (top)
+        putCardsOnTop(player, cardInDiscard); // Push to end (top)
         turnManager.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Deck);
 
         turnManager.logger.action(player.name, `Returned ${cardInDiscard.name} from discard to top of deck.`);
@@ -1006,8 +1001,7 @@ export async function executeResolveEffect(
 
         for (let i = 0; i < drawAmount; i++) {
             if (player.deck.length > 0) {
-                const c = player.deck.pop()!;
-                player.addCardToZone(c, ZoneType.Hand);
+                const c = drawCard(player)!;
             }
         }
 
@@ -1076,8 +1070,7 @@ export async function executeResolveEffect(
             // 2. Draw 7
             for (let i = 0; i < 7; i++) {
                 if (p.deck.length > 0) {
-                    const c = p.deck.pop()!;
-                    moveCardToZone(p, c, ZoneType.Hand);
+                    drawCard(p);
                 }
             }
             turnManager.logger.info(`${p.name} drew 7 cards`);
@@ -1094,7 +1087,7 @@ export async function executeResolveEffect(
             if (card) {
                 player.discard = player.discard.filter(c => c.instanceId !== targetId);
                 card.zone = ZoneType.Deck;
-                player.deck.unshift(card); // Bottom
+                putCardsOnBottom(player, card); // Bottom
                 turnManager.trackZoneChange(card, ZoneType.Discard, ZoneType.Deck);
                 turnManager.logger.action(player.name, `Returned ${card.name} to bottom of deck.`);
             }
@@ -1252,7 +1245,7 @@ export async function executeResolveEffect(
             }
 
             // Top of deck is at the END of the array (pop() takes from end)
-            const topCard = opp.deck[opp.deck.length - 1];
+            const topCard = peekDeckTop(opp);
             turnManager.logger.info(opp.name, `Reveals top card: ${topCard.name} (Type: ${topCard.type})`);
 
             // Check condition (e.g. Type: Character)
@@ -1329,7 +1322,7 @@ export async function executeResolveEffect(
             }
 
             // Remove the top card from deck (pop takes from end = top)
-            opp.deck.pop();
+            takeCardFromTop(opp);
 
             // Execute decision
             if (decision === 'hand') {
@@ -1337,7 +1330,7 @@ export async function executeResolveEffect(
                 turnManager.logger.action(opp.name, `Put ${topCard.name} into hand`);
             } else {
                 // Put at bottom (start of array)
-                opp.deck.unshift(topCard);
+                putCardsOnBottom(opp, topCard);
                 turnManager.logger.action(opp.name, `Put ${topCard.name} on bottom of deck`);
             }
         }
@@ -1554,8 +1547,7 @@ export async function executeResolveEffect(
 
         // Draw card
         if (player.deck.length > 0) {
-            const drawn = player.deck.pop()!;
-            player.addCardToZone(drawn, ZoneType.Hand);
+            const drawn = drawCard(player)!;
             turnManager.logger.action(player.name, `Paid ${inkCost} ink and drew a card`);
         } else {
             turnManager.logger.debug(`[${player.name}] Deck is empty, cannot draw.`);
@@ -1691,7 +1683,7 @@ export async function executeResolveEffect(
         // Draw cards
         for (let i = 0; i < count; i++) {
             if (player.deck.length > 0) {
-                const card = player.deck.shift()!;
+                const card = takeCardFromBottom(player)!;
                 moveCardToZone(player, card, ZoneType.Hand);
             } else {
                 turnManager.logger.debug(`[${player.name}] Deck is empty, cannot draw more cards.`);
@@ -1746,8 +1738,7 @@ export async function executeResolveEffect(
 
         // Draw card
         if (player.deck.length > 0) {
-            const drawn = player.deck.pop()!;
-            player.addCardToZone(drawn, ZoneType.Hand);
+            const drawn = drawCard(player)!;
             turnManager.logger.action(player.name, `Drew a card from moving character to location`);
         } else {
             turnManager.logger.debug(`[${player.name}] Deck is empty, cannot draw.`);
@@ -2153,7 +2144,7 @@ export async function executeResolveEffect(
         }
 
         // Look at top X cards
-        const cards = player.deck.splice(-amount); // Take from end (top)
+        const cards = takeCardsFromTop(player, amount); // Take from end (top)
         turnManager.logger.info(player.name, `Looking at top ${cards.length} cards`);
 
         // In a real UI, we would ask the user to choose.
@@ -2171,7 +2162,7 @@ export async function executeResolveEffect(
         if (chosenCardIndex !== -1) {
             const chosenCard = cards[chosenCardIndex];
             // Move to hand
-            player.addCardToZone(chosenCard, ZoneType.Hand);
+            moveCardToZone(player, chosenCard, ZoneType.Hand);
             turnManager.logger.action(player.name, `Revealed and put ${chosenCard.name} into hand`);
 
             // Remove from temp list
@@ -2183,8 +2174,7 @@ export async function executeResolveEffect(
         // Put rest on bottom of deck
         // "Put the rest on the bottom of your deck in any order."
         // We'll just put them back at the beginning of the array (bottom)
-        player.deck.unshift(...cards);
+        putCardsOnBottom(player, ...cards);
         turnManager.logger.action(player.name, `Put ${cards.length} cards on bottom of deck`);
     }
 }
-

@@ -1,4 +1,4 @@
-import { GameStateManager, PlayerState, moveCardToZone } from './state';
+import { GameStateManager, PlayerState, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from './state';
 import { matchesFilter as matchesCardFilterPredicate } from './abilities/card-filter';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, ActionType, GameAction, ActivationCost, ChoiceRequest, ChoiceType } from './models';
 import { canBeChallenged, canInitiateChallenge } from './turn-manager/combat-helpers';
@@ -189,11 +189,7 @@ export class TurnManager {
         this.logger.info(`[Setup] ${player.name} drawing starting hand (7 cards)...`);
         for (let i = 0; i < 7; i++) {
             if (player.deck.length > 0) {
-                const card = player.deck.pop();
-                if (card) {
-                    // Move card to hand (don't create a new instance!)
-                    moveCardToZone(player, card, ZoneType.Hand);
-                }
+                drawCard(player);
             }
         }
     }
@@ -228,18 +224,14 @@ export class TurnManager {
         cardsToMulligan.forEach(card => {
             card.zone = ZoneType.Deck;
             // Add to beginning of array (bottom of deck stack)
-            player.deck.unshift(card);
+            putCardsOnBottom(player, card);
         });
 
         // 2. Draw back up to 7
         const cardsToDraw = 7 - player.hand.length;
         for (let i = 0; i < cardsToDraw; i++) {
             if (player.deck.length > 0) {
-                const card = player.deck.pop();
-                if (card) {
-                    // Move card to hand (don't create a new instance!)
-                    moveCardToZone(player, card, ZoneType.Hand);
-                }
+                drawCard(player);
             }
         }
 
@@ -1166,8 +1158,7 @@ export class TurnManager {
             const amount = effect.amount || 1;
             for (let i = 0; i < amount; i++) {
                 if (player.deck.length > 0) {
-                    const drawn = player.deck.pop()!;
-                    player.addCardToZone(drawn, ZoneType.Hand);
+const drawn = drawCard(player)!;
                 }
             }
             this.logger.effect(player.name, `Drew ${amount} card(s)`);
@@ -1179,8 +1170,7 @@ export class TurnManager {
             // For now, auto-accept the optional draw (bot heuristic: usually beneficial)
             for (let i = 0; i < amount; i++) {
                 if (player.deck.length > 0) {
-                    const drawn = player.deck.pop()!;
-                    player.addCardToZone(drawn, ZoneType.Hand);
+                    const drawn = drawCard(player)!;
                 }
             }
             this.logger.effect(player.name, `Optionally drew ${amount} card(s)`);
@@ -1194,8 +1184,7 @@ export class TurnManager {
             // Draw cards
             for (let i = 0; i < drawAmount; i++) {
                 if (player.deck.length > 0) {
-                    const drawn = player.deck.pop()!;
-                    player.addCardToZone(drawn, ZoneType.Hand);
+                    const drawn = drawCard(player)!;
                 }
             }
 
@@ -1613,8 +1602,7 @@ export class TurnManager {
                 // Draw cards equal to healed amount
                 for (let i = 0; i < actualHeal; i++) {
                     if (player.deck.length > 0) {
-                        const drawn = player.deck.pop()!;
-                        player.addCardToZone(drawn, ZoneType.Hand);
+                        const drawn = drawCard(player)!;
                     }
                 }
                 this.logger.effect(player.name, `Drew ${actualHeal} card(s).`);
@@ -1662,8 +1650,7 @@ export class TurnManager {
 
                 // Draw
                 if (player.deck.length > 0) {
-                    const drawn = player.deck.pop()!;
-                    player.addCardToZone(drawn, ZoneType.Hand);
+                    const drawn = drawCard(player)!;
                     this.logger.action(player.name, `Drew a card.`);
                 }
             }
@@ -1672,7 +1659,7 @@ export class TurnManager {
         else if (effect.action === 'boost') {
             if (sourceCard) {
                 if (player.deck.length > 0) {
-                    const card = player.deck.pop()!;
+                    const card = takeCardFromTop(player)!;
                     if (!sourceCard.cardsUnder) sourceCard.cardsUnder = [];
                     sourceCard.cardsUnder.push(card);
 
@@ -1710,7 +1697,7 @@ export class TurnManager {
         // Ramp (Mickey Mouse - Detective)
         else if (effect.action === 'ramp') {
             if (player.deck.length > 0) {
-                const card = player.deck.pop()!;
+                const card = takeCardFromTop(player)!;
                 const facedown = effect.params?.facedown || false;
                 const exerted = effect.params?.exerted || false;
 
@@ -1774,14 +1761,14 @@ export class TurnManager {
 
                 if (player.deck.length > 0) {
                     // Reveal top card
-                    const revealedCard = player.deck.pop()!;
+                    const revealedCard = takeCardFromTop(player)!;
                     this.logger.info(`[${player.name}] Revealed: ${revealedCard.fullName}`);
 
                     if (revealedCard.fullName === namedCard || revealedCard.name === namedCard) {
                         this.logger.info(`[${player.name}] Correct Guess!`);
                         if (matchAction === 'hand_and_lore') {
                             // Put in hand
-                            player.addCardToZone(revealedCard, ZoneType.Hand);
+moveCardToZone(player, revealedCard, ZoneType.Hand);
                             // Gain Lore
                             if (matchLore) {
                                 player.lore += matchLore;
@@ -1792,7 +1779,7 @@ export class TurnManager {
                         this.logger.info(`[${player.name}] Incorrect Guess.`);
                         if (missAction === 'top_of_deck') {
                             // Put back on top
-                            player.deck.push(revealedCard);
+                            putCardsOnTop(player, revealedCard);
                             this.logger.info(`[${player.name}] Returned ${revealedCard.name} to top of deck.`);
                         }
                     }
@@ -1875,7 +1862,7 @@ export class TurnManager {
                 // Move to top of deck
                 player.discard = player.discard.filter(c => c.instanceId !== targetCard.instanceId);
                 cardInDiscard.zone = ZoneType.Deck;
-                player.deck.push(cardInDiscard);
+                putCardsOnTop(player, cardInDiscard);
                 this.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Deck); // Track zone change
                 this.logger.action(player.name, `Returned ${cardInDiscard.name} from discard to top of deck.`);
             } else {
@@ -1928,7 +1915,7 @@ export class TurnManager {
                 // False branch: Return to top of deck
                 player.discard = player.discard.filter(c => c.instanceId !== targetCardId);
                 cardInDiscard.zone = ZoneType.Deck;
-                player.deck.push(cardInDiscard);
+                putCardsOnTop(player, cardInDiscard);
                 this.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Deck);
                 this.logger.action(player.name, `Put ${cardInDiscard.name} on top of deck (no ${condition?.subtype})`);
             }
@@ -1976,7 +1963,7 @@ export class TurnManager {
             const destination = effect.params?.destination;
             if (destination === 'bottom_of_deck') {
                 actionCard.zone = ZoneType.Deck;
-                player.deck.unshift(actionCard); // unshift = add to beginning (bottom)
+                putCardsOnBottom(player, actionCard); // unshift = add to beginning (bottom)
                 this.logger.action(player.name, `Placed ${actionCard.name} on bottom of deck`);
             } else {
                 // Default: return to discard
@@ -1987,8 +1974,7 @@ export class TurnManager {
         else if (effect.action === 'draw_then_discard') {
             // 1. Draw
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
                 this.logger.action(player.name, `Drew a card`);
             }
 
@@ -2103,9 +2089,7 @@ export class TurnManager {
 
                 for (let i = 0; i < toDrawCount; i++) {
                     if (targetPlayer.deck.length > 0) {
-                        const card = targetPlayer.deck.pop()!;
-                        // Move card to hand (don't create duplicate!)
-                        moveCardToZone(targetPlayer, card, ZoneType.Hand);
+                        drawCard(targetPlayer);
                         this.logger.action(targetPlayer.name, `Drew a card (Balance Hand)`);
                     }
                 }
@@ -2164,7 +2148,7 @@ export class TurnManager {
 
             // 2. Put on bottom of deck
             cardToPlay.zone = ZoneType.Deck;
-            player.deck.unshift(cardToPlay); // unshift adds to start (bottom of stack?)
+            putCardsOnBottom(player, cardToPlay); // unshift adds to start (bottom of stack?)
             // Usually push adds to top (end). pop takes from top.
             // So unshift adds to bottom (index 0).
             this.trackZoneChange(cardToPlay, ZoneType.Discard, ZoneType.Deck);
@@ -2351,9 +2335,7 @@ export class TurnManager {
             this.logger.effect(player.name, `Drawing ${drawAmount} cards (Ally willpower)`);
             for (let i = 0; i < drawAmount; i++) {
                 if (player.deck.length > 0) {
-                    const card = player.deck.pop()!;
-                    // Move card to hand (don't create duplicate!)
-                    moveCardToZone(player, card, ZoneType.Hand);
+                    drawCard(player);
                 }
             }
 
@@ -2413,8 +2395,7 @@ export class TurnManager {
         else if (effect.action === 'draw_then_discard') {
             // Draw a card
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
                 this.logger.action(player.name, `Drew a card`);
             } else {
                 this.logger.debug(`[${player.name}] Deck is empty, cannot draw.`);
@@ -2837,7 +2818,7 @@ export class TurnManager {
             }
 
             // 1. View Top N Cards
-            const topCards = player.deck.splice(-amount); // Take from end (top)
+            const topCards = takeCardsFromTop(player, amount); // Take from end (top)
             this.logger.info(player.name, `Looking at top ${topCards.length} cards: ${topCards.map(c => c.name).join(', ')}`);
 
             // 2. Select Card (Simulated: First valid match)
@@ -2862,7 +2843,7 @@ export class TurnManager {
                 this.logger.action(player.name, `Revealed and chose: ${selectedCard.name}`);
 
                 if (destination === 'hand') {
-                    player.addCardToZone(selectedCard, ZoneType.Hand);
+                    moveCardToZone(player, selectedCard, ZoneType.Hand);
                 }
                 // Add other destinations if needed
             } else {
@@ -2874,7 +2855,7 @@ export class TurnManager {
                 // "Put the rest on the bottom of your deck in any order"
                 // We'll just put them back at the beginning of the array (bottom)
                 // Note: player.deck is a stack, end is top. So unshift puts at bottom.
-                topCards.forEach(c => player.deck.unshift(c));
+                topCards.forEach(c => putCardsOnBottom(player, c));
                 this.logger.action(player.name, `Put ${topCards.length} cards on the bottom of the deck`);
             }
         }
@@ -2939,7 +2920,7 @@ export class TurnManager {
 
             // Place on TOP of the deck (deck.push adds to end, deck.pop removes from end)
             cardInDiscard.zone = ZoneType.Deck;
-            player.deck.push(cardInDiscard);
+            putCardsOnTop(player, cardInDiscard);
 
             this.logger.action(player.name, `Put ${cardInDiscard.name} from discard on top of deck`);
         }
@@ -3039,7 +3020,7 @@ export class TurnManager {
                 }
 
                 // Top of deck is at the END of the array (pop() takes from end)
-                const topCard = opp.deck[opp.deck.length - 1];
+                const topCard = peekDeckTop(opp);
                 this.logger.info(opp.name, `Reveals top card: ${topCard.name} (Type: ${topCard.type})`);
 
                 // Check condition (e.g. Type: Character)
@@ -3116,7 +3097,7 @@ export class TurnManager {
                 }
 
                 // Remove the top card from deck (pop takes from end = top)
-                opp.deck.pop();
+                takeCardFromTop(opp);
 
                 // Execute decision
                 if (decision === 'hand') {
@@ -3124,7 +3105,7 @@ export class TurnManager {
                     this.logger.action(opp.name, `Put ${topCard.name} into hand`);
                 } else {
                     // Put at bottom (start of array)
-                    opp.deck.unshift(topCard);
+                    putCardsOnBottom(opp, topCard);
                     this.logger.action(opp.name, `Put ${topCard.name} on bottom of deck`);
                 }
             }
@@ -3335,8 +3316,7 @@ export class TurnManager {
 
             // Draw card
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
                 this.logger.action(player.name, `Paid ${inkCost} ink and drew a card`);
             } else {
                 this.logger.debug(`[${player.name}] Deck is empty, cannot draw.`);
@@ -3472,7 +3452,7 @@ export class TurnManager {
             // Draw cards
             for (let i = 0; i < count; i++) {
                 if (player.deck.length > 0) {
-                    const card = player.deck.shift()!;
+                    const card = takeCardFromBottom(player)!;
                     moveCardToZone(player, card, ZoneType.Hand);
                 } else {
                     this.logger.debug(`[${player.name}] Deck is empty, cannot draw more cards.`);
@@ -3527,8 +3507,7 @@ export class TurnManager {
 
             // Draw card
             if (player.deck.length > 0) {
-                const drawn = player.deck.pop()!;
-                player.addCardToZone(drawn, ZoneType.Hand);
+                const drawn = drawCard(player)!;
                 this.logger.action(player.name, `Drew a card from moving character to location`);
             } else {
                 this.logger.debug(`[${player.name}] Deck is empty, cannot draw.`);
@@ -3934,7 +3913,7 @@ export class TurnManager {
             }
 
             // Look at top X cards
-            const cards = player.deck.splice(-amount); // Take from end (top)
+            const cards = takeCardsFromTop(player, amount); // Take from end (top)
             this.logger.info(player.name, `Looking at top ${cards.length} cards`);
 
             // In a real UI, we would ask the user to choose.
@@ -3952,7 +3931,7 @@ export class TurnManager {
             if (chosenCardIndex !== -1) {
                 const chosenCard = cards[chosenCardIndex];
                 // Move to hand
-                player.addCardToZone(chosenCard, ZoneType.Hand);
+                moveCardToZone(player, chosenCard, ZoneType.Hand);
                 this.logger.action(player.name, `Revealed and put ${chosenCard.name} into hand`);
 
                 // Remove from temp list
@@ -3964,7 +3943,7 @@ export class TurnManager {
             // Put rest on bottom of deck
             // "Put the rest on the bottom of your deck in any order."
             // We'll just put them back at the beginning of the array (bottom)
-            player.deck.unshift(...cards);
+            putCardsOnBottom(player, ...cards);
             this.logger.action(player.name, `Put ${cards.length} cards on bottom of deck`);
         }
     }

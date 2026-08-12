@@ -20,19 +20,34 @@ const ZONE_KEYS: [ZoneType, 'deck' | 'hand' | 'play' | 'discard' | 'inkwell'][] 
 ];
 
 /**
- * Move an EXISTING card to `toZone`, keeping array membership and `card.zone` in lockstep
- * (architecture-review §6). Removes the instance from EVERY zone array first (so a stale
- * duplicate can't linger), then adds it once to the target and sets `card.zone`.
- *
- * The §6 bug class is a card whose array and `card.zone` disagree — `banishCard` gated on the
- * stale `card.zone` and silently did nothing. Anything routed through here can't produce that.
- * It touches ONLY location; state resets (ready, damage) are the caller's business. Works on
- * any player-shaped object with the five zone arrays (not just `PlayerState`), so mocks and
- * real state alike stay consistent.
- *
- * @returns true if the card was found in some zone and moved; false if it was floating.
+ * Deck ordering convention
+ * ------------------------
+ * Index 0 is the BOTTOM of the deck; the final array entry is the TOP.
+ * Engine code must use the helpers below instead of choosing an array end itself.
  */
-export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType): boolean {
+export function peekDeckTop(player: any): any {
+    return player.deck[player.deck.length - 1];
+}
+
+export function peekDeckBottom(player: any): any {
+    return player.deck[0];
+}
+
+export function takeCardFromTop(player: any): any {
+    return player.deck.pop();
+}
+
+export function takeCardFromBottom(player: any): any {
+    return player.deck.shift();
+}
+
+/** Remove up to `amount` top cards, returned in their existing bottom-to-top order. */
+export function takeCardsFromTop(player: any, amount: number): CardInstance[] {
+    if (amount <= 0) return [];
+    return player.deck.splice(-Math.min(amount, player.deck.length));
+}
+
+function detachCard(player: any, card: CardInstance): boolean {
     let wasSomewhere = false;
     for (const [, key] of ZONE_KEYS) {
         const arr = player[key];
@@ -47,6 +62,47 @@ export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType
             }
         }
     }
+    return wasSomewhere;
+}
+
+/** Place existing instances on top, preserving the cards' supplied bottom-to-top order. */
+export function putCardsOnTop(player: any, ...cards: any[]): void {
+    for (const card of cards) {
+        detachCard(player, card);
+        card.zone = ZoneType.Deck;
+        player.deck.push(card);
+    }
+}
+
+/** Place existing instances on bottom, preserving the cards' supplied bottom-to-top order. */
+export function putCardsOnBottom(player: any, ...cards: any[]): void {
+    for (const card of cards) detachCard(player, card);
+    for (const card of cards) card.zone = ZoneType.Deck;
+    player.deck.unshift(...cards);
+}
+
+/** Draw the top card without re-instantiating it or changing its instance ID. */
+export function drawCard(player: any): CardInstance | undefined {
+    const card = takeCardFromTop(player);
+    if (card) moveCardToZone(player, card, ZoneType.Hand);
+    return card;
+}
+
+/**
+ * Move an EXISTING card to `toZone`, keeping array membership and `card.zone` in lockstep
+ * (architecture-review §6). Removes the instance from EVERY zone array first (so a stale
+ * duplicate can't linger), then adds it once to the target and sets `card.zone`.
+ *
+ * The §6 bug class is a card whose array and `card.zone` disagree — `banishCard` gated on the
+ * stale `card.zone` and silently did nothing. Anything routed through here can't produce that.
+ * It touches ONLY location; state resets (ready, damage) are the caller's business. Works on
+ * any player-shaped object with the five zone arrays (not just `PlayerState`), so mocks and
+ * real state alike stay consistent.
+ *
+ * @returns true if the card was found in some zone and moved; false if it was floating.
+ */
+export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType): boolean {
+    const wasSomewhere = detachCard(player, card);
     card.zone = toZone;
     const targetKey = ZONE_KEYS.find(([z]) => z === toZone)?.[1];
     if (!targetKey) throw new Error(`Unknown zone: ${toZone}`);

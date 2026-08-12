@@ -69,7 +69,7 @@ import { SpecializedEffectsFamilyHandler } from './families/specialized-effects-
 import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
-import { moveCardToZone } from '../state';
+import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
 
 /**
  * Game execution context passed to all effect handlers
@@ -1696,7 +1696,7 @@ export class EffectExecutor {
 
         // Place top deck card under character
         if (player.deck.length > 0) {
-            const topCard = player.deck.pop()!;
+            const topCard = takeCardFromTop(player)!;
 
             // Initialize cardsUnder array if needed
             if (!card.meta.cardsUnder) card.meta.cardsUnder = [];
@@ -1752,7 +1752,7 @@ export class EffectExecutor {
 
         if (source === 'top_of_deck') {
             if (player.deck.length > 0) {
-                cardToPlace = player.deck.pop()!;
+                cardToPlace = takeCardFromTop(player)!;
             } else if (!optional) {
                 this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
                 return;
@@ -1820,7 +1820,7 @@ export class EffectExecutor {
                 return false;
             }
 
-            const cardToPlace = player.deck.pop()!;
+            const cardToPlace = takeCardFromTop(player)!;
 
             // Initialize cardsUnder array if needed
             if (!targetCharacter.meta) targetCharacter.meta = {};
@@ -1883,7 +1883,7 @@ export class EffectExecutor {
             });
 
             // Put on top
-            player.deck.unshift(target);
+            putCardsOnBottom(player, target);
             target.zone = ZoneType.Deck;
         });
 
@@ -1910,7 +1910,7 @@ export class EffectExecutor {
             });
 
             // Put on bottom
-            player.deck.push(target);
+            putCardsOnTop(player, target);
             target.zone = ZoneType.Deck;
         });
 
@@ -2170,7 +2170,7 @@ export class EffectExecutor {
                 if (destination === 'hand') {
                     moveCardToZone(player, card, ZoneType.Hand);
                 } else if (destination === 'top_of_deck') {
-                    player.deck.unshift(card);
+                    putCardsOnBottom(player, card);
                     card.zone = ZoneType.Deck;
                 }
 
@@ -2274,9 +2274,8 @@ export class EffectExecutor {
             // Copy old logic if needed, but turnManager is usually present
             let drawn = 0;
             for (let i = 0; i < amount && player.deck.length > 0; i++) {
-                const card = player.deck.pop();
+                const card = drawCard(player);
                 if (card) {
-                    moveCardToZone(player, card, ZoneType.Hand);
                     drawn++;
                 }
             }
@@ -3000,7 +2999,7 @@ export class EffectExecutor {
             case 'top_card_of_deck':
                 // Return top card of player's deck
                 if (context.player && context.player.deck && context.player.deck.length > 0) {
-                    return [context.player.deck[0]];
+                    return [peekDeckTop(context.player)];
                 }
                 return [];
             // "the challenging character" — the attacker in a challenge. Supplied as
@@ -3241,7 +3240,7 @@ export class EffectExecutor {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
 
             if (owner.deck.length > 0) {
-                const card = owner.deck.pop();
+                const card = takeCardFromTop(owner);
                 if (card) {
                     // "Under" usually means attached, face down? Or just stored in meta?
                     // Lorcana rules: "Boost" puts card face down under character.
@@ -3375,7 +3374,7 @@ export class EffectExecutor {
         const player = context.player;
 
         if (player.deck.length > 0) {
-            const card = player.deck[player.deck.length - 1];
+            const card = peekDeckTop(player);
             if (this.turnManager) {
                 this.turnManager.logger.info(`[EffectExecutor] ${player.name} revealed top card: ${card.name}`);
             }
@@ -3415,7 +3414,7 @@ export class EffectExecutor {
 
             for (let i = 0; i < amount; i++) {
                 if (playerToMill.deck.length > 0) {
-                    const card = playerToMill.deck.pop();
+                    const card = takeCardFromTop(playerToMill);
                     if (card) {
                         moveCardToZone(playerToMill, card, ZoneType.Discard);
                         if (this.turnManager) {
@@ -3449,7 +3448,7 @@ export class EffectExecutor {
         const cardsToLook = [];
         for (let i = 0; i < amount; i++) {
             if (player.deck.length > 0) {
-                cardsToLook.push(player.deck.pop());
+                cardsToLook.push(takeCardFromTop(player));
             }
         }
 
@@ -3466,7 +3465,7 @@ export class EffectExecutor {
         // Bot will put ALL on bottom for now (simple logic).
 
         cardsToLook.forEach(card => {
-            player.deck.unshift(card); // Unshift puts at start (bottom of stack if pop is top? No, pop is end.)
+            putCardsOnBottom(player, card); // Unshift puts at start (bottom of stack if pop is top? No, pop is end.)
             // Array: [bottom, ..., top]
             // pop() takes from end (top).
             // unshift() adds to start (bottom).
@@ -3496,9 +3495,9 @@ export class EffectExecutor {
         // Puts the revealed card (still on top of deck) on the BOTTOM of the deck.
         // Deck convention: end of array = top (see reveal/mill), start = bottom (see look_and_move).
         const putRevealedOnBottom = () => {
-            if (player.deck.length > 0 && player.deck[player.deck.length - 1].instanceId === revealedCard.instanceId) {
-                player.deck.pop();
-                player.deck.unshift(revealedCard);
+            if (player.deck.length > 0 && peekDeckTop(player).instanceId === revealedCard.instanceId) {
+                takeCardFromTop(player);
+                putCardsOnBottom(player, revealedCard);
                 if (this.turnManager) {
                     this.turnManager.logger.info(`[EffectExecutor] ${player.name} put revealed ${revealedCard.name} on the bottom of their deck`);
                 }
@@ -3541,8 +3540,8 @@ export class EffectExecutor {
         // So we need to pop it from deck.
 
         // Check if it's still on top of deck
-        if (player.deck.length > 0 && player.deck[player.deck.length - 1].instanceId === revealedCard.instanceId) {
-            player.deck.pop();
+        if (player.deck.length > 0 && peekDeckTop(player).instanceId === revealedCard.instanceId) {
+            takeCardFromTop(player);
         } else {
             // It might have moved?
             if (this.turnManager) {
@@ -3552,12 +3551,10 @@ export class EffectExecutor {
             // For now assume it is.
         }
 
-        // Add to play
-        revealedCard.zone = ZoneType.Play;
+        // Add the existing instance to play; never re-instantiate a revealed card.
         revealedCard.ready = false;
-
-        const instance = this.turnManager.game.addCardToZone(player, revealedCard, 'play');
-        instance.playedThisTurn = true;
+        revealedCard.playedThisTurn = true;
+        moveCardToZone(player, revealedCard, ZoneType.Play);
 
         if (this.turnManager) {
             this.turnManager.trackZoneChange(revealedCard, 'deck', 'play');
@@ -3757,7 +3754,7 @@ export class EffectExecutor {
         let milled = 0;
 
         while (player.deck.length > 0) {
-            const card = player.deck.pop();
+            const card = takeCardFromTop(player);
             if (!card) break;
 
             moveCardToZone(player, card, ZoneType.Discard);

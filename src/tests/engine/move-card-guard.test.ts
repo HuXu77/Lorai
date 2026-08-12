@@ -1,7 +1,16 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, it, expect } from 'vitest';
-import { PlayerState } from '../../engine/state';
+import {
+    PlayerState,
+    drawCard,
+    peekDeckBottom,
+    peekDeckTop,
+    putCardsOnBottom,
+    putCardsOnTop,
+    takeCardFromBottom,
+    takeCardFromTop,
+} from '../../engine/state';
 import { ZoneType, CardInstance } from '../../engine/models';
 
 /**
@@ -94,13 +103,62 @@ describe('moveCard keeps location consistent', () => {
     });
 });
 
+describe('deck ordering and draw identity', () => {
+    it('treats index 0 as bottom and the final entry as top', () => {
+        const p = new PlayerState('p1', 'P1');
+        const bottom = card('bottom', ZoneType.Deck);
+        const middle = card('middle', ZoneType.Deck);
+        const top = card('top', ZoneType.Deck);
+        p.deck.push(bottom, middle, top);
+
+        expect(peekDeckBottom(p)).toBe(bottom);
+        expect(peekDeckTop(p)).toBe(top);
+        expect(takeCardFromTop(p)).toBe(top);
+        expect(takeCardFromBottom(p)).toBe(bottom);
+        expect(p.deck).toEqual([middle]);
+    });
+
+    it('places existing instances on the named deck end without duplicating them', () => {
+        const p = new PlayerState('p1', 'P1');
+        const existingTop = card('existing-top', ZoneType.Deck);
+        const fromHand = card('from-hand', ZoneType.Hand);
+        const fromDiscard = card('from-discard', ZoneType.Discard);
+        p.deck.push(existingTop);
+        p.hand.push(fromHand);
+        p.discard.push(fromDiscard);
+
+        putCardsOnBottom(p, fromHand);
+        putCardsOnTop(p, fromDiscard);
+
+        expect(p.deck).toEqual([fromHand, existingTop, fromDiscard]);
+        expect(p.hand).toHaveLength(0);
+        expect(p.discard).toHaveLength(0);
+        expect(zonesConsistent(p)).toBe(true);
+    });
+
+    it('draws the same object with the same instance state and ID', () => {
+        const p = new PlayerState('p1', 'P1');
+        const original = { ...card('stable-id', ZoneType.Deck), ready: false, damage: 3 };
+        p.deck.push(original);
+
+        const drawn = drawCard(p);
+
+        expect(drawn).toBe(original);
+        expect(drawn?.instanceId).toBe('stable-id');
+        expect(drawn?.ready).toBe(false);
+        expect(drawn?.damage).toBe(3);
+        expect(p.deck).toHaveLength(0);
+        expect(p.hand).toEqual([original]);
+        expect(zonesConsistent(p)).toBe(true);
+    });
+});
+
 describe('direct zone-array mutation ratchet', () => {
     // Engine source (excluding state.ts, the sanctioned home of moveCard/addCardToZone).
     const ENGINE = path.resolve(__dirname, '../../engine');
-    // The §6 migration is complete. Residual sites are audited exceptions that moveCard cannot
-    // represent: ordered/temporary deck operations, new token/copy creation, and cross-owner
-    // control changes. This ratchet remains the permanent guard against regressions.
-    const BASELINE = 83;
+    // The §6 migration is complete. Deck ordering now has its own sanctioned helpers; the
+    // residual sites are new token/copy creation and cross-owner control changes.
+    const BASELINE = 19;
 
     function walk(dir: string): string[] {
         const out: string[] = [];
@@ -125,5 +183,23 @@ describe('direct zone-array mutation ratchet', () => {
             `Migrating a move onto PlayerState.moveCard should DROP this — lower the baseline. ` +
             `If it grew, a new site relocates a card by hand instead of via moveCard.`
         ).toBeLessThanOrEqual(BASELINE);
+    });
+
+    it('keeps deck-end choices and existing-instance relocation inside state helpers', () => {
+        const rawDeckEnd = /\.deck\.(push|unshift|pop|shift|splice)\(/;
+        const reinstantiateExisting = /\.addCardToZone\(/;
+        const violations: string[] = [];
+
+        for (const f of walk(ENGINE)) {
+            const source = fs.readFileSync(f, 'utf8');
+            if (rawDeckEnd.test(source) || reinstantiateExisting.test(source)) {
+                violations.push(path.relative(ENGINE, f));
+            }
+        }
+
+        expect(
+            violations,
+            'Use the named deck helpers for ordering and moveCardToZone/drawCard for existing instances.'
+        ).toEqual([]);
     });
 });

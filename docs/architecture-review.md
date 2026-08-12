@@ -232,12 +232,11 @@ the detector still sees (a card in the wrong array with a stale zone) closes as 
 onto the single mover. The case-mismatch half — the part that turned every zone comparison into a
 coin-flip — is already closed (APP-622).
 
-**✅ DONE 2026-08-11 (APP-623–631).** All ordinary cross-zone relocations now route through
-`moveCardToZone`; the direct-mutation ratchet fell **383 → 83** after F2 cleanup. The residual 83
-sites are audited operations the mover intentionally cannot express: ordered/temporary deck
-manipulation, new token/copy creation, and cross-owner control changes. The permanent contract and
-regression ratchet live in `move-card-guard.test.ts`; the temporary migration handoff was removed
-when the final small-file sweep landed.
+**✅ DONE 2026-08-12 (APP-623–633).** All ordinary cross-zone relocations now route through
+`moveCardToZone`; F3 added named helpers for ordered/temporary deck operations, and F9 routed every
+draw through the identity-preserving `drawCard`. The direct-mutation ratchet fell **383 → 19**; the
+residual sites are new token/copy creation and cross-owner control changes. The permanent movement,
+deck-ordering, draw-identity, and source guards live in `move-card-guard.test.ts`.
 
 ---
 

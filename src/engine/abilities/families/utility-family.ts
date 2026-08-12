@@ -1,7 +1,7 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
-import { moveCardToZone } from '../../state';
+import { moveCardToZone, takeCardFromTop } from '../../state';
 
 /**
  * Utility Family Handler
@@ -82,7 +82,7 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 const inkAmount = effect.amount || 1;
                 // In Lorcana, "gain ink" typically means put top card of deck into inkwell
                 for (let i = 0; i < inkAmount && player.deck.length > 0; i++) {
-                    const inkCard = player.deck.pop();
+                    const inkCard = takeCardFromTop(player);
                     if (inkCard) {
                         inkCard.ready = false; // Enters exerted
                         moveCardToZone(player, inkCard, ZoneType.Inkwell);

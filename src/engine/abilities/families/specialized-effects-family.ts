@@ -1,5 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
-import { moveCardToZone } from '../../state';
+import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop, takeCardsFromTop } from '../../state';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 
@@ -101,7 +101,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 // Look at top N, one to hand, rest to bottom
                 {
                     const amount = effect.amount || 1;
-                    const looked = player.deck.splice(-amount);
+                    const looked = takeCardsFromTop(player, amount);
                     if (looked.length === 0) return;
 
                     let selectedId: string | null = null;
@@ -143,7 +143,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     // Rest go to bottom
                     looked.forEach((c: any) => {
                         c.zone = ZoneType.Deck;
-                        player.deck.unshift(c); // Unshift puts at "bottom" (index 0) if deck is stack? 
+                        putCardsOnBottom(player, c);
                         // Wait, Lorcana deck array: push = top, unshift = bottom? 
                         // Yes, usually draw from pop() (end/top), so unshift() is bottom.
                     });
@@ -158,7 +158,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     
                     for (const targetPlayer of targets) {
                         if (!targetPlayer || !targetPlayer.deck) continue;
-                        const cards = targetPlayer.deck.splice(-amount);
+                        const cards = takeCardsFromTop(targetPlayer, amount);
                         cards.forEach((c: any) => {
                             if (effect.facedown) c.facedown = true;
                             if (effect.exerted) c.ready = false;
@@ -177,7 +177,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
 
             case 'reveal_and_put_multiple':
                 // Reveal top cards and put them somewhere
-                const revealed = player.deck.splice(-effect.amount);
+                const revealed = takeCardsFromTop(player, effect.amount);
                 revealed.forEach((c: any) => {
                     if (effect.destination === 'hand') {
                         moveCardToZone(player, c, ZoneType.Hand);
@@ -190,10 +190,10 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
 
             case 'reveal_top_and_play_if_name':
                 if (player.deck.length > 0) {
-                    const top = player.deck[player.deck.length - 1];
+                    const top = peekDeckTop(player);
                     if (top.name === effect.cardName) {
                         // Play it
-                        player.deck.pop();
+                        takeCardFromTop(player);
                         moveCardToZone(player, top, ZoneType.Play);
                         this.turnManager.logger.info(`[Specialized] ✨ Revealed and played ${top.name}`);
                     } else {

@@ -3,6 +3,7 @@ import { GameContext } from '../executor';
 import { EffectAST } from '../effect-ast';
 import { ZoneType } from '../../models';
 import { GameEvent } from '../events';
+import { moveCardToZone } from '../../state';
 
 export class ChallengeFamilyHandler extends BaseFamilyHandler {
 
@@ -65,13 +66,13 @@ export class ChallengeFamilyHandler extends BaseFamilyHandler {
         this.turnManager.logger.info(`[ChallengeFamily] Banishing both ${attacker.name} and ${defender.name}`);
 
         // Banish Attacker
-        await this.turnManager.game.addCardToZone(context.player, attacker, ZoneType.Discard);
+        moveCardToZone(context.player, attacker, ZoneType.Discard);
 
         // Banish Defender (Owner might be opponent)
         const defenderOwnerId = defender.ownerId;
         const defenderOwner = this.turnManager.game.getPlayer(defenderOwnerId);
         if (defenderOwner) {
-            await this.turnManager.game.addCardToZone(defenderOwner, defender, ZoneType.Discard);
+            moveCardToZone(defenderOwner, defender, ZoneType.Discard);
         }
     }
 

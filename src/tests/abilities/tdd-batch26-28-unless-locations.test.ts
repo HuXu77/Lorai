@@ -111,8 +111,9 @@ describe('TDD Batches 26-28: Unless, Locations & Search', () => {
 
         describe('Target: Top Card of Deck', () => {
             it('should resolve top_card_of_deck target', async () => {
-                const topCard = { instanceId: 'd1', name: 'Top Card' };
-                player.deck = [topCard, { instanceId: 'd2', name: 'Second' }];
+                const bottomCard = { instanceId: 'd1', name: 'Bottom Card' };
+                const topCard = { instanceId: 'd2', name: 'Top Card' };
+                player.deck = [bottomCard, topCard];
 
                 const targets = await (executor as any).resolveTargets(
                     { type: 'top_card_of_deck' },
@@ -120,7 +121,7 @@ describe('TDD Batches 26-28: Unless, Locations & Search', () => {
                 );
 
                 expect(targets.length).toBe(1);
-                expect(targets[0].instanceId).toBe('d1');
+                expect(targets[0]).toBe(topCard);
             });
         });
 

@@ -58,7 +58,7 @@ returning. Removing those mutations lowered the §6 ratchet **89 → 83**.
 
 ---
 
-## F3 — Conflicting deck top/bottom ordering conventions across files 🟠
+## F3 — Conflicting deck top/bottom ordering conventions across files ✅ DONE (APP-633)
 
 **Where:**
 - `abilities/executor.ts` (`play_revealed_card_for_free` / `putRevealedOnBottom`) comments:
@@ -72,8 +72,12 @@ why the deck-ordering sites remain in the ratchet.
 **Why it matters:** Any effect that cares about deck order (scry-to-bottom, put-on-top, mill) is a
 coin-flip for correctness depending on which file's assumption it inherited.
 
-**Direction:** Pick one convention, document it once (e.g. in `CONDITIONAL_ZONES.md` or a deck
-helper), and add `deckTop()` / `deckBottom()` helpers so no site hand-picks `push`/`unshift`/`shift`.
+**Resolution (2026-08-12):** `state.ts` now defines the single convention: index 0 is the bottom
+and the final entry is the top. Named peek/take/place helpers own every deck-end choice; a source
+guard rejects direct deck `push`/`unshift`/`pop`/`shift`/`splice` outside that module. Migrating the
+opponent reveal flow exposed and fixed the documented bug: it had peeked/removed the bottom card
+and then used a top insertion for its "bottom" outcome. Ordering and placement contracts now have
+behavior tests.
 
 ---
 
@@ -161,7 +165,7 @@ also never register, so its later triggers won't fire.
 
 ---
 
-## F9 — `addCardToZone` used to relocate EXISTING instances re-instances the card 🟠
+## F9 — `addCardToZone` used to relocate EXISTING instances re-instances the card ✅ DONE (APP-633)
 
 **Where:** The draw idiom `const c = deck.pop()!; player.addCardToZone(c, ZoneType.Hand)` recurs
 throughout `effects/resolve.ts` (e.g. `draw_then_discard`, `conditional_draw_on_move`,
@@ -178,5 +182,8 @@ existing `CardInstance` therefore creates a **second** instance with a new id; t
 then put into hand") can't find it after the draw. The scattered "don't create duplicate!" comments
 in `resolve.ts` are developers working around exactly this.
 
-**Direction:** Add a dedicated `drawCard(player)` (pop + `moveCardToZone`, preserving identity) and
-use it for all draws; reserve `addCardToZone` for genuinely new instances from a `Card` def.
+**Resolution (2026-08-12):** All draw paths now use `drawCard`, which removes the top card and
+routes that same object through `moveCardToZone`. Reveal/search-to-hand and the remaining existing-
+instance `addCardToZone` sites were migrated too, including challenge banishment and revealed play.
+The contract test proves object identity, `instanceId`, readiness, and damage survive a draw; the
+source guard prevents engine code from calling `addCardToZone` to relocate an existing instance.

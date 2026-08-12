@@ -18,7 +18,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
-import { moveCardToZone } from '../../state';
+import { moveCardToZone, putCardsOnBottom, takeCardFromTop } from '../../state';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
 
@@ -121,7 +121,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                     // Deck ordering: moveCardToZone only pushes to the top, so the
                     // put-on-top splice+unshift stays hand-rolled (see docs/deferred-flags.md F3).
                     player.discard.splice(index, 1);
-                    player.deck.unshift(card);
+                    putCardsOnBottom(player, card);
                     card.zone = ZoneType.Deck;
                 }
 
@@ -261,7 +261,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             if (targetPlayer.deck.length === 0) break;
 
             // Take from top of deck (end of array)
-            const card = targetPlayer.deck.pop();
+            const card = takeCardFromTop(targetPlayer);
             if (card) {
                 card.ready = !effect.exerted; // Facedown is visual only; ready/exerted is functional
                 moveCardToZone(targetPlayer, card, ZoneType.Inkwell);

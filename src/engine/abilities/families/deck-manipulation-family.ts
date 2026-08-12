@@ -2,7 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { matchesCardFilter } from '../filters';
-import { moveCardToZone } from '../../state';
+import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop, takeCardsFromTop } from '../../state';
 
 /**
  * Deck Manipulation Family Handler
@@ -87,7 +87,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     const card = player.discard.pop();
                     if (card) {
                         card.zone = ZoneType.Deck;
-                        player.deck.push(card);
+                        putCardsOnTop(player, card);
 
                         this.turnManager.logger.info(`[DeckManipulation] ⬆️ Put card from discard to top of deck`, {
                             effectType: 'put_from_discard_to_top',
@@ -182,7 +182,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     // So index 0 is bottom.
                     handCards.forEach((card: any) => {
                         card.zone = ZoneType.Deck;
-                        player.deck.unshift(card);
+                        putCardsOnBottom(player, card);
                     });
 
                     this.turnManager.logger.info(`[DeckManipulation] ⬇️ Moved ${handSize} hand cards to bottom of deck`, {
@@ -244,9 +244,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                         card.zone = ZoneType.Deck;
                         if (destination === 'top') {
-                            player.deck.push(card);
+                            putCardsOnTop(player, card);
                         } else {
-                            player.deck.unshift(card);
+                            putCardsOnBottom(player, card);
                         }
                     });
 
@@ -313,10 +313,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     } else {
                         // Fallback manual draw
                         for (let i = 0; i < drawAmount && targetPlayer.deck.length > 0; i++) {
-                            const card = targetPlayer.deck.pop();
-                            if (card) {
-                                moveCardToZone(targetPlayer, card, ZoneType.Hand);
-                            }
+                            drawCard(targetPlayer);
                         }
                     }
 
@@ -332,7 +329,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'reveal_top_and_gain_lore':
                 // Reveal top card and gain lore based on cost
                 if (player.deck.length > 0) {
-                    const revealedCard = player.deck[player.deck.length - 1];
+                    const revealedCard = peekDeckTop(player);
                     const loreGained = revealedCard.cost || 0;
                     player.lore += loreGained;
 
@@ -636,9 +633,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             card.zone = ZoneType.Deck;
 
                             if (destination === 'top') {
-                                player.deck.push(card);
+                                putCardsOnTop(player, card);
                             } else {
-                                player.deck.unshift(card);
+                                putCardsOnBottom(player, card);
                             }
 
                             this.turnManager.logger.info(`[DeckManipulation] Moved ${card.name} from hand to ${destination} of deck`);
@@ -652,9 +649,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     cards.forEach((card: any) => {
                         card.zone = ZoneType.Deck;
                         if (destination === 'top') {
-                            player.deck.push(card);
+                            putCardsOnTop(player, card);
                         } else {
-                            player.deck.unshift(card);
+                            putCardsOnBottom(player, card);
                         }
                     });
                 }
@@ -681,7 +678,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // 1. Legacy support for 'source' property (e.g. One Jump Ahead)
                 if (source === 'deck_top') {
                     if (player.deck.length > 0) {
-                        const card = player.deck[player.deck.length - 1]; // Peek
+                        const card = peekDeckTop(player); // Peek
                         const originalZone = card.zone || 'deck';
 
                         moveCardToZone(player, card, ZoneType.Inkwell);
@@ -742,7 +739,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const lookAmount = Math.min(amount, player.deck.length);
                 const lookedCards: any[] = [];
                 for (let i = 0; i < lookAmount; i++) {
-                    lookedCards.push(player.deck.pop());
+                    lookedCards.push(takeCardFromTop(player));
                 }
 
                 if (this.turnManager) {
@@ -809,9 +806,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     if (destination === 'hand') {
                         moveCardToZone(player, card, ZoneType.Hand);
                     } else if (destination === 'top') {
-                        player.deck.push(card);
+                        putCardsOnTop(player, card);
                     } else if (destination === 'bottom') {
-                        player.deck.unshift(card);
+                        putCardsOnBottom(player, card);
                     }
 
                     this.turnManager.logger.info(`[DeckManipulation] Moved ${card.name} to ${destination}`);
@@ -912,7 +909,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             cardsRemaining.reverse();
                         }
 
-                        player.deck.unshift(...cardsRemaining);
+                        putCardsOnBottom(player, ...cardsRemaining);
                     } else if (restDestination === 'top') {
                         // For top: Push adds to end.
                         // List [A, B] (A Top, B Bottom).
@@ -929,10 +926,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         if (cardsRemaining.length > 1) {
                             cardsRemaining.reverse();
                         }
-                        player.deck.push(...cardsRemaining);
+                        putCardsOnTop(player, ...cardsRemaining);
                     } else if (restDestination === 'deck') {
                         // Shuffle?
-                        player.deck.push(...cardsRemaining);
+                        putCardsOnTop(player, ...cardsRemaining);
                         this.shuffleArray(player.deck);
                     }
                 }
@@ -995,7 +992,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const targetPlayers = await this.resolveTargets(effect.target, context);
                 for (const targetPlayer of targetPlayers) {
                     if (targetPlayer && targetPlayer.deck && targetPlayer.deck.length > 0) {
-                        const topCard = targetPlayer.deck.pop(); // Remove top card
+                        const topCard = takeCardFromTop(targetPlayer); // Remove top card
                         
                         const response = await this.turnManager.requestChoice({
                             id: `scry-placement-${Date.now()}`,
@@ -1012,10 +1009,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                         if (response?.selectedIds?.[0] === 'bottom') {
                             // Bottom of deck is index 0
-                            targetPlayer.deck.unshift(topCard);
+                            putCardsOnBottom(targetPlayer, topCard);
                         } else {
                             // Top of deck is end of array
-                            targetPlayer.deck.push(topCard);
+                            putCardsOnTop(targetPlayer, topCard);
                         }
                     }
                 }
@@ -1039,8 +1036,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             // Fallback logic
             for (let i = 0; i < amount; i++) {
                 if (player.deck.length > 0) {
-                    const card = player.deck.pop();
-                    moveCardToZone(player, card, ZoneType.Hand);
+                    drawCard(player);
                 }
             }
         }
@@ -1062,7 +1058,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (player.deck.length === 0) return;
 
         // Take top N
-        const lookedAt = player.deck.splice(-lookN); // Removed from deck temporarily
+        const lookedAt = takeCardsFromTop(player, lookN); // Removed from deck temporarily
 
         // If no turn manager, fallback to auto-pick
         if (!this.turnManager) {
@@ -1075,8 +1071,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
             rest.forEach((c: any) => {
                 c.zone = ZoneType.Deck;
-                if (destination === 'top') player.deck.push(c);
-                else player.deck.unshift(c);
+                if (destination === 'top') putCardsOnTop(player, c);
+                else putCardsOnBottom(player, c);
             });
             return;
         }
@@ -1129,9 +1125,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         rest.forEach((c: any) => {
             c.zone = ZoneType.Deck;
             if (destination === 'top') {
-                player.deck.push(c);
+                putCardsOnTop(player, c);
             } else {
-                player.deck.unshift(c);
+                putCardsOnBottom(player, c);
             }
         });
 
@@ -1154,7 +1150,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         // Take top N
         // NOTE: splice removes them. If query is cancelled/timeouts, we must restore them!
         // But requestChoice awaits indefinitely.
-        const lookedAt = player.deck.splice(-amount);
+        const lookedAt = takeCardsFromTop(player, amount);
 
         if (this.turnManager) {
             const options = lookedAt.map((c: any) => ({
@@ -1249,7 +1245,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                 bottomCards.forEach(c => {
                     c.zone = ZoneType.Deck;
-                    player.deck.unshift(c);
+                    putCardsOnBottom(player, c);
                 });
 
                 // Top cards: Push to end.
@@ -1273,7 +1269,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 for (let i = topCards.length - 1; i >= 0; i--) {
                     const c = topCards[i];
                     c.zone = ZoneType.Deck;
-                    player.deck.push(c);
+                    putCardsOnTop(player, c);
                 }
 
                 this.turnManager.logger.info(`[DeckManipulation] 🔮 Scry completed: ${topCards.length} on top, ${bottomCards.length} on bottom`);
@@ -1284,9 +1280,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 lookedAt.forEach((c: any) => {
                     c.zone = ZoneType.Deck;
                     if (defaultDestination === 'top') {
-                        player.deck.push(c);
+                        putCardsOnTop(player, c);
                     } else {
-                        player.deck.unshift(c);
+                        putCardsOnBottom(player, c);
                     }
                 });
             }
@@ -1296,9 +1292,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             lookedAt.forEach((c: any) => {
                 c.zone = ZoneType.Deck;
                 if (defaultDestination === 'top') {
-                    player.deck.push(c);
+                    putCardsOnTop(player, c);
                 } else {
-                    player.deck.unshift(c);
+                    putCardsOnBottom(player, c);
                 }
             });
         }
@@ -1360,7 +1356,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (!player || player.deck.length === 0) return;
 
         // Reveal top card (not fully public, but "Look at")
-        const card = player.deck[player.deck.length - 1]; // Peek top
+        const card = peekDeckTop(player); // Peek top
 
         if (this.turnManager && this.turnManager.requestChoice) {
             const options = [
@@ -1387,21 +1383,21 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             const decision = response.selectedIds[0];
 
             // Remove from deck (it's currently at end)
-            player.deck.pop();
+            takeCardFromTop(player);
 
             if (decision === 'top') {
-                player.deck.push(card);
+                putCardsOnTop(player, card);
                 this.turnManager.logger.info(`[DeckManipulation] Put ${card.name} on TOP of deck`);
             } else {
                 // Bottom is index 0
-                player.deck.unshift(card);
+                putCardsOnBottom(player, card);
                 this.turnManager.logger.info(`[DeckManipulation] Put ${card.name} on BOTTOM of deck`);
             }
         } else {
             // Bot/Fallback: Put on bottom (cycle strategy)
-            const popped = player.deck.pop();
+            const popped = takeCardFromTop(player);
             if (popped) {
-                player.deck.unshift(popped);
+                putCardsOnBottom(player, popped);
                 this.turnManager.logger.info(`[DeckManipulation] Bot put ${popped.name} on BOTTOM of deck`);
             }
         }
@@ -1421,7 +1417,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
         // Take cards from top of deck (end of array)
         // We REMOVE them to handle placement
-        const topCards = player.deck.splice(-available).reverse(); // top is first in array for UI
+        const topCards = takeCardsFromTop(player, available).reverse(); // top is first in array for UI
         // deck: [A, B, C]. splice(-2) -> [B, C]. We want to show B and C.
         // Actually, usually index 0 is bottom, last index is top.
         // splice(-2) returns [B, C]. C is top.
@@ -1459,12 +1455,12 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             if (topCard) {
                 // Put on top (push to end of deck)
                 topCard.zone = ZoneType.Deck;
-                player.deck.push(topCard);
+                putCardsOnTop(player, topCard);
             }
             if (bottomCard) {
                 // Put on bottom (unshift to start of deck)
                 bottomCard.zone = ZoneType.Deck;
-                player.deck.unshift(bottomCard);
+                putCardsOnBottom(player, bottomCard);
             }
 
             this.turnManager.logger.info(`[DeckManipulation] 🔮 Scry: ${topCard?.name} on Top, ${bottomCard?.name} on Bottom`);
@@ -1475,7 +1471,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             // If optional, and cancelled?
             // Ideally we force choice.
             // If failed, put back.
-            topCards.reverse().forEach((c: any) => player.deck.push(c));
+            topCards.reverse().forEach((c: any) => putCardsOnTop(player, c));
         }
     }
 }

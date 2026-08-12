@@ -1,5 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
-import { moveCardToZone } from '../../state';
+import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop } from '../../state';
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
 import { banishCard } from '../../combat/banishment';
@@ -784,7 +784,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     const opponent = opponentObj as any;
                     if (opponent.deck.length === 0) continue;
 
-                    const topCard = opponent.deck[0]; // Peek at top card (don't remove yet)
+                    const topCard = peekDeckTop(opponent);
 
                     this.turnManager.logger.info(`[OpponentInteraction] 👁️ ${opponent.name} reveals top card: ${topCard.name}`);
                     if (this.turnManager.trackZoneChange) {
@@ -894,15 +894,13 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
 
                     // Execute decision
                     // Remove card from deck NOW
-                    const poppedCard = opponent.deck.shift();
+                    const poppedCard = takeCardFromTop(opponent)!;
 
                     if (decision === 'hand') {
-                        poppedCard.zone = ZoneType.Hand;
-                        opponent.hand.push(poppedCard);
+                        moveCardToZone(opponent, poppedCard, ZoneType.Hand);
                         this.turnManager.logger.info(`[OpponentInteraction] ✋ ${opponent.name} put ${poppedCard.name} into hand`);
                     } else {
-                        poppedCard.zone = ZoneType.Deck; // Bottom
-                        opponent.deck.push(poppedCard);
+                        putCardsOnBottom(opponent, poppedCard);
                         this.turnManager.logger.info(`[OpponentInteraction] ⬇️ ${opponent.name} put ${poppedCard.name} on bottom of deck`);
                     }
                 }
