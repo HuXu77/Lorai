@@ -123,12 +123,12 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         targets.forEach((card: any) => {
             const index = player.discard.indexOf(card);
             if (index !== -1) {
-                player.discard.splice(index, 1);
-
                 if (destination === 'hand') {
-                    player.hand.push(card);
-                    card.zone = ZoneType.Hand;
+                    moveCardToZone(player, card, ZoneType.Hand);
                 } else if (destination === 'top_of_deck') {
+                    // Deck ordering: moveCardToZone only pushes to the top, so the
+                    // put-on-top splice+unshift stays hand-rolled (see docs/deferred-flags.md F3).
+                    player.discard.splice(index, 1);
                     player.deck.unshift(card);
                     card.zone = ZoneType.Deck;
                 }
@@ -188,14 +188,9 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             });
 
             cardsToBounce.forEach((card: any) => {
-                const index = player.play.indexOf(card);
-                if (index !== -1) {
-                    player.play.splice(index, 1);
-                }
-                card.zone = ZoneType.Hand;
                 card.ready = true;
                 card.damage = 0;
-                player.hand.push(card);
+                moveCardToZone(player, card, ZoneType.Hand);
 
                 this.turnManager!.logger.effect(context.card.name, 'returned to hand', card.name, {
                     player: player.name,
@@ -256,8 +251,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         if (card) {
             player.exile = player.exile.filter((c: any) => c !== card);
-            card.zone = ZoneType.Hand;
-            player.hand.push(card);
+            moveCardToZone(player, card, ZoneType.Hand);
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`${card.name} returned from exile to hand`);
@@ -278,14 +272,8 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             const owner = this.turnManager.game.getPlayer(card.ownerId);
             if (!owner) return;
 
-            // Remove from current location
-            owner.hand = owner.hand.filter((c: any) => c.instanceId !== card.instanceId);
-            owner.play = owner.play.filter((c: any) => c.instanceId !== card.instanceId);
-
-            // Add to inkwell
-            card.zone = ZoneType.Inkwell;
             card.ready = !exerted;
-            owner.inkwell.push(card);
+            moveCardToZone(owner, card, ZoneType.Inkwell);
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`${card.name} put into inkwell${exerted ? ' (exerted)' : ''}`);
@@ -342,9 +330,8 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             // Take from top of deck (end of array)
             const card = targetPlayer.deck.pop();
             if (card) {
-                card.zone = ZoneType.Inkwell;
                 card.ready = !effect.exerted; // Facedown is visual only; ready/exerted is functional
-                targetPlayer.inkwell.push(card);
+                moveCardToZone(targetPlayer, card, ZoneType.Inkwell);
 
                 this.turnManager.trackZoneChange(card, 'deck', 'inkwell');
                 this.turnManager.logger.info(`[ZoneFamily] ${targetPlayer.name} puts ${card.name} from deck into inkwell (facedown)`);
@@ -392,9 +379,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             if (returnedCount >= amount) break;
 
             const owner = this.turnManager.game.getPlayer(target.ownerId);
-            owner.play = owner.play.filter((c: any) => c.instanceId !== target.instanceId);
-            target.zone = ZoneType.Hand;
-            owner.hand.push(target);
+            moveCardToZone(owner, target, ZoneType.Hand);
             this.turnManager.logger.info(`[ZoneFamily] Returned ${target.name} to ${owner.name}'s hand`);
             this.turnManager.trackZoneChange(target, 'play', 'hand');
             returnedCount++;

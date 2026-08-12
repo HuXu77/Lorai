@@ -1,4 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
+import { moveCardToZone } from '../../state';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 
@@ -23,9 +24,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 const damagedTargets = await this.resolveTargets(effect.target || { type: 'all_characters' }, context);
                 const damagedChars = damagedTargets.filter((c: any) => c.damage && c.damage > 0);
                 damagedChars.forEach((c: any) => {
-                    player.play = player.play.filter((card: any) => card.instanceId !== c.instanceId);
-                    c.zone = ZoneType.Hand;
-                    player.hand.push(c);
+                    moveCardToZone(player, c, ZoneType.Hand);
                 });
                 this.turnManager.logger.info(`[Specialized] ↩️ Returned ${damagedChars.length} damaged character(s) to hand`);
                 break;
@@ -33,9 +32,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'return_multiple_items':
                 const items = player.play.filter((c: any) => c.type === 'item').slice(0, effect.amount);
                 items.forEach((item: any) => {
-                    player.play = player.play.filter((c: any) => c.instanceId !== item.instanceId);
-                    item.zone = ZoneType.Hand;
-                    player.hand.push(item);
+                    moveCardToZone(player, item, ZoneType.Hand);
                 });
                 this.turnManager.logger.info(`[Specialized] ↩️ Returned ${items.length} item(s) to hand`);
                 break;
@@ -82,9 +79,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                         if (selected.length > 0) {
                             const returned = selected[0].card || subtypeCards.find((c: any) => c.instanceId === selected[0].id);
                             if (returned) {
-                                player.discard = player.discard.filter((c: any) => c.instanceId !== returned.instanceId);
-                                returned.zone = ZoneType.Hand;
-                                player.hand.push(returned);
+                                moveCardToZone(player, returned, ZoneType.Hand);
                                 this.turnManager.logger.info(`[Specialized] ↩️ Returned ${returned.name} (${effect.subtype}) from discard`);
                             }
                         } else {
@@ -141,8 +136,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     const toHand = looked.splice(toHandIndex, 1)[0];
 
                     if (toHand) {
-                        toHand.zone = ZoneType.Hand;
-                        player.hand.push(toHand);
+                        moveCardToZone(player, toHand, ZoneType.Hand);
                         this.turnManager.logger.info(`[Specialized] 🔍 Put ${toHand.name} into hand`);
                     }
 
@@ -166,10 +160,9 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                         if (!targetPlayer || !targetPlayer.deck) continue;
                         const cards = targetPlayer.deck.splice(-amount);
                         cards.forEach((c: any) => {
-                            c.zone = ZoneType.Inkwell;
                             if (effect.facedown) c.facedown = true;
                             if (effect.exerted) c.ready = false;
-                            targetPlayer.inkwell.push(c);
+                            moveCardToZone(targetPlayer, c, ZoneType.Inkwell);
                         });
                         this.turnManager.logger.info(`[Specialized] 🎨 Milled ${cards.length} cards to inkwell for player ${targetPlayer.id || 'unknown'}`);
                     }
@@ -187,11 +180,9 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 const revealed = player.deck.splice(-effect.amount);
                 revealed.forEach((c: any) => {
                     if (effect.destination === 'hand') {
-                        c.zone = ZoneType.Hand;
-                        player.hand.push(c);
+                        moveCardToZone(player, c, ZoneType.Hand);
                     } else if (effect.destination === 'discard') {
-                        c.zone = ZoneType.Discard;
-                        player.discard.push(c);
+                        moveCardToZone(player, c, ZoneType.Discard);
                     }
                 });
                 this.turnManager.logger.info(`[Specialized] 👁️ Revealed and moved ${revealed.length} cards to ${effect.destination}`);
@@ -203,8 +194,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     if (top.name === effect.cardName) {
                         // Play it
                         player.deck.pop();
-                        top.zone = ZoneType.Play;
-                        player.play.push(top);
+                        moveCardToZone(player, top, ZoneType.Play);
                         this.turnManager.logger.info(`[Specialized] ✨ Revealed and played ${top.name}`);
                     } else {
                         this.turnManager.logger.info(`[Specialized] 👁️ Revealed ${top.name}, not matching ${effect.cardName}`);
@@ -290,9 +280,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                                 discardChoices.forEach((choice: any) => {
                                     const inHand = player.hand.find((c: any) => c.instanceId === choice.id);
                                     if (inHand) {
-                                        player.hand = player.hand.filter((c: any) => c.instanceId !== inHand.instanceId);
-                                        inHand.zone = ZoneType.Discard;
-                                        player.discard.push(inHand);
+                                        moveCardToZone(player, inHand, ZoneType.Discard);
                                     }
                                 });
                                 this.turnManager.logger.info(`[Specialized] Discarded ${discardChoices.length} cards.`);
@@ -373,9 +361,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     } else {
                         // Fallback: auto-select first card (for testing)
                         const toPlay = playable[0];
-                        player.hand = player.hand.filter((c: any) => c.instanceId !== toPlay.instanceId);
-                        toPlay.zone = ZoneType.Play;
-                        player.play.push(toPlay);
+                        moveCardToZone(player, toPlay, ZoneType.Play);
                         this.turnManager.logger.info(`[Specialized] 🎴 Played ${toPlay.name} from hand (fallback)`);
                     }
                 }
@@ -389,9 +375,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'play_named_card_free':
                 const namedCard = player.hand.find((c: any) => c.name === effect.cardName);
                 if (namedCard) {
-                    player.hand = player.hand.filter((c: any) => c.instanceId !== namedCard.instanceId);
-                    namedCard.zone = ZoneType.Play;
-                    player.play.push(namedCard);
+                    moveCardToZone(player, namedCard, ZoneType.Play);
                     this.turnManager.logger.info(`[Specialized] 🎴 Played ${effect.cardName} for free`);
                 }
                 break;

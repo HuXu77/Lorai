@@ -32,24 +32,26 @@ migration reaching banish semantics.
 
 ---
 
-## F2 — `'banished'` is a pseudo-zone with no backing array 🟠
+## F2 — Off-book pseudo-zones (`'banished'`, `'exile'`) outside the ZoneType enum 🟠
 
-**Where:** `opponent-interaction-family.ts` (`opponent_pay_to_banish_self`,
-`opponent_together_choice_banish`) set `card.zone = 'banished'` after removing the card from
-`play`, pushing it to **no** zone array. Grep: `zone = 'banished'`.
+**Where:**
+- `opponent-interaction-family.ts` (`opponent_pay_to_banish_self`, `opponent_together_choice_banish`)
+  set `card.zone = 'banished'` after removing from `play`, pushing to **no** array. Grep: `zone = 'banished'`.
+- `zone-family.ts` (`executeExile` / `executeReturnFromExile`) removes from play/hand/discard and
+  pushes to an ad-hoc `owner.exile` array with `card.zone = 'exile'`.
 
-**What:** `'banished'` is not one of the five real zones (deck/hand/play/discard/inkwell) and is not
-a `ZoneType` enum member. The card is removed from `play` and effectively vanishes — it is in no
-zone array, so `moveCardToZone` (and anything iterating zones) can never find it again. These are
-the sites `moveCardToZone` **cannot** absorb, which is why they remain in the §6 ratchet.
+**What:** Neither `'banished'` nor `'exile'` is one of the five real zones
+(deck/hand/play/discard/inkwell) or a `ZoneType` enum member. `'banished'` has no backing array at
+all (the card vanishes); `'exile'` has a backing array but one `moveCardToZone` doesn't know about.
+Both are the sites `moveCardToZone` **cannot** absorb, which is why they remain in the §6 ratchet.
 
-**Why it matters:** A card in a nonexistent zone is unreachable state. If a banished card should go
-to discard (Lorcana has no persistent "banished" zone — banished characters go to the discard
-pile), this is also a rules bug, not just a modeling one.
+**Why it matters:** A card in an off-book zone is state nothing else iterates. For `'banished'`,
+Lorcana has no persistent banished zone — banished characters go to the discard pile — so it is also
+a rules bug, not just a modeling one.
 
-**Direction:** Decide whether "banished" should resolve to `discard` (likely, per Lorcana rules) and
-route through F1's `banishCard`. If a transient banished state is genuinely needed, model it as a
-real enum + array so it is not a magic string.
+**Direction:** Fold `'banished'` into `discard` via F1's `banishCard`. If `'exile'` is a genuine
+mechanic, promote it to a real `ZoneType` member + a `ZONE_KEYS` entry so `moveCardToZone` and zone
+iteration cover it; otherwise collapse it too. Kill the magic strings either way.
 
 ---
 
@@ -134,3 +136,22 @@ no behavior change if it returns the same verdicts the inline checks do today.
 **Why it matters:** Noise, and it bypasses the logger's levels/formatting. Harmless but untidy.
 
 **Direction:** Route through `logger.debug` or remove.
+
+---
+
+## F8 — Cards played "for free" bypass the play pipeline 🟡
+
+**Where:** `specialized-effects-family.ts` — `play_named_card_free`, and the no-UI fallback in
+`play_from_hand`, move a card hand → play with a bare relocation (now `moveCardToZone`). Contrast the
+real path in the same file's `play_from_hand`, which calls `turnManager.playCard(...)`.
+
+**What:** These land the card in play but skip everything `playCard`/`handlePermanentCard` does:
+ability registration with the ability system, `CARD_PLAYED` / on-play triggers, enters-exerted
+handling. Same *shape* as F1 (banish) — right zone, missing surrounding resolution.
+
+**Why it matters:** A "play this card for free" effect on a character with an on-play ability (or that
+other cards trigger off) silently does nothing beyond appearing in play. The card's own listeners
+also never register, so its later triggers won't fire.
+
+**Direction:** Route these through `turnManager.playCard(..., { free: true })` like the primary
+`play_from_hand` branch, instead of a bare zone move.
