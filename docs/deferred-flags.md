@@ -1,0 +1,136 @@
+# Deferred Flags
+
+Issues surfaced **in passing** during the architecture-review migration (see
+[`architecture-review.md`](architecture-review.md)) that were deliberately **not** fixed at the
+time, to keep each change focused and low-risk. Recorded here so they are not lost. None are
+blocking; each notes where it lives, why it matters, and a suggested direction.
+
+When you fix one, delete its entry (git history keeps the record) or mark it `✅ DONE (APP-xxx)`.
+
+---
+
+## F1 — Manual "banish" paths don't fire on-banish triggers 🔴
+
+**Where:** `src/engine/abilities/families/opponent-interaction-family.ts` — the
+`opponent_choice_banish`, `opponent_banish_character`, `pay_lore_to_prevent_banish`, and
+`opponent_choice_action` (banish action) cases.
+
+**What:** These relocate a character play → discard directly (now via `moveCardToZone`, prior to
+APP-625 via hand-rolled `filter`+`push`). That moves the card correctly, but it is **not** a real
+banishment: on-banish triggered abilities ("When this character is banished, …"), Resist
+interactions, and any banish-driven effect clearing never fire. A card that reads "When this is
+banished, draw a card" does nothing when removed this way.
+
+**Why it matters:** Silent rules divergence — the card ends up in the right zone, so it looks
+correct, but abilities are skipped. Same *shape* of bug as the §6 zone/array divergence: right
+location, wrong surrounding state.
+
+**Direction:** Route these through the canonical banish entry point (`banishCard` in
+`combat/banishment.ts`) rather than a bare zone move, so on-banish events emit. Verify against a
+card with an on-banish trigger driven by an opponent-interaction effect. Related to the §5 family
+migration reaching banish semantics.
+
+---
+
+## F2 — `'banished'` is a pseudo-zone with no backing array 🟠
+
+**Where:** `opponent-interaction-family.ts` (`opponent_pay_to_banish_self`,
+`opponent_together_choice_banish`) set `card.zone = 'banished'` after removing the card from
+`play`, pushing it to **no** zone array. Grep: `zone = 'banished'`.
+
+**What:** `'banished'` is not one of the five real zones (deck/hand/play/discard/inkwell) and is not
+a `ZoneType` enum member. The card is removed from `play` and effectively vanishes — it is in no
+zone array, so `moveCardToZone` (and anything iterating zones) can never find it again. These are
+the sites `moveCardToZone` **cannot** absorb, which is why they remain in the §6 ratchet.
+
+**Why it matters:** A card in a nonexistent zone is unreachable state. If a banished card should go
+to discard (Lorcana has no persistent "banished" zone — banished characters go to the discard
+pile), this is also a rules bug, not just a modeling one.
+
+**Direction:** Decide whether "banished" should resolve to `discard` (likely, per Lorcana rules) and
+route through F1's `banishCard`. If a transient banished state is genuinely needed, model it as a
+real enum + array so it is not a magic string.
+
+---
+
+## F3 — Conflicting deck top/bottom ordering conventions across files 🟠
+
+**Where:**
+- `abilities/executor.ts` (`play_revealed_card_for_free` / `putRevealedOnBottom`) comments:
+  *"end of array = top, start = bottom"* — puts a card on the bottom with `deck.unshift`.
+- `opponent-interaction-family.ts` (`opponent_reveal_top`) comments a `deck.push` as *"Bottom"*.
+
+**What:** Two files disagree on which end of the `deck` array is the top. `moveCardToZone` always
+`push`es to the target array, so it cannot express "top vs bottom of deck" either way — which is
+why the deck-ordering sites remain in the ratchet.
+
+**Why it matters:** Any effect that cares about deck order (scry-to-bottom, put-on-top, mill) is a
+coin-flip for correctness depending on which file's assumption it inherited.
+
+**Direction:** Pick one convention, document it once (e.g. in `CONDITIONAL_ZONES.md` or a deck
+helper), and add `deckTop()` / `deckBottom()` helpers so no site hand-picks `push`/`unshift`/`shift`.
+
+---
+
+## F4 — Two ability-dispatch mechanisms run side by side 🟠
+
+**Where:** `game-actions/play-card-action.ts` and `actions.ts` `resolveEffect`. Play emits
+`CARD_PLAYED` via the event bus **and** hand-rolls per-trigger loops (`on_play`, `on_play_song`,
+`on_character_played`, `on_play_other`, `on_targeted`).
+
+**What:** The two paths overlap. `handleShift` already carries a guard comment: don't re-run
+`CARD_PLAYED` abilities in the manual loop because `emitEvent` already fired them — doing both fired
+them twice *and* bypassed their `triggerFilter`.
+
+**Why it matters:** Double-fire and filter-bypass bugs are easy to reintroduce; correctness depends
+on remembering the guard at every play site. The architecture-review's "What NOT to do" explicitly
+says finish converging onto one dispatch mechanism rather than adding a third.
+
+**Direction:** Converge triggered-ability resolution onto the event bus + bag; delete the hand-rolled
+trigger loops once each `trigger:` kind has an equivalent event.
+
+---
+
+## F5 — Un-awaited `resolveEffect` inside `forEach` loops 🟡
+
+**Where:** `play-card-action.ts` — the `on_play_song` and `on_character_played` loops call
+`turnManager.resolveEffect(...)` without `await` inside `forEach`.
+
+**What:** Fire-and-forget async. Resolution order between these triggers and subsequent steps is left
+to promise scheduling, not game rules.
+
+**Why it matters:** For a rules engine, trigger ordering is observable and must be deterministic;
+un-awaited effects can interleave unpredictably, especially once any of them awaits a player choice.
+
+**Direction:** Replace `forEach` with `for…of` + `await`, or collect and resolve in a defined order
+(the bag already exists for exactly this).
+
+---
+
+## F6 — Play validation is interleaved with mutation, not a layer 🟡
+
+**Where:** `play-card-action.ts` — `handleNormalPlay` braids cost calc, cost-reduction consumption,
+the ink check, ink payment, and hand removal together; the play-restriction check is a separate
+inline block at the top of `executePlayCard`.
+
+**What:** There is no standalone `canPlayCard(player, card, opts) → { ok, reason }`. "Can this be
+done?" is answered in a different shape per action and always fused with "now do it."
+
+**Why it matters:** Hard to unit-test playability in isolation, easy for one action's rules to drift
+from another's. `canShift` in `turn-manager/card-play-helpers.ts` is the pattern to mirror.
+
+**Direction:** Extract a pure validation function called before any mutation. Low risk — additive,
+no behavior change if it returns the same verdicts the inline checks do today.
+
+---
+
+## F7 — Debug `console.*` scaffolding in the hot play path 🟢
+
+**Where:** `play-card-action.ts` — several `console.error`/`console.log` `[PlayCard-DEBUG]` /
+`[PlayCard-Sing-DEBUG]` lines in the normal-play and sing removal paths.
+
+**What:** Raw console logging (not through `turnManager.logger`) left in the card-play flow.
+
+**Why it matters:** Noise, and it bypasses the logger's levels/formatting. Harmless but untidy.
+
+**Direction:** Route through `logger.debug` or remove.
