@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone } from '../../state';
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
+import { banishCard } from '../../combat/banishment';
 
 /**
  * Opponent Interaction Family Handler
@@ -196,13 +197,13 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         if (response && response.selectedIds && response.selectedIds.length > 0) {
                             const selectedIds = response.selectedIds;
 
-                            selectedIds.forEach((id: string) => {
+                            for (const id of selectedIds) {
                                 const toBanish = opponent.play.find((c: any) => c.instanceId === id);
                                 if (toBanish) {
-                                    moveCardToZone(opponent, toBanish, ZoneType.Discard);
+                                    await banishCard(this.turnManager, opponent, toBanish, context.card);
                                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to banish ${toBanish.name}`);
                                 }
-                            });
+                            }
                         } else {
                             // Fallback: Bot logic when no response or in test mode
                             const sortedChars = [...opponentChars].sort((a: any, b: any) =>
@@ -210,7 +211,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             );
                             const toBanish = sortedChars[0];
 
-                            moveCardToZone(opponent, toBanish, ZoneType.Discard);
+                            await banishCard(this.turnManager, opponent, toBanish, context.card);
 
                             this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent banished ${toBanish.name}`, {
                                 effectType: 'opponent_choice_banish'
@@ -224,7 +225,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         );
                         const toBanish = sortedChars[0];
 
-                        moveCardToZone(opponent, toBanish, ZoneType.Discard);
+                        await banishCard(this.turnManager, opponent, toBanish, context.card);
 
                         this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent banished ${toBanish.name}`, {
                             effectType: 'opponent_choice_banish'
@@ -356,7 +357,8 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const targetChar = (await this.resolveTargets(effect.target, context))[0];
 
                 if (targetChar) {
-                    moveCardToZone(opponent, targetChar, ZoneType.Discard);
+                    const targetOwner = this.turnManager.game.getPlayer(targetChar.ownerId);
+                    await banishCard(this.turnManager, targetOwner, targetChar, context.card);
 
                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Banished opponent's ${targetChar.name}`, {
                         effectType: 'opponent_banish_character'
@@ -378,7 +380,8 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         opponent.lore -= loreCost;
                         this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${loreCost} lore to save ${characterToBanish.name}`);
                     } else {
-                        moveCardToZone(opponent, characterToBanish, ZoneType.Discard);
+                        const targetOwner = this.turnManager.game.getPlayer(characterToBanish.ownerId);
+                        await banishCard(this.turnManager, targetOwner, characterToBanish, context.card);
                         this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent didn't pay, banished ${characterToBanish.name}`);
                     }
                 }
@@ -588,8 +591,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 } else {
                     // Banish the card
                     if (context.card) {
-                        player.play = player.play.filter((c: any) => c.instanceId !== context.card.instanceId);
-                        context.card.zone = 'banished';
+                        await banishCard(this.turnManager, player, context.card);
                         this.turnManager.logger.info(`[OpponentInteraction] 💀 Card banished (opponent couldn't pay)`);
                     }
                 }
@@ -638,8 +640,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     for (const id of playerResponse.selectedIds) {
                         const toBanish = player.play.find((c: any) => c.instanceId === id);
                         if (toBanish) {
-                            player.play = player.play.filter((c: any) => c.instanceId !== toBanish.instanceId);
-                            toBanish.zone = 'banished';
+                            await banishCard(this.turnManager, player, toBanish, context.card);
                             this.turnManager.logger.info(`[OpponentInteraction] 💀 Player banished ${toBanish.name}`);
                         }
                     }
@@ -675,8 +676,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     for (const id of oppResponse.selectedIds) {
                         const toBanish = opponent.play.find((c: any) => c.instanceId === id);
                         if (toBanish) {
-                            opponent.play = opponent.play.filter((c: any) => c.instanceId !== toBanish.instanceId);
-                            toBanish.zone = 'banished';
+                            await banishCard(this.turnManager, opponent, toBanish, context.card);
                             this.turnManager.logger.info(`[OpponentInteraction] 💀 Opponent banished ${toBanish.name}`);
                         }
                     }
@@ -730,11 +730,18 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     }
 
                     // Execute Action
-                    if (action === 'banish' || action === 'discard') {
-                        moveCardToZone(candidateSource, chosen, ZoneType.Discard);
+                    if (action === 'banish') {
+                        await banishCard(this.turnManager, candidateSource, chosen, context.card);
                         this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to banish ${chosen.name}`, {
                             effectType: 'opponent_choice_action',
                             action: 'banish',
+                            card: chosen.name
+                        });
+                    } else if (action === 'discard') {
+                        moveCardToZone(candidateSource, chosen, ZoneType.Discard);
+                        this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to discard ${chosen.name}`, {
+                            effectType: 'opponent_choice_action',
+                            action: 'discard',
                             card: chosen.name
                         });
                     } else if (action === 'exert') {

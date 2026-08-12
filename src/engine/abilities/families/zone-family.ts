@@ -8,8 +8,6 @@
  * - return_from_discard: Return cards from discard to hand/deck
  * - banish: Move cards to discard (banish)
  * - bounce_all: Return all matching cards to hand
- * - exile: Move cards to exile zone
- * - return_from_exile: Return cards from exile
  * - put_into_inkwell: Put cards into inkwell
  * 
  * @module ZoneFamilyHandler
@@ -52,12 +50,6 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 break;
             case 'bounce_all':
                 await this.executeBounceAll(effect, context);
-                break;
-            case 'exile':
-                await this.executeExile(effect, context);
-                break;
-            case 'return_from_exile':
-                await this.executeReturnFromExile(effect, context);
                 break;
             case 'put_into_inkwell':
                 await this.executePutIntoInkwell(effect, context);
@@ -198,65 +190,6 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 });
             });
         });
-    }
-
-    /**
-     * Move cards to exile zone
-     */
-    private async executeExile(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            const owner = Object.values(this.turnManager?.game?.state?.players || {}).find((p: any) =>
-                p.play.includes(target) || p.hand.includes(target) || p.discard.includes(target)
-            ) as any;
-
-            if (owner) {
-                owner.play = owner.play.filter((c: any) => c !== target);
-                owner.hand = owner.hand.filter((c: any) => c !== target);
-                owner.discard = owner.discard.filter((c: any) => c !== target);
-
-                if (!owner.exile) owner.exile = [];
-                target.zone = 'exile';
-                owner.exile.push(target);
-
-                if (this.turnManager) {
-                    this.turnManager.logger.effect(context.card.name, 'exiled', target.name, {
-                        ability: context.abilityName
-                    });
-                }
-            }
-        });
-    }
-
-    /**
-     * Return cards from exile
-     */
-    private async executeReturnFromExile(effect: any, context: GameContext): Promise<void> {
-        const player = context.player;
-
-        if (!player.exile || player.exile.length === 0) {
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${player.name} has no exiled cards`);
-            }
-            return;
-        }
-
-        const card = player.exile.find((c: any) => {
-            if (!effect.filter) return true;
-            if (effect.filter.name && c.name !== effect.filter.name) return false;
-            if (effect.filter.type && c.type !== effect.filter.type) return false;
-            return true;
-        });
-
-        if (card) {
-            player.exile = player.exile.filter((c: any) => c !== card);
-            moveCardToZone(player, card, ZoneType.Hand);
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${card.name} returned from exile to hand`);
-            }
-        }
     }
 
     /**

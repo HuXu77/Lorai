@@ -62,6 +62,12 @@ describe('Executor: Opponent Interactions', () => {
             action: vi.fn(),
             effect: vi.fn()
         };
+        // Canonical banishment emits CARD_BANISHED. This suite mocks TurnManager wholesale,
+        // so provide the event boundary that real TurnManager always owns.
+        turnManager.abilitySystem = {
+            emitEvent: vi.fn().mockResolvedValue(undefined)
+        };
+        turnManager.resolveEffect = vi.fn().mockResolvedValue(undefined);
 
         executor = new EffectExecutor(turnManager);
         executor.setTurnManager(turnManager);

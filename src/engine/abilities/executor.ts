@@ -130,7 +130,7 @@ export interface CandidateScope {
 export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // zone
     banish: 'zone', return_self: 'zone', return_to_hand: 'zone', return_from_discard: 'zone',
-    bounce_all: 'zone', exile: 'zone', return_from_exile: 'zone', return_multiple_with_cost_filter: 'zone',
+    bounce_all: 'zone', return_multiple_with_cost_filter: 'zone',
 
     // stat
     modify_stats: 'stat', grant_keyword: 'stat', grant_ability: 'stat', permanent_buff: 'stat',

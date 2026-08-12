@@ -98,9 +98,9 @@ describe('direct zone-array mutation ratchet', () => {
     // Engine source (excluding state.ts, the sanctioned home of moveCard/addCardToZone).
     const ENGINE = path.resolve(__dirname, '../../engine');
     // The §6 migration is complete. Residual sites are audited exceptions that moveCard cannot
-    // represent: ordered/temporary deck operations, pseudo-zones, new token/copy creation, and
-    // cross-owner control changes. This ratchet remains the permanent guard against regressions.
-    const BASELINE = 89;
+    // represent: ordered/temporary deck operations, new token/copy creation, and cross-owner
+    // control changes. This ratchet remains the permanent guard against regressions.
+    const BASELINE = 83;
 
     function walk(dir: string): string[] {
         const out: string[] = [];

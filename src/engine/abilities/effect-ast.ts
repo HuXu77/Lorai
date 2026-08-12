@@ -255,8 +255,6 @@ export type EffectAST =
     | { type: 'bounce_all', filter?: any }
     | { type: 'counter_ability', target: TargetAST }
     | { type: 'cascade', effects: EffectAST[] }
-    | { type: 'exile', target: TargetAST }
-    | { type: 'return_from_exile', filter?: any }
     | { type: 'flashback', target: TargetAST }
     | { type: 'gain_control', target: TargetAST, duration?: string }
     | { type: 'look_at_top', amount: number }

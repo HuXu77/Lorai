@@ -233,9 +233,9 @@ onto the single mover. The case-mismatch half — the part that turned every zon
 coin-flip — is already closed (APP-622).
 
 **✅ DONE 2026-08-11 (APP-623–631).** All ordinary cross-zone relocations now route through
-`moveCardToZone`; the direct-mutation ratchet fell **383 → 89**. The residual 89 sites are audited
-operations the mover intentionally cannot express: ordered/temporary deck manipulation,
-pseudo-zones, new token/copy creation, and cross-owner control changes. The permanent contract and
+`moveCardToZone`; the direct-mutation ratchet fell **383 → 83** after F2 cleanup. The residual 83
+sites are audited operations the mover intentionally cannot express: ordered/temporary deck
+manipulation, new token/copy creation, and cross-owner control changes. The permanent contract and
 regression ratchet live in `move-card-guard.test.ts`; the temporary migration handoff was removed
 when the final small-file sweep landed.
 

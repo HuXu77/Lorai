@@ -9,7 +9,7 @@ When you fix one, delete its entry (git history keeps the record) or mark it `�
 
 ---
 
-## F1 — Manual "banish" paths don't fire on-banish triggers 🔴
+## F1 — Manual "banish" paths don't fire on-banish triggers ✅ DONE (APP-632)
 
 **Where:** `src/engine/abilities/families/opponent-interaction-family.ts` — the
 `opponent_choice_banish`, `opponent_banish_character`, `pay_lore_to_prevent_banish`, and
@@ -25,14 +25,15 @@ banished, draw a card" does nothing when removed this way.
 correct, but abilities are skipped. Same *shape* of bug as the §6 zone/array divergence: right
 location, wrong surrounding state.
 
-**Direction:** Route these through the canonical banish entry point (`banishCard` in
-`combat/banishment.ts`) rather than a bare zone move, so on-banish events emit. Verify against a
-card with an on-banish trigger driven by an opponent-interaction effect. Related to the §5 family
-migration reaching banish semantics.
+**Resolution (2026-08-12):** All six opponent-interaction banishment flows now await the canonical
+`banishCard` entry point and pass the source card as banisher where applicable. This restores state
+reset, discard placement, `CARD_BANISHED`, and legacy on-banish effects. Behavior coverage proves a
+draw-on-banish ability fires through opponent choice and that simultaneous choices emit once per
+banished card.
 
 ---
 
-## F2 — Off-book pseudo-zones (`'banished'`, `'exile'`) outside the ZoneType enum 🟠
+## F2 — Off-book pseudo-zones (`'banished'`, `'exile'`) outside the ZoneType enum ✅ DONE (APP-632)
 
 **Where:**
 - `opponent-interaction-family.ts` (`opponent_pay_to_banish_self`, `opponent_together_choice_banish`)
@@ -49,9 +50,11 @@ Both are the sites `moveCardToZone` **cannot** absorb, which is why they remain 
 Lorcana has no persistent banished zone — banished characters go to the discard pile — so it is also
 a rules bug, not just a modeling one.
 
-**Direction:** Fold `'banished'` into `discard` via F1's `banishCard`. If `'exile'` is a genuine
-mechanic, promote it to a real `ZoneType` member + a `ZONE_KEYS` entry so `moveCardToZone` and zone
-iteration cover it; otherwise collapse it too. Kill the magic strings either way.
+**Resolution (2026-08-12):** The fake `'banished'` state now uses canonical banishment and therefore
+lands in discard. Repository-wide usage showed that `exile` was dead scaffolding—no parser or card
+emitted either effect—and Lorcana has no persistent exile zone, so its AST variants, routing, and
+ad-hoc `player.exile` state were deleted. The zone guard now prevents either pseudo-zone model from
+returning. Removing those mutations lowered the §6 ratchet **89 → 83**.
 
 ---
 
