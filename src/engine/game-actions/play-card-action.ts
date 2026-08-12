@@ -8,7 +8,7 @@
  * - Triggered abilities: on_play, on_play_other, on_character_played
  */
 
-import { PlayerState } from '../state';
+import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 import { Phase } from '../actions';
@@ -93,17 +93,17 @@ export async function executePlayCard(
 
     // ================== SHIFT PATH ==================
     if (shiftTargetId) {
-        return handleShift(turnManager, player, card, cardIndex, shiftTargetId, payload);
+        return handleShift(turnManager, player, card, shiftTargetId, payload);
     }
 
     // ================== SING PATH ==================
     const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
     if (effectiveSingerIds.length > 0) {
-        return handleSing(turnManager, player, card, cardIndex, effectiveSingerIds, targetId, payload);
+        return handleSing(turnManager, player, card, effectiveSingerIds, targetId, payload);
     }
 
     // ================== NORMAL PLAY PATH ==================
-    return handleNormalPlay(turnManager, player, card, cardIndex, targetId, payload, options);
+    return handleNormalPlay(turnManager, player, card, targetId, payload, options);
 }
 
 /**
@@ -113,7 +113,6 @@ async function handleShift(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
-    cardIndex: number,
     shiftTargetId: string,
     payload?: any
 ): Promise<boolean> {
@@ -162,15 +161,12 @@ async function handleShift(
         }
     }
 
-    // Move card to play (replacing target)
-    player.hand.splice(cardIndex, 1);
-
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTargetId);
     player.play[targetIndex] = card;
+    moveCardToZone(player, card, ZoneType.Play);
 
     // Inherit state
-    card.zone = ZoneType.Play;
     card.ready = shiftTarget.ready;
     card.damage = shiftTarget.damage;
     card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
@@ -231,7 +227,6 @@ async function handleSing(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
-    cardIndex: number,
     singerIds: string[],
     targetId?: string,
     payload?: any
@@ -308,22 +303,15 @@ async function handleSing(
         s.ready = false;
     });
 
-    // Move card from hand
     const initialHandSize = player.hand.length;
     console.error(`[PlayCard-Sing-DEBUG] Removing ${card.instanceId} from hand. Size before: ${initialHandSize}. IDs: ${player.hand.map(c => c.instanceId).join(',')}`);
+    moveCardToZone(player, card, ZoneType.Discard);
 
-    const newHand = player.hand.filter(c => c.instanceId !== card.instanceId);
-
-    if (newHand.length === initialHandSize) {
+    if (player.hand.length === initialHandSize) {
         console.error(`[PlayCard-Sing-DEBUG] CRITICAL: Card ${card.instanceId} NOT found in hand.`);
     } else {
-        player.hand = newHand;
         console.error(`[PlayCard-Sing-DEBUG] Removed ${card.instanceId}. New size: ${player.hand.length}`);
     }
-    // card.zone = ZoneType.Discard; // Already set by filter? No, needed for logic? 
-    // Wait, original code set zone to Discard.
-    card.zone = ZoneType.Discard;
-    player.discard.push(card);
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);
@@ -363,7 +351,6 @@ async function handleNormalPlay(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
-    cardIndex: number,
     targetId?: string,
     payload?: any,
     options?: { free?: boolean }
@@ -424,19 +411,15 @@ async function handleNormalPlay(
 
 
 
-    // Move card from hand
-    // Recalculate index to ensure valid removal
+    // Move card from hand to its destination before resolving targets.
     const initialHandSize = player.hand.length;
     console.error(`[PlayCard-DEBUG] Removing ${card.instanceId} from hand. Size before: ${initialHandSize}. IDs: ${player.hand.map(c => c.instanceId).join(',')}`);
+    const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
+    moveCardToZone(player, card, destination);
 
-    // Use filter to remove, which handles index shifts and potential duplicates safely
-    // Also assigns a new array reference which can help with some state observation systems
-    const newHand = player.hand.filter(c => c.instanceId !== card.instanceId);
-
-    if (newHand.length === initialHandSize) {
+    if (player.hand.length === initialHandSize) {
         console.error(`[PlayCard-DEBUG] CRITICAL: Card ${card.instanceId} (${card.name}) NOT found in hand during removal! IDs: ${player.hand.map(c => c.instanceId).join(',')}`);
     } else {
-        player.hand = newHand;
         console.error(`[PlayCard-DEBUG] Removed ${card.instanceId}. New size: ${player.hand.length}`);
     }
 
@@ -465,8 +448,6 @@ async function handleActionCard(
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
 
-    card.zone = ZoneType.Discard;
-    player.discard.push(card);
     logger.action(player.name, `Played Action ${card.name}`, {
         card,
         cost: card.cost,
@@ -518,8 +499,6 @@ async function handlePermanentCard(
     const game = turnManager.game;
     const abilitySystem = turnManager.abilitySystem;
 
-    card.zone = ZoneType.Play;
-
     // Check for "enters play exerted" effect
     const entersExerted = card.parsedEffects?.some(e => e.action === 'enters_play_exerted' || (e as any).type === 'enters_play_exerted');
 
@@ -568,8 +547,6 @@ async function handlePermanentCard(
 
     card.ready = !entersExerted && !bodyguardExerted;
     card.turnPlayed = game.state.turnCount;
-    player.play.push(card);
-    card.zone = ZoneType.Play;
 
     // Register abilities
     if (abilitySystem) {

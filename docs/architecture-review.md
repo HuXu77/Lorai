@@ -184,18 +184,19 @@ drops the ratchet further — the ongoing incremental work.
 
 ---
 
-## 6. 🟠 Dual sources of truth for card location
+## 6. ✅ DONE — dual sources of truth for card location
 
 A card's zone is represented **twice**: by which array it is in (`player.play`, `hand`,
-`discard`) and by `card.zone`. Nothing keeps them in sync. `banishCard` gated on `card.zone`
-and silently refused to banish cards that were sitting in `player.play` with a stale zone.
+`discard`) and by `card.zone`. Before the single mover, nothing kept them in sync. `banishCard`
+gated on `card.zone` and silently refused to banish cards that were sitting in `player.play` with
+a stale zone.
 
-Current fix treats array membership as authoritative and logs the disagreement loudly — a
-mitigation, not a cure.
+The initial mitigation treated array membership as authoritative and logged disagreements loudly;
+the completed mover migration now keeps membership and `card.zone` synchronized at relocation time.
 
-**Recommendation:** make zone derived (a getter that finds the card's array) or make all
-movement go through one `moveCard(card, from, to)` that maintains both. Never let callers
-push into an array directly.
+**Implemented approach:** ordinary movement goes through one mover that maintains both
+representations. Direct mutation remains guarded by a shrinking ratchet and is limited to audited
+operations the mover cannot represent.
 
 Related: `TestHarness.setPlay` generates instanceIds positionally, so **the same card on
 both boards gets the same instanceId**. IDs should be unique game-wide.
@@ -231,12 +232,12 @@ the detector still sees (a card in the wrong array with a stale zone) closes as 
 onto the single mover. The case-mismatch half — the part that turned every zone comparison into a
 coin-flip — is already closed (APP-622).
 
-**🚧 Incremental adoption — ratchet 383 → 254 as of APP-627.** The family handlers
-(choice/opponent-interaction/specialized-effects/zone) and `effects/resolve.ts` are migrated;
-the god-files `actions.ts` (85), `deck-manipulation-family.ts` (82), and `executor.ts` (42) are
-next. **Full working state, the per-file migration recipe, the exception rules (deck ordering,
-pseudo-zones), and the gate/commit process live in
-[`movecard-migration-status.md`](movecard-migration-status.md)** — start there to continue.
+**✅ DONE 2026-08-11 (APP-623–631).** All ordinary cross-zone relocations now route through
+`moveCardToZone`; the direct-mutation ratchet fell **383 → 89**. The residual 89 sites are audited
+operations the mover intentionally cannot express: ordered/temporary deck manipulation,
+pseudo-zones, new token/copy creation, and cross-owner control changes. The permanent contract and
+regression ratchet live in `move-card-guard.test.ts`; the temporary migration handoff was removed
+when the final small-file sweep landed.
 
 ---
 
@@ -296,7 +297,8 @@ Ordered by *bug classes eliminated per unit of risk*, not by size:
    foothold adopted; incremental adoption ongoing.
 5. **Finish the family migration** (§5) — 🚧 started 2026-08-07 (APP-621): routing boilerplate
    collapsed to a table, case labels 344 → 128; inline-logic migration ongoing.
-6. **Single `moveCard`** (§6) — removes the zone/array split.
+6. ~~**Single `moveCard`** (§6)~~ — ✅ done 2026-08-11 (APP-623–631); ordinary relocations now
+   preserve zone membership and `card.zone` through one sanctioned mover.
 
 Items 1–3 are the ones that convert this from bandaiding to building. Nothing after §3 is
 urgent; nothing before it should wait.

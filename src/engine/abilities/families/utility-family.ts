@@ -1,6 +1,7 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
+import { moveCardToZone } from '../../state';
 
 /**
  * Utility Family Handler
@@ -83,9 +84,8 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 for (let i = 0; i < inkAmount && player.deck.length > 0; i++) {
                     const inkCard = player.deck.pop();
                     if (inkCard) {
-                        inkCard.zone = ZoneType.Inkwell;
                         inkCard.ready = false; // Enters exerted
-                        player.inkwell.push(inkCard);
+                        moveCardToZone(player, inkCard, ZoneType.Inkwell);
                     }
                 }
                 this.turnManager.logger.info(`[Utility] 🎨 Gained ${inkAmount} ink`);

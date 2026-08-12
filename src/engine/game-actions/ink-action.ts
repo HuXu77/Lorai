@@ -5,7 +5,7 @@
  * Players may ink one card per turn.
  */
 
-import { PlayerState } from '../state';
+import { moveCardToZone, PlayerState } from '../state';
 import { ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
@@ -36,10 +36,8 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
     }
 
     // Move to Inkwell
-    player.hand.splice(cardIndex, 1);
-    card.zone = ZoneType.Inkwell;
     card.ready = true; // Enters ready - Rules say "facedown and ready" (4.3.3.2)
-    player.inkwell.push(card);
+    moveCardToZone(player, card, ZoneType.Inkwell);
 
     player.inkedThisTurn = true;
 
@@ -61,4 +59,3 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
 
     return true;
 }
-

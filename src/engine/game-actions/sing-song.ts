@@ -1,5 +1,5 @@
 import { TurnManager } from '../actions';
-import { PlayerState } from '../state';
+import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, ZoneType } from '../models';
 import { executeResolveEffect } from '../effects/resolve';
 import { GameEvent } from '../abilities/events';
@@ -123,8 +123,7 @@ export async function executeSingSong(
         timestamp: Date.now()
     });
 
-    // Remove from hand
-    player.hand.splice(songIndex, 1);
+    moveCardToZone(player, songCard, ZoneType.Discard);
 
     // Resolve song effects
     const songEffects = songCard.parsedEffects?.filter(e => e.action !== 'song_cost_requirement');
@@ -135,9 +134,6 @@ export async function executeSingSong(
         }
     }
 
-    // Move song to discard
-    songCard.zone = ZoneType.Discard;
-    player.discard.push(songCard);
     turnManager.logger.debug(`[${player.name}] "${songCard.name}" goes to discard.`);
 
     return true;

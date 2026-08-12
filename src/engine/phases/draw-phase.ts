@@ -8,7 +8,7 @@
  */
 
 import { executeRecalculateEffects } from '../effects';
-import { PlayerState } from '../state';
+import { moveCardToZone, PlayerState } from '../state';
 import { ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
@@ -32,8 +32,7 @@ export function executeDrawPhase(turnManager: TurnManager, player: PlayerState):
     if (player.deck.length > 0) {
         const card = player.deck.pop();
         if (card) {
-            card.zone = ZoneType.Hand;
-            player.hand.push(card);
+            moveCardToZone(player, card, ZoneType.Hand);
             logger.action(player.name, 'Drew a card');
 
             // Emit CARD_DRAWN event (fire-and-forget to preserve sync behavior)
@@ -73,8 +72,7 @@ export async function drawCards(turnManager: TurnManager, playerId: string, amou
         if (player.deck.length > 0) {
             const card = player.deck.pop();
             if (card) {
-                card.zone = ZoneType.Hand;
-                player.hand.push(card);
+                moveCardToZone(player, card, ZoneType.Hand);
                 drawn++;
 
                 // Emit CARD_DRAWN event (await to ensure triggers process before returning)

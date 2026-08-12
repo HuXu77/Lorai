@@ -1,5 +1,5 @@
 import { TurnManager } from '../actions';
-import { PlayerState } from '../state';
+import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, ZoneType, ActivationCost } from '../models';
 import { executeResolveEffect } from '../effects/resolve';
 import { GameEvent, EventContext } from '../abilities';
@@ -120,9 +120,7 @@ export async function executeUseAbility(
         if (payload?.discardCardId) {
             const cardToDiscard = player.hand.find(c => c.instanceId === payload.discardCardId);
             if (cardToDiscard) {
-                player.hand = player.hand.filter(c => c.instanceId !== cardToDiscard.instanceId);
-                cardToDiscard.zone = ZoneType.Discard;
-                player.discard.push(cardToDiscard);
+                moveCardToZone(player, cardToDiscard, ZoneType.Discard);
                 turnManager.trackZoneChange(cardToDiscard, ZoneType.Hand, ZoneType.Discard);
                 turnManager.logger.action(player.name, `Paid discard cost: ${cardToDiscard.name}`);
             }
@@ -133,9 +131,7 @@ export async function executeUseAbility(
 
     if (cost.banish) {
         // Banish self
-        player.play = player.play.filter(c => c.instanceId !== card.instanceId);
-        card.zone = ZoneType.Discard;
-        player.discard.push(card);
+        moveCardToZone(player, card, ZoneType.Discard);
         turnManager.trackZoneChange(card, ZoneType.Play, ZoneType.Discard);
         turnManager.logger.action(player.name, `Banished ${card.name} to pay cost`);
     }

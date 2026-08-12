@@ -1,6 +1,7 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
+import { moveCardToZone } from '../../state';
 
 /**
  * Prevention Family Handler
@@ -105,8 +106,7 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                     for (let i = 0; i < drawAmount && opponent.deck.length > 0; i++) {
                         const drawnCard = opponent.deck.pop();
                         if (drawnCard) {
-                            drawnCard.zone = ZoneType.Hand;
-                            opponent.hand.push(drawnCard);
+                            moveCardToZone(opponent, drawnCard, ZoneType.Hand);
                         }
                     }
 

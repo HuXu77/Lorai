@@ -1,6 +1,7 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
+import { moveCardToZone } from '../../state';
 
 /**
  * Ready/Exert Family Handler
@@ -98,8 +99,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 );
 
                 damagedChars.forEach((char: any) => {
-                    player.play = player.play.filter((c: any) => c.instanceId !== char.instanceId);
-                    player.discard.push(char);
+                    moveCardToZone(player, char, ZoneType.Discard);
                 });
 
                 this.turnManager.logger.info(`[ReadyExertFamily] 😴🗑️ Exerted self, banished ${damagedChars.length} damaged character(s)`, {
@@ -117,8 +117,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                     );
 
                     if (owner) {
-                        owner.play = owner.play.filter((c: any) => c.instanceId !== chosenTarget.instanceId);
-                        owner.discard.push(chosenTarget);
+                        moveCardToZone(owner, chosenTarget, ZoneType.Discard);
                     }
 
                     if (context.card) {

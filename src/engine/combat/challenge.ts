@@ -7,7 +7,7 @@
  * - Combat resolution and banishment
  */
 
-import { PlayerState, GameStateManager } from '../state';
+import { moveCardToZone, PlayerState, GameStateManager } from '../state';
 import { CardInstance, ZoneType, ChoiceRequest, ChoiceType } from '../models';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
@@ -315,11 +315,9 @@ export async function executeChallenge(
     if (hasVanish) {
         const stillInPlay = player.play.some(c => c.instanceId === attacker.instanceId);
         if (stillInPlay) {
-            player.play = player.play.filter(c => c.instanceId !== attacker.instanceId);
-            attacker.zone = ZoneType.Hand;
             attacker.ready = true;
             attacker.damage = 0;
-            player.hand.push(attacker);
+            moveCardToZone(player, attacker, ZoneType.Hand);
             logger.effect(attacker.name, `Vanish: Returned to hand after challenging`);
         }
     }
