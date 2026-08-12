@@ -5,7 +5,7 @@ Working state of the §6 single-mover migration (see [`architecture-review.md`](
 ratchet number and the per-file table as you migrate, and delete it when §6 is done (the ratchet
 test is the permanent record).
 
-**Last updated:** after APP-629 (2026-08-11). **Current ratchet: 143** (was 383 at APP-623 start).
+**Last updated:** after APP-630 (2026-08-11). **Current ratchet: 112** (was 383 at APP-623 start).
 
 ---
 
@@ -53,7 +53,7 @@ console.log("count:",c);'
 | `effects/resolve.ts` | 59 | 8 | APP-627 |
 | `actions.ts` | 85 | 19 | APP-628 |
 | `abilities/families/deck-manipulation-family.ts` | 82 | 37 | APP-629 |
-| **`abilities/executor.ts`** | **42** | **42** | todo |
+| `abilities/executor.ts` | 42 | 11 | APP-630 |
 | everything else (small files) | — | ~23 | ongoing |
 
 Residuals in "done" files are all legitimate exceptions (see below), not unfinished work.
@@ -103,8 +103,7 @@ change can mean a card's effect now works and a test needs to catch up (this hap
 
 ## Next steps, in order
 
-1. **`executor.ts` (42)** — similar mix; ~8 deck ops.
-2. Sweep the remaining small files (`game-actions/*`, `phases/*`, `combat/challenge.ts`, other
+1. Sweep the remaining small files (`game-actions/*`, `phases/*`, `combat/challenge.ts`, other
    families) for the last stragglers.
 
 ## Deferred flags found along the way
