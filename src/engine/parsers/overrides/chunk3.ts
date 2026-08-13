@@ -82,8 +82,11 @@ export const chunk3Overrides: Record<string, any[]> = {
       event: GameEvent.CARD_ENTERS_PLAY, // Using CARD_ENTERS_PLAY generic event
       abilityName: "TOUGH IT OUT",
       optional: true,
+      // "This character MAY enter play exerted to give…" — the choice lives on exert_self so the
+      // executor prompts (ability-level `optional` alone is not read by the executor). Declining
+      // returns false and the loop skips the grant. See docs/e2e-bug-log.md APP-614.
       effects: [
-        { type: "exert_self" } as any,
+        { type: "exert_self", optional: true } as any,
         {
           type: "grant_keyword",
           keyword: "Resist",
@@ -120,8 +123,9 @@ export const chunk3Overrides: Record<string, any[]> = {
       event: GameEvent.CARD_ENTERS_PLAY,
       abilityName: "FIGHTIN' TALK",
       optional: true,
+      // See TOUGH IT OUT above: the choice lives on exert_self so the executor prompts.
       effects: [
-        { type: "exert_self" } as any,
+        { type: "exert_self", optional: true } as any,
         {
           type: "grant_keyword",
           keyword: "Challenger",

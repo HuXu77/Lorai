@@ -243,6 +243,13 @@ async function handleShift(
         wasShifted: true
     });
 
+    // A shifted character also enters play (self-gated in the bus).
+    await abilitySystem.emitEvent(GameEvent.CARD_ENTERS_PLAY, {
+        card,
+        sourceCard: card,
+        player
+    });
+
     return true;
 }
 
@@ -496,6 +503,15 @@ async function handlePermanentCard(
         card,
         player,
         targetCard: targetCard || targetPlayer
+    });
+
+    // Emit CARD_ENTERS_PLAY — a permanent entering play. Distinct from CARD_PLAYED (which also
+    // fires for actions/songs) and self-gated in the bus, so only the entering card's own
+    // "may enter play exerted to…" trigger (Lord Macintosh, Lord Dingwall) can respond.
+    await abilitySystem.emitEvent(GameEvent.CARD_ENTERS_PLAY, {
+        card,
+        sourceCard: card,
+        player
     });
 
     if (targetCard) {

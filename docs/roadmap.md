@@ -14,10 +14,10 @@ remeasured, not copied. Re-derive before trusting.
 | Check | Value |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **527 files, 4931 tests, 0 failures** |
+| `npx vitest run` | **529 files, 4934 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
 | `executor.ts` case labels (ratchet) | 128 |
-| Dead events / affected cards (ratchet) | **1 / 2** |
+| Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
 | Inert songs (ratchet) | 2 |
 | `APP-612` unresolved target types → no-op | ~81 cards |
@@ -61,17 +61,19 @@ The review's core thesis. Each item is a real bug class invisible to a green sui
 | A3 | `card_moved_to_location` dead | 5 cards | Centralize move → emit; **built bus self-gate + `destination`/`sourceType` filters + `destination_lore`** | ✅ **done 2026-08-13** (APP-614) |
 | A4 | `card_put_under` dead | 9 cards | Centralize placement → emit; **also unified the dual `cardsUnder`/`meta.cardsUnder` representation**; added bus `destinationType` + `destination:'self'` (host) gating | ✅ **done 2026-08-13** (APP-614) |
 | A5 | `character_chosen_for_support` dead | 2 cards | `applySupport` emits with the chosen character as event target (`trigger_target`) | ✅ **done 2026-08-13** (APP-614) |
-| A6 | `card_enters_play` dead | 2 cards | ⚠️ NOT an alias — "may enter play exerted to give…" is a play-time choice; needs real handling, not a `card_played` rename. **Last dead event** | ☐ (needs design) |
+| A6 | `card_enters_play` dead | 2 cards | Moved the exert choice onto `exert_self` (executor prompts) + self-gated `CARD_ENTERS_PLAY` emit. **Dead-event class fully cleared** | ✅ **done 2026-08-13** (APP-614) |
 | A7 | `APP-612` unresolved target types | ~81 cards | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie) | ☐ ongoing |
 | A8 | `APP-701` inert songs | 2 (The Islands I Pulled from the Sea, We Know the Way) | Extend generic verb+target composition; **execution** test required before dropping ratchet (parse is not evidence) | ☐ |
 
-**Sequence A4 → A5** next: the tractable "centralize-then-emit" twins of the completed A1/A2/A3,
-each self-contained with a clear negative test. A7/A8 are ongoing per-card grind.
+**The dead-event class (A1–A6) is fully cleared** — 27 cards revived, ratchet at 0/0. Remaining
+Track A work is the per-card grind, not centralize-then-emit: **A7** (APP-612 no-target types, ~81
+cards) and **A8** (2 inert songs, needs execution tests).
 
-> Reusable capabilities now in `event-bus.ts`: `fromZone`/`toZone` (from A2), and a
-> `CARD_MOVED_TO_LOCATION` self-gate + `destination:'self'`/`sourceType` filters (from A3). Check
-> each new event's listeners for the gating they need BEFORE emitting — an unfiltered emit is worse
-> than silence.
+> Reusable capabilities built into `event-bus.ts` along the way: `fromZone`/`toZone` (A2); a
+> `CARD_MOVED_TO_LOCATION` self-gate + `destination:'self'`/`sourceType` (A3); a `destinationType`
+> array + `destination:'self'` generalized to a host card + a `CARD_PUT_UNDER` self-gate (A4); a
+> `CARD_ENTERS_PLAY` self-gate (A6). Check each new event's listeners for the gating they need
+> BEFORE emitting — an unfiltered emit is worse than silence.
 
 ---
 

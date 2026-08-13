@@ -38,20 +38,24 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     // card_moved_to_location — REVIVED (APP-614). Moves funnel through
     // game-actions/move-to-location.ts's moveCharacterToLocation, which emits
     // CARD_MOVED_TO_LOCATION. See move-to-location-trigger.test.ts + guard.
+    // card_enters_play — REVIVED (APP-614). Permanents entering play emit a self-gated
+    // CARD_ENTERS_PLAY from play-card-action.ts; the exert choice moved onto exert_self so it
+    // prompts. See enters-play-trigger.test.ts + enters-play-guard.test.ts.
     // card_returned_to_hand — REVIVED (APP-614). All returns funnel through
     // combat/return-to-hand.ts's returnCardToHand, which emits CARD_RETURNED_TO_HAND with
     // fromZone. See return-to-hand-trigger.test.ts + return-to-hand-guard.test.ts.
     // character_chosen_for_support — REVIVED (APP-614). applySupport (quest-action.ts) emits it
     // with the chosen character as the event target. See support-chosen-trigger.test.ts.
-    // NOT a simple alias despite the name: "This character MAY ENTER PLAY EXERTED to give
-    // chosen character Resist +2" is a play-time CHOICE, not an enters-play trigger. Mapping
-    // it onto card_played would fire the effect unconditionally, without the player ever
-    // opting to enter exerted. Needs real handling, not a rename.
-    'card_enters_play',                // 2 cards, e.g. Lord Macintosh - Wiry and High-Strung
+    //
+    // ALL APP-614 dead events are now revived — this set is intentionally EMPTY. The real
+    // handling `card_enters_play` needed (the exert choice is a play-time prompt, not an
+    // unconditional effect) landed via exert_self optional; see enters-play-trigger.test.ts.
 ]);
 
-const MAX_DEAD_EVENTS = 1;
-const MAX_AFFECTED_CARDS = 2;
+// All of APP-614's dead events are revived. The ratchet is now ZERO — a NEW dead event (a card
+// listening for an event nothing emits) is a hard failure with nowhere to hide.
+const MAX_DEAD_EVENTS = 0;
+const MAX_AFFECTED_CARDS = 0;
 
 /** Event string values the engine actually emits, read from the source. */
 function emittedEvents(): Set<string> {

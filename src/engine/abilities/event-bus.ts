@@ -281,6 +281,15 @@ export class EventBus {
                         }
                     }
 
+                    // CARD_ENTERS_PLAY is inherently a "when THIS character enters play" self
+                    // trigger (Lord Macintosh, Lord Dingwall). It fires as each permanent enters,
+                    // so only the entering card's own listener may respond.
+                    if (triggeredAbility.event === GameEvent.CARD_ENTERS_PLAY) {
+                        if (eventSourceCard !== this.card) {
+                            return false;
+                        }
+                    }
+
                     // "When this character deals damage" - only trigger when THIS card deals damage
                     if (triggeredAbility.event === GameEvent.CARD_DEALS_DAMAGE &&
                         rawText.match(/whenever (this character|he|she|they) deals damage/)) {

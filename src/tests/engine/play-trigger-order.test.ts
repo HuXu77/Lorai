@@ -89,11 +89,16 @@ describe('play trigger event dispatch', () => {
 
         await executePlayCard(turnManager, player, playedCard.instanceId);
 
-        expect(turnManager.abilitySystem.emitEvent).toHaveBeenCalledTimes(1);
+        // Exactly ONE CARD_PLAYED dispatch (no double-fire), and no legacy resolveEffect loops.
+        const emitCalls = (turnManager.abilitySystem.emitEvent as any).mock.calls;
+        const cardPlayedCalls = emitCalls.filter((c: any[]) => c[0] === GameEvent.CARD_PLAYED);
+        expect(cardPlayedCalls).toHaveLength(1);
         expect(turnManager.abilitySystem.emitEvent).toHaveBeenCalledWith(
             GameEvent.CARD_PLAYED,
             expect.objectContaining({ card: playedCard, player })
         );
+        // A permanent entering play now also announces CARD_ENTERS_PLAY (APP-614), self-gated.
+        expect(emitCalls.some((c: any[]) => c[0] === GameEvent.CARD_ENTERS_PLAY)).toBe(true);
         expect(turnManager.resolveEffect).not.toHaveBeenCalled();
     });
 

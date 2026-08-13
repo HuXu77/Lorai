@@ -625,6 +625,31 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
 
+### APP-614 follow-up — `card_enters_play` revived 2026-08-13 (2 cards) — DEAD EVENTS CLEARED
+The last dead event, and the one the earlier notes flagged as **NOT a mechanical revive**: Lord
+Macintosh - Wiry and High-Strung and Lord Dingwall - Bullheaded ("This character may enter play
+exerted to give chosen character Resist +2 / Challenger +3"). The exertion is a player **choice**,
+and the override put `optional` at the *ability* level — which the executor never reads (it only
+prompts on per-*effect* `optional`). So a naive emit would have exerted + buffed unconditionally,
+exactly the trap called out.
+
+**Fix (two parts):**
+1. Moved the choice onto the `exert_self` effect (`optional: true`) in the override, so the
+   executor's existing `checkOptional` prompts a yes/no; declining returns false and the loop skips
+   the grant. Touches only these two cards.
+2. Emit a self-gated `CARD_ENTERS_PLAY` from `play-card-action.ts` as each permanent enters play
+   (normal/free play and Shift). The bus gates it to the entering card's own listener, so it is NOT
+   a `card_played` alias.
+
+Verified in `enters-play-trigger.test.ts`: accepting makes Macintosh enter EXERTED and the chosen
+character gains Resist +2; declining leaves him READY and grants nothing. Guard:
+`enters-play-guard.test.ts` (single emitter). The F4 order guard was updated to expect the new
+(correct) `CARD_ENTERS_PLAY` alongside the single `CARD_PLAYED` dispatch.
+
+**Dead-events ratchet is now 0 / 0.** All of APP-614's dead-event class is cleared; the guard's
+`KNOWN_DEAD_EVENTS` set is intentionally empty, so any new listener for an unemitted event is a hard
+failure. (Other APP-614 subclasses — APP-612 no-target resolution, APP-701 inert songs — remain.)
+
 ### APP-614 follow-up — `character_chosen_for_support` revived 2026-08-13 (2 cards)
 When a Support character quests it adds its ¤ to a chosen character, but `applySupport`
 (`quest-action.ts`) never emitted `CHARACTER_CHOSEN_FOR_SUPPORT` — so the two cards that react to
