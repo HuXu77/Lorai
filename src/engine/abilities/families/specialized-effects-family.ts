@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop, takeCardsFromTop } from '../../state';
+import { returnCardToHand } from '../../combat';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 
@@ -23,9 +24,9 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'return_damaged_character_to_hand':
                 const damagedTargets = await this.resolveTargets(effect.target || { type: 'all_characters' }, context);
                 const damagedChars = damagedTargets.filter((c: any) => c.damage && c.damage > 0);
-                damagedChars.forEach((c: any) => {
-                    moveCardToZone(player, c, ZoneType.Hand);
-                });
+                for (const c of damagedChars) {
+                    await returnCardToHand(this.turnManager, player, c);
+                }
                 this.turnManager.logger.info(`[Specialized] ↩️ Returned ${damagedChars.length} damaged character(s) to hand`);
                 break;
 
@@ -79,7 +80,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                         if (selected.length > 0) {
                             const returned = selected[0].card || subtypeCards.find((c: any) => c.instanceId === selected[0].id);
                             if (returned) {
-                                moveCardToZone(player, returned, ZoneType.Hand);
+                                await returnCardToHand(this.turnManager, player, returned);
                                 this.turnManager.logger.info(`[Specialized] ↩️ Returned ${returned.name} (${effect.subtype}) from discard`);
                             }
                         } else {

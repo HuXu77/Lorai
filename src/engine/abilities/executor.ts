@@ -70,7 +70,7 @@ import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
-import { healCharacter } from '../combat';
+import { healCharacter, returnCardToHand } from '../combat';
 
 /**
  * Game execution context passed to all effect handlers
@@ -1144,12 +1144,11 @@ export class EffectExecutor {
             targets = await this.resolveTargets(effect.target, context);
         }
 
-        // Return cards to owner's hand
-        targets.forEach(target => {
+        // Return cards to owner's hand (the one sanctioned path, so CARD_RETURNED_TO_HAND fires)
+        for (const target of targets) {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
-
-            moveCardToZone(owner, target, ZoneType.Hand);
-        });
+            await returnCardToHand(this.turnManager, owner, target);
+        }
 
         if (this.turnManager) {
             const targetNames = targets.map((t: any) => t.name).join(', ');

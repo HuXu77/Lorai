@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone } from '../../state';
+import { returnCardToHand } from '../../combat';
 import { matchesCardFilter } from '../filters';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
@@ -166,7 +167,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const chosen = eligibleCards.find((c: any) => c.instanceId === selectedId);
 
             if (chosen) {
-                moveCardToZone(player, chosen, ZoneType.Hand);
+                await returnCardToHand(this.turnManager, player, chosen);
 
                 if (this.turnManager) {
                     this.turnManager.logger.effect(player.name, 'chose from discard', chosen.name, {

@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { matchesCardFilter } from '../filters';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop, takeCardsFromTop } from '../../state';
+import { returnCardToHand } from '../../combat';
 
 /**
  * Deck Manipulation Family Handler
@@ -503,11 +504,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Note: resolving targets in discard requires the resolver to search discard.
                 const targets = await this.executor.resolveTargets(effect.target, context);
 
-                targets.forEach((card: any) => {
-                    moveCardToZone(player, card, ZoneType.Hand);
-
+                for (const card of targets) {
+                    await returnCardToHand(this.turnManager, player, card);
                     this.turnManager.logger.info(`[DeckManipulation] Returned ${card.name} from discard to hand`);
-                });
+                }
                 break;
 
             case 'put_from_discard':

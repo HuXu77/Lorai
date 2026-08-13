@@ -2,7 +2,7 @@ import { PlayerState, GameStateManager, drawCard, moveCardToZone, peekDeckTop, p
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
-import { banishCard, healCharacter } from '../combat';
+import { banishCard, healCharacter, returnCardToHand } from '../combat';
 import { evaluateCondition } from './recalculate';
 
 /**
@@ -210,7 +210,7 @@ const drawn = drawCard(player)!;
         if (validCards.length > 0) {
             // Pick the highest cost card (heuristic: more valuable)
             const card = validCards.sort((a, b) => b.cost - a.cost)[0];
-            moveCardToZone(player, card, ZoneType.Hand);
+            await returnCardToHand(turnManager, player, card);
             turnManager.logger.effect(player.name, `Returned ${card.name} from discard to hand`);
         }
     }
@@ -229,7 +229,7 @@ const drawn = drawCard(player)!;
         if (validCards.length > 0) {
             // Pick the highest cost card (heuristic: more valuable)
             const card = validCards.sort((a, b) => b.cost - a.cost)[0];
-            moveCardToZone(player, card, ZoneType.Hand);
+            await returnCardToHand(turnManager, player, card);
             turnManager.logger.effect(player.name, `Returned ${card.name} from discard to hand (mandatory)`);
         }
     }

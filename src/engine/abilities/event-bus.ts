@@ -93,6 +93,19 @@ export class EventBus {
                     // Card predicates use the same canonical matcher as effect targeting.
                     // Event-specific keys stay here; duplicating card matching in the bus
                     // made trigger filters drift from every other engine path.
+                    // Zone-transition keys ("…returned to your hand FROM PLAY"): the parser puts
+                    // fromZone/toZone on the filter, and the event carries where the card came
+                    // from and went to. These distinguish a bounce (from play) from a discard
+                    // return — without them, Merlin would fire on discard returns and Fix-It
+                    // Felix on play bounces. Compared explicitly here; not card properties, so
+                    // they must be kept OUT of the card matcher below.
+                    if (filter.fromZone && context.fromZone !== filter.fromZone) {
+                        return false;
+                    }
+                    if (filter.toZone && context.toZone !== filter.toZone) {
+                        return false;
+                    }
+
                     const {
                         target: _target,
                         self: _self,
@@ -103,6 +116,8 @@ export class EventBus {
                         source: _source,
                         targetOwner: _targetOwner,
                         condition: _condition,
+                        fromZone: _fromZone,
+                        toZone: _toZone,
                         ...cardFilter
                     } = filter;
                     if (Object.keys(cardFilter).length > 0 && !matchesFilter(

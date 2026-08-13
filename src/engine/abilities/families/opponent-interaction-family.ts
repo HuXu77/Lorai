@@ -3,6 +3,7 @@ import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop } from '
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
 import { banishCard } from '../../combat/banishment';
+import { returnCardToHand } from '../../combat';
 
 /**
  * Opponent Interaction Family Handler
@@ -554,7 +555,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         if (response.selectedIds.length > 0) {
                             const toReturn = returnCandidates.find((c: any) => c.instanceId === response.selectedIds[0]);
                             if (toReturn) {
-                                moveCardToZone(player, toReturn, ZoneType.Hand);
+                                await returnCardToHand(this.turnManager, player, toReturn);
                                 this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent chose to return ${toReturn.name} to hand`);
                             }
                         }
@@ -602,7 +603,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 // Stub: assume opponent plays something
                 this.turnManager.logger.info(`[OpponentInteraction] 🔄 Opponent plays card, returning self to hand (stub)`);
                 if (context.card && player.play.includes(context.card)) {
-                    moveCardToZone(player, context.card, ZoneType.Hand);
+                    await returnCardToHand(this.turnManager, player, context.card);
                 }
                 break;
 
@@ -748,7 +749,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         chosen.ready = false;
                         this.turnManager.logger.info(`[OpponentInteraction] 💤 Opponent chose to exert ${chosen.name}`);
                     } else if (action === 'return_to_hand') {
-                        moveCardToZone(candidateSource, chosen, ZoneType.Hand);
+                        await returnCardToHand(this.turnManager, candidateSource, chosen);
                         this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent chose to return ${chosen.name} to hand`);
                     } else if (action === 'damage') {
                         const amount = effect.amount || 0;

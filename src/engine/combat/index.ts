@@ -8,3 +8,4 @@
 export { executeChallenge, canChallenge } from './challenge';
 export { checkBanishment, banishCard, triggerBanishEffects } from './banishment';
 export { healCharacter } from './healing';
+export { returnCardToHand } from './return-to-hand';

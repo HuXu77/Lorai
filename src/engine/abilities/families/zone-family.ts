@@ -19,6 +19,7 @@ import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
 import { moveCardToZone, putCardsOnBottom, takeCardFromTop } from '../../state';
+import { returnCardToHand } from '../../combat';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
 
@@ -78,15 +79,15 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             targets = await this.resolveTargets(effect.target, context);
         }
 
-        targets.forEach(target => {
+        for (const target of targets) {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
-            if (!owner) return;
+            if (!owner) continue;
 
             // Reset card state when returning to hand (location itself is moveCard's job).
             target.ready = true;   // Cards in hand are always ready
             target.damage = 0;     // Clear damage when leaving play
-            moveCardToZone(owner, target, ZoneType.Hand);
-        });
+            await returnCardToHand(this.turnManager, owner, target);
+        }
 
         if (this.turnManager) {
             const targetNames = targets.map((t: any) => t.name).join(', ');
@@ -112,11 +113,11 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             this.turnManager.logger.debug(`[ZoneFamily] Resolved ${targets.length} targets from discard`);
         }
 
-        targets.forEach((card: any) => {
+        for (const card of targets) {
             const index = player.discard.indexOf(card);
             if (index !== -1) {
                 if (destination === 'hand') {
-                    moveCardToZone(player, card, ZoneType.Hand);
+                    await returnCardToHand(this.turnManager, player, card);
                 } else if (destination === 'top_of_deck') {
                     // Deck ordering: moveCardToZone only pushes to the top, so the
                     // put-on-top splice+unshift stays hand-rolled (see docs/deferred-flags.md F3).
@@ -131,7 +132,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                     });
                 }
             }
-        });
+        }
     }
 
     /**
@@ -171,7 +172,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         const allPlayers = Object.values(this.turnManager.game.state.players);
 
-        allPlayers.forEach((player: any) => {
+        for (const player of allPlayers as any[]) {
             const cardsToBounce = player.play.filter((card: any) => {
                 if (!effect.filter) return true;
                 if (effect.filter.type && card.type !== effect.filter.type) return false;
@@ -179,17 +180,17 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 return true;
             });
 
-            cardsToBounce.forEach((card: any) => {
+            for (const card of cardsToBounce) {
                 card.ready = true;
                 card.damage = 0;
-                moveCardToZone(player, card, ZoneType.Hand);
+                await returnCardToHand(this.turnManager, player, card);
 
                 this.turnManager!.logger.effect(context.card.name, 'returned to hand', card.name, {
                     player: player.name,
                     ability: context.abilityName
                 });
-            });
-        });
+            }
+        }
     }
 
     /**

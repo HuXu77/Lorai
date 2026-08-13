@@ -14,10 +14,10 @@ remeasured, not copied. Re-derive before trusting.
 | Check | Value |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **520 files, 4915 tests, 0 failures** |
+| `npx vitest run` | **522 files, 4920 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
 | `executor.ts` case labels (ratchet) | 128 |
-| Dead events / affected cards (ratchet) | **5 / 21** |
+| Dead events / affected cards (ratchet) | **4 / 18** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
 | Inert songs (ratchet) | 2 |
 | `APP-612` unresolved target types → no-op | ~81 cards |
@@ -57,16 +57,20 @@ The review's core thesis. Each item is a real bug class invisible to a green sui
 | # | Item | Scope | Approach | Status |
 |---|---|---|---|---|
 | A1 | `card_healed` dead | 6 cards | Centralize heal → emit `CARD_HEALED` | ✅ **done 2026-08-13** (APP-614) |
-| A2 | `card_returned_to_hand` dead | 3 cards | Centralize return-to-hand (executor + zone-family + opponent-interaction all execute it) → emit `CARD_RETURNED_TO_HAND` with `mine`/filter honored | ☐ next |
-| A3 | `card_moved_to_location` dead | 5 cards | Find the move-to-location execution site(s) → emit; verify negative (wrong-location must not fire) | ☐ |
+| A2 | `card_returned_to_hand` dead | 3 cards | Centralize return-to-hand → emit `CARD_RETURNED_TO_HAND`; **required bus support for the `fromZone` filter** (play-bounce vs discard-return) | ✅ **done 2026-08-13** (APP-614) |
+| A3 | `card_moved_to_location` dead | 5 cards | Find the move-to-location execution site(s) → emit; verify negative (wrong-location must not fire) | ☐ next |
 | A4 | `card_put_under` dead | 9 cards | Emit at the Boost/"put a card under" site; largest blast radius of the dead events | ☐ |
 | A5 | `character_chosen_for_support` dead | 2 cards | Emit at the Support-target resolution | ☐ |
 | A6 | `card_enters_play` dead | 2 cards | ⚠️ NOT an alias — "may enter play exerted to give…" is a play-time choice; needs real handling, not a `card_played` rename | ☐ |
 | A7 | `APP-612` unresolved target types | ~81 cards | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie) | ☐ ongoing |
 | A8 | `APP-701` inert songs | 2 (The Islands I Pulled from the Sea, We Know the Way) | Extend generic verb+target composition; **execution** test required before dropping ratchet (parse is not evidence) | ☐ |
 
-**Sequence A2 → A3 → A4** first: they are the tractable "centralize-then-emit" twins of the completed
-A1, each self-contained with a clear negative test. A7/A8 are ongoing per-card grind.
+**Sequence A3 → A4 → A5** next: the tractable "centralize-then-emit" twins of the completed A1/A2,
+each self-contained with a clear negative test. A7/A8 are ongoing per-card grind.
+
+> Reusable capability from A2: the event bus now honours `fromZone`/`toZone` trigger filters
+> (`event-bus.ts`). A3 (`card_moved_to_location`) likely needs a similar zone/where check —
+> check the listeners' filters before emitting.
 
 ---
 

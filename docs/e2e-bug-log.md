@@ -617,13 +617,42 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
   | ~~`card_healed`~~ | ~~6~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `card_moved_to_location` | 5 | e.g. Cubby - Mighty Lost Boy |
   | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
-  | `card_returned_to_hand` | 3 | e.g. Merlin - Shapeshifter |
+  | ~~`card_returned_to_hand`~~ | ~~3~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `character_chosen_for_support` | 2 | e.g. Prince Phillip - Gallant Defender |
   | `card_chosen` | 2 | e.g. Archimedes - Exceptional Owl |
   | `card_enters_play` | 2 | **alias** of the emitted `card_played` — likely a one-line fix |
 
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
+
+### APP-614 follow-up — `card_returned_to_hand` revived 2026-08-13 (3 cards)
+Same scatter cure as `card_healed`, one layer more subtle. Returning a card to hand was
+hand-rolled at ~10 sites across five files (`executor.ts`, `zone-family.ts`,
+`deck-manipulation-family.ts`, `opponent-interaction-family.ts`, `choice-family.ts`,
+`specialized-effects-family.ts`, `effects/resolve.ts`), so `CARD_RETURNED_TO_HAND` had no emit
+point and 3 cards were dead: **Merlin - Shapeshifter**, **Maleficent's Staff** (both "from play"),
+**Fix-It Felix Jr.** ("from your discard").
+
+**The `fromZone` distinction is load-bearing.** The three triggers split on where the card came
+from — a bounce (from play) vs a discard return. Emitting without `fromZone` would fire Merlin on
+discard returns and Fix-It Felix on play bounces — *worse* than the original silence (the recurring
+APP-614 lesson). So this fix has two halves:
+
+1. **Event bus honours `fromZone`/`toZone`** (`event-bus.ts`): they are compared explicitly and kept
+   out of the card matcher. Previously the bus ignored them, so the gate did nothing.
+2. **One `returnCardToHand` helper** (`combat/return-to-hand.ts`) captures the card's zone *before*
+   the move and emits `CARD_RETURNED_TO_HAND` **only** for play→hand or discard→hand — never
+   deck→hand, so a draw/search is not mistaken for a return. All ~14 genuine return sites route
+   through it.
+
+Verified in `return-to-hand-trigger.test.ts`: Merlin gains +1 lore on a friendly bounce **from play**,
+and does NOT on a return **from discard** or on a **draw**. Guard: `return-to-hand-guard.test.ts`
+(single emitter). Dead-events ratchet dropped **5 events / 21 cards → 4 / 18**.
+
+**Remaining dead: 4 events / 18 cards** (`card_put_under` 9, `card_moved_to_location` 5,
+`character_chosen_for_support` 2, `card_enters_play` 2). `card_put_under` and
+`card_moved_to_location` are the same centralize-then-emit pattern; `card_enters_play` needs real
+handling (it is a play-time choice, not an alias).
 
 ### APP-614 follow-up — `card_healed` revived 2026-08-13 (6 cards)
 The dead `card_healed` event was a *scatter* symptom, not a missing emit: removing damage was
