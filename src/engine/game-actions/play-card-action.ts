@@ -326,16 +326,7 @@ async function handleSing(
         targetCard
     });
 
-    // Trigger "on_play_song" effects
-    player.play.forEach(c => {
-        if (c.parsedEffects) {
-            c.parsedEffects.forEach(effect => {
-                if (effect.trigger === 'on_play_song') {
-                    turnManager.resolveEffect(player, effect, c, undefined, payload);
-                }
-            });
-        }
-    });
+    await triggerOnPlaySongEffects(turnManager, player, payload);
 
     singers.forEach(s => {
         logger.action(player.name, `${s.name} sings ${card.name}`);
@@ -467,15 +458,7 @@ async function handleActionCard(
 
     // Trigger "On Play Song" effects
     if (card.subtypes && card.subtypes.includes('Song')) {
-        player.play.forEach(c => {
-            if (c.parsedEffects) {
-                c.parsedEffects.forEach(effect => {
-                    if (effect.trigger === 'on_play_song') {
-                        turnManager.resolveEffect(player, effect, c, undefined, payload);
-                    }
-                });
-            }
-        });
+        await triggerOnPlaySongEffects(turnManager, player, payload);
     }
 
     // Recalculate effects to ensure changes (e.g. from Action effects) are applied
@@ -576,15 +559,15 @@ async function handlePermanentCard(
 
     // Trigger on_character_played for other characters
     if (card.type === CardType.Character) {
-        player.play.forEach(char => {
+        for (const char of player.play) {
             if (char.instanceId !== card.instanceId && char.parsedEffects) {
-                char.parsedEffects.forEach((effect: any) => {
+                for (const effect of char.parsedEffects) {
                     if (effect.trigger === 'on_character_played') {
-                        turnManager.resolveEffect(player, effect, char, card, payload);
+                        await turnManager.resolveEffect(player, effect, char, card, payload);
                     }
-                });
+                }
             }
-        });
+        }
     }
 
     // Trigger global on_play_other effects
@@ -658,10 +641,10 @@ async function triggerGlobalPlayEffects(
     const game = turnManager.game;
     const allPlayers = Object.values(game.state.players);
 
-    allPlayers.forEach(p => {
-        p.play.forEach(c => {
+    for (const p of allPlayers) {
+        for (const c of p.play) {
             if (c.instanceId !== card.instanceId && c.parsedEffects) {
-                c.parsedEffects.forEach(effect => {
+                for (const effect of c.parsedEffects) {
                     if (effect.trigger === 'on_play_other') {
                         const filter = effect.params?.filter;
                         let match = true;
@@ -674,7 +657,7 @@ async function triggerGlobalPlayEffects(
 
                         if (match) {
                             turnManager.logger.effect(c.name, `Global Trigger triggered by ${card.name}`);
-                            turnManager.resolveEffect(
+                            await turnManager.resolveEffect(
                                 p as PlayerState,
                                 effect,
                                 c,
@@ -683,8 +666,23 @@ async function triggerGlobalPlayEffects(
                             );
                         }
                     }
-                });
+                }
             }
-        });
-    });
+        }
+    }
+}
+
+/** Resolve song-play triggers in board order, awaiting each effect before starting the next. */
+async function triggerOnPlaySongEffects(
+    turnManager: TurnManager,
+    player: PlayerState,
+    payload?: any
+): Promise<void> {
+    for (const card of player.play) {
+        for (const effect of card.parsedEffects || []) {
+            if (effect.trigger === 'on_play_song') {
+                await turnManager.resolveEffect(player, effect, card, undefined, payload);
+            }
+        }
+    }
 }

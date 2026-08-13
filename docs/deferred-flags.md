@@ -100,7 +100,7 @@ trigger loops once each `trigger:` kind has an equivalent event.
 
 ---
 
-## F5 — Un-awaited `resolveEffect` inside `forEach` loops 🟡
+## F5 — Un-awaited `resolveEffect` inside `forEach` loops ✅ DONE (APP-635)
 
 **Where:** `play-card-action.ts` — the `on_play_song` and `on_character_played` loops call
 `turnManager.resolveEffect(...)` without `await` inside `forEach`.
@@ -111,8 +111,11 @@ to promise scheduling, not game rules.
 **Why it matters:** For a rules engine, trigger ordering is observable and must be deterministic;
 un-awaited effects can interleave unpredictably, especially once any of them awaits a player choice.
 
-**Direction:** Replace `forEach` with `for…of` + `await`, or collect and resolve in a defined order
-(the bag already exists for exactly this).
+**Resolution (2026-08-12):** All manual play-trigger loops now use deterministic `for…of` +
+`await`, including both song paths, `on_character_played`, and the adjacent `on_play_other` loop
+with the same defect. The duplicated song loop was collapsed into one awaited helper. Regression
+tests prove each effect finishes before the next begins and that character, global, and song
+triggers resolve in stable board/effect order.
 
 ---
 
