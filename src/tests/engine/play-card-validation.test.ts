@@ -267,4 +267,14 @@ describe('play preflight mutation boundary', () => {
             expect(source.indexOf(mutation), `${mutation} must occur after preflight`).toBeGreaterThan(verdict);
         }
     });
+
+    it('keeps raw console output out of the card-play hot path', () => {
+        const source = fs.readFileSync(
+            path.resolve(__dirname, '../../engine/game-actions/play-card-action.ts'),
+            'utf8'
+        );
+
+        expect(source).not.toMatch(/console\.(?:log|error|warn|debug)\s*\(/);
+        expect(source).not.toMatch(/PlayCard(?:-Sing)?-DEBUG|DEBUG-ENGINE/);
+    });
 });

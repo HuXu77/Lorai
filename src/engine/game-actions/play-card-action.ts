@@ -265,15 +265,7 @@ async function handleSing(
         s.ready = false;
     });
 
-    const initialHandSize = player.hand.length;
-    console.error(`[PlayCard-Sing-DEBUG] Removing ${card.instanceId} from hand. Size before: ${initialHandSize}. IDs: ${player.hand.map(c => c.instanceId).join(',')}`);
     moveCardToZone(player, card, ZoneType.Discard);
-
-    if (player.hand.length === initialHandSize) {
-        console.error(`[PlayCard-Sing-DEBUG] CRITICAL: Card ${card.instanceId} NOT found in hand.`);
-    } else {
-        console.error(`[PlayCard-Sing-DEBUG] Removed ${card.instanceId}. New size: ${player.hand.length}`);
-    }
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);
@@ -352,8 +344,6 @@ async function handleNormalPlay(
         }
     }
 
-
-
     // Pay cost
     let paid = 0;
     for (const ink of player.inkwell) {
@@ -363,21 +353,9 @@ async function handleNormalPlay(
         }
     }
 
-
-
-
-
     // Move card from hand to its destination before resolving targets.
-    const initialHandSize = player.hand.length;
-    console.error(`[PlayCard-DEBUG] Removing ${card.instanceId} from hand. Size before: ${initialHandSize}. IDs: ${player.hand.map(c => c.instanceId).join(',')}`);
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
     moveCardToZone(player, card, destination);
-
-    if (player.hand.length === initialHandSize) {
-        console.error(`[PlayCard-DEBUG] CRITICAL: Card ${card.instanceId} (${card.name}) NOT found in hand during removal! IDs: ${player.hand.map(c => c.instanceId).join(',')}`);
-    } else {
-        console.error(`[PlayCard-DEBUG] Removed ${card.instanceId}. New size: ${player.hand.length}`);
-    }
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);

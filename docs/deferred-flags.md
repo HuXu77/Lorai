@@ -147,7 +147,7 @@ predicate tests, failed-attempt state snapshots, and a source-order guard pin th
 
 ---
 
-## F7 — Debug `console.*` scaffolding in the hot play path 🟢
+## F7 — Debug `console.*` scaffolding in the hot play path ✅ DONE (APP-638)
 
 **Where:** `play-card-action.ts` — several `console.error`/`console.log` `[PlayCard-DEBUG]` /
 `[PlayCard-Sing-DEBUG]` lines in the normal-play and sing removal paths.
@@ -156,7 +156,11 @@ predicate tests, failed-attempt state snapshots, and a source-order guard pin th
 
 **Why it matters:** Noise, and it bypasses the logger's levels/formatting. Harmless but untidy.
 
-**Direction:** Route through `logger.debug` or remove.
+**Resolution (2026-08-13):** Removed the six raw console calls and their temporary hand-size/ID
+diagnostic scaffolding from normal and sung-card relocation. The F6 preflight already guarantees
+that the exact card instance is in hand before execution begins, while `moveCardToZone` owns the
+actual relocation. A source guard now rejects all direct `console.*` calls and the old debug marker
+strings in the card-play hot path.
 
 ---
 
