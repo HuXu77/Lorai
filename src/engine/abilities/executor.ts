@@ -71,6 +71,7 @@ import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
+import { putCardUnder } from '../effects/put-card-under';
 
 /**
  * Game execution context passed to all effect handlers
@@ -1698,13 +1699,8 @@ export class EffectExecutor {
         if (player.deck.length > 0) {
             const topCard = takeCardFromTop(player)!;
 
-            // Initialize cardsUnder array if needed
-            if (!card.meta.cardsUnder) card.meta.cardsUnder = [];
-
-            // Mark card as facedown and track it
-            topCard.zone = 'under_character' as any;
-            topCard.facedown = true;
-            card.meta.cardsUnder.push(topCard);
+            // One sanctioned path: keeps cardsUnder/meta.cardsUnder in sync and emits CARD_PUT_UNDER.
+            await putCardUnder(this.turnManager, card, topCard, { facedown: true });
 
             this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${card.meta.cardsUnder.length} total)`);
         } else {
@@ -1763,16 +1759,7 @@ export class EffectExecutor {
         }
 
         if (cardToPlace) {
-            // Initialize cardsUnder array if needed
-            if (!targetCharacter.meta) targetCharacter.meta = {};
-            if (!targetCharacter.meta.cardsUnder) targetCharacter.meta.cardsUnder = [];
-
-            // Mark card properties
-            cardToPlace.zone = 'under_character' as any;
-            cardToPlace.facedown = facedown;
-
-            // Add to target character
-            targetCharacter.meta.cardsUnder.push(cardToPlace);
+            await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown });
 
             this.turnManager.logger.info(`📥 Placed ${facedown ? 'facedown card' : cardToPlace.name} under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
 
@@ -1821,18 +1808,9 @@ export class EffectExecutor {
             }
 
             const cardToPlace = takeCardFromTop(player)!;
-
-            // Initialize cardsUnder array if needed
-            if (!targetCharacter.meta) targetCharacter.meta = {};
-            if (!targetCharacter.meta.cardsUnder) targetCharacter.meta.cardsUnder = [];
-
-            // Mark card properties
-            cardToPlace.zone = 'under_character' as any;
-            cardToPlace.facedown = true;
             (cardToPlace as any).ready = true;
 
-            // Add to target character
-            targetCharacter.meta.cardsUnder.push(cardToPlace);
+            await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown: true });
 
             if (this.turnManager) this.turnManager.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
             return true;
@@ -3236,35 +3214,24 @@ export class EffectExecutor {
 
         if (!this.turnManager) return;
 
-        targets.forEach(target => {
+        for (const target of targets) {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
 
             if (owner.deck.length > 0) {
                 const card = takeCardFromTop(owner);
                 if (card) {
-                    // "Under" usually means attached, face down? Or just stored in meta?
-                    // Lorcana rules: "Boost" puts card face down under character.
-                    // We need a way to represent cards under other cards.
-                    // Let's assume 'meta.cardsUnder' array.
-
-                    if (!target.meta) target.meta = {};
-                    if (!target.meta.cardsUnder) target.meta.cardsUnder = [];
-
-                    card.zone = 'attached'; // New zone concept? Or just 'play' but hidden?
-                    target.meta.cardsUnder.push(card);
+                    await putCardUnder(this.turnManager, target, card, { facedown: true });
 
                     if (this.turnManager) {
                         this.turnManager.logger.info(`[EffectExecutor] Put top card of deck under ${target.name}`);
                     }
-
-                    // Note: We don't track zone change to a standard zone here, maybe just log it.
                 }
             } else {
                 if (this.turnManager) {
                     this.turnManager.logger.info(`[EffectExecutor] ${owner.name} has no cards in deck to put under ${target.name}`);
                 }
             }
-        });
+        }
     }
 
     /**

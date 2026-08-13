@@ -112,13 +112,25 @@ export class EventBus {
                     // location (not from play). Compared against the event's destinationLocation/
                     // sourceType; not card properties, so kept OUT of the card matcher.
                     if (filter.destination === 'self') {
-                        const dest = context.destinationLocation;
+                        // The destination is a location (A3 moves) or a host card (A4 put-under).
+                        const dest = context.destinationLocation ?? context.destinationCard;
                         if (!dest || dest.instanceId !== this.card.instanceId) {
                             return false;
                         }
                     }
                     if (filter.sourceType && context.sourceType !== filter.sourceType) {
                         return false;
+                    }
+                    // "…under one of your CHARACTERS or LOCATIONS" (Webby's Diary): gate on the
+                    // host's type. Compared against the destination host, not context.card.
+                    if (filter.destinationType) {
+                        const host = context.destinationCard ?? context.card;
+                        const wanted = Array.isArray(filter.destinationType)
+                            ? filter.destinationType
+                            : [filter.destinationType];
+                        if (!host || !wanted.includes(host.type)) {
+                            return false;
+                        }
                     }
 
                     const {
@@ -135,6 +147,7 @@ export class EventBus {
                         toZone: _toZone,
                         destination: _destination,
                         sourceType: _sourceType,
+                        destinationType: _destinationType,
                         ...cardFilter
                     } = filter;
                     if (Object.keys(cardFilter).length > 0 && !matchesFilter(
@@ -254,6 +267,15 @@ export class EventBus {
                     // (Sugar Rush) does not match this and is gated by destination:'self' above.
                     if (triggeredAbility.event === GameEvent.CARD_MOVED_TO_LOCATION &&
                         rawText.match(/(whenever|when) (this character|he|she|they) moves? to a location/)) {
+                        if (eventSourceCard !== this.card) {
+                            return false;
+                        }
+                    }
+
+                    // "Whenever you put a card under THIS character" (Simba, Mulan) - only the
+                    // host. The event's subject (card/sourceCard) is the host card.
+                    if (triggeredAbility.event === GameEvent.CARD_PUT_UNDER &&
+                        rawText.match(/put a card under this character/)) {
                         if (eventSourceCard !== this.card) {
                             return false;
                         }

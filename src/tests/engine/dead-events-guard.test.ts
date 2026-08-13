@@ -30,7 +30,9 @@ const ROOT = path.resolve(__dirname, '../../..');
  * DEAD. This list must only ever get shorter. Tracked as APP-614.
  */
 const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
-    'card_put_under',                  // 9 cards, e.g. Simba - King in the Making
+    // card_put_under — REVIVED (APP-614). Placement funnels through
+    // effects/put-card-under.ts's putCardUnder, which emits CARD_PUT_UNDER and unifies the
+    // cardsUnder/meta.cardsUnder representations. See put-card-under-trigger.test.ts + guard.
     // card_healed — REVIVED (APP-614). Healing now funnels through combat/healing.ts's
     // healCharacter, which emits CARD_HEALED. See heal-trigger.test.ts + heal-centralization-guard.
     // card_moved_to_location — REVIVED (APP-614). Moves funnel through
@@ -47,8 +49,8 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_enters_play',                // 2 cards, e.g. Lord Macintosh - Wiry and High-Strung
 ]);
 
-const MAX_DEAD_EVENTS = 3;
-const MAX_AFFECTED_CARDS = 13;
+const MAX_DEAD_EVENTS = 2;
+const MAX_AFFECTED_CARDS = 4;
 
 /** Event string values the engine actually emits, read from the source. */
 function emittedEvents(): Set<string> {

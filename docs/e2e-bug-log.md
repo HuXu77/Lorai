@@ -613,7 +613,7 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 
   | Event | Cards | Note |
   |---|---:|---|
-  | `card_put_under` | 9 | e.g. Simba - King in the Making |
+  | ~~`card_put_under`~~ | ~~9~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | ~~`card_healed`~~ | ~~6~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | ~~`card_moved_to_location`~~ | ~~5~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
@@ -624,6 +624,34 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
+
+### APP-614 follow-up — `card_put_under` revived 2026-08-13 (9 cards)
+Placing a card under a host (Boost, "put a card under …") was hand-rolled at **five** sites
+(`executor.ts` ×4, `effects/resolve.ts`), none emitting — so nine "whenever you put a card under
+…" cards were dead: Simba, Webby's Diary, Magica De Spell, Cheshire Cat, Little John, Ares,
+Scar, Fairy Godmother, Tamatoa.
+
+**This one also carried a §6-class dual source of truth**: cards-under lived in BOTH
+`host.cardsUnder` and `host.meta.cardsUnder`, written at different sites, and readers were split
+(`quest-helpers` read only `.cardsUnder`, `ability-system` only `.meta.cardsUnder`). The one
+`putCardUnder` helper (`effects/put-card-under.ts`) adopts whichever array already exists and then
+points BOTH names at the SAME reference, so they can never diverge again — then emits `CARD_PUT_UNDER`.
+
+**The host is the trigger's subject** ("this character"), so the event sets card/sourceCard/
+destinationCard to the host. Three gating shapes were wired in `event-bus.ts`: `target:'self'` /
+a `CARD_PUT_UNDER` self-gate (Little John, Simba), `destination:'self'` generalized to a host card
+(Cheshire, Scar, Fairy Godmother), and a new `destinationType:[…]` array check (Webby, Magica,
+Ares, Tamatoa — "under one of your characters or locations").
+
+Verified in `put-card-under-trigger.test.ts`: Little John readies when a card is put under HIM but
+not under another character (self gate); Ares does not fire for a card under an opponent's character
+(`mine`) but does under a friendly one; and both `cardsUnder` arrays are the same reference. Guard:
+`put-card-under-guard.test.ts` (single emitter; zero hand-rolled `cardsUnder.push` outside the
+helper). Dead-events ratchet dropped **3 events / 13 cards → 2 / 4**.
+
+**Remaining dead: 2 events / 4 cards** — `character_chosen_for_support` (2) and `card_enters_play`
+(2). `card_enters_play` is NOT an alias (a play-time choice); `character_chosen_for_support` needs
+an emit at Support target resolution.
 
 ### APP-614 follow-up — `card_moved_to_location` revived 2026-08-13 (5 cards)
 Same scatter cure. Moving a character to a location was a bare `character.locationId = …` at

@@ -3,6 +3,7 @@ import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceR
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
 import { banishCard, healCharacter, returnCardToHand } from '../combat';
+import { putCardUnder } from './put-card-under';
 import { evaluateCondition } from './recalculate';
 
 /**
@@ -723,8 +724,7 @@ const drawn = drawCard(player)!;
         if (sourceCard) {
             if (player.deck.length > 0) {
                 const card = takeCardFromTop(player)!;
-                if (!sourceCard.cardsUnder) sourceCard.cardsUnder = [];
-                sourceCard.cardsUnder.push(card);
+                await putCardUnder(turnManager, sourceCard, card, { facedown: true });
 
                 // Track in turn history for conditional abilities
                 if (!turnManager.game.state.turnHistory) {
