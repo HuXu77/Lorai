@@ -11,9 +11,22 @@
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
-import { Phase } from '../actions';
 import type { TurnManager } from '../actions';
-import { canShift } from '../turn-manager/card-play-helpers';
+import { canPlayCard } from '../turn-manager/card-play-helpers';
+import type {
+    PlayCardValidationOptions,
+    SingerValidationCandidate,
+} from '../turn-manager/card-play-helpers';
+
+type PreparedPlay =
+    | { mode: 'normal'; effectiveCost: number }
+    | { mode: 'shift'; shiftTarget?: CardInstance; shiftEffect?: any; effectiveCost: number }
+    | {
+        mode: 'sing';
+        singers: CardInstance[];
+        singerCandidates: SingerValidationCandidate[];
+        requiredSingingValue: number;
+    };
 
 /**
  * Execute play card action
@@ -42,68 +55,132 @@ export async function executePlayCard(
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
+    const card = player.hand.find(c => c.instanceId === cardId);
+    const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
+    const prepared = card
+        ? preparePlay(turnManager, player, card, shiftTargetId, effectiveSingerIds, options)
+        : { mode: 'normal' as const, effectiveCost: 0 };
+
+    const validationOptions: PlayCardValidationOptions = prepared.mode === 'normal'
+        ? {
+            mode: 'normal',
+            phase: game.state.phase,
+            activeEffects: game.state.activeEffects,
+            effectiveCost: prepared.effectiveCost,
+        }
+        : prepared.mode === 'shift'
+            ? {
+                mode: 'shift',
+                phase: game.state.phase,
+                activeEffects: game.state.activeEffects,
+                shiftTarget: prepared.shiftTarget,
+                shiftEffect: prepared.shiftEffect,
+                effectiveCost: prepared.effectiveCost,
+            }
+            : {
+                mode: 'sing',
+                phase: game.state.phase,
+                activeEffects: game.state.activeEffects,
+                singers: prepared.singerCandidates,
+                requiredSingingValue: prepared.requiredSingingValue,
+            };
+
+    const validation = canPlayCard(player, card, validationOptions);
+    if (!validation.valid || !card) {
+        logger.debug(validation.reason || `Card ${cardId} cannot be played`);
+        return false;
+    }
+
+    // Nothing above this line may mutate gameplay state. Execution starts only after
+    // the complete attempt has one successful preflight verdict.
+    if (prepared.mode === 'shift') {
+        return handleShift(
+            turnManager,
+            player,
+            card,
+            prepared.shiftTarget!,
+            prepared.effectiveCost,
+            payload
+        );
+    }
+    if (prepared.mode === 'sing') {
+        return handleSing(turnManager, player, card, prepared.singers, targetId, payload);
+    }
+    return handleNormalPlay(
+        turnManager,
+        player,
+        card,
+        prepared.effectiveCost,
+        targetId,
+        payload,
+        options
+    );
+}
+
+function preparePlay(
+    turnManager: TurnManager,
+    player: PlayerState,
+    card: CardInstance,
+    shiftTargetId: string | undefined,
+    singerIds: string[],
+    options?: { free?: boolean }
+): PreparedPlay {
     const abilitySystem = turnManager.abilitySystem;
 
-    // Validate Phase
-    if (game.state.phase !== Phase.Main) {
-        console.log(`[DEBUG-ENGINE] Phase mismatch: ${game.state.phase}`);
-        logger.debug(`Cards can only be played during Main Phase. Current: ${game.state.phase}`);
-        return false;
-    }
-
-    const cardIndex = player.hand.findIndex(c => c.instanceId === cardId);
-    if (cardIndex === -1) {
-        console.log(`[DEBUG-ENGINE] Card ${cardId} not found in hand.`);
-        return false;
-    }
-    const card = player.hand[cardIndex];
-
-    // ================== RESTRICTION CHECK ==================
-    // Check for Play Restrictions (Global & Player-Specific)
-    const activeRestrictions = [
-        ...(game.state.activeEffects || []),
-        ...(player.restrictions || [])
-    ];
-
-    const cantPlayActions = activeRestrictions.some(e => {
-        if (e.restrictionType !== 'cant_play_actions') return false;
-        // Check filtering for global effects
-        if (e.targetPlayerIds && e.targetPlayerIds.includes(player.id)) return true;
-        // Check opponent targeting (global effect)
-        // FIXED: Restriction targets OPPONENTS of the source player
-        // So if current player IS the source, they are NOT affected (return false)
-        // If current player is NOT the source, they ARE affected (return true)
-        if (e.target === 'opponent' && e.sourcePlayerId) {
-            // Apply restriction to everyone EXCEPT the source player
-            return e.sourcePlayerId !== player.id;
-        }
-        // Direct restriction on player (from player.restrictions)
-        if (!e.target && !e.targetPlayerIds && !e.sourcePlayerId) return true; // Generically attached to player
-
-        // If it's a restriction attached to the player instance, it applies
-        if ((player.restrictions || []).includes(e)) return true;
-
-        return e.target === 'all';
-    });
-
-    if (cantPlayActions && card.type === CardType.Action) {
-        logger.debug(`Cannot play actions due to restriction.`);
-        return false;
-    }
-
-    // ================== SHIFT PATH ==================
     if (shiftTargetId) {
-        return handleShift(turnManager, player, card, shiftTargetId, payload);
+        const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
+        const shiftEffect = card.parsedEffects?.find((effect: any) =>
+            effect.action === 'keyword_shift' ||
+            (effect.type === 'static' && typeof effect.keyword === 'string' && effect.keyword.endsWith('shift'))
+        ) as any;
+        const baseShiftCost = shiftEffect
+            ? (shiftEffect.amount !== undefined ? shiftEffect.amount : (shiftEffect.value || 0))
+            : 0;
+
+        return {
+            mode: 'shift',
+            shiftTarget,
+            shiftEffect,
+            effectiveCost: shiftEffect
+                ? abilitySystem.getModifiedShiftCost(card, player, baseShiftCost)
+                : baseShiftCost,
+        };
     }
 
-    // ================== SING PATH ==================
-    const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
-    if (effectiveSingerIds.length > 0) {
-        return handleSing(turnManager, player, card, effectiveSingerIds, targetId, payload);
+    if (singerIds.length > 0) {
+        const singerCandidates = singerIds.map(id => {
+            const singer = player.play.find(c => c.instanceId === id);
+            return {
+                id,
+                card: singer,
+                singingValue: singer ? turnManager.getSingingValue(singer) : 0,
+            };
+        });
+        const singTogetherEffect = card.parsedEffects?.find((effect: any) =>
+            effect.action === 'keyword_sing_together' ||
+            effect.keyword === 'sing_together' ||
+            (effect.type === 'static' && effect.keyword === 'sing_together') ||
+            (effect.type === 'static' && effect.effects?.some((nested: any) => nested.type === 'sing_together'))
+        ) as any;
+        const hasSingTogetherKeyword = card.keywordAbilities?.includes('Sing Together');
+        const requiredSingingValue = singTogetherEffect
+            ? (singTogetherEffect.amount || singTogetherEffect.value || card.cost)
+            : hasSingTogetherKeyword
+                ? card.cost
+                : abilitySystem.getModifiedCost(card, player);
+
+        return {
+            mode: 'sing',
+            singers: singerCandidates.flatMap(candidate => candidate.card ? [candidate.card] : []),
+            singerCandidates,
+            requiredSingingValue,
+        };
     }
 
-    // ================== NORMAL PLAY PATH ==================
-    return handleNormalPlay(turnManager, player, card, targetId, payload, options);
+    return {
+        mode: 'normal',
+        effectiveCost: options?.free ? 0 : abilitySystem.getModifiedCost(card, player),
+    };
 }
 
 /**
@@ -113,44 +190,12 @@ async function handleShift(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
-    shiftTargetId: string,
+    shiftTarget: CardInstance,
+    shiftCost: number,
     payload?: any
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
-
-    const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
-    if (!shiftTarget) {
-        logger.debug('Shift target not found.');
-        return false;
-    }
-
-    // Use the robust canShift logic to verify shift rules
-    const shiftCheck = canShift(card, shiftTarget);
-    if (!shiftCheck.valid) {
-        logger.debug(`Cannot shift ${card.name} onto ${shiftTarget.name}: ${shiftCheck.reason}`);
-        return false;
-    }
-
-    // Verify Shift keyword
-    const shiftEffect = card.parsedEffects?.find((e: any) =>
-        e.action === 'keyword_shift' ||
-        (e.type === 'static' && typeof e.keyword === 'string' && e.keyword.endsWith('shift'))
-    ) as any;
-
-    if (!shiftEffect) {
-        logger.debug(`${card.name} does not have a Shift variant keyword.`);
-        return false;
-    }
-
-    // Check cost (Shift Cost)
-    const baseShiftCost = (shiftEffect.amount !== undefined) ? shiftEffect.amount : (shiftEffect.value || 0);
-    const shiftCost = abilitySystem.getModifiedShiftCost(card, player, baseShiftCost);
-    const readyInk = player.inkwell.filter(c => c.ready).length;
-    if (readyInk < shiftCost) {
-        logger.debug(`Not enough ink for Shift. Need ${shiftCost}, have ${readyInk}`);
-        return false;
-    }
 
     // Pay ink
     let paid = 0;
@@ -162,7 +207,7 @@ async function handleShift(
     }
 
     // Replace target in play
-    const targetIndex = player.play.findIndex(c => c.instanceId === shiftTargetId);
+    const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
     moveCardToZone(player, card, ZoneType.Play);
 
@@ -208,76 +253,12 @@ async function handleSing(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
-    singerIds: string[],
+    singers: CardInstance[],
     targetId?: string,
     payload?: any
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
-
-    // Validate Song
-    if (!card.subtypes?.includes('Song')) {
-        logger.debug(`${card.name} is not a Song.`);
-        return false;
-    }
-
-    // Calculate total singing value
-    let totalSingValue = 0;
-    const singers: CardInstance[] = [];
-
-    for (const id of singerIds) {
-        const singer = player.play.find(c => c.instanceId === id);
-        if (!singer) {
-            logger.debug(`Singer ${id} not found.`);
-            return false;
-        }
-        if (!singer.ready) {
-            logger.debug(`${singer.name} is exerted and cannot sing.`);
-            return false;
-        }
-
-        // Calculate sing value using abilitySystem
-        const singValue = turnManager.getSingingValue(singer);
-
-        if (singValue <= 0) {
-            logger.debug(`${singer.name} cannot sing (value: ${singValue}).`);
-            return false;
-        }
-
-        totalSingValue += singValue;
-        singers.push(singer);
-    }
-
-    // Check for Sing Together keyword
-    const singTogetherEffect = card.parsedEffects?.find((e: any) =>
-        e.action === 'keyword_sing_together' ||
-        e.keyword === 'sing_together' ||
-        (e.type === 'static' && e.keyword === 'sing_together') ||
-        (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'sing_together'))
-    ) as any;
-
-    const hasSingTogetherKeyword = card.keywordAbilities?.includes('Sing Together');
-
-    let requiredValue: number;
-
-    if (singTogetherEffect) {
-        // Sing Together: Use the Sing Together requirement value
-        requiredValue = singTogetherEffect.amount || singTogetherEffect.value || card.cost;
-        logger.debug(`Sing Together detected via effect. Required combined cost: ${requiredValue}, have: ${totalSingValue}`);
-    } else if (hasSingTogetherKeyword) {
-        // Sing Together keyword but no parsed effect: Use the card's cost
-        requiredValue = card.cost;
-        logger.debug(`Sing Together detected via keywordAbilities. Required combined cost: ${requiredValue}, have: ${totalSingValue}`);
-    } else {
-        // Normal singing: Use the song's effective cost
-        requiredValue = abilitySystem.getModifiedCost(card, player);
-        logger.debug(`Normal singing. Required cost: ${requiredValue}, have: ${totalSingValue}`);
-    }
-
-    if (totalSingValue < requiredValue) {
-        logger.debug(`Not enough singing value. Need ${requiredValue}, have ${totalSingValue}`);
-        return false;
-    }
 
     // Exert all singers
     singers.forEach(s => {
@@ -338,19 +319,15 @@ async function handleNormalPlay(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
+    effectiveCost: number,
     targetId?: string,
     payload?: any,
     options?: { free?: boolean }
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
-    const abilitySystem = turnManager.abilitySystem;
-
-    // Calculate cost
-    let effectiveCost = abilitySystem.getModifiedCost(card, player);
 
     if (options?.free) {
-        effectiveCost = 0;
         logger.debug(`Playing ${card.name} for free.`);
     }
 
@@ -376,14 +353,6 @@ async function handleNormalPlay(
     }
 
 
-
-    // Check ink
-    const readyInk = player.inkwell.filter(c => c.ready).length;
-    logger.debug(`[PlayCard] Checking ink for ${card.name}: Cost=${effectiveCost}, ReadyInk=${readyInk}`);
-    if (readyInk < effectiveCost) {
-        logger.debug(`Not enough ink. Need ${effectiveCost}, have ${readyInk}`);
-        return false;
-    }
 
     // Pay cost
     let paid = 0;

@@ -125,7 +125,7 @@ stable event order through the single dispatcher.
 
 ---
 
-## F6 — Play validation is interleaved with mutation, not a layer 🟡
+## F6 — Play validation is interleaved with mutation, not a layer ✅ DONE (APP-637)
 
 **Where:** `play-card-action.ts` — `handleNormalPlay` braids cost calc, cost-reduction consumption,
 the ink check, ink payment, and hand removal together; the play-restriction check is a separate
@@ -137,8 +137,13 @@ done?" is answered in a different shape per action and always fused with "now do
 **Why it matters:** Hard to unit-test playability in isolation, easy for one action's rules to drift
 from another's. `canShift` in `turn-manager/card-play-helpers.ts` is the pattern to mirror.
 
-**Direction:** Extract a pure validation function called before any mutation. Low risk — additive,
-no behavior change if it returns the same verdicts the inline checks do today.
+**Resolution (2026-08-12):** `card-play-helpers.ts` now exposes one pure `canPlayCard` preflight
+for normal, Shift, and Sing attempts. `play-card-action.ts` prepares costs and candidates without
+changing gameplay state, obtains one verdict, and only then dispatches to mutation-only execution
+handlers. Phase, hand membership, action restrictions, Shift legality/cost, singer readiness/value,
+and normal affordability no longer live between mutations. This also fixes the concrete state leak
+where an unaffordable play consumed a one-use cost reduction before returning `false`. Direct
+predicate tests, failed-attempt state snapshots, and a source-order guard pin the boundary.
 
 ---
 

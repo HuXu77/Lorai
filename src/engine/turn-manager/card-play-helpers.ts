@@ -10,6 +10,134 @@ export interface PlayValidation {
     reason?: string;
 }
 
+export interface SingerValidationCandidate {
+    id: string;
+    card?: any;
+    singingValue: number;
+}
+
+interface BasePlayValidationOptions {
+    phase: string;
+    activeEffects?: any[];
+}
+
+export type PlayCardValidationOptions = BasePlayValidationOptions & (
+    | {
+        mode: 'normal';
+        effectiveCost: number;
+    }
+    | {
+        mode: 'shift';
+        shiftTarget?: any;
+        shiftEffect?: any;
+        effectiveCost: number;
+    }
+    | {
+        mode: 'sing';
+        singers: SingerValidationCandidate[];
+        requiredSingingValue: number;
+    }
+);
+
+/**
+ * Validate a complete card-play attempt without mutating game state.
+ *
+ * Cost modification, Shift-cost modification, and singing-value calculation are
+ * supplied as values because those belong to the ability system. This predicate owns
+ * the verdict only: phase, hand membership, restrictions, mode-specific legality,
+ * and affordability. Callers may safely run it before exerting ink/singers, consuming
+ * one-use reductions, moving cards, or registering abilities.
+ */
+export function canPlayCard(
+    player: any,
+    card: any | undefined,
+    options: PlayCardValidationOptions
+): PlayValidation {
+    if (options.phase !== 'Main') {
+        return {
+            valid: false,
+            reason: `Cards can only be played during Main Phase. Current: ${options.phase}`,
+        };
+    }
+
+    if (!card || !player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId)) {
+        return { valid: false, reason: 'Card not found in hand' };
+    }
+
+    if (isActionPlayRestricted(player, card, options.activeEffects || [])) {
+        return { valid: false, reason: 'Cannot play actions due to restriction' };
+    }
+
+    if (options.mode === 'normal') {
+        return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
+    }
+
+    if (options.mode === 'shift') {
+        if (!options.shiftTarget) {
+            return { valid: false, reason: 'Shift target not found' };
+        }
+
+        const shiftCheck = canShift(card, options.shiftTarget);
+        if (!shiftCheck.valid) return shiftCheck;
+
+        if (!options.shiftEffect) {
+            return { valid: false, reason: `${card.name} does not have a Shift variant keyword` };
+        }
+
+        return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
+    }
+
+    if (!card.subtypes?.includes('Song')) {
+        return { valid: false, reason: `${card.name} is not a Song` };
+    }
+
+    let totalSingingValue = 0;
+    for (const singer of options.singers) {
+        if (!singer.card) {
+            return { valid: false, reason: `Singer ${singer.id} not found` };
+        }
+        if (!singer.card.ready) {
+            return { valid: false, reason: `${singer.card.name} is exerted and cannot sing` };
+        }
+        if (singer.singingValue <= 0) {
+            return {
+                valid: false,
+                reason: `${singer.card.name} cannot sing (value: ${singer.singingValue})`,
+            };
+        }
+        totalSingingValue += singer.singingValue;
+    }
+
+    if (totalSingingValue < options.requiredSingingValue) {
+        return {
+            valid: false,
+            reason: `Not enough singing value. Need ${options.requiredSingingValue}, have ${totalSingingValue}`,
+        };
+    }
+
+    return { valid: true };
+}
+
+function readyInkCount(inkwell: any[] = []): number {
+    return inkwell.filter(ink => ink.ready).length;
+}
+
+function isActionPlayRestricted(player: any, card: any, activeEffects: any[]): boolean {
+    if (String(card.type).toLowerCase() !== 'action') return false;
+
+    const restrictions = [...activeEffects, ...(player.restrictions || [])];
+    return restrictions.some(effect => {
+        if (effect.restrictionType !== 'cant_play_actions') return false;
+        if (effect.targetPlayerIds?.includes(player.id)) return true;
+        if (effect.target === 'opponent' && effect.sourcePlayerId) {
+            return effect.sourcePlayerId !== player.id;
+        }
+        if (!effect.target && !effect.targetPlayerIds && !effect.sourcePlayerId) return true;
+        if ((player.restrictions || []).includes(effect)) return true;
+        return effect.target === 'all';
+    });
+}
+
 /**
  * Check if a card can be played based on ink cost
  */
@@ -54,9 +182,6 @@ export function canShift(
         }
     }
     
-    // DEBUG for tests
-    console.error(`[canShift DEBUG] card: ${shiftingCard.name}, lowerKeywords: ${Array.from(lowerKeywords)}`);
-
     const hasKeyword = (search: string) => Array.from(lowerKeywords).some(k => k.includes(search));
 
     if (hasKeyword('madrigal shift')) {
