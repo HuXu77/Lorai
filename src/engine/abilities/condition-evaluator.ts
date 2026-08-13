@@ -59,6 +59,12 @@ export class ConditionEvaluator {
                 return 0;
 
             case 'variable':
+                // "gain lore equal to that location's ◊" (Peter Pan): the destination location
+                // rides on the CARD_MOVED_TO_LOCATION event context.
+                if ((expr as any).source === 'destination_lore') {
+                    const dest = (context as any).eventContext?.destinationLocation;
+                    return dest?.lore || 0;
+                }
                 // Look up variable in context
                 if (context.variables && expr.name in context.variables) {
                     const value = context.variables[expr.name];

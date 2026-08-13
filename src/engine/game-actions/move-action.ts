@@ -2,6 +2,7 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, ZoneType } from '../models';
+import { moveCharacterToLocation } from './move-to-location';
 
 /**
  * Execute Move Action
@@ -60,15 +61,11 @@ export async function executeMove(
         }
     }
 
-    // Move character
-    // Update character's locationId property
-    const oldLocationId = character.locationId;
-    character.locationId = location.instanceId;
+    // Move character (the one sanctioned path, so CARD_MOVED_TO_LOCATION fires for the
+    // "when this character moves to a location" triggers).
+    await moveCharacterToLocation(turnManager, character, location);
 
     turnManager.logger.action(player.name, `Moves ${character.name} to ${location.name} (Cost: ${moveCost}⬡)`);
-
-    // Trigger events? "When a character moves here"
-    // TODO: Emit move event for ability triggers
 
     return true;
 }

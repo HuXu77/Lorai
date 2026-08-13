@@ -615,7 +615,7 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
   |---|---:|---|
   | `card_put_under` | 9 | e.g. Simba - King in the Making |
   | ~~`card_healed`~~ | ~~6~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
-  | `card_moved_to_location` | 5 | e.g. Cubby - Mighty Lost Boy |
+  | ~~`card_moved_to_location`~~ | ~~5~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
   | ~~`card_returned_to_hand`~~ | ~~3~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `character_chosen_for_support` | 2 | e.g. Prince Phillip - Gallant Defender |
@@ -624,6 +624,34 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
+
+### APP-614 follow-up — `card_moved_to_location` revived 2026-08-13 (5 cards)
+Same scatter cure. Moving a character to a location was a bare `character.locationId = …` at
+three sites (the player Move action + two effect handlers), none emitting — `move-action.ts` even
+carried a `// TODO: Emit move event`. Five cards were dead: Cubby - Mighty Lost Boy, Peter Pan -
+Lost Boy Leader, HeiHei - Accidental Explorer, Goofy - Set for Adventure, Sugar Rush Speedway,
+Graveyard of Christmas Future.
+
+**Three kinds of gating had to be built** (all in `event-bus.ts`), because these triggers are more
+than "a move happened":
+- **self** — "when THIS character moves" (Cubby, Peter Pan): added a `CARD_MOVED_TO_LOCATION`
+  case to the auto-self-filter, so only the character that moved fires.
+- **destination / sourceType** — Sugar Rush ("move a character HERE from a location") gates on
+  `destination: 'self'` (the ability's card IS the destination location) and `sourceType: 'location'`
+  (came from another location, not from play). Both compared against the event context, kept out of
+  the card matcher.
+- **destination_lore** — Peter Pan reads the destination location's ◊ via a new `variable` source in
+  `condition-evaluator.ts`, resolved off the event context.
+
+One `moveCharacterToLocation` helper (`game-actions/move-to-location.ts`) sets `locationId` and emits
+with `destinationLocation` + `sourceType`. Verified in `move-to-location-trigger.test.ts`: Cubby gets
++3 ¤ only when HE moves (not when another character does), and Peter Pan gains lore equal to the
+destination's 2 ◊. Guard: `move-to-location-guard.test.ts` (single emitter; zero hand-rolled
+`locationId =` outside the helper). Dead-events ratchet dropped **4 events / 18 cards → 3 / 13**.
+
+**Remaining dead: 3 events / 13 cards** (`card_put_under` 9, `character_chosen_for_support` 2,
+`card_enters_play` 2). `card_put_under` is the last big centralize-then-emit; `card_enters_play`
+needs real handling (a play-time choice, not an alias).
 
 ### APP-614 follow-up — `card_returned_to_hand` revived 2026-08-13 (3 cards)
 Same scatter cure as `card_healed`, one layer more subtle. Returning a card to hand was

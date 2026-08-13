@@ -33,7 +33,9 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_put_under',                  // 9 cards, e.g. Simba - King in the Making
     // card_healed — REVIVED (APP-614). Healing now funnels through combat/healing.ts's
     // healCharacter, which emits CARD_HEALED. See heal-trigger.test.ts + heal-centralization-guard.
-    'card_moved_to_location',          // 5 cards, e.g. Cubby - Mighty Lost Boy
+    // card_moved_to_location — REVIVED (APP-614). Moves funnel through
+    // game-actions/move-to-location.ts's moveCharacterToLocation, which emits
+    // CARD_MOVED_TO_LOCATION. See move-to-location-trigger.test.ts + guard.
     // card_returned_to_hand — REVIVED (APP-614). All returns funnel through
     // combat/return-to-hand.ts's returnCardToHand, which emits CARD_RETURNED_TO_HAND with
     // fromZone. See return-to-hand-trigger.test.ts + return-to-hand-guard.test.ts.
@@ -45,8 +47,8 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_enters_play',                // 2 cards, e.g. Lord Macintosh - Wiry and High-Strung
 ]);
 
-const MAX_DEAD_EVENTS = 4;
-const MAX_AFFECTED_CARDS = 18;
+const MAX_DEAD_EVENTS = 3;
+const MAX_AFFECTED_CARDS = 13;
 
 /** Event string values the engine actually emits, read from the source. */
 function emittedEvents(): Set<string> {

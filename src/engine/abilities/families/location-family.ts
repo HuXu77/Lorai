@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { GameContext } from '../executor';
 import { EffectAST } from '../effect-ast';
 import { ZoneType } from '../../models';
+import { moveCharacterToLocation } from '../../game-actions/move-to-location';
 
 export class LocationFamilyHandler extends BaseFamilyHandler {
 
@@ -63,24 +64,21 @@ export class LocationFamilyHandler extends BaseFamilyHandler {
         }
 
         // Perform Move
-        characters.forEach((char: any) => {
+        for (const char of characters) {
             // Validate: must be character
             if (!char.type || char.type.toLowerCase() !== 'character') {
-                return;
+                continue;
             }
             // Validate: must be in play
             if (char.zone !== ZoneType.Play) {
-                return;
+                continue;
             }
 
-            // Move logic
-            // Usually moving costs ink, BUT effects usually "move for free" unless specified.
-            // If effect explicitly says "pay cost to move", that's different.
-            // But 'move_to_location' effect usually IMPLIES the action happens.
-
-            char.locationId = destinationLocation.instanceId;
+            // Move logic: effects move "for free" unless specified. Route through the one mover
+            // so CARD_MOVED_TO_LOCATION fires (location is moveCharacterToLocation's job).
+            await moveCharacterToLocation(this.turnManager, char, destinationLocation);
 
             this.turnManager.logger.info(`[LocationFamily] Moved ${char.name} to ${destinationLocation.name}`);
-        });
+        }
     }
 }

@@ -106,6 +106,21 @@ export class EventBus {
                         return false;
                     }
 
+                    // Move-to-location keys (Sugar Rush Speedway: "move a character HERE from a
+                    // location"). `destination: 'self'` = the ability's card IS the destination
+                    // location; `sourceType: 'location'` = the character came from another
+                    // location (not from play). Compared against the event's destinationLocation/
+                    // sourceType; not card properties, so kept OUT of the card matcher.
+                    if (filter.destination === 'self') {
+                        const dest = context.destinationLocation;
+                        if (!dest || dest.instanceId !== this.card.instanceId) {
+                            return false;
+                        }
+                    }
+                    if (filter.sourceType && context.sourceType !== filter.sourceType) {
+                        return false;
+                    }
+
                     const {
                         target: _target,
                         self: _self,
@@ -118,6 +133,8 @@ export class EventBus {
                         condition: _condition,
                         fromZone: _fromZone,
                         toZone: _toZone,
+                        destination: _destination,
+                        sourceType: _sourceType,
                         ...cardFilter
                     } = filter;
                     if (Object.keys(cardFilter).length > 0 && !matchesFilter(
@@ -227,6 +244,16 @@ export class EventBus {
                     // "When this character leaves play" - only trigger when THIS card leaves
                     if (triggeredAbility.event === GameEvent.CARD_LEAVES_PLAY &&
                         rawText.match(/when (this character|he|she|they|it) leaves play/)) {
+                        if (eventSourceCard !== this.card) {
+                            return false;
+                        }
+                    }
+
+                    // "When this character moves to a location" - only the character that moved
+                    // (Peter Pan, Cubby). NOTE: a location's "when you move a character HERE"
+                    // (Sugar Rush) does not match this and is gated by destination:'self' above.
+                    if (triggeredAbility.event === GameEvent.CARD_MOVED_TO_LOCATION &&
+                        rawText.match(/(whenever|when) (this character|he|she|they) moves? to a location/)) {
                         if (eventSourceCard !== this.card) {
                             return false;
                         }
