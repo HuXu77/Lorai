@@ -5,7 +5,7 @@
  * - Shift: Play onto existing character with reduced cost
  * - Sing: Use characters to pay for Song cards
  * - Normal Play: Pay ink cost and put into play/discard
- * - Triggered abilities: on_play, on_play_other, on_character_played
+ * - Triggered abilities through the event bus
  */
 
 import { moveCardToZone, PlayerState } from '../state';
@@ -198,25 +198,6 @@ async function handleShift(
         wasShifted: true
     });
 
-    // Trigger "On Play" effects (legacy support for `trigger: 'on_play'`).
-    //
-    // IMPORTANT: do NOT re-run abilities whose `event` is CARD_PLAYED — those are
-    // registered with the event bus and were already handled by emitEvent above.
-    // Running them here too fired them a second time *and* bypassed their
-    // triggerFilter, so conditional triggers ("whenever you play a character with
-    // cost 2 or less") fired for any card when played via Shift.
-    if (card.parsedEffects) {
-        for (const effect of card.parsedEffects) {
-            const e = effect as any;
-            if (e.trigger === 'on_play' && e.event !== GameEvent.CARD_PLAYED) {
-                await turnManager.resolveEffect(player, effect, card, undefined, payload);
-            }
-        }
-    }
-
-    // Trigger global on_play_other effects
-    await triggerGlobalPlayEffects(turnManager, player, card, payload);
-
     return true;
 }
 
@@ -326,7 +307,22 @@ async function handleSing(
         targetCard
     });
 
-    await triggerOnPlaySongEffects(turnManager, player, payload);
+    if (targetCard) {
+        await abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+            player,
+            card: targetCard,
+            sourceCard: card
+        });
+    }
+
+    for (const singer of singers) {
+        await abilitySystem.emitEvent(GameEvent.CARD_SINGS_SONG, {
+            card: singer,
+            sourceCard: singer,
+            player,
+            songCard: card
+        });
+    }
 
     singers.forEach(s => {
         logger.action(player.name, `${s.name} sings ${card.name}`);
@@ -456,9 +452,12 @@ async function handleActionCard(
         targetCard: targetCard || targetPlayer
     });
 
-    // Trigger "On Play Song" effects
-    if (card.subtypes && card.subtypes.includes('Song')) {
-        await triggerOnPlaySongEffects(turnManager, player, payload);
+    if (targetCard) {
+        await abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+            player,
+            card: targetCard,
+            sourceCard: card
+        });
     }
 
     // Recalculate effects to ensure changes (e.g. from Action effects) are applied
@@ -552,26 +551,13 @@ async function handlePermanentCard(
         targetCard: targetCard || targetPlayer
     });
 
-    // Handle on_targeted
     if (targetCard) {
-        await handleOnTargeted(turnManager, player, targetCard);
+        await abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+            player,
+            card: targetCard,
+            sourceCard: card
+        });
     }
-
-    // Trigger on_character_played for other characters
-    if (card.type === CardType.Character) {
-        for (const char of player.play) {
-            if (char.instanceId !== card.instanceId && char.parsedEffects) {
-                for (const effect of char.parsedEffects) {
-                    if (effect.trigger === 'on_character_played') {
-                        await turnManager.resolveEffect(player, effect, char, card, payload);
-                    }
-                }
-            }
-        }
-    }
-
-    // Trigger global on_play_other effects
-    await triggerGlobalPlayEffects(turnManager, player, card, payload);
 
     // CRITICAL FIX: Recalculate effects to ensure on-play changes (e.g. Resist +2) are applied
     turnManager.recalculateEffects();
@@ -604,85 +590,4 @@ async function resolveTarget(
     }
 
     return undefined;
-}
-
-/**
- * Handle on_targeted effects (e.g., Vanish)
- */
-async function handleOnTargeted(
-    turnManager: TurnManager,
-    player: PlayerState,
-    targetCard: CardInstance
-): Promise<void> {
-    if (targetCard.parsedEffects) {
-        for (const effect of targetCard.parsedEffects) {
-            if (effect.trigger === 'on_targeted') {
-                if (targetCard.ownerId !== player.id) {
-                    await turnManager.resolveEffect(
-                        turnManager.game.getPlayer(targetCard.ownerId),
-                        effect,
-                        targetCard
-                    );
-                }
-            }
-        }
-    }
-}
-
-/**
- * Trigger global on_play_other effects
- */
-async function triggerGlobalPlayEffects(
-    turnManager: TurnManager,
-    player: PlayerState,
-    card: CardInstance,
-    payload?: any
-): Promise<void> {
-    const game = turnManager.game;
-    const allPlayers = Object.values(game.state.players);
-
-    for (const p of allPlayers) {
-        for (const c of p.play) {
-            if (c.instanceId !== card.instanceId && c.parsedEffects) {
-                for (const effect of c.parsedEffects) {
-                    if (effect.trigger === 'on_play_other') {
-                        const filter = effect.params?.filter;
-                        let match = true;
-
-                        if (filter) {
-                            if (filter.type && card.type !== filter.type) match = false;
-                            if (filter.subtype && (!card.subtypes || !card.subtypes.includes(filter.subtype))) match = false;
-                            if (filter.costLimit !== undefined && card.cost > filter.costLimit) match = false;
-                        }
-
-                        if (match) {
-                            turnManager.logger.effect(c.name, `Global Trigger triggered by ${card.name}`);
-                            await turnManager.resolveEffect(
-                                p as PlayerState,
-                                effect,
-                                c,
-                                undefined,
-                                { ...payload, triggerCard: card }
-                            );
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Resolve song-play triggers in board order, awaiting each effect before starting the next. */
-async function triggerOnPlaySongEffects(
-    turnManager: TurnManager,
-    player: PlayerState,
-    payload?: any
-): Promise<void> {
-    for (const card of player.play) {
-        for (const effect of card.parsedEffects || []) {
-            if (effect.trigger === 'on_play_song') {
-                await turnManager.resolveEffect(player, effect, card, undefined, payload);
-            }
-        }
-    }
 }

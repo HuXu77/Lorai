@@ -1,8 +1,7 @@
-import { TurnManager } from '../actions';
-import { moveCardToZone, PlayerState } from '../state';
-import { CardInstance, ZoneType } from '../models';
-import { executeResolveEffect } from '../effects/resolve';
-import { GameEvent } from '../abilities/events';
+import type { TurnManager } from '../actions';
+import { PlayerState } from '../state';
+import { CardInstance } from '../models';
+import { executePlayCard } from './play-card-action';
 
 /**
  * Get the effective singing value of a character (Cost or Singer value).
@@ -77,64 +76,16 @@ export async function executeSingSong(
     singerId: string,
     payload?: any
 ): Promise<boolean> {
-    // Find the song card in hand
-    const songIndex = player.hand.findIndex(c => c.instanceId === songId);
-    if (songIndex === -1) {
-        turnManager.logger.debug(`[${player.name}] Song not found in hand.`);
-        return false;
-    }
-    const songCard = player.hand[songIndex];
-
-    // Find the singer character in play
-    const singer = player.play.find(c => c.instanceId === singerId);
-    if (!singer) {
-        turnManager.logger.debug(`[${player.name}] Singer character not found in play.`);
-        return false;
-    }
-
-    // Verify singer is ready (not exerted)
-    if (!singer.ready) {
-        turnManager.logger.debug(`[${player.name}] Singer must be ready to sing.`);
-        return false;
-    }
-
-    // Get song cost requirement (default is 3 per Lorcana rules)
-    const songCostEffect = songCard.parsedEffects?.find(e => e.action === 'song_cost_requirement');
-    const requiredCost = songCostEffect ? (songCostEffect.amount as number) : 3;
-
-    // Check if singer meets requirements
-    const singerCanSing = canCharacterSingSong(singer, requiredCost);
-    if (!singerCanSing) {
-        turnManager.logger.debug(`[${player.name}] Singer does not meet cost requirement (need ${requiredCost}, singer has cost ${singer.cost}).`);
-        return false;
-    }
-
-    // Exert the singer
-    singer.ready = false;
-    turnManager.logger.action(player.name, `${singer.name} sings "${songCard.name}"`);
-
-    // Emit CARD_SINGS_SONG event for triggered abilities
-    await turnManager.abilitySystem.emitEvent(GameEvent.CARD_SINGS_SONG, {
-        event: GameEvent.CARD_SINGS_SONG,
-        card: singer,
-        sourceCard: singer,
-        player: player,
-        songCard: songCard,
-        timestamp: Date.now()
-    });
-
-    moveCardToZone(player, songCard, ZoneType.Discard);
-
-    // Resolve song effects
-    const songEffects = songCard.parsedEffects?.filter(e => e.action !== 'song_cost_requirement');
-    if (songEffects) {
-        for (const effect of songEffects) {
-            // resolveEffect delegated to module
-            await executeResolveEffect(turnManager, player, effect, undefined, undefined, payload);
-        }
-    }
-
-    turnManager.logger.debug(`[${player.name}] "${songCard.name}" goes to discard.`);
-
-    return true;
+    // Singing is a way to play a Song, not a separate resolution mechanism.
+    // Keeping this public entry point as a thin adapter preserves callers while
+    // guaranteeing the same CARD_PLAYED/CARD_SINGS_SONG pipeline as playCard().
+    return executePlayCard(
+        turnManager,
+        player,
+        songId,
+        singerId,
+        undefined,
+        undefined,
+        payload
+    );
 }

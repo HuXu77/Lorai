@@ -8,6 +8,7 @@
 
 import { GameEvent, EventContext, AbilityListener } from './events';
 import { AbilityDefinition, TriggeredAbility } from './types';
+import { matchesFilter } from './card-filter';
 
 export class EventBus {
     private listeners: Map<GameEvent, Set<AbilityListener>> = new Map();
@@ -71,7 +72,7 @@ export class EventBus {
                     // ===== CRITICAL FIX: Check mine/opponent filters =====
                     // "Whenever YOU play" = filter.mine: true
                     // "Whenever an opponent plays" = filter.opponent: true
-                    if (filter.mine !== undefined || filter.opponent !== undefined) {
+                    if (filter.mine !== undefined || filter.opponent !== undefined || filter.opposing !== undefined) {
                         // context.player = the player who triggered this event (played the card, etc.)
                         // this.card.ownerId = the player who owns the card with this ability
                         if (context.player && this.card.ownerId) {
@@ -83,79 +84,38 @@ export class EventBus {
                             }
 
                             // filter.opponent means "only trigger for opponent's actions"
-                            if (filter.opponent && isSamePlayer) {
+                            if ((filter.opponent || filter.opposing) && isSamePlayer) {
                                 return false;
                             }
                         }
                     }
 
-                    // Check card type
-                    if (filter.type) {
-                        const card = context.card;
-                        if (!card) return false;
-                        // Handle case-insensitive comparison
-                        if (card.type.toLowerCase() !== filter.type.toLowerCase()) return false;
+                    // Card predicates use the same canonical matcher as effect targeting.
+                    // Event-specific keys stay here; duplicating card matching in the bus
+                    // made trigger filters drift from every other engine path.
+                    const {
+                        target: _target,
+                        self: _self,
+                        notSelf: _notSelf,
+                        mine: _mine,
+                        opponent: _opponent,
+                        opposing: _opposing,
+                        source: _source,
+                        targetOwner: _targetOwner,
+                        condition: _condition,
+                        ...cardFilter
+                    } = filter;
+                    if (Object.keys(cardFilter).length > 0 && !matchesFilter(
+                        context.card,
+                        cardFilter,
+                        { player: { id: this.card.ownerId }, card: this.card }
+                    )) {
+                        return false;
                     }
 
-                    // Check cost bounds (e.g. "whenever you play a character with cost 2 or
-                    // less"). Without this the trigger fired for ANY character regardless of
-                    // cost — the parser emits maxCost/minCost but nothing enforced them.
-                    if (filter.maxCost !== undefined || filter.minCost !== undefined) {
-                        const card = context.card;
-                        if (!card) return false;
-                        const cost = (card as any).cost;
-                        if (typeof cost !== 'number') return false;
-                        if (filter.maxCost !== undefined && cost > filter.maxCost) return false;
-                        if (filter.minCost !== undefined && cost < filter.minCost) return false;
-                    }
-
-                    // Check for keyword (e.g., "with Bodyguard")
-                    if (filter.keyword) {
-                        const card = context.card;
-                        if (!card) return false;
-
-                        // Check keywords/abilities
-                        const hasKeyword = card.abilities?.some((a: any) =>
-                            (a.type === 'keyword' || a.keyword) &&
-                            (a.keyword || a.name || '').toLowerCase() === filter.keyword.toLowerCase()
-                        );
-
-                        // Also check simple string array of keywords if available
-                        const simpleKeywords = (card as any).keywords || [];
-                        const hasSimpleKeyword = simpleKeywords.some((k: string) => k.toLowerCase() === filter.keyword.toLowerCase());
-
-                        if (!hasKeyword && !hasSimpleKeyword) return false;
-
-                        // Bodyguard is sometimes a keyword ability, sometimes just a keyword string
-                        // For parsed cards, it should be in abilities.
-                    }
-
-                    // ===== Name / subtype / condition =====
-                    //
-                    // These were NOT checked, which matters as soon as an event actually
-                    // fires: "Whenever a character of yours named HeiHei quests" would have
-                    // triggered on EVERY friendly quest. Unfiltered triggering is worse than
-                    // no triggering — it is silently wrong rather than silently absent.
-
-                    // "...a character of yours named HeiHei..."
-                    if (filter.name) {
-                        const card = context.card;
-                        if (!card) return false;
-                        const cardName = String(card.name || '').toLowerCase();
-                        const cardFullName = String(card.fullName || '').toLowerCase();
-                        const wanted = String(filter.name).toLowerCase();
-                        // Match the base name; fullName is "Name - Version".
-                        if (cardName !== wanted && !cardFullName.startsWith(`${wanted} -`)) {
-                            return false;
-                        }
-                    }
-
-                    // "...one of your Pirate characters..."
-                    if (filter.subtype) {
-                        const card = context.card;
-                        if (!card) return false;
-                        const subtypes = (card.subtypes || []).map((s: string) => s.toLowerCase());
-                        if (!subtypes.includes(String(filter.subtype).toLowerCase())) return false;
+                    if (filter.maxCostPaid !== undefined) {
+                        const costPaid = context.costPaid ?? context.card?.cost;
+                        if (typeof costPaid !== 'number' || costPaid > filter.maxCostPaid) return false;
                     }
 
                     // "...quests WHILE AT A LOCATION."
@@ -211,6 +171,15 @@ export class EventBus {
                     // "When you play this character" - only trigger when THIS card is played
                     if (triggeredAbility.event === GameEvent.CARD_PLAYED &&
                         rawText.match(/^when you play this (character|card|item|action)/)) {
+                        if (eventSourceCard !== this.card) {
+                            return false;
+                        }
+                    }
+
+                    // "Whenever this character sings a song" belongs only to the singer,
+                    // not every card with a singing trigger already on the board.
+                    if (triggeredAbility.event === GameEvent.CARD_SINGS_SONG &&
+                        rawText.match(/whenever this character sings a song/)) {
                         if (eventSourceCard !== this.card) {
                             return false;
                         }

@@ -81,7 +81,7 @@ behavior tests.
 
 ---
 
-## F4 — Two ability-dispatch mechanisms run side by side 🟠
+## F4 — Two ability-dispatch mechanisms run side by side ✅ DONE (APP-636)
 
 **Where:** `game-actions/play-card-action.ts` and `actions.ts` `resolveEffect`. Play emits
 `CARD_PLAYED` via the event bus **and** hand-rolls per-trigger loops (`on_play`, `on_play_song`,
@@ -95,8 +95,14 @@ them twice *and* bypassed their `triggerFilter`.
 on remembering the guard at every play site. The architecture-review's "What NOT to do" explicitly
 says finish converging onto one dispatch mechanism rather than adding a third.
 
-**Direction:** Converge triggered-ability resolution onto the event bus + bag; delete the hand-rolled
-trigger loops once each `trigger:` kind has an equivalent event.
+**Resolution (2026-08-12):** Play, Shift, paid Songs, sung Songs, and direct card targets now emit
+only their canonical events; the five hand-written trigger loops were deleted. The public
+`SingSong` action is now a thin adapter over the normal play pipeline, choice events are awaited,
+and each singer in Sing Together emits one ordered `CARD_SINGS_SONG`. The event bus delegates card
+predicates to the canonical filter matcher, including Song typing, object-shaped cost/strength
+bounds, and self exclusion. Behavior tests pin exact event counts/order, target choice dispatch,
+paid-vs-sung Song semantics, singing self-filters, and a source guard prevents the legacy loops from
+returning.
 
 ---
 
@@ -111,11 +117,11 @@ to promise scheduling, not game rules.
 **Why it matters:** For a rules engine, trigger ordering is observable and must be deterministic;
 un-awaited effects can interleave unpredictably, especially once any of them awaits a player choice.
 
-**Resolution (2026-08-12):** All manual play-trigger loops now use deterministic `for…of` +
-`await`, including both song paths, `on_character_played`, and the adjacent `on_play_other` loop
-with the same defect. The duplicated song loop was collapsed into one awaited helper. Regression
-tests prove each effect finishes before the next begins and that character, global, and song
-triggers resolve in stable board/effect order.
+**Resolution (2026-08-12):** All manual play-trigger loops were first made deterministic with
+`for…of` + `await`, including both song paths, `on_character_played`, and the adjacent
+`on_play_other` loop. F4/APP-636 subsequently removed those loops after their event equivalents
+were complete. All remaining play/choice event emission is awaited, and regression tests pin
+stable event order through the single dispatcher.
 
 ---
 

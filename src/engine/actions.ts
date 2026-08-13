@@ -169,11 +169,11 @@ export class TurnManager {
         for (const selectedId of response.selectedIds) {
             const option = request.options.find(o => o.id === selectedId);
             if (option?.card) {
-                this.abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+                await this.abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
                     player: this.game.getPlayer(request.playerId),
                     card: option.card,
                     sourceCard: request.source?.card,
-                }).catch(e => this.logger.error("Error emitting CARD_CHOSEN", e));
+                });
             }
         }
         
@@ -264,11 +264,11 @@ export class TurnManager {
         for (const selectedId of response.selectedIds) {
             const option = choice.options.find(o => o.id === selectedId);
             if (option?.card) {
-                this.abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
+                await this.abilitySystem.emitEvent(GameEvent.CARD_CHOSEN, {
                     player: this.game.getPlayer(choice.playerId),
                     card: option.card,
                     sourceCard: choice.source?.card,
-                }).catch(e => this.logger.error("Error emitting CARD_CHOSEN", e));
+                });
             }
         }
         

@@ -51,7 +51,7 @@ const KNOWN_KEYS = new Set([
     // state
     'damaged',
     // numeric
-    'cost', 'costComparison', 'maxCost', 'minCost',
+    'cost', 'costComparison', 'strength', 'maxCost', 'minCost',
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
     'stats', 'stat_min',
     // zone (consumed by target resolution, not by this predicate)
@@ -127,7 +127,7 @@ export function matchesFilter(
     if (filter.type && filter.type !== 'card' && !isCombinatorTag(filter.type)) {
         if (Array.isArray(filter.type)) {
             if (!filter.type.map(lower).includes(lower(card.type))) return false;
-        } else if (lower(card.type) !== lower(filter.type)) {
+        } else if (!matchesCardType(card, filter.type)) {
             return false;
         }
     }
@@ -198,6 +198,15 @@ export function matchesFilter(
     if (!withinBounds(card.willpower, filter.minWillpower, filter.maxWillpower)) return false;
     if (!withinBounds(card.lore, filter.minLore, filter.maxLore)) return false;
 
+    // Older triggered parsers use object bounds. Normalize them here so event
+    // filters and effect-target filters cannot disagree about the same shape.
+    if (filter.cost && typeof filter.cost === 'object') {
+        if (!withinBounds(card.cost, filter.cost.min, filter.cost.max)) return false;
+    }
+    if (filter.strength && typeof filter.strength === 'object') {
+        if (!withinBounds(card.strength, filter.strength.min, filter.strength.max)) return false;
+    }
+
     // `cost` + `costComparison` (parser form, e.g. Revive's "cost 5 or less")
     if (filter.cost !== undefined && filter.costComparison) {
         const cost = card.cost ?? 0;
@@ -232,6 +241,9 @@ function matchesCardType(card: any, wanted: string): boolean {
     const want = lower(wanted);
     if (want === 'song') {
         return lower(card.type) === 'action' && subtypesOf(card).includes('song');
+    }
+    if (want === 'non_character') {
+        return lower(card.type) !== 'character';
     }
     return lower(card.type) === want;
 }

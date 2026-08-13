@@ -432,9 +432,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     id: generateAbilityId(),
                     cardId: card.id.toString(),
                     type: 'triggered',
-                    event: GameEvent.CARD_SINGS_SONG, // Or CARD_PLAYED with type='song'?
-                    // Usually singing is distinct, but "plays a song" covers both?
-                    // Let's assume CARD_PLAYED filtered by song.
+                    event: GameEvent.CARD_PLAYED,
                     triggerFilter: { opponent: true, type: 'song' },
                     effects,
                     rawText: text
@@ -1825,6 +1823,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_SINGS_SONG,
+                triggerFilter: { mine: true },
                 trigger: { oncePerTurn: true, duringMyTurn: true, mine: true },
                 effects: [{
                     type: 'search_deck',
@@ -1849,6 +1848,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_SINGS_SONG,
+                triggerFilter: { mine: true },
                 trigger: { oncePerTurn: true, duringMyTurn: true, mine: true },
                 effects: [{
                     type: 'ready',
