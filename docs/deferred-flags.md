@@ -146,7 +146,7 @@ no behavior change if it returns the same verdicts the inline checks do today.
 
 ---
 
-## F8 — Cards played "for free" bypass the play pipeline 🟡
+## F8 — Cards played "for free" bypass the play pipeline ✅ DONE (APP-634)
 
 **Where:** `specialized-effects-family.ts` — `play_named_card_free`, and the no-UI fallback in
 `play_from_hand`, move a card hand → play with a bare relocation (now `moveCardToZone`). Contrast the
@@ -160,8 +160,11 @@ handling. Same *shape* as F1 (banish) — right zone, missing surrounding resolu
 other cards trigger off) silently does nothing beyond appearing in play. The card's own listeners
 also never register, so its later triggers won't fire.
 
-**Direction:** Route these through `turnManager.playCard(..., { free: true })` like the primary
-`play_from_hand` branch, instead of a bare zone move.
+**Resolution (2026-08-12):** Both the no-choice `play_from_hand` fallback and
+`play_named_card_free` now await `turnManager.playCard` with the correct free-play option. They no
+longer relocate cards directly. Family-level tests lock the delegation contract, and a real
+play-pipeline regression test proves a free play spends no ink while still registering the card,
+emitting `CARD_PLAYED`, recording `turnPlayed`, and applying enters-play-exerted behavior.
 
 ---
 

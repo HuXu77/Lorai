@@ -361,7 +361,16 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     } else {
                         // Fallback: auto-select first card (for testing)
                         const toPlay = playable[0];
-                        moveCardToZone(player, toPlay, ZoneType.Play);
+                        await this.turnManager.playCard(
+                            player,
+                            toPlay.instanceId,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            undefined,
+                            { free: effect.free || false }
+                        );
                         this.turnManager.logger.info(`[Specialized] 🎴 Played ${toPlay.name} from hand (fallback)`);
                     }
                 }
@@ -375,7 +384,16 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'play_named_card_free':
                 const namedCard = player.hand.find((c: any) => c.name === effect.cardName);
                 if (namedCard) {
-                    moveCardToZone(player, namedCard, ZoneType.Play);
+                    await this.turnManager.playCard(
+                        player,
+                        namedCard.instanceId,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { free: true }
+                    );
                     this.turnManager.logger.info(`[Specialized] 🎴 Played ${effect.cardName} for free`);
                 }
                 break;

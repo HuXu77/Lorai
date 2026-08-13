@@ -59,6 +59,14 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
             action: vi.fn(),
             effect: vi.fn()
         };
+        turnManager.playCard = vi.fn(async (player: any, cardId: string) => {
+            const card = player.hand.find((candidate: any) => candidate.instanceId === cardId);
+            if (!card) return false;
+            player.hand = player.hand.filter((candidate: any) => candidate.instanceId !== cardId);
+            card.zone = ZoneType.Play;
+            player.play.push(card);
+            return true;
+        });
 
         executor = new EffectExecutor(turnManager);
         executor.setTurnManager(turnManager);
@@ -149,7 +157,7 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
             const handCard = createCard('h1', 'Hand Card', { zone: ZoneType.Hand });
             p1.hand = [handCard];
 
-            await executor.execute({ type: 'play_from_hand' }, {
+            await executor.execute({ type: 'play_from_hand', free: true }, {
                 player: p1,
                 card: createCard('c1', 'Player'),
                 gameState: game,
@@ -158,6 +166,16 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
 
             expect(p1.play.length).toBe(1);
             expect(p1.hand.length).toBe(0);
+            expect(turnManager.playCard).toHaveBeenCalledWith(
+                p1,
+                handCard.instanceId,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                { free: true }
+            );
         });
 
         it('should play named card for free', async () => {
@@ -176,6 +194,16 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
 
             expect(p1.play.length).toBe(1);
             expect(p1.play[0].name).toBe('Elsa');
+            expect(turnManager.playCard).toHaveBeenCalledWith(
+                p1,
+                elsa.instanceId,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                { free: true }
+            );
         });
     });
 
