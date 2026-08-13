@@ -618,12 +618,28 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
   | ~~`card_moved_to_location`~~ | ~~5~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
   | ~~`card_returned_to_hand`~~ | ~~3~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
-  | `character_chosen_for_support` | 2 | e.g. Prince Phillip - Gallant Defender |
+  | ~~`character_chosen_for_support`~~ | ~~2~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `card_chosen` | 2 | e.g. Archimedes - Exceptional Owl |
   | `card_enters_play` | 2 | **alias** of the emitted `card_played` — likely a one-line fix |
 
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
+
+### APP-614 follow-up — `character_chosen_for_support` revived 2026-08-13 (2 cards)
+When a Support character quests it adds its ¤ to a chosen character, but `applySupport`
+(`quest-action.ts`) never emitted `CHARACTER_CHOSEN_FOR_SUPPORT` — so the two cards that react to
+it were dead: Prince Phillip - Gallant Defender ("…gain Resist +1 this turn") and Rapunzel - Ready
+for Adventure ("…the next time they would be dealt damage, no damage").
+
+`applySupport` (now `async`, awaited at both call sites) emits it with the **chosen** character as
+the event target, so the listeners' `trigger_target` resolves to it and `mine` gates on the chosen
+character's owner. Verified in `support-chosen-trigger.test.ts`: HeiHei's Support quest gives the
+chosen character Resist via Prince Phillip, while an uninvolved character gets nothing
+(`trigger_target` only). Dead-events ratchet dropped **2 events / 4 cards → 1 / 2**.
+
+**Remaining dead: 1 event / 2 cards** — only `card_enters_play` (Lord Macintosh, …). This one is
+NOT an alias of `card_played`: "may enter play exerted to give chosen character Resist +2" is a
+play-time choice, so it needs real handling rather than an emit. Left for a dedicated pass.
 
 ### APP-614 follow-up — `card_put_under` revived 2026-08-13 (9 cards)
 Placing a card under a host (Boost, "put a card under …") was hand-rolled at **five** sites

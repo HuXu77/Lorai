@@ -41,7 +41,8 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     // card_returned_to_hand — REVIVED (APP-614). All returns funnel through
     // combat/return-to-hand.ts's returnCardToHand, which emits CARD_RETURNED_TO_HAND with
     // fromZone. See return-to-hand-trigger.test.ts + return-to-hand-guard.test.ts.
-    'character_chosen_for_support',    // 2 cards, e.g. Prince Phillip - Gallant Defender
+    // character_chosen_for_support — REVIVED (APP-614). applySupport (quest-action.ts) emits it
+    // with the chosen character as the event target. See support-chosen-trigger.test.ts.
     // NOT a simple alias despite the name: "This character MAY ENTER PLAY EXERTED to give
     // chosen character Resist +2" is a play-time CHOICE, not an enters-play trigger. Mapping
     // it onto card_played would fire the effect unconditionally, without the player ever
@@ -49,8 +50,8 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_enters_play',                // 2 cards, e.g. Lord Macintosh - Wiry and High-Strung
 ]);
 
-const MAX_DEAD_EVENTS = 2;
-const MAX_AFFECTED_CARDS = 4;
+const MAX_DEAD_EVENTS = 1;
+const MAX_AFFECTED_CARDS = 2;
 
 /** Event string values the engine actually emits, read from the source. */
 function emittedEvents(): Set<string> {

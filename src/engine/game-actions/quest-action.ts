@@ -223,7 +223,7 @@ async function handleSupport(
             const target = player.play.find(c => c.instanceId === targetId);
 
             if (target) {
-                applySupport(turnManager, player, card, target);
+                await applySupport(turnManager, player, card, target);
                 return; // Successfully applied via choice
             }
         } catch (e) {
@@ -243,18 +243,18 @@ async function handleSupport(
     // If we are here, either requestChoice didn't exist, or it threw (e.g. no handler).
     // In these cases (Bot/Test default), we usually auto-apply beneficial effects.
     const target = supportTargets[0];
-    applySupport(turnManager, player, card, target);
+    await applySupport(turnManager, player, card, target);
 }
 
 /**
  * Apply Support effect to a target
  */
-function applySupport(
+async function applySupport(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
     target: CardInstance
-): void {
+): Promise<void> {
     const logger = turnManager.logger;
     const strengthBonus = card.strength || 0;
 
@@ -275,7 +275,7 @@ function applySupport(
 
     logger.effect(card.name, `Support: Added ${strengthBonus} strength to ${target.name}`);
 
-    // Trigger "on_chosen_for_support" effects
+    // Trigger "on_chosen_for_support" effects (LEGACY parsed format)
     player.play.forEach(c => {
         if (c.parsedEffects) {
             c.parsedEffects.forEach(e => {
@@ -284,5 +284,19 @@ function applySupport(
                 }
             });
         }
+    });
+
+    // Emit the event (NEW format). The chosen character rides as the event target so
+    // `trigger_target` resolves to it (Rapunzel prevents its next damage; Prince Phillip grants
+    // it Resist +1). `mine` is gated on the chosen character's owner. Nothing emitted this
+    // before, so both cards were dead. (APP-614)
+    await turnManager.abilitySystem.emitEvent(GameEvent.CHARACTER_CHOSEN_FOR_SUPPORT, {
+        event: GameEvent.CHARACTER_CHOSEN_FOR_SUPPORT,
+        card: target,
+        target,
+        targetCard: target,
+        sourceCard: card,
+        player: turnManager.game.getPlayer(target.ownerId),
+        timestamp: Date.now(),
     });
 }
