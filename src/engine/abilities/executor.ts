@@ -70,6 +70,7 @@ import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
+import { healCharacter } from '../combat';
 
 /**
  * Game execution context passed to all effect handlers
@@ -1072,9 +1073,9 @@ export class EffectExecutor {
         const targets = await this.resolveTargets(effect.target, context);
         const amount = this.conditionEvaluator!.evaluateExpression(effect.amount, context);
 
-        targets.forEach((target: any) => {
-            target.damage = Math.max(0, (target.damage || 0) - amount);
-        });
+        for (const target of targets) {
+            await healCharacter(this.turnManager, target, amount);
+        }
 
         if (this.turnManager) {
             this.turnManager.logger.info(`🏥 Healed ${amount} damage from ${targets.length} target(s)`, {

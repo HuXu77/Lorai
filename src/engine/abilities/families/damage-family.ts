@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { matchesFilter } from '../card-filter';
 import type { GameContext } from '../executor';
 import { ChoiceType } from '../../models';
+import { healCharacter } from '../../combat';
 
 /**
  * Damage Family Handler
@@ -170,7 +171,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 }
 
                 if (amountToHeal > 0) {
-                    target.damage = (target.damage || 0) - amountToHeal;
+                    await healCharacter(this.turnManager, target, amountToHeal);
 
                     this.turnManager.logger.effect(context.player.name, 'Heal', `Removed ${amountToHeal} damage from ${target.name}`, {
                         type: 'heal',
@@ -190,12 +191,9 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 const healTargets = await this.resolveTargets(effect.target, context);
                 let totalRemoved = 0;
 
-                healTargets.forEach((target: any) => {
-                    if (target.damage && target.damage > 0) {
-                        totalRemoved += target.damage;
-                        target.damage = 0;
-                    }
-                });
+                for (const target of healTargets) {
+                    totalRemoved += await healCharacter(this.turnManager, target, target.damage || 0);
+                }
 
                 this.turnManager.logger.info(`[DamageFamily] 🏥 Removed ${totalRemoved} total damage`, {
                     effectType: 'remove_all_damage',

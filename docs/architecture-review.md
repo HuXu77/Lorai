@@ -11,6 +11,12 @@ producing one bug per site, forever.
 
 Everything below is measured, not estimated. Commands are given so it can be re-derived.
 
+> **Live tracking of remaining work is in [`roadmap.md`](roadmap.md)** (created 2026-08-13). It
+> consolidates the open items from this review, `deferred-flags.md` and `e2e-bug-log.md` into
+> prioritized tracks. Key insight carried forward: every remaining *silent-failure* class is gated on
+> an un-centralized effect, so centralization (this doc's thesis) is also the bug-fix lever — proven
+> again 2026-08-13 when centralizing `heal` into one `healCharacter` revived 6 dead `card_healed` cards.
+
 ---
 
 ## 1. The numbers

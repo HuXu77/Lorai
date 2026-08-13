@@ -614,7 +614,7 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
   | Event | Cards | Note |
   |---|---:|---|
   | `card_put_under` | 9 | e.g. Simba - King in the Making |
-  | `card_healed` | 6 | e.g. Rapunzel - Gifted Artist |
+  | ~~`card_healed`~~ | ~~6~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | `card_moved_to_location` | 5 | e.g. Cubby - Mighty Lost Boy |
   | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
   | `card_returned_to_hand` | 3 | e.g. Merlin - Shapeshifter |
@@ -624,6 +624,29 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 
 - **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
   probably a single line each, either normalising at the parser or adding a second emit.
+
+### APP-614 follow-up — `card_healed` revived 2026-08-13 (6 cards)
+The dead `card_healed` event was a *scatter* symptom, not a missing emit: removing damage was
+hand-rolled at **8 sites** (`effects/resolve.ts` ×5, `abilities/executor.ts`,
+`families/damage-family.ts` ×2), each with its own clamp, so there was no single place for
+`CARD_HEALED` to fire from. Same shape as the §6 zone bug — the state changed, the surrounding
+resolution (the trigger) didn't.
+
+**Fix:** one sanctioned `healCharacter(turnManager, card, amount)` in `combat/healing.ts` clamps,
+mutates once, and emits `CARD_HEALED` **only when damage actually came off** (a "heal 0" must not
+trigger). All 8 sites now route through it. This both revives the 6 listening cards and removes a
+real duplication, mirroring `moveCardToZone`/`drawCard`.
+
+⚠️ **The negative cases were written as hard as the positive one** (the recurring APP-614 lesson):
+a heal on an *opponent's* character must not fire a `{ mine: true }` trigger, and a no-op heal must
+not fire at all. Verified in `src/tests/engine/heal-trigger.test.ts` (Aurora - Waking Beauty readies
+on your heal, stays exerted on an opponent's heal and on a no-op). Guarded by
+`heal-centralization-guard.test.ts`: `CARD_HEALED` may be emitted from exactly one file, and
+hand-rolled damage-reduction outside `healing.ts` may only shrink (baseline 2 — both damage-MOVE,
+not heals). Dead-events ratchet dropped **6 events / 27 cards → 5 / 21**.
+
+**Remaining dead: 5 events / 21 cards.** The next tractable ones (`card_returned_to_hand`,
+`card_moved_to_location`) are the same scatter pattern — centralize the effect, then emit.
 
 ### APP-614 follow-up — `on_quest` fixed 2026-08-05 (4 cards)
 `GameEvent.ON_QUEST` is documented in `events.ts` as *"Alias for CARD_QUESTED"*, but nothing

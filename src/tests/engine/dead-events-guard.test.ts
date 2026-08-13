@@ -31,7 +31,8 @@ const ROOT = path.resolve(__dirname, '../../..');
  */
 const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_put_under',                  // 9 cards, e.g. Simba - King in the Making
-    'card_healed',                     // 6 cards, e.g. Rapunzel - Gifted Artist
+    // card_healed — REVIVED (APP-614). Healing now funnels through combat/healing.ts's
+    // healCharacter, which emits CARD_HEALED. See heal-trigger.test.ts + heal-centralization-guard.
     'card_moved_to_location',          // 5 cards, e.g. Cubby - Mighty Lost Boy
     'card_returned_to_hand',           // 3 cards, e.g. Merlin - Shapeshifter
     'character_chosen_for_support',    // 2 cards, e.g. Prince Phillip - Gallant Defender
@@ -42,8 +43,8 @@ const KNOWN_DEAD_EVENTS: ReadonlySet<string> = new Set([
     'card_enters_play',                // 2 cards, e.g. Lord Macintosh - Wiry and High-Strung
 ]);
 
-const MAX_DEAD_EVENTS = 6;
-const MAX_AFFECTED_CARDS = 27;
+const MAX_DEAD_EVENTS = 5;
+const MAX_AFFECTED_CARDS = 21;
 
 /** Event string values the engine actually emits, read from the source. */
 function emittedEvents(): Set<string> {
