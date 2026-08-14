@@ -16,7 +16,7 @@ remeasured, not copied. Re-derive before trusting.
 | `npx tsc --noEmit` | clean |
 | `npx vitest run` | **529 files, 4934 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
-| `executor.ts` case labels (ratchet) | 128 |
+| `executor.ts` case labels (ratchet) | 96 (was 128; §5/B1 migration) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
 | Inert songs (ratchet) | 2 |
