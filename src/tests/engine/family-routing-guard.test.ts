@@ -37,7 +37,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 115 → 114: cant_ready → ready_exert family (§5).
 // 114 → 111: create_copy / counter_ability / flashback → specialized family (§5).
 // 111 → 109: sacrifice / vanish → zone family (§5).
-const CASE_LABEL_BASELINE = 109;
+// 109 → 107: tutor_specific / reveal_and_draw → deck_manipulation family (§5).
+const CASE_LABEL_BASELINE = 107;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {

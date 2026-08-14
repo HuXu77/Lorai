@@ -175,6 +175,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
     mill_until: 'deck_manipulation', look_at_top: 'deck_manipulation',
+    tutor_specific: 'deck_manipulation', reveal_and_draw: 'deck_manipulation',
 
     // opponent_interaction
     opponent_choice: 'opponent_interaction', opponent_discard: 'opponent_interaction',
@@ -466,10 +467,6 @@ export class EffectExecutor {
                 }
                 break;
 
-            case 'reveal_and_draw':
-                await this.executeRevealAndDraw(effect as any, context);
-                break;
-
             case 'each_player_chooses_action':
                 await this.executeEachPlayerChoosesAction(effect as any, context);
                 break;
@@ -542,9 +539,6 @@ export class EffectExecutor {
                 break;
             case 'play_additional_card':
                 await this.executePlayAdditionalCard(effect as any, context);
-                break;
-            case 'tutor_specific':
-                await this.executeTutorSpecific(effect as any, context);
                 break;
             case 'ready':
             case 'ready_card':
@@ -1828,42 +1822,6 @@ export class EffectExecutor {
                 }
             }
         }
-    }
-
-    /**
-     * Reveal top cards and draw matching ones
-     */
-    private async executeRevealAndDraw(
-        effect: { type: 'reveal_and_draw', amount: number, filter: any },
-        context: GameContext
-    ): Promise<void> {
-        const player = context.player;
-        const amount = effect.amount;
-        const filter = effect.filter;
-
-        // Look at top N cards
-        const revealedCards = player.deck.slice(0, amount);
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} reveals top ${amount} cards`);
-        }
-
-        // Find matching cards
-        const matchingCards = revealedCards.filter((card: any) => this.checkFilter(card, filter, context));
-
-        // Move matching cards to hand
-        matchingCards.forEach((card: any) => {
-            const index = player.deck.indexOf(card);
-            if (index !== -1) {
-                moveCardToZone(player, card, ZoneType.Hand);
-            }
-        });
-
-        if (this.turnManager && matchingCards.length > 0) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} draws ${matchingCards.length} matching card(s)`);
-        }
-
-        // Rest go to bottom (simplified - player would order in real game)
     }
 
     /**
@@ -3305,28 +3263,6 @@ export class EffectExecutor {
 
         if (this.turnManager) {
             this.turnManager.logger.info(`${player.name} may play an additional ${cardType} card this turn`);
-        }
-    }
-
-    /**
-     * Search deck for specific card
-     */
-    private async executeTutorSpecific(effect: { type: 'tutor_specific', filter: any }, context: GameContext): Promise<void> {
-        const player = context.player;
-
-        const card = player.deck.find((c: any) => {
-            if (effect.filter.name && c.name !== effect.filter.name) return false;
-            if (effect.filter.type && c.type !== effect.filter.type) return false;
-            if (effect.filter.subtype && !c.subtypes?.includes(effect.filter.subtype)) return false;
-            return true;
-        });
-
-        if (card) {
-            moveCardToZone(player, card, ZoneType.Hand);
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${player.name} tutors ${card.name} to hand`);
-            }
         }
     }
 

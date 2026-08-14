@@ -1035,10 +1035,71 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
             }
 
+            case 'tutor_specific':
+                await this.executeTutorSpecific(effect, context);
+                break;
+            case 'reveal_and_draw':
+                await this.executeRevealAndDraw(effect, context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[DeckManipulation] Unhandled effect: ${effect.type} `);
                 break;
         }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.
+    private async executeTutorSpecific(effect: { type: 'tutor_specific', filter: any }, context: GameContext): Promise<void> {
+        const player = context.player;
+
+        const card = player.deck.find((c: any) => {
+            if (effect.filter.name && c.name !== effect.filter.name) return false;
+            if (effect.filter.type && c.type !== effect.filter.type) return false;
+            if (effect.filter.subtype && !c.subtypes?.includes(effect.filter.subtype)) return false;
+            return true;
+        });
+
+        if (card) {
+            moveCardToZone(player, card, ZoneType.Hand);
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`${player.name} tutors ${card.name} to hand`);
+            }
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Reveal top N cards and draw matching ones.
+    private async executeRevealAndDraw(
+        effect: { type: 'reveal_and_draw', amount: number, filter: any },
+        context: GameContext
+    ): Promise<void> {
+        const player = context.player;
+        const amount = effect.amount;
+        const filter = effect.filter;
+
+        // Look at top N cards
+        const revealedCards = player.deck.slice(0, amount);
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`[EffectExecutor] ${player.name} reveals top ${amount} cards`);
+        }
+
+        // Find matching cards
+        const matchingCards = revealedCards.filter((card: any) => this.executor.checkFilter(card, filter, context));
+
+        // Move matching cards to hand
+        matchingCards.forEach((card: any) => {
+            const index = player.deck.indexOf(card);
+            if (index !== -1) {
+                moveCardToZone(player, card, ZoneType.Hand);
+            }
+        });
+
+        if (this.turnManager && matchingCards.length > 0) {
+            this.turnManager.logger.info(`[EffectExecutor] ${player.name} draws ${matchingCards.length} matching card(s)`);
+        }
+
+        // Rest go to bottom (simplified - player would order in real game)
     }
 
     /**

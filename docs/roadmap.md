@@ -84,7 +84,7 @@ Track A bugs recurring.
 
 | # | Item | Scope | Status |
 |---|---|---|---|
-| B1 | §5 finish family migration | inline case labels in `executor.ts` still hold real logic; **ratchet 128 → 109** (→ deck_manipulation: put_on_top/put_on_bottom/mill/mill_until/look_at_top; → stat: set_strength/set_willpower/add_counter/modify_stats_by_count; → ready_exert: exert_self/ready_self/cant_ready; → damage: move_damage; → prevention: prevent_next_damage; → specialized: create_copy/counter_ability/flashback; → zone: sacrifice/vanish; 2026-08-13) | 🚧 ongoing — migrate each into its family; the `family-routing-guard` ratchet drops as you go |
+| B1 | §5 finish family migration | inline case labels in `executor.ts` still hold real logic; **ratchet 128 → 109** (→ deck_manipulation: put_on_top/put_on_bottom/mill/mill_until/look_at_top; → stat: set_strength/set_willpower/add_counter/modify_stats_by_count; → ready_exert: exert_self/ready_self/cant_ready; → damage: move_damage; → prevention: prevent_next_damage; → specialized: create_copy/counter_ability/flashback; → zone: sacrifice/vanish; → deck_manipulation: tutor_specific/reveal_and_draw; 2026-08-13) | 🚧 ongoing — migrate each into its family; the `family-routing-guard` ratchet drops as you go |
 | B2 | §8 AST constructors adoption | ~1,170 literal target/effect sites | ☐ ongoing — new/edited sites use `ast.ts` constructors; migrate opportunistically |
 
 The user's handoff names **B1 (§5)** the highest-value remaining *architectural* area.
