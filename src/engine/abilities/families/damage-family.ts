@@ -319,9 +319,36 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
+            case 'move_damage':
+                await this.executeMoveDamage(effect, context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[DamageFamily] Unhandled damage effect: ${effect.type}`);
                 break;
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Moving damage is NOT dealing/healing damage
+    // (Lorcana rule), so it stays a direct mutation and does not route through healCharacter.
+    private async executeMoveDamage(effect: any, context: GameContext): Promise<void> {
+        const sources = await this.resolveTargets(effect.from, context);
+        const destinations = await this.resolveTargets(effect.to, context);
+
+        if (sources.length === 0 || destinations.length === 0) return;
+
+        const source = sources[0];
+        const destination = destinations[0];
+
+        const damageToMove = Math.min(effect.amount, source.damage || 0);
+
+        if (damageToMove > 0) {
+            source.damage -= damageToMove;
+            destination.damage = (destination.damage || 0) + damageToMove;
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`Moved ${damageToMove} damage from ${source.name} to ${destination.name}`);
+            }
         }
     }
 

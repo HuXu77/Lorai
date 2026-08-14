@@ -145,7 +145,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     redirect_damage: 'damage', prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
     multi_target_damage: 'damage', damage_on_any_play: 'damage', damage_on_character_play: 'damage',
     deal_damage_each_exerted: 'damage', play_trigger_damage_self: 'damage',
-    location_damage_all_characters: 'damage', damage_from_trigger: 'damage',
+    location_damage_all_characters: 'damage', damage_from_trigger: 'damage', move_damage: 'damage',
 
     // ready_exert
     prevent_ready: 'ready_exert', ready_after_challenge: 'ready_exert', exert_characters: 'ready_exert',
@@ -472,9 +472,6 @@ export class EffectExecutor {
 
             case 'each_player_chooses_action':
                 await this.executeEachPlayerChoosesAction(effect as any, context);
-                break;
-            case 'move_damage':
-                await this.executeMoveDamage(effect, context);
                 break;
 
 
@@ -3372,39 +3369,6 @@ export class EffectExecutor {
     /**
      * Move damage from one character to another
      */
-    private async executeMoveDamage(effect: { type: 'move_damage', amount: number, from: TargetAST, to: TargetAST }, context: GameContext): Promise<void> {
-        const sources = await this.resolveTargets(effect.from, context);
-        const destinations = await this.resolveTargets(effect.to, context);
-
-        if (sources.length === 0 || destinations.length === 0) return;
-
-        // Typically move damage involves one source and one destination based on choice
-        const source = sources[0];
-        const destination = destinations[0];
-
-        const damageToMove = Math.min(effect.amount, source.damage || 0);
-
-        if (damageToMove > 0) {
-            // Remove from source
-            source.damage -= damageToMove;
-
-            // Add to destination (using damage handler to trigger effects?)
-            // Direct modification for "move" usually bypasses "deal damage" triggers unless specified?
-            // Rules say "moving damage counts as damage being dealt"? Lorcana rules: "Moving damage is not dealing damage."
-            // So we just modify the values directly.
-
-            destination.damage = (destination.damage || 0) + damageToMove;
-
-            // Check for banishment (simple check)
-            if (destination.damage >= destination.willpower) {
-                // Let the turn manager handle banishment checks phase
-            }
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`Moved ${damageToMove} damage from ${source.name} to ${destination.name}`);
-            }
-        }
-    }
 
 
 
