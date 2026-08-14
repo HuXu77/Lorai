@@ -241,6 +241,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     opposing_character_lowest_cost: 'specialized', self_and_chosen_other: 'specialized',
     self_damage_cost_for_effect: 'specialized', card_put_under_this_turn: 'specialized',
     inkwell_enters_exerted: 'specialized',
+    create_copy: 'specialized', counter_ability: 'specialized', flashback: 'specialized',
 
     // choice
     choose_and_discard: 'choice', choose_one: 'choice', opponent_choose_and_discard: 'choice',
@@ -531,19 +532,10 @@ export class EffectExecutor {
             //     await this.executeForEach(effect as any, context);
             //     break;
             // ====== TIER 3: COMPLEX MECHANICS ======
-            case 'create_copy':
-                await this.executeCreateCopy(effect as any, context);
-                break;
-            case 'counter_ability':
-                await this.executeCounterAbility(effect as any, context);
-                break;
             case 'cascade':
                 await this.executeCascade(effect as any, context);
                 break;
 
-            case 'flashback':
-                await this.executeFlashback(effect as any, context);
-                break;
             case 'gain_control':
                 await this.executeGainControl(effect as any, context);
                 break;
@@ -3279,47 +3271,6 @@ export class EffectExecutor {
     // ====== TIER 3: COMPLEX MECHANICS ======
 
     /**
-     * Create a copy of target card
-     */
-    private async executeCreateCopy(effect: { type: 'create_copy', target: TargetAST }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            // Create a copy with new instance ID
-            const copy = {
-                ...target,
-                instanceId: `copy_${Date.now()}_${Math.random()}`,
-                zone: target.zone
-            };
-
-            // Add to same zone
-            const player = context.player;
-            if (target.zone === ZoneType.Play) {
-                player.play.push(copy);
-            } else if (target.zone === ZoneType.Hand) {
-                player.hand.push(copy);
-            }
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`Created a copy of ${target.name}`);
-            }
-        });
-    }
-
-
-
-    /**
-     * Counter/cancel an ability
-     */
-    private async executeCounterAbility(effect: { type: 'counter_ability', target: TargetAST }, context: GameContext): Promise<void> {
-        // This would need integration with a stack system
-        // For now, just log it
-        if (this.turnManager) {
-            this.turnManager.logger.info('Ability countered!');
-        }
-    }
-
-    /**
      * Cascade - execute multiple effects sequentially
      */
     private async executeCascade(effect: { type: 'cascade', effects: EffectAST[] }, context: GameContext): Promise<void> {
@@ -3329,22 +3280,6 @@ export class EffectExecutor {
     }
 
 
-
-    /**
-     * Play card from graveyard (one-time)
-     */
-    private async executeFlashback(effect: { type: 'flashback', target: TargetAST }, context: GameContext): Promise<void> {
-        // Mark card as having flashback used
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            target.flashbackUsed = true;
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${target.name} played with Flashback`);
-            }
-        });
-    }
 
     /**
      * Take control of opponent's card

@@ -530,9 +530,68 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[Specialized] 🎨 Inkwell cards enter exerted`);
                 break;
 
+            case 'create_copy':
+                await this.executeCreateCopy(effect, context);
+                break;
+            case 'counter_ability':
+                await this.executeCounterAbility(effect, context);
+                break;
+            case 'flashback':
+                await this.executeFlashback(effect, context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[Specialized] Unhandled specialized effect: ${effect.type} `);
                 break;
         }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Create a copy of target card.
+    private async executeCreateCopy(effect: { type: 'create_copy', target: any }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+
+        targets.forEach((target: any) => {
+            // Create a copy with new instance ID
+            const copy = {
+                ...target,
+                instanceId: `copy_${Date.now()}_${Math.random()}`,
+                zone: target.zone
+            };
+
+            // Add to same zone
+            const player = context.player;
+            if (target.zone === ZoneType.Play) {
+                player.play.push(copy);
+            } else if (target.zone === ZoneType.Hand) {
+                player.hand.push(copy);
+            }
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`Created a copy of ${target.name}`);
+            }
+        });
+    }
+
+    // Migrated verbatim from executor.ts (§5). Counter/cancel an ability (stack integration TODO).
+    private async executeCounterAbility(effect: { type: 'counter_ability', target: any }, context: GameContext): Promise<void> {
+        // This would need integration with a stack system
+        // For now, just log it
+        if (this.turnManager) {
+            this.turnManager.logger.info('Ability countered!');
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Mark card as having flashback used.
+    private async executeFlashback(effect: { type: 'flashback', target: any }, context: GameContext): Promise<void> {
+        // Mark card as having flashback used
+        const targets = await this.resolveTargets(effect.target, context);
+
+        targets.forEach((target: any) => {
+            target.flashbackUsed = true;
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`${target.name} played with Flashback`);
+            }
+        });
     }
 }
