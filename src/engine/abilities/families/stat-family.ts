@@ -67,8 +67,63 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             case 'transform':
                 await this.executeTransform(effect, context);
                 break;
+            case 'set_strength':
+                await this.executeSetStrength(effect, context);
+                break;
+            case 'set_willpower':
+                await this.executeSetWillpower(effect, context);
+                break;
+            case 'add_counter':
+                await this.executeAddCounter(effect, context);
+                break;
             default:
                 this.turnManager?.logger.warn(`StatFamilyHandler: Unknown effect type ${effect.type}`);
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). evaluateExpression lives on the executor.
+    private async executeSetStrength(effect: any, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const value = this.executor.conditionEvaluator.evaluateExpression(effect.value, context);
+
+        targets.forEach(target => {
+            if (target.strength !== undefined) {
+                target.strength = value;
+            }
+        });
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`💪 Set strength to ${value} for ${targets.length} target(s)`);
+        }
+    }
+
+    private async executeSetWillpower(effect: any, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const value = this.executor.conditionEvaluator.evaluateExpression(effect.value, context);
+
+        targets.forEach(target => {
+            if (target.willpower !== undefined) {
+                target.willpower = value;
+            }
+        });
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`🛡️ Set willpower to ${value} for ${targets.length} target(s)`);
+        }
+    }
+
+    private async executeAddCounter(effect: any, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const counterType = effect.counterType || 'generic';
+        const amount = effect.amount || 1;
+
+        targets.forEach(target => {
+            if (!target.counters) target.counters = {};
+            target.counters[counterType] = (target.counters[counterType] || 0) + amount;
+        });
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`➕ Added ${amount} ${counterType} counter(s) to ${targets.length} target(s)`);
         }
     }
 

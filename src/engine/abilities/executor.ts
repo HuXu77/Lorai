@@ -138,6 +138,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     modify_stats: 'stat', grant_keyword: 'stat', grant_ability: 'stat', permanent_buff: 'stat',
     temporary_buff: 'stat', copy_stats: 'stat', set_cost: 'stat', double_lore: 'stat',
     lose_all_abilities: 'stat', transform: 'stat',
+    set_strength: 'stat', set_willpower: 'stat', add_counter: 'stat',
 
     // damage
     damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
@@ -494,16 +495,6 @@ export class EffectExecutor {
                 break;
             case 'create_token':
                 await this.executeCreateToken(effect, context);
-                break;
-
-            case 'set_strength':
-                await this.executeSetStrength(effect, context);
-                break;
-            case 'set_willpower':
-                await this.executeSetWillpower(effect, context);
-                break;
-            case 'add_counter':
-                await this.executeAddCounter(effect, context);
                 break;
 
             // ====== METADATA EFFECTS (No execution needed) ======
@@ -1874,56 +1865,14 @@ export class EffectExecutor {
     /**
      * Set strength (absolute value, not modify)
      */
-    private async executeSetStrength(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const value = this.conditionEvaluator!.evaluateExpression(effect.value, context);
-
-        targets.forEach(target => {
-            if (target.strength !== undefined) {
-                target.strength = value;
-            }
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`💪 Set strength to ${value} for ${targets.length} target(s)`);
-        }
-    }
 
     /**
      * Set willpower (absolute value, not modify)
      */
-    private async executeSetWillpower(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const value = this.conditionEvaluator!.evaluateExpression(effect.value, context);
-
-        targets.forEach(target => {
-            if (target.willpower !== undefined) {
-                target.willpower = value;
-            }
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`🛡️ Set willpower to ${value} for ${targets.length} target(s)`);
-        }
-    }
 
     /**
      * Add counter to card
      */
-    private async executeAddCounter(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const counterType = effect.counterType || 'generic';
-        const amount = effect.amount || 1;
-
-        targets.forEach(target => {
-            if (!target.counters) target.counters = {};
-            target.counters[counterType] = (target.counters[counterType] || 0) + amount;
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`➕ Added ${amount} ${counterType} counter(s) to ${targets.length} target(s)`);
-        }
-    }
 
     /**
      * Play card from discard
