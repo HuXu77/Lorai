@@ -243,6 +243,28 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
+            case 'exert_self':
+                // Migrated verbatim from executor.ts (§5).
+                if (context.card && context.card.ready) {
+                    context.card.ready = false;
+                    context.card.exerted = true;
+                    if (this.turnManager) {
+                        this.turnManager.logger.info(`⤵️ ${context.card.name} exerted`);
+                    }
+                }
+                break;
+
+            case 'ready_self':
+                // Migrated verbatim from executor.ts (§5).
+                if (context.card && !context.card.ready) {
+                    context.card.ready = true;
+                    context.card.exerted = false;
+                    if (this.turnManager) {
+                        this.turnManager.logger.info(`⤴️ ${context.card.name} readied`);
+                    }
+                }
+                break;
+
             default:
                 this.turnManager.logger.warn(`[ReadyExertFamily] Unhandled ready/exert effect: ${effect.type}`);
                 break;

@@ -153,6 +153,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     exert_to_deal_damage: 'ready_exert', exert_ally_for_damage: 'ready_exert',
     exert_and_damage_to_move: 'ready_exert', can_challenge_ready: 'ready_exert',
     challenge_ready_damaged: 'ready_exert', ready_inkwell: 'ready_exert', exert_inkwell: 'ready_exert',
+    exert_self: 'ready_exert', ready_self: 'ready_exert',
 
     // deck_manipulation
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
@@ -477,12 +478,6 @@ export class EffectExecutor {
 
 
             // ====== TIER 1 CRITICAL EFFECTS ======
-            case 'exert_self':
-                await this.executeExertSelf(effect, context);
-                break;
-            case 'ready_self':
-                await this.executeReadySelf(effect, context);
-                break;
             case 'boost':
                 await this.executeBoost(effect as any, context);
                 break;
@@ -1632,30 +1627,10 @@ export class EffectExecutor {
     /**
      * Exert self (ready → exerted)
      */
-    private async executeExertSelf(effect: any, context: GameContext): Promise<void> {
-        if (context.card && context.card.ready) {
-            context.card.ready = false;
-            context.card.exerted = true;
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`⤵️ ${context.card.name} exerted`);
-            }
-        }
-    }
 
     /**
      * Ready self (exerted → ready)
      */
-    private async executeReadySelf(effect: any, context: GameContext): Promise<void> {
-        if (context.card && !context.card.ready) {
-            context.card.ready = true; // FIX: Was incorrectly set to false
-            context.card.exerted = false;
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`⤴️ ${context.card.name} readied`);
-            }
-        }
-    }
 
     /**
      * Execute boost ability - pay ink to place top deck card under character

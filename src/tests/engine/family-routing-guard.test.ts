@@ -29,7 +29,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // Ratchet baseline. LOWER this (never raise) as inline effects migrate into families.
 // 128 → 125: put_on_top / put_on_bottom / mill → deck_manipulation family (§5).
 // 125 → 122: set_strength / set_willpower / add_counter → stat family (§5).
-const CASE_LABEL_BASELINE = 122;
+// 122 → 120: exert_self / ready_self → ready_exert family (§5).
+const CASE_LABEL_BASELINE = 120;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {
