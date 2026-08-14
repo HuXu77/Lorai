@@ -217,6 +217,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     prevent_discard_effects: 'prevention', prevent_lore_at_location: 'prevention', prevent_play: 'prevention',
     prevent_selection: 'prevention', play_trigger_draw_opponent: 'prevention',
     play_trigger_opponent_draws: 'prevention', play_action_trigger_buff: 'prevention',
+    prevent_next_damage: 'prevention',
 
     // utility
     cards_in_hand: 'utility', cards_in_opponent_hand: 'utility', attribute_of_target: 'utility',
@@ -526,9 +527,6 @@ export class EffectExecutor {
                 await this.executeInkFromHand(effect as any, context);
                 break;
             // ====== TIER 2: SIMPLE STATE EFFECTS ======
-            case 'prevent_next_damage':
-                await this.executePreventNextDamage(effect as any, context);
-                break;
             case 'cant_ready':
                 await this.executeCantReady(effect as any, context);
                 break;
@@ -3274,30 +3272,6 @@ export class EffectExecutor {
     /**
      * Prevent next X damage to target
      */
-    private async executePreventNextDamage(effect: { type: 'prevent_next_damage', target: TargetAST, amount: number | 'all' }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            if (!target.damageShields) {
-                target.damageShields = [];
-            }
-
-            target.damageShields.push({
-                amount: effect.amount,
-                duration: 'until_end_of_turn',
-                usage: 'next_time',
-                sourceId: context.card?.instanceId || 'unknown',
-                sourcePlayerId: context.player?.id || 'unknown'
-            });
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${target.name} gains damage shield: ${effect.amount}`);
-            }
-        });
-    }
-
-
-
     /**
      * Move damage from one character to another
      */

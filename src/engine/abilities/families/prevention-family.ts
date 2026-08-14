@@ -300,9 +300,36 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
+            case 'prevent_next_damage':
+                await this.executePreventNextDamage(effect, context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[Prevention] Unhandled prevention effect: ${effect.type}`);
                 break;
         }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Grants a one-shot "next time" damage shield.
+    private async executePreventNextDamage(effect: { type: 'prevent_next_damage', target: any, amount: number | 'all' }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+
+        targets.forEach((target: any) => {
+            if (!target.damageShields) {
+                target.damageShields = [];
+            }
+
+            target.damageShields.push({
+                amount: effect.amount,
+                duration: 'until_end_of_turn',
+                usage: 'next_time',
+                sourceId: context.card?.instanceId || 'unknown',
+                sourcePlayerId: context.player?.id || 'unknown'
+            });
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`${target.name} gains damage shield: ${effect.amount}`);
+            }
+        });
     }
 }
