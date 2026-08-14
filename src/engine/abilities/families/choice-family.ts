@@ -60,6 +60,129 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             case 'choose_one':
                 await this.executeChooseOne(effect, context);
                 break;
+            case 'discard_chosen':
+                await this.executeDiscardChosen(effect, context);
+                break;
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Choose a card (self/opponent) from a hand and discard it.
+    private async executeDiscardChosen(effect: { type: 'discard_chosen', target: TargetAST, filter: any, chooser: 'self' | 'opponent' }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const chooser = effect.chooser;
+        const filter = effect.filter;
+
+        const choiceId = context.payload?.discardChoiceId;
+
+        // Use for-of loop to allow await
+        for (const targetPlayer of targets) {
+            let eligibleCards = targetPlayer.hand;
+
+            // Apply filter
+            if (filter) {
+                eligibleCards = eligibleCards.filter((c: any) => this.executor.checkFilter(c, filter, context));
+            }
+
+            if (eligibleCards.length === 0) {
+                if (this.turnManager) {
+                    this.turnManager.logger.info(`[EffectExecutor] ${targetPlayer.name} has no valid cards to discard.`);
+                }
+                continue;
+            }
+
+            let cardToDiscard: any;
+            const chooserPlayer = (chooser === 'opponent') ? targetPlayer : context.player;
+
+            if (choiceId) {
+                cardToDiscard = eligibleCards.find((c: any) => c.instanceId === choiceId);
+            }
+
+            // If no choice provided (interactive mode), request it
+            if (!cardToDiscard) {
+                // Construct choice request
+                const choice: import('../../models').ChoiceRequest = {
+                    id: `discard_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+                    playerId: chooserPlayer.id,
+                    type: 'general_select' as any, // using general_select for hand selection
+                    min: 1,
+                    max: 1,
+                    options: eligibleCards.map((c: any) => ({
+                        id: c.instanceId,
+                        value: c.instanceId,
+                        label: c.name,
+                        valid: true
+                    })),
+                    prompt: (() => {
+                        let base = chooser === 'opponent'
+                            ? `Choose a card to discard from your hand`
+                            : `Choose a card from ${targetPlayer.name}'s hand to discard`;
+
+                        let contextStr = '';
+                        if (context.abilityName) contextStr += context.abilityName;
+                        if (context.abilityText) {
+                            if (contextStr) contextStr += ': ';
+                            contextStr += context.abilityText.replace(/\n/g, ' ');
+                        }
+
+                        if (contextStr) {
+                            if (context.abilityText) {
+                                return `${contextStr}\n\n${base}`;
+                            } else {
+                                return `${contextStr}: ${base}`;
+                            }
+                        }
+                        return base;
+                    })(),
+                    source: {
+                        card: context.card,
+                        player: context.player,
+                        abilityName: context.abilityName,
+                        abilityText: context.abilityText
+                    },
+                    timestamp: Date.now()
+                };
+
+                // Request choice (waits for UI/Bot response)
+                const response = await this.executor.requestChoice(choice);
+
+                if (response.selectedIds && response.selectedIds.length > 0) {
+                    cardToDiscard = eligibleCards.find((c: any) => c.instanceId === response.selectedIds[0]);
+                }
+            }
+
+            // Fallback if still no choice (e.g. timed out or error)
+            if (!cardToDiscard) {
+                if (chooser === 'opponent') {
+                    // Opponent chooses (Bot logic: discard least valuable)
+                    // Sort by cost ascending
+                    eligibleCards.sort((a: any, b: any) => a.cost - b.cost);
+                    cardToDiscard = eligibleCards[0];
+                } else {
+                    // Player chooses (Bot logic: discard most valuable from opponent)
+                    // Sort by cost descending
+                    eligibleCards.sort((a: any, b: any) => b.cost - a.cost);
+                    cardToDiscard = eligibleCards[0];
+                }
+            }
+
+            if (cardToDiscard) {
+                // Execute discard
+                moveCardToZone(targetPlayer, cardToDiscard, ZoneType.Discard);
+
+                // Log and emit event
+                if (this.turnManager) {
+                    const chooserName = chooserPlayer.name;
+                    this.turnManager.logger.action(targetPlayer.name, `Discarded ${cardToDiscard.name} (chosen by ${chooserName})`);
+                    this.turnManager.eventBus.emit(GameEvent.CARD_DISCARDED, {
+                        card: cardToDiscard,
+                        player: targetPlayer,
+                        source: context.card,
+                        sourcePlayer: context.player,
+                        chooser: chooserPlayer
+                    });
+                    this.turnManager.trackZoneChange(cardToDiscard, 'hand', 'discard');
+                }
+            }
         }
     }
 
