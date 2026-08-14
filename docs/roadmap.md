@@ -84,7 +84,7 @@ Track A bugs recurring.
 
 | # | Item | Scope | Status |
 |---|---|---|---|
-| B1 | §5 finish family migration | 128 inline case labels in `executor.ts` still hold real logic | ☐ ongoing — migrate each into its family; the `family-routing-guard` ratchet drops as you go |
+| B1 | §5 finish family migration | inline case labels in `executor.ts` still hold real logic; **ratchet 128 → 125** (put_on_top/put_on_bottom/mill → deck_manipulation, 2026-08-13) | 🚧 ongoing — migrate each into its family; the `family-routing-guard` ratchet drops as you go |
 | B2 | §8 AST constructors adoption | ~1,170 literal target/effect sites | ☐ ongoing — new/edited sites use `ast.ts` constructors; migrate opportunistically |
 
 The user's handoff names **B1 (§5)** the highest-value remaining *architectural* area.

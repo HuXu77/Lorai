@@ -170,6 +170,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     hand_to_inkwell_all: 'deck_manipulation', inkwell_trigger_debuff: 'deck_manipulation',
     put_into_inkwell: 'deck_manipulation', grant_inkable: 'deck_manipulation', add_name: 'deck_manipulation',
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
+    put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
 
     // opponent_interaction
     opponent_choice: 'opponent_interaction', opponent_discard: 'opponent_interaction',
@@ -491,12 +492,6 @@ export class EffectExecutor {
             case 'exert':
                 await this.executeExert(effect as any, context);
                 break;
-            case 'put_on_top':
-                await this.executePutOnTop(effect, context);
-                break;
-            case 'put_on_bottom':
-                await this.executePutOnBottom(effect, context);
-                break;
             case 'create_token':
                 await this.executeCreateToken(effect, context);
                 break;
@@ -529,10 +524,6 @@ export class EffectExecutor {
                 break;
             case 'play_for_free':
                 await this.executePlayForFree(effect, context);
-                break;
-
-            case 'mill':
-                await this.executeMill(effect, context);
                 break;
 
             case 'play_revealed_card_for_free':
@@ -1840,60 +1831,6 @@ export class EffectExecutor {
 
         if (this.turnManager) {
             this.turnManager.logger.info(`🔀 Shuffled ${targets.length} card(s) into deck`);
-        }
-    }
-
-    /**
-     * Put on top of deck
-     */
-    private async executePutOnTop(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const player = context.player;
-
-        targets.forEach(target => {
-            // Remove from current zone
-            const zones = ['hand', 'play', 'discard'] as const;
-            zones.forEach(zone => {
-                const index = player[zone].indexOf(target);
-                if (index !== -1) {
-                    player[zone].splice(index, 1);
-                }
-            });
-
-            // Put on top
-            putCardsOnBottom(player, target);
-            target.zone = ZoneType.Deck;
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`⬆️ Put ${targets.length} card(s) on top of deck`);
-        }
-    }
-
-    /**
-     * Put on bottom of deck
-     */
-    private async executePutOnBottom(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const player = context.player;
-
-        targets.forEach(target => {
-            // Remove from current zone
-            const zones = ['hand', 'play', 'discard'] as const;
-            zones.forEach(zone => {
-                const index = player[zone].indexOf(target);
-                if (index !== -1) {
-                    player[zone].splice(index, 1);
-                }
-            });
-
-            // Put on bottom
-            putCardsOnTop(player, target);
-            target.zone = ZoneType.Deck;
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`⬇️ Put ${targets.length} card(s) on bottom of deck`);
         }
     }
 
@@ -3357,51 +3294,6 @@ export class EffectExecutor {
             }
         }
     }
-
-    /**
-     * Mill (discard from top of deck)
-     */
-    private async executeMill(effect: Extract<EffectAST, { type: 'mill' }>, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-
-        // Use resolvePlayerTargets to correctly handle 'all_opponents', 'opponent', etc.
-        const targets = await this.resolvePlayerTargets(effect.target, context);
-        const amount = effect.amount;
-
-        targets.forEach(playerToMill => {
-            // resolvePlayerTargets returns Player objects
-
-            // Check if it's actually a player object
-            if (!playerToMill || !playerToMill.deck) {
-                if (this.turnManager) {
-                    this.turnManager.logger.warn(`[EffectExecutor] executeMill: Invalid player target found.`);
-                }
-                return;
-            }
-
-            for (let i = 0; i < amount; i++) {
-                if (playerToMill.deck.length > 0) {
-                    const card = takeCardFromTop(playerToMill);
-                    if (card) {
-                        moveCardToZone(playerToMill, card, ZoneType.Discard);
-                        if (this.turnManager) {
-                            this.turnManager.trackZoneChange(card, 'deck', 'discard');
-                        }
-                    }
-                }
-            }
-            if (this.turnManager) {
-                this.turnManager.logger.info(`[EffectExecutor] ${playerToMill.name} milled ${amount} cards`);
-                this.turnManager.logger.effect(
-                    playerToMill.name,
-                    `Milled ${amount} cards`,
-                    context.card?.name,
-                    { amount: amount, deckRemaining: playerToMill.deck.length }
-                );
-            }
-        });
-    }
-
 
     /**
      * Look at top cards and move to top or bottom

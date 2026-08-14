@@ -27,7 +27,8 @@ const EXECUTOR = path.resolve(__dirname, '../../engine/abilities/executor.ts');
 const src = fs.readFileSync(EXECUTOR, 'utf8');
 
 // Ratchet baseline. LOWER this (never raise) as inline effects migrate into families.
-const CASE_LABEL_BASELINE = 128;
+// 128 → 125: put_on_top / put_on_bottom / mill migrated to the deck_manipulation family (§5).
+const CASE_LABEL_BASELINE = 125;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {

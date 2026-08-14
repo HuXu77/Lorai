@@ -32,6 +32,16 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (!player) return;
 
         switch (effect.type) {
+            case 'put_on_top':
+                await this.executePutOnTop(effect, context);
+                break;
+            case 'put_on_bottom':
+                await this.executePutOnBottom(effect, context);
+                break;
+            case 'mill':
+                await this.executeMill(effect, context);
+                break;
+
             case 'shuffle_own_deck':
                 // Shuffle the acting player's deck in place (e.g. Let's Get Dangerous).
                 this.shuffleArray(player.deck);
@@ -1047,6 +1057,84 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             const j = Math.floor(Math.random() * (i + 1));
             [array[i], array[j]] = [array[j], array[i]];
         }
+    }
+
+    // Migrated verbatim from executor.ts (§5). NOTE: `put_on_top` calls `putCardsOnBottom` and
+    // vice-versa — a pre-existing swap preserved by this mechanical move, not introduced here.
+    private async executePutOnTop(effect: any, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const player = context.player;
+
+        targets.forEach(target => {
+            const zones = ['hand', 'play', 'discard'] as const;
+            zones.forEach(zone => {
+                const index = player[zone].indexOf(target);
+                if (index !== -1) {
+                    player[zone].splice(index, 1);
+                }
+            });
+
+            putCardsOnBottom(player, target);
+            target.zone = ZoneType.Deck;
+        });
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`⬆️ Put ${targets.length} card(s) on top of deck`);
+        }
+    }
+
+    private async executePutOnBottom(effect: any, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const player = context.player;
+
+        targets.forEach(target => {
+            const zones = ['hand', 'play', 'discard'] as const;
+            zones.forEach(zone => {
+                const index = player[zone].indexOf(target);
+                if (index !== -1) {
+                    player[zone].splice(index, 1);
+                }
+            });
+
+            putCardsOnTop(player, target);
+            target.zone = ZoneType.Deck;
+        });
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`⬇️ Put ${targets.length} card(s) on bottom of deck`);
+        }
+    }
+
+    private async executeMill(effect: any, context: GameContext): Promise<void> {
+        if (!this.turnManager) return;
+
+        // resolvePlayerTargets handles 'all_opponents'/'opponent'/etc; it lives on the executor.
+        const targets = await this.executor.resolvePlayerTargets(effect.target, context);
+        const amount = effect.amount;
+
+        targets.forEach((playerToMill: any) => {
+            if (!playerToMill || !playerToMill.deck) {
+                this.turnManager.logger.warn(`[DeckManipulation] executeMill: Invalid player target found.`);
+                return;
+            }
+
+            for (let i = 0; i < amount; i++) {
+                if (playerToMill.deck.length > 0) {
+                    const card = takeCardFromTop(playerToMill);
+                    if (card) {
+                        moveCardToZone(playerToMill, card, ZoneType.Discard);
+                        this.turnManager.trackZoneChange(card, 'deck', 'discard');
+                    }
+                }
+            }
+            this.turnManager.logger.info(`[DeckManipulation] ${playerToMill.name} milled ${amount} cards`);
+            this.turnManager.logger.effect(
+                playerToMill.name,
+                `Milled ${amount} cards`,
+                context.card?.name,
+                { amount: amount, deckRemaining: playerToMill.deck.length }
+            );
+        });
     }
 
     // === Helpers ===
