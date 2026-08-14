@@ -245,6 +245,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     self_damage_cost_for_effect: 'specialized', card_put_under_this_turn: 'specialized',
     inkwell_enters_exerted: 'specialized',
     create_copy: 'specialized', counter_ability: 'specialized', flashback: 'specialized',
+    create_token: 'specialized', area_effect: 'specialized', ward: 'specialized',
 
     // choice
     choose_and_discard: 'choice', choose_one: 'choice', opponent_choose_and_discard: 'choice',
@@ -479,9 +480,6 @@ export class EffectExecutor {
             case 'exert':
                 await this.executeExert(effect as any, context);
                 break;
-            case 'create_token':
-                await this.executeCreateToken(effect, context);
-                break;
 
             // ====== METADATA EFFECTS (No execution needed) ======
             case 'alternate_sing_cost':
@@ -491,10 +489,6 @@ export class EffectExecutor {
                 break;
 
             // ====== FAMILY HANDLERS ======
-
-            case 'area_effect':
-                await this.executeAreaEffect(effect, context);
-                break;
 
             case 'put_top_card_under':
                 await this.executePutTopCardUnder(effect, context);
@@ -532,10 +526,6 @@ export class EffectExecutor {
             case 'ready':
             case 'ready_card':
                 return await this.executeReadyCard(effect as any, context);
-            case 'ward':
-                await this.executeWard(effect as any, context);
-                break;
-
             // ====== CHOICE-BASED EFFECTS ======
             // These are now routed to ChoiceFamilyHandler
             // case 'choose_card_from_discard':
@@ -1733,38 +1723,6 @@ export class EffectExecutor {
     }
 
     /**
-     * Create token (basic implementation)
-     */
-    private async executeCreateToken(effect: any, context: GameContext): Promise<void> {
-        const player = context.player;
-        const tokenType = effect.tokenType || 'generic';
-        const amount = effect.amount || 1;
-
-        for (let i = 0; i < amount; i++) {
-            const token = {
-                instanceId: `token_${Date.now()}_${i}`,
-                name: `${tokenType} Token`,
-                ownerId: player.id,
-                type: 'Character',
-                zone: 'play',
-                cost: 0,
-                strength: effect.strength || 1,
-                willpower: effect.willpower || 1,
-                lore: effect.lore || 0,
-                damage: 0,
-                ready: true,
-                isToken: true
-            };
-
-            player.play.push(token as any);
-        }
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`🎭 Created ${amount} ${tokenType} token(s)`);
-        }
-    }
-
-    /**
      * Search deck (enhanced implementation)
      */
 
@@ -2854,22 +2812,6 @@ export class EffectExecutor {
     }
 
     /**
-     * Area effect (placeholder implementation)
-     */
-    private async executeAreaEffect(effect: Extract<EffectAST, { type: 'area_effect' }>, context: GameContext): Promise<void> {
-        // The parser seems to map "each/all characters" to this.
-        // It usually implies some effect happening to them, but the effect details might be missing in the AST
-        // or this is a wrapper.
-        // Looking at parser: effects: [{ type: 'area_effect', target: { type: 'all_characters' } }]
-        // It doesn't specify WHAT happens. This suggests the parser is incomplete for this pattern.
-        // However, to prevent "Unknown effect type" errors, we'll implement a stub that logs.
-
-        const targets = await this.resolveTargets((effect as any).target, context);
-        if (this.turnManager) {
-            this.turnManager.logger.debug(`[EffectExecutor] Area effect triggered on ${targets.length} targets (Effect details missing in AST)`);
-        }
-    }
-    /**
      * Return multiple cards with cost filter
      */
 
@@ -3222,28 +3164,6 @@ export class EffectExecutor {
         });
 
         return true;
-    }
-
-    /**
-     * Grant Ward protection
-     */
-    private async executeWard(effect: { type: 'ward', target: TargetAST, amount?: number }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            if (!target.keywords) {
-                target.keywords = [];
-            }
-
-            const wardKeyword = effect.amount ? `Ward ${effect.amount}` : 'Ward';
-            if (!target.keywords.includes(wardKeyword)) {
-                target.keywords.push(wardKeyword);
-            }
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${target.name} gains ${wardKeyword}`);
-            }
-        });
     }
 
     // ====== CHOICE-BASED EFFECTS ======
