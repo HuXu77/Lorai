@@ -140,9 +140,64 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 // This is typically handled by the trigger system, not executed directly
                 break;
 
+            case 'cascade':
+                await this.executeCascade(effect, context);
+                break;
+            case 'each_player_chooses_action':
+                await this.executeEachPlayerChoosesAction(effect, context);
+                break;
+            case 'play_additional_card':
+                await this.executePlayAdditionalCard(effect, context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[Utility] Unhandled utility effect: ${effect.type}`);
                 break;
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Execute multiple effects sequentially.
+    private async executeCascade(effect: { type: 'cascade', effects: any[] }, context: GameContext): Promise<void> {
+        for (const cascadeEffect of effect.effects) {
+            await this.executor.execute(cascadeEffect, context);
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Execute an action for each player.
+    private async executeEachPlayerChoosesAction(
+        effect: { type: 'each_player_chooses_action', action: any },
+        context: GameContext
+    ): Promise<void> {
+        // Execute action for each player
+        const allPlayers = Object.values(this.turnManager.game.state.players);
+
+        for (const player of allPlayers) {
+            const playerContext = {
+                ...context,
+                player: player as any
+            };
+
+            await this.executor.execute(effect.action, playerContext);
+        }
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`[EffectExecutor] Each player performed action`);
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Enable playing an additional card this turn.
+    private async executePlayAdditionalCard(effect: { type: 'play_additional_card', cardType?: string }, context: GameContext): Promise<void> {
+        const player = context.player;
+
+        if (!player.additionalPlays) {
+            player.additionalPlays = {};
+        }
+
+        const cardType = effect.cardType || 'any';
+        player.additionalPlays[cardType] = (player.additionalPlays[cardType] || 0) + 1;
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`${player.name} may play an additional ${cardType} card this turn`);
         }
     }
 }

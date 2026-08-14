@@ -226,6 +226,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     deck_copy_limit: 'utility', deck_limit_increase: 'utility', deck_limit_override: 'utility',
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'utility',
     choice: 'utility', event_target: 'utility',
+    cascade: 'utility', each_player_chooses_action: 'utility', play_additional_card: 'utility',
 
     // specialized
     mill_to_inkwell: 'specialized', return_damaged_character_to_hand: 'specialized',
@@ -467,11 +468,6 @@ export class EffectExecutor {
                 }
                 break;
 
-            case 'each_player_chooses_action':
-                await this.executeEachPlayerChoosesAction(effect as any, context);
-                break;
-
-
             // ====== TIER 1 CRITICAL EFFECTS ======
             case 'boost':
                 await this.executeBoost(effect as any, context);
@@ -530,15 +526,8 @@ export class EffectExecutor {
             //     await this.executeForEach(effect as any, context);
             //     break;
             // ====== TIER 3: COMPLEX MECHANICS ======
-            case 'cascade':
-                await this.executeCascade(effect as any, context);
-                break;
-
             case 'gain_control':
                 await this.executeGainControl(effect as any, context);
-                break;
-            case 'play_additional_card':
-                await this.executePlayAdditionalCard(effect as any, context);
                 break;
             case 'ready':
             case 'ready_card':
@@ -1867,30 +1856,6 @@ export class EffectExecutor {
     }
 
     /**
-     * Each player chooses and performs action
-     */
-    private async executeEachPlayerChoosesAction(
-        effect: { type: 'each_player_chooses_action', action: EffectAST },
-        context: GameContext
-    ): Promise<void> {
-        // Execute action for each player
-        const allPlayers = Object.values(this.turnManager.game.state.players);
-
-        for (const player of allPlayers) {
-            const playerContext = {
-                ...context,
-                player: player as any
-            };
-
-            await this.execute(effect.action, playerContext);
-        }
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] Each player performed action`);
-        }
-    }
-
-    /**
      * Request a choice from a player
      * This method is async and will wait for the choice to be resolved
      */
@@ -3202,17 +3167,6 @@ export class EffectExecutor {
     // ====== TIER 3: COMPLEX MECHANICS ======
 
     /**
-     * Cascade - execute multiple effects sequentially
-     */
-    private async executeCascade(effect: { type: 'cascade', effects: EffectAST[] }, context: GameContext): Promise<void> {
-        for (const cascadeEffect of effect.effects) {
-            await this.execute(cascadeEffect, context);
-        }
-    }
-
-
-
-    /**
      * Take control of opponent's card
      */
     private async executeGainControl(effect: { type: 'gain_control', target: TargetAST, duration?: string }, context: GameContext): Promise<void> {
@@ -3248,23 +3202,6 @@ export class EffectExecutor {
      * Mill until condition met
      */
 
-    /**
-     * Enable playing additional card this turn
-     */
-    private async executePlayAdditionalCard(effect: { type: 'play_additional_card', cardType?: string }, context: GameContext): Promise<void> {
-        const player = context.player;
-
-        if (!player.additionalPlays) {
-            player.additionalPlays = {};
-        }
-
-        const cardType = effect.cardType || 'any';
-        player.additionalPlays[cardType] = (player.additionalPlays[cardType] || 0) + 1;
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`${player.name} may play an additional ${cardType} card this turn`);
-        }
-    }
 
     /**
      * Ready/untap an exerted card

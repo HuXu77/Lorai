@@ -38,7 +38,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 114 → 111: create_copy / counter_ability / flashback → specialized family (§5).
 // 111 → 109: sacrifice / vanish → zone family (§5).
 // 109 → 107: tutor_specific / reveal_and_draw → deck_manipulation family (§5).
-const CASE_LABEL_BASELINE = 107;
+// 107 → 104: cascade / each_player_chooses_action / play_additional_card → utility family (§5).
+const CASE_LABEL_BASELINE = 104;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {
