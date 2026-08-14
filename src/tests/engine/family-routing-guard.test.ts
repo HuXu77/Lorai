@@ -40,7 +40,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 109 → 107: tutor_specific / reveal_and_draw → deck_manipulation family (§5).
 // 107 → 104: cascade / each_player_chooses_action / play_additional_card → utility family (§5).
 // 104 → 101: create_token / area_effect / ward → specialized family (§5).
-const CASE_LABEL_BASELINE = 101;
+// 101 → 99: gain_control / reveal_hand → specialized family (§5).
+const CASE_LABEL_BASELINE = 99;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {

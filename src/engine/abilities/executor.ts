@@ -246,6 +246,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     inkwell_enters_exerted: 'specialized',
     create_copy: 'specialized', counter_ability: 'specialized', flashback: 'specialized',
     create_token: 'specialized', area_effect: 'specialized', ward: 'specialized',
+    gain_control: 'specialized', reveal_hand: 'specialized',
 
     // choice
     choose_and_discard: 'choice', choose_one: 'choice', opponent_choose_and_discard: 'choice',
@@ -506,9 +507,6 @@ export class EffectExecutor {
             case 'modal_choice':
                 await this.executeModalChoice(effect as any, context);
                 break;
-            case 'reveal_hand':
-                await this.executeRevealHand(effect as any, context);
-                break;
             case 'discard_chosen':
                 await this.executeDiscardChosen(effect as any, context);
                 break;
@@ -520,9 +518,6 @@ export class EffectExecutor {
             //     await this.executeForEach(effect as any, context);
             //     break;
             // ====== TIER 3: COMPLEX MECHANICS ======
-            case 'gain_control':
-                await this.executeGainControl(effect as any, context);
-                break;
             case 'ready':
             case 'ready_card':
                 return await this.executeReadyCard(effect as any, context);
@@ -1378,31 +1373,6 @@ export class EffectExecutor {
     /**
      * Reveal hand
      */
-    private async executeRevealHand(effect: { type: 'reveal_hand', target: TargetAST }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach(target => {
-            // Emitting event so UI can react (show hand)
-            if (this.turnManager && this.turnManager.abilitySystem) {
-                const handNames = target.hand.map((c: any) => c.name).join(', ');
-                const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-
-                this.turnManager.logger.info(`[EffectExecutor] ${target.name} reveals hand: ${handNames}${source}`);
-
-                target.hand.forEach((c: any) => c.revealed = true);
-                target.handRevealed = true;
-
-                // Emit event for UI handling
-                this.turnManager.abilitySystem.emitEvent(GameEvent.HAND_REVEALED, {
-                    player: target, // The player whose hand is revealed
-                    source: context.card,
-                    sourcePlayer: context.player,
-                    duration: 'until_end_of_turn'
-                });
-            }
-        });
-    }
-
     /**
      * Discard chosen card
      */
@@ -3107,34 +3077,6 @@ export class EffectExecutor {
 
 
     // ====== TIER 3: COMPLEX MECHANICS ======
-
-    /**
-     * Take control of opponent's card
-     */
-    private async executeGainControl(effect: { type: 'gain_control', target: TargetAST, duration?: string }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const player = context.player;
-
-        targets.forEach((target: any) => {
-            // Find original owner
-            const originalOwner = Object.values(this.turnManager?.game?.state?.players || {}).find((p: any) =>
-                p.play.includes(target)
-            ) as any;
-
-            if (originalOwner && originalOwner.id !== player.id) {
-                // Remove from original owner
-                originalOwner.play = originalOwner.play.filter((c: any) => c !== target);
-
-                // Add to new controller
-                player.play.push(target);
-                target.ownerId = player.id;
-
-                if (this.turnManager) {
-                    this.turnManager.logger.info(`${player.name} gains control of ${target.name}`);
-                }
-            }
-        });
-    }
 
     /**
      * Look at top X cards (scry-like)

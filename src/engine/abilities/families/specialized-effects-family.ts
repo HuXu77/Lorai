@@ -3,6 +3,7 @@ import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop, takeCar
 import { returnCardToHand } from '../../combat';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
+import { GameEvent } from '../events';
 
 /**
  * Specialized Effects Family Handler
@@ -548,6 +549,12 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'ward':
                 await this.executeWard(effect, context);
                 break;
+            case 'gain_control':
+                await this.executeGainControl(effect, context);
+                break;
+            case 'reveal_hand':
+                await this.executeRevealHand(effect, context);
+                break;
 
             default:
                 this.turnManager.logger.warn(`[Specialized] Unhandled specialized effect: ${effect.type} `);
@@ -665,6 +672,58 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`${target.name} gains ${wardKeyword}`);
+            }
+        });
+    }
+
+    // Migrated verbatim from executor.ts (§5). Take control of an opponent's card.
+    private async executeGainControl(effect: { type: 'gain_control', target: any, duration?: string }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const player = context.player;
+
+        targets.forEach((target: any) => {
+            // Find original owner
+            const originalOwner = Object.values(this.turnManager?.game?.state?.players || {}).find((p: any) =>
+                p.play.includes(target)
+            ) as any;
+
+            if (originalOwner && originalOwner.id !== player.id) {
+                // Remove from original owner
+                originalOwner.play = originalOwner.play.filter((c: any) => c !== target);
+
+                // Add to new controller
+                player.play.push(target);
+                target.ownerId = player.id;
+
+                if (this.turnManager) {
+                    this.turnManager.logger.info(`${player.name} gains control of ${target.name}`);
+                }
+            }
+        });
+    }
+
+    // Migrated verbatim from executor.ts (§5). Reveal target player's hand + emit HAND_REVEALED.
+    private async executeRevealHand(effect: { type: 'reveal_hand', target: any }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+
+        targets.forEach(target => {
+            // Emitting event so UI can react (show hand)
+            if (this.turnManager && this.turnManager.abilitySystem) {
+                const handNames = target.hand.map((c: any) => c.name).join(', ');
+                const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
+
+                this.turnManager.logger.info(`[EffectExecutor] ${target.name} reveals hand: ${handNames}${source}`);
+
+                target.hand.forEach((c: any) => c.revealed = true);
+                target.handRevealed = true;
+
+                // Emit event for UI handling
+                this.turnManager.abilitySystem.emitEvent(GameEvent.HAND_REVEALED, {
+                    player: target, // The player whose hand is revealed
+                    source: context.card,
+                    sourcePlayer: context.player,
+                    duration: 'until_end_of_turn'
+                });
             }
         });
     }
