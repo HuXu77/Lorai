@@ -138,7 +138,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     modify_stats: 'stat', grant_keyword: 'stat', grant_ability: 'stat', permanent_buff: 'stat',
     temporary_buff: 'stat', copy_stats: 'stat', set_cost: 'stat', double_lore: 'stat',
     lose_all_abilities: 'stat', transform: 'stat',
-    set_strength: 'stat', set_willpower: 'stat', add_counter: 'stat',
+    set_strength: 'stat', set_willpower: 'stat', add_counter: 'stat', modify_stats_by_count: 'stat',
 
     // damage
     damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
@@ -465,9 +465,6 @@ export class EffectExecutor {
 
             case 'reveal_and_draw':
                 await this.executeRevealAndDraw(effect as any, context);
-                break;
-            case 'modify_stats_by_count':
-                await this.executeModifyStatsByCount(effect as any, context);
                 break;
 
             case 'each_player_chooses_action':
@@ -1912,71 +1909,6 @@ export class EffectExecutor {
     /**
      * Modify stats based on card count
      */
-    private async executeModifyStatsByCount(
-        effect: { type: 'modify_stats_by_count', stat: string, amountMultiplier: number, countTarget: TargetAST, target: TargetAST, duration?: string },
-        context: GameContext
-    ): Promise<void> {
-        // Count cards matching countTarget
-        const countCards = await this.resolveTargets(effect.countTarget, context);
-        const count = countCards.length;
-        const totalModifier = count * effect.amountMultiplier;
-
-        // Apply to target
-        const targets = await this.resolveTargets(effect.target, context);
-
-        // Create active effects AND directly update card stats for immediate UI display
-        targets.forEach((target: any) => {
-            if (!this.turnManager?.game?.state?.activeEffects) {
-                if (!this.turnManager?.game?.state) return;
-                this.turnManager.game.state.activeEffects = [];
-            }
-
-            let effectType: 'modify_strength' | 'modify_willpower' | 'modify_lore' | 'modify_damage';
-            if (effect.stat === 'strength') {
-                effectType = 'modify_strength';
-                // DIRECTLY update card strength for immediate UI display
-                target.strength = (target.strength || 0) + totalModifier;
-            } else if (effect.stat === 'willpower') {
-                effectType = 'modify_willpower';
-                // DIRECTLY update card willpower
-                target.willpower = (target.willpower || 0) + totalModifier;
-            } else if (effect.stat === 'lore') {
-                effectType = 'modify_lore';
-                // DIRECTLY update card lore
-                target.lore = (target.lore || 0) + totalModifier;
-            } else if (effect.stat === 'damage') {
-                effectType = 'modify_damage';
-                // DIRECTLY update card damage
-                target.damage = (target.damage || 0) + totalModifier;
-            } else {
-                return; // Unknown stat type
-            }
-
-            // Create effect for tracking/cleanup
-            const activeEffect = {
-                id: `effect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-                sourceCardId: context.card?.instanceId || 'unknown',
-                targetCardId: target.instanceId,
-                type: effectType,
-                value: totalModifier,
-                duration: effect.duration || 'until_end_of_turn',
-                timestamp: Date.now()
-            };
-
-            // Only add active effect if the method exists (for test compatibility)
-            if (this.turnManager && typeof this.turnManager.addActiveEffect === 'function') {
-                this.turnManager.addActiveEffect(activeEffect);
-            }
-
-            // Log effect creation
-            const durationStr = effect.duration === 'until_end_of_turn' ? 'this_turn' : effect.duration;
-            console.log(`→ Effect: ${target.name} ${totalModifier > 0 ? '+' : ''}${totalModifier} ${effect.stat} (${durationStr})`);
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] Modified ${effect.stat} by ${totalModifier} (count: ${count})`);
-        }
-    }
 
     /**
      * Return card from discard to hand/deck

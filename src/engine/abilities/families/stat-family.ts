@@ -76,6 +76,9 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             case 'add_counter':
                 await this.executeAddCounter(effect, context);
                 break;
+            case 'modify_stats_by_count':
+                await this.executeModifyStatsByCount(effect, context);
+                break;
             default:
                 this.turnManager?.logger.warn(`StatFamilyHandler: Unknown effect type ${effect.type}`);
         }
@@ -124,6 +127,60 @@ export class StatFamilyHandler extends BaseFamilyHandler {
 
         if (this.turnManager) {
             this.turnManager.logger.info(`➕ Added ${amount} ${counterType} counter(s) to ${targets.length} target(s)`);
+        }
+    }
+
+    // Migrated verbatim from executor.ts (§5). "+X per Y in play" dynamic stat buffs.
+    private async executeModifyStatsByCount(effect: any, context: GameContext): Promise<void> {
+        const countCards = await this.resolveTargets(effect.countTarget, context);
+        const count = countCards.length;
+        const totalModifier = count * effect.amountMultiplier;
+
+        const targets = await this.resolveTargets(effect.target, context);
+
+        targets.forEach((target: any) => {
+            if (!this.turnManager?.game?.state?.activeEffects) {
+                if (!this.turnManager?.game?.state) return;
+                this.turnManager.game.state.activeEffects = [];
+            }
+
+            let effectType: 'modify_strength' | 'modify_willpower' | 'modify_lore' | 'modify_damage';
+            if (effect.stat === 'strength') {
+                effectType = 'modify_strength';
+                target.strength = (target.strength || 0) + totalModifier;
+            } else if (effect.stat === 'willpower') {
+                effectType = 'modify_willpower';
+                target.willpower = (target.willpower || 0) + totalModifier;
+            } else if (effect.stat === 'lore') {
+                effectType = 'modify_lore';
+                target.lore = (target.lore || 0) + totalModifier;
+            } else if (effect.stat === 'damage') {
+                effectType = 'modify_damage';
+                target.damage = (target.damage || 0) + totalModifier;
+            } else {
+                return;
+            }
+
+            const activeEffect = {
+                id: `effect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                sourceCardId: context.card?.instanceId || 'unknown',
+                targetCardId: target.instanceId,
+                type: effectType,
+                value: totalModifier,
+                duration: effect.duration || 'until_end_of_turn',
+                timestamp: Date.now()
+            };
+
+            if (this.turnManager && typeof this.turnManager.addActiveEffect === 'function') {
+                this.turnManager.addActiveEffect(activeEffect);
+            }
+
+            const durationStr = effect.duration === 'until_end_of_turn' ? 'this_turn' : effect.duration;
+            console.log(`→ Effect: ${target.name} ${totalModifier > 0 ? '+' : ''}${totalModifier} ${effect.stat} (${durationStr})`);
+        });
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${totalModifier} (count: ${count})`);
         }
     }
 

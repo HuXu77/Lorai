@@ -32,7 +32,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 122 → 120: exert_self / ready_self → ready_exert family (§5).
 // 120 → 118: mill_until / look_at_top → deck_manipulation family (§5).
 // 118 → 117: move_damage → damage family (§5).
-const CASE_LABEL_BASELINE = 117;
+// 117 → 116: modify_stats_by_count → stat family (§5).
+const CASE_LABEL_BASELINE = 116;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {
