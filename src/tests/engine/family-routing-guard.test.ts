@@ -43,7 +43,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 101 → 99: gain_control / reveal_hand → specialized family (§5).
 // 99 → 98: put_top_card_under → zone family (§5).
 // 98 → 97: discard_chosen → choice family (§5).
-const CASE_LABEL_BASELINE = 97;
+// 97 → 96: discard_to_hand_size → deck_manipulation family (§5).
+const CASE_LABEL_BASELINE = 96;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {

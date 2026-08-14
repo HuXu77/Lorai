@@ -176,6 +176,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
     mill_until: 'deck_manipulation', look_at_top: 'deck_manipulation',
     tutor_specific: 'deck_manipulation', reveal_and_draw: 'deck_manipulation',
+    discard_to_hand_size: 'deck_manipulation',
 
     // opponent_interaction
     opponent_choice: 'opponent_interaction', opponent_discard: 'opponent_interaction',
@@ -554,36 +555,6 @@ export class EffectExecutor {
             // case 'opponent_discard_choice':
             //     await this.executeOpponentDiscardChoice(effect as any, context);
             //     break;
-
-            case 'discard_to_hand_size':
-                // Force player to discard down to maximum hand size
-                const handSizeLimit = (effect as any).limit || 7; // Default Lorcana hand size
-                const player = context.player;
-
-                if (!player || !player.hand) {
-                    return;
-                }
-
-                // Check if hand size exceeds limit
-                const excessCards = player.hand.length - handSizeLimit;
-
-                if (excessCards > 0) {
-                    this.turnManager.logger.info(`[Executor] Player has ${player.hand.length} cards, limit is ${handSizeLimit}. Discarding ${excessCards} cards.`);
-
-                    // Player must choose cards to discard
-                    // For AI/test: discard first N cards
-                    // In real game: would present choice to player
-                    const toDiscard = player.hand.slice(0, excessCards);
-                    toDiscard.forEach((card: any) => {
-                        moveCardToZone(player, card, ZoneType.Discard);
-                    });
-
-                    this.turnManager.logger.info(`[Executor] Discarded ${excessCards} cards to meet hand size limit`);
-                } else {
-                    this.turnManager.logger.debug(`[Executor] Hand size (${player.hand.length}) within limit (${handSizeLimit})`);
-                }
-                break;
-
 
             default:
                 // For placeholder effect types not yet in EffectAST
