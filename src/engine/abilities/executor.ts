@@ -173,6 +173,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     put_into_inkwell: 'deck_manipulation', grant_inkable: 'deck_manipulation', add_name: 'deck_manipulation',
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
+    mill_until: 'deck_manipulation', look_at_top: 'deck_manipulation',
 
     // opponent_interaction
     opponent_choice: 'opponent_interaction', opponent_discard: 'opponent_interaction',
@@ -556,12 +557,6 @@ export class EffectExecutor {
                 break;
             case 'gain_control':
                 await this.executeGainControl(effect as any, context);
-                break;
-            case 'look_at_top':
-                await this.executeLookAtTop(effect as any, context);
-                break;
-            case 'mill_until':
-                await this.executeMillUntil(effect as any, context);
                 break;
             case 'play_additional_card':
                 await this.executePlayAdditionalCard(effect as any, context);
@@ -3515,47 +3510,10 @@ export class EffectExecutor {
     /**
      * Look at top X cards (scry-like)
      */
-    private async executeLookAtTop(effect: { type: 'look_at_top', amount: number }, context: GameContext): Promise<void> {
-        const player = context.player;
-        const amount = Math.min(effect.amount, player.deck.length);
-
-        if (amount > 0) {
-            const topCards = player.deck.slice(-amount);
-            const cardNames = topCards.map((c: any) => c.name).join(', ');
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${player.name} looks at top ${amount} card(s): ${cardNames}`);
-            }
-        }
-    }
 
     /**
      * Mill until condition met
      */
-    private async executeMillUntil(effect: { type: 'mill_until', condition: any }, context: GameContext): Promise<void> {
-        const player = context.player;
-        let milled = 0;
-
-        while (player.deck.length > 0) {
-            const card = takeCardFromTop(player);
-            if (!card) break;
-
-            moveCardToZone(player, card, ZoneType.Discard);
-            milled++;
-
-            // Check condition
-            if (effect.condition.cardType && card.type === effect.condition.cardType) {
-                break;
-            }
-            if (effect.condition.maxCards && milled >= effect.condition.maxCards) {
-                break;
-            }
-        }
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`${player.name} milled ${milled} card(s)`);
-        }
-    }
 
     /**
      * Enable playing additional card this turn

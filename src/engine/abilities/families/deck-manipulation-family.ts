@@ -41,6 +41,12 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'mill':
                 await this.executeMill(effect, context);
                 break;
+            case 'mill_until':
+                await this.executeMillUntil(effect, context);
+                break;
+            case 'look_at_top':
+                await this.executeLookAtTop(effect, context);
+                break;
 
             case 'shuffle_own_deck':
                 // Shuffle the acting player's deck in place (e.g. Let's Get Dangerous).
@@ -1135,6 +1141,45 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 { amount: amount, deckRemaining: playerToMill.deck.length }
             );
         });
+    }
+
+    // Migrated verbatim from executor.ts (§5).
+    private async executeMillUntil(effect: any, context: GameContext): Promise<void> {
+        const player = context.player;
+        let milled = 0;
+
+        while (player.deck.length > 0) {
+            const card = takeCardFromTop(player);
+            if (!card) break;
+
+            moveCardToZone(player, card, ZoneType.Discard);
+            milled++;
+
+            if (effect.condition.cardType && card.type === effect.condition.cardType) {
+                break;
+            }
+            if (effect.condition.maxCards && milled >= effect.condition.maxCards) {
+                break;
+            }
+        }
+
+        if (this.turnManager) {
+            this.turnManager.logger.info(`${player.name} milled ${milled} card(s)`);
+        }
+    }
+
+    private async executeLookAtTop(effect: any, context: GameContext): Promise<void> {
+        const player = context.player;
+        const amount = Math.min(effect.amount, player.deck.length);
+
+        if (amount > 0) {
+            const topCards = player.deck.slice(-amount);
+            const cardNames = topCards.map((c: any) => c.name).join(', ');
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`${player.name} looks at top ${amount} card(s): ${cardNames}`);
+            }
+        }
     }
 
     // === Helpers ===
