@@ -20,6 +20,7 @@ import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
 import { moveCardToZone, putCardsOnBottom, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
+import { putCardUnder } from '../../effects/put-card-under';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
 
@@ -67,6 +68,9 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             case 'vanish':
                 await this.executeVanish(effect, context);
                 break;
+            case 'put_top_card_under':
+                await this.executePutTopCardUnder(effect, context);
+                break;
             default:
                 this.turnManager?.logger.warn(`ZoneFamilyHandler: Unknown effect type ${effect.type}`);
         }
@@ -107,6 +111,32 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
         this.turnManager.logger.info(`[EffectExecutor] ${card.name} vanished (banished itself)${source}`);
+    }
+
+    // Migrated verbatim from executor.ts (§5). Put the top card of a deck facedown under a character.
+    private async executePutTopCardUnder(effect: Extract<EffectAST, { type: 'put_top_card_under' }>, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+
+        if (!this.turnManager) return;
+
+        for (const target of targets) {
+            const owner = this.turnManager.game.getPlayer(target.ownerId);
+
+            if (owner.deck.length > 0) {
+                const card = takeCardFromTop(owner);
+                if (card) {
+                    await putCardUnder(this.turnManager, target, card, { facedown: true });
+
+                    if (this.turnManager) {
+                        this.turnManager.logger.info(`[EffectExecutor] Put top card of deck under ${target.name}`);
+                    }
+                }
+            } else {
+                if (this.turnManager) {
+                    this.turnManager.logger.info(`[EffectExecutor] ${owner.name} has no cards in deck to put under ${target.name}`);
+                }
+            }
+        }
     }
 
     /**

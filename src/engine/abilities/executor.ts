@@ -133,7 +133,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // zone
     banish: 'zone', return_self: 'zone', return_to_hand: 'zone', return_from_discard: 'zone',
     bounce_all: 'zone', return_multiple_with_cost_filter: 'zone',
-    sacrifice: 'zone', vanish: 'zone',
+    sacrifice: 'zone', vanish: 'zone', put_top_card_under: 'zone',
 
     // stat
     modify_stats: 'stat', grant_keyword: 'stat', grant_ability: 'stat', permanent_buff: 'stat',
@@ -491,9 +491,6 @@ export class EffectExecutor {
 
             // ====== FAMILY HANDLERS ======
 
-            case 'put_top_card_under':
-                await this.executePutTopCardUnder(effect, context);
-                break;
             case 'play_for_free':
                 await this.executePlayForFree(effect, context);
                 break;
@@ -2786,33 +2783,6 @@ export class EffectExecutor {
      */
 
 
-    /**
-     * Put top card of deck under target
-     */
-    private async executePutTopCardUnder(effect: Extract<EffectAST, { type: 'put_top_card_under' }>, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        if (!this.turnManager) return;
-
-        for (const target of targets) {
-            const owner = this.turnManager.game.getPlayer(target.ownerId);
-
-            if (owner.deck.length > 0) {
-                const card = takeCardFromTop(owner);
-                if (card) {
-                    await putCardUnder(this.turnManager, target, card, { facedown: true });
-
-                    if (this.turnManager) {
-                        this.turnManager.logger.info(`[EffectExecutor] Put top card of deck under ${target.name}`);
-                    }
-                }
-            } else {
-                if (this.turnManager) {
-                    this.turnManager.logger.info(`[EffectExecutor] ${owner.name} has no cards in deck to put under ${target.name}`);
-                }
-            }
-        }
-    }
 
     /**
      * Play card for free.
