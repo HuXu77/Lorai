@@ -265,10 +265,35 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
+            case 'cant_ready':
+                await this.executeCantReady(effect, context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[ReadyExertFamily] Unhandled ready/exert effect: ${effect.type}`);
                 break;
         }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Adds a cant_ready restriction to targets.
+    private async executeCantReady(effect: { type: 'cant_ready', target: any, duration?: string }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+
+        targets.forEach((target: any) => {
+            if (!target.restrictions) {
+                target.restrictions = [];
+            }
+
+            target.restrictions.push({
+                type: 'cant_ready',
+                duration: effect.duration || 'next_turn_start',
+                sourceId: context.card?.instanceId
+            });
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`${target.name} cannot ready until ${effect.duration || 'next_turn_start'}`);
+            }
+        });
     }
 
     /**

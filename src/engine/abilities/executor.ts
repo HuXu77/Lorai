@@ -153,7 +153,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     exert_to_deal_damage: 'ready_exert', exert_ally_for_damage: 'ready_exert',
     exert_and_damage_to_move: 'ready_exert', can_challenge_ready: 'ready_exert',
     challenge_ready_damaged: 'ready_exert', ready_inkwell: 'ready_exert', exert_inkwell: 'ready_exert',
-    exert_self: 'ready_exert', ready_self: 'ready_exert',
+    exert_self: 'ready_exert', ready_self: 'ready_exert', cant_ready: 'ready_exert',
 
     // deck_manipulation
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
@@ -527,9 +527,6 @@ export class EffectExecutor {
                 await this.executeInkFromHand(effect as any, context);
                 break;
             // ====== TIER 2: SIMPLE STATE EFFECTS ======
-            case 'cant_ready':
-                await this.executeCantReady(effect as any, context);
-                break;
             // case 'for_each': // Already handled above
             //     await this.executeForEach(effect as any, context);
             //     break;
@@ -3496,26 +3493,6 @@ export class EffectExecutor {
     /**
      * Prevent target from readying
      */
-    private async executeCantReady(effect: { type: 'cant_ready', target: TargetAST, duration?: string }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            if (!target.restrictions) {
-                target.restrictions = [];
-            }
-
-            target.restrictions.push({
-                type: 'cant_ready',
-                duration: effect.duration || 'next_turn_start',
-                sourceId: context.card?.instanceId
-            });
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${target.name} cannot ready until ${effect.duration || 'next_turn_start'}`);
-            }
-        });
-    }
-
     /**
      * Return card from discard to hand/deck
      */
