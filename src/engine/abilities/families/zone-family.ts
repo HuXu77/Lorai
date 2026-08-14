@@ -61,9 +61,52 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             case 'return_multiple_with_cost_filter':
                 await this.executeReturnMultipleWithCostFilter(effect, context);
                 break;
+            case 'sacrifice':
+                await this.executeSacrifice(effect, context);
+                break;
+            case 'vanish':
+                await this.executeVanish(effect, context);
+                break;
             default:
                 this.turnManager?.logger.warn(`ZoneFamilyHandler: Unknown effect type ${effect.type}`);
         }
+    }
+
+    // Migrated verbatim from executor.ts (§5). Force sacrifice of cards (move to discard).
+    private async executeSacrifice(effect: { type: 'sacrifice', target: TargetAST, amount?: number }, context: GameContext): Promise<void> {
+        const targets = await this.resolveTargets(effect.target, context);
+        const amount = effect.amount || targets.length;
+
+        const toSacrifice = targets.slice(0, amount);
+
+        toSacrifice.forEach((target: any) => {
+            const player = context.player;
+
+            moveCardToZone(player, target, ZoneType.Discard);
+
+            if (this.turnManager) {
+                this.turnManager.logger.info(`${player.name} sacrifices ${target.name}`);
+            }
+        });
+    }
+
+    // Migrated verbatim from executor.ts (§5). Character with Vanish banishes itself.
+    private async executeVanish(effect: Extract<EffectAST, { type: 'vanish' }>, context: GameContext): Promise<void> {
+        // Vanish only triggers when opponent targets this character
+        // The context.card is the card with Vanish
+        const card = context.card;
+
+        if (!this.turnManager || !card) {
+            return;
+        }
+
+        const owner = this.turnManager.game.getPlayer(card.ownerId);
+
+        // Banish this character (move to discard)
+        this.turnManager.banishCard(owner, card);
+
+        const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
+        this.turnManager.logger.info(`[EffectExecutor] ${card.name} vanished (banished itself)${source}`);
     }
 
     /**

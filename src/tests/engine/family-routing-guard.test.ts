@@ -36,7 +36,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 116 → 115: prevent_next_damage → prevention family (§5).
 // 115 → 114: cant_ready → ready_exert family (§5).
 // 114 → 111: create_copy / counter_ability / flashback → specialized family (§5).
-const CASE_LABEL_BASELINE = 111;
+// 111 → 109: sacrifice / vanish → zone family (§5).
+const CASE_LABEL_BASELINE = 109;
 
 describe('execute() case-label ratchet', () => {
     it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {

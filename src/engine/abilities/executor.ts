@@ -133,6 +133,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // zone
     banish: 'zone', return_self: 'zone', return_to_hand: 'zone', return_from_discard: 'zone',
     bounce_all: 'zone', return_multiple_with_cost_filter: 'zone',
+    sacrifice: 'zone', vanish: 'zone',
 
     // stat
     modify_stats: 'stat', grant_keyword: 'stat', grant_ability: 'stat', permanent_buff: 'stat',
@@ -542,9 +543,6 @@ export class EffectExecutor {
             case 'play_additional_card':
                 await this.executePlayAdditionalCard(effect as any, context);
                 break;
-            case 'sacrifice':
-                await this.executeSacrifice(effect as any, context);
-                break;
             case 'tutor_specific':
                 await this.executeTutorSpecific(effect as any, context);
                 break;
@@ -593,11 +591,6 @@ export class EffectExecutor {
             // case 'opponent_discard_choice':
             //     await this.executeOpponentDiscardChoice(effect as any, context);
             //     break;
-
-            case 'vanish':
-                await this.executeVanish(effect as any, context);
-                break;
-
 
             case 'discard_to_hand_size':
                 // Force player to discard down to maximum hand size
@@ -1042,26 +1035,6 @@ export class EffectExecutor {
     /**
      * Vanish - Character banishes itself when targeted by opponent's action
      */
-    private async executeVanish(effect: Extract<EffectAST, { type: 'vanish' }>, context: GameContext): Promise<void> {
-        // Vanish only triggers when opponent targets this character
-        // The context.card is the card with Vanish
-        const card = context.card;
-
-        if (!this.turnManager || !card) {
-            return;
-        }
-
-        const owner = this.turnManager.game.getPlayer(card.ownerId);
-
-        // Banish this character (move to discard)
-        this.turnManager.banishCard(owner, card);
-
-        const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-        this.turnManager.logger.info(`[EffectExecutor] ${card.name} vanished (banished itself)${source}`);
-    }
-
-
-
     /**
      * Banish card
      */
@@ -3333,26 +3306,6 @@ export class EffectExecutor {
         if (this.turnManager) {
             this.turnManager.logger.info(`${player.name} may play an additional ${cardType} card this turn`);
         }
-    }
-
-    /**
-     * Force sacrifice of cards
-     */
-    private async executeSacrifice(effect: { type: 'sacrifice', target: TargetAST, amount?: number }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const amount = effect.amount || targets.length;
-
-        const toSacrifice = targets.slice(0, amount);
-
-        toSacrifice.forEach((target: any) => {
-            const player = context.player;
-
-            moveCardToZone(player, target, ZoneType.Discard);
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${player.name} sacrifices ${target.name}`);
-            }
-        });
     }
 
     /**
