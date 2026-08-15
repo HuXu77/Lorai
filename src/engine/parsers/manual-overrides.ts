@@ -40,6 +40,15 @@ export const ManualOverrides: Record<string, any[]> = {
         effects: [{ type: "play_from_discard", target: { type: "chosen_card_in_discard", filter: { cardType: "character" } }, free: true }]
     }],
 
+    // APP-701 (inert songs): "Search your deck for a location card, reveal that card to all
+    // players, and put it into your hand. Then, shuffle your deck." Only the sing clause parsed
+    // before; the real effect maps directly onto search_deck (filter location → hand → shuffle).
+    "The Islands I Pulled from the Sea": [{
+        type: "activated",
+        abilityName: "The Islands I Pulled from the Sea",
+        effects: [{ type: "search_deck", filter: { cardType: "location" }, amount: 1, destination: "hand", shuffle: true }]
+    }],
+
     // -------------------------------------------------------------------------
     // BATCH 2: Custom Effects (Requires AST/Engine additions)
     // -------------------------------------------------------------------------
