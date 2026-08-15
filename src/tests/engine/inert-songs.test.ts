@@ -72,9 +72,11 @@ describe('formerly-inert songs actually do something', () => {
 
     it('same-name branch: reveals a matching top card and plays it for free', async () => {
         const p1 = h.getPlayer(h.p1Id);
-        // Discard and deck both hold an "Aladdin"; after shuffling the chosen one in, the top is
-        // guaranteed to be named Aladdin, so the same-name branch fires deterministically.
-        h.setDeck(h.p1Id, ['Aladdin - Street Rat']);
+        // Deck starts EMPTY and the discard holds one Aladdin. The chosen Aladdin is shuffled into
+        // the empty deck, so it is deterministically the (only) top card — its name matches the
+        // chosen card's, firing the same-name branch. One card total avoids the harness's
+        // positional-instanceId collision between two same-named cards.
+        h.setDeck(h.p1Id, []);
         discardCard(h.p1Id, 'Aladdin - Street Rat');
 
         // Answer both prompts: pick the discard card, then accept the free play.
@@ -90,7 +92,7 @@ describe('formerly-inert songs actually do something', () => {
         expect(p1.play.length, 'the matching revealed card was played for free').toBe(playBefore + 1);
         expect(p1.play.some(c => /Aladdin/.test(c.name)), 'an Aladdin entered play').toBe(true);
         expect(p1.discard.length, 'the chosen discard card left the discard').toBe(0);
-        expect(p1.deck.length, 'one Aladdin played, the other remains in deck').toBe(1);
+        expect(p1.deck.length, 'the only card was revealed and played, leaving the deck empty').toBe(0);
     });
 
     it('different-name branch: puts the revealed top card into hand', async () => {
