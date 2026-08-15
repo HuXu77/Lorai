@@ -2497,8 +2497,10 @@ export class EffectExecutor {
                 return [];
             }
 
-            // "Opponents need 25 lore to win"
+            // "Opponents need 25 lore to win" / "Opposing players can't use battleground
+            // abilities" (Ursula's Contract) — every opponent player.
             case 'opponents':
+            case 'opposing_players':
                 if (!this.turnManager) return [];
                 return Object.values(this.turnManager.game.state.players)
                     .filter((p: any) => p.id !== context.player.id);
@@ -2561,6 +2563,22 @@ export class EffectExecutor {
                 return [];
             // "the challenging character" — the attacker in a challenge. Supplied as
             // `challenger` on CARD_CHALLENGED and CHARACTER_BANISHED_IN_CHALLENGE.
+            // The PLAYER controlling the challenger (Flynn Rider, Anastasia: "the challenging
+            // player chooses and discards"). Distinct from challenging_character (the card).
+            case 'challenging_player':
+                if (context.eventContext?.challenger && this.turnManager) {
+                    return [this.turnManager.game.getPlayer(context.eventContext.challenger.ownerId)];
+                }
+                return [];
+            // "the challenged character" — the defender the source challenged. Prince Phillip is
+            // banished WHILE challenging, so on character_challenged_and_banished the `challenger`
+            // (the banisher) is exactly the character he attacked.
+            case 'challenged_character':
+                if (context.eventContext?.challenger) {
+                    return [context.eventContext.challenger];
+                }
+                return [];
+
             case 'challenging_character':
                 if (context.eventContext?.challenger) {
                     return [context.eventContext.challenger];

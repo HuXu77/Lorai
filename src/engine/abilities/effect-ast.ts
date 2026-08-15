@@ -91,6 +91,10 @@ export type TargetAST =
     // APP-612 cost-superlatives, batch 6 (2026-08-14)
     | { type: 'opposing_character', criteria?: string, filter?: any }
     | { type: 'highest_cost', scope?: string, cardType?: string, filter?: any }
+    // APP-612 event-context / player, batch 7 (2026-08-14)
+    | { type: 'challenging_player' }
+    | { type: 'challenged_character' }
+    | { type: 'opposing_players' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

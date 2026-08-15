@@ -76,6 +76,10 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 cost-superlatives, batch 6 (2026-08-14)
     'opposing_character',
     'highest_cost',
+    // APP-612 event-context / player, batch 7 (2026-08-14)
+    'challenging_player',
+    'challenged_character',
+    'opposing_players',
 
     // players
     'all_opponents',

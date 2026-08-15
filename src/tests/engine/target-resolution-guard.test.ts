@@ -33,19 +33,16 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'revealed_card', // 3 card(s), e.g. Queen's Sensor Core
-    'challenging_player', // 2 card(s), e.g. Flynn Rider - Charming Rogue
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
-    'challenged_character', // 1 card(s), e.g. Prince Phillip - Dragonslayer
     'players_with_most_cards', // 1 card(s), e.g. Friar Tuck - Priest of Nottingham
     'exerted_characters', // 1 card(s), e.g. Ursula's Plan
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'controller_of_banished', // 1 card(s), e.g. Glean
-    'opposing_players', // 1 card(s), e.g. Ursula's Contract
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
     'singing_characters', // 1 card(s), e.g. Alma Madrigal - Accepting Grandmother
@@ -69,8 +66,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // location_at_self (the location the source is at); see target-alias-batch5.test.ts.
 // 30/61 → 28/58 (2026-08-14): APP-612 batch 6 — cost-superlatives: opposing_character
 // (lowest/highest-cost) and highest_cost (per opponent); see target-alias-batch6.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 28;
-const MAX_AFFECTED_CARDS = 58;
+// 28/58 → 25/54 (2026-08-14): APP-612 batch 7 — challenging_player (the challenger's owner),
+// challenged_character (the defender), opposing_players (all opponents); see batch7.
+const MAX_UNIMPLEMENTED_TYPES = 25;
+const MAX_AFFECTED_CARDS = 54;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
