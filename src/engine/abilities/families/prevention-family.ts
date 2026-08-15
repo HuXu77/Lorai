@@ -16,6 +16,17 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
     async execute(effect: any, context: GameContext): Promise<void> {
         const player = context.player;
         const card = context.card;
+
+        // prevent_next_damage (migrated from executor.ts, §5) is null-safe — its body uses
+        // `context.card?.instanceId || 'unknown'` / `context.player?.id || 'unknown'` fallbacks,
+        // and the pre-migration inline path applied the damage shield even with no source
+        // card/player. Handle it BEFORE the guard the card.instanceId-dependent cases below need,
+        // so that historical behaviour is preserved exactly.
+        if (effect.type === 'prevent_next_damage') {
+            await this.executePreventNextDamage(effect, context);
+            return;
+        }
+
         if (!player || !card) return;
 
         switch (effect.type) {
@@ -298,10 +309,6 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                         this.turnManager.logger.info(`[Prevention] 🛡️ ${target.name} prevents next ${effect.amount} damage`);
                     });
                 }
-                break;
-
-            case 'prevent_next_damage':
-                await this.executePreventNextDamage(effect, context);
                 break;
 
             default:
