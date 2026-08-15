@@ -80,6 +80,11 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'challenging_player',
     'challenged_character',
     'opposing_players',
+    // APP-612 owner-of-chosen & revealed, batch 8 (2026-08-14)
+    'owner_of_chosen',
+    'target_owner',
+    'controller_of_banished',
+    'revealed_card',
 
     // players
     'all_opponents',

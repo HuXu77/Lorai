@@ -32,23 +32,19 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
-    'revealed_card', // 3 card(s), e.g. Queen's Sensor Core
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
-    'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
     'players_with_most_cards', // 1 card(s), e.g. Friar Tuck - Priest of Nottingham
     'exerted_characters', // 1 card(s), e.g. Ursula's Plan
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
-    'controller_of_banished', // 1 card(s), e.g. Glean
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
     'singing_characters', // 1 card(s), e.g. Alma Madrigal - Accepting Grandmother
     'each_player_chooses', // 1 card(s), e.g. Metal Scorpion - Deadly Statue
     'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
-    'target_owner', // 1 card(s), e.g. Sudden Scare
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
 ]);
 
@@ -68,8 +64,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // (lowest/highest-cost) and highest_cost (per opponent); see target-alias-batch6.test.ts.
 // 28/58 → 25/54 (2026-08-14): APP-612 batch 7 — challenging_player (the challenger's owner),
 // challenged_character (the defender), opposing_players (all opponents); see batch7.
-const MAX_UNIMPLEMENTED_TYPES = 25;
-const MAX_AFFECTED_CARDS = 54;
+// 25/54 → 21/47 (2026-08-14): APP-612 batch 8 — owner_of_chosen/target_owner/
+// controller_of_banished (owner of the chosen card) and revealed_card; see batch8.
+const MAX_UNIMPLEMENTED_TYPES = 21;
+const MAX_AFFECTED_CARDS = 47;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

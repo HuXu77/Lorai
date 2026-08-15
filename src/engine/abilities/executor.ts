@@ -2505,6 +2505,25 @@ export class EffectExecutor {
                 return Object.values(this.turnManager.game.state.players)
                     .filter((p: any) => p.id !== context.player.id);
 
+            // ---- APP-612 owner-of-chosen & revealed, batch 8 (2026-08-14) ----
+            // The PLAYER who owns the just-chosen / targeted / banished card: "their player gains
+            // 2 lore" (Glean), "into THEIR player's inkwell" (Sudden Scare), Hades/Chernabog. The
+            // chosen card sits in context.targets (set by the preceding choice) or the event.
+            case 'owner_of_chosen':
+            case 'target_owner':
+            case 'controller_of_banished': {
+                const chosen = (context as any).targets?.[0]
+                    ?? context.eventContext?.targetCard ?? context.eventContext?.card;
+                if (chosen && this.turnManager) return [this.turnManager.game.getPlayer(chosen.ownerId)];
+                return [];
+            }
+            // The card just revealed (Queen's/King's Sensor Core: "put the revealed card into
+            // your hand" / "on top of your deck").
+            case 'revealed_card': {
+                const revealed = (context.eventContext as any)?.revealedCard ?? (context as any).targets?.[0];
+                return revealed ? [revealed] : [];
+            }
+
             // "All cards in your hand count as having ◉"
             case 'cards_in_hand': {
                 const filter: any = (target as any).filter || {};
