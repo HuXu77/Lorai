@@ -2437,6 +2437,20 @@ export class EffectExecutor {
             // "them"/"they" — the card the triggering event acted ON, as opposed to
             // `trigger_source` which is the card that caused it. Ursula's Lair returns the
             // character banished while here; Mirabel readies the character you just healed.
+            // Yzma - Above It All: "Whenever another character is banished in a challenge, return
+            // THAT card to hand." The banished card rides as `banishedCard` on CHALLENGE_BANISH
+            // (evt.card there is the BANISHER, so this is NOT an alias of event_target).
+            case 'triggered_card': {
+                const evt: any = context.eventContext || {};
+                const resolved = evt.banishedCard ?? evt.targetCard ?? evt.target ?? evt.card;
+                if (resolved) return [resolved];
+                this.turnManager?.logger.error(
+                    `[EffectExecutor] 'triggered_card' could not resolve on ` +
+                    `"${(context as any).card?.fullName || (context as any).card?.name || 'unknown card'}" — ` +
+                    `the event context carries no banished/target card. The ability did nothing.`
+                );
+                return [];
+            }
             case 'event_target':
             case 'trigger_target': {
                 const evt: any = context.eventContext || {};
@@ -2482,6 +2496,9 @@ export class EffectExecutor {
                 return [];
 
             case 'trigger_card':
+            // Te Kā: "whenever an opposing character is exerted, banish THEM." The exerted
+            // character is the event's subject (evt.card) — same as trigger_source.
+            case 'triggering_character':
             // "they" in "Whenever you play a character, THEY gain Resist +1" — the card that
             // caused the trigger. A synonym of `trigger_card`; it had no case, so 8 cards'
             // keyword grants silently applied to nobody.

@@ -63,6 +63,9 @@ export type TargetAST =
     | { type: 'opponents' }
     | { type: 'card_from_discard', filter?: any }
     | { type: 'trigger_target' }                    // the card the event acted ON
+    // APP-612 trigger-context, batch 4 (2026-08-14)
+    | { type: 'triggering_character' }              // the event subject (Te Kā: the exerted char)
+    | { type: 'triggered_card' }                    // Yzma: the card banished in a challenge
     // The attacker in a challenge (eventContext.challenger).
     | { type: 'challenging_character' }
     // APP-612 group aliases, batch 1 (2026-08-14). Ownership rides in the type name or the

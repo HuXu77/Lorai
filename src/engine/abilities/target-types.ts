@@ -89,6 +89,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'trigger_source',
     'trigger_target',
     'event_target',
+    // APP-612 trigger-context, batch 4 (2026-08-14)
+    'triggering_character',
+    'triggered_card',
     'cards_in_hand',
     'card_from_discard',
     'challenging_character',

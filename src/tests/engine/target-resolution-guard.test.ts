@@ -50,8 +50,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'highest_cost', // 1 card(s), e.g. Choppy Waters
     'opposing_players', // 1 card(s), e.g. Ursula's Contract
     'characters_here', // 1 card(s), e.g. Bad-Anon - Villain Support Center
-    'triggering_character', // 1 card(s), e.g. Te Kā - Elemental Terror
-    'triggered_card', // 1 card(s), e.g. Yzma - Above It All
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
     'singing_characters', // 1 card(s), e.g. Alma Madrigal - Accepting Grandmother
@@ -70,8 +68,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // all_inkwell_cards/all_ink (your inkwell); see target-alias-batch2.test.ts.
 // 38/67 → 36/65 (2026-08-14): APP-612 batch 3 — chosen_own_character (→ your chosen char),
 // chosen_other_character (→ chosen char excluding source); see target-alias-batch3.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 36;
-const MAX_AFFECTED_CARDS = 65;
+// 36/65 → 34/63 (2026-08-14): APP-612 batch 4 — triggering_character (event subject),
+// triggered_card (the challenge-banished card); see target-alias-batch4.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 34;
+const MAX_AFFECTED_CARDS = 63;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
