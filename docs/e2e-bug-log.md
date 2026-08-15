@@ -796,6 +796,21 @@ looks like — *"This character may enter play exerted to give chosen character 
 play-time **choice**, not an enters-play trigger; mapping it to `card_played` would apply the
 effect without the player ever opting in.
 
+### APP-701 follow-up — ✅ CLEARED 2026-08-14 (ratchet 2 → 0)
+The last two inert songs are fixed, each with a passing EXECUTION test (per the rule below —
+parse is not evidence). **No inert songs remain.**
+- **The Islands I Pulled from the Sea** — "Search your deck for a location card … put it into
+  your hand. Then shuffle." Maps onto the existing `search_deck` handler; a ManualOverride, no
+  new engine code.
+- **We Know the Way** — "Shuffle chosen card from your discard into your deck. Reveal the top
+  card. If it has the same name as the chosen card, you may play it for free; otherwise put it
+  into your hand." Bespoke `we_know_the_way` handler (deck_manipulation family) — the name linkage
+  between the chosen discard card and the revealed card can't be composed from existing effects.
+
+Both verified in `src/tests/engine/inert-songs.test.ts` (The Islands fetches a location past a
+decoy; We Know the Way plays a same-name reveal for free, and routes a non-match to hand). The
+inert ratchet in `parser-coverage-guard.test.ts` is now **0** — a new inert song is a hard failure.
+
 ### APP-701 follow-up — 2026-08-06 / 2026-08-07
 **3 of 5 songs off the inert list; ratchet now 2** (The Islands I Pulled from the Sea,
 We Know the Way remain).

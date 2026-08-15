@@ -175,6 +175,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
     mill_until: 'deck_manipulation', look_at_top: 'deck_manipulation',
+    we_know_the_way: 'deck_manipulation',
     tutor_specific: 'deck_manipulation', reveal_and_draw: 'deck_manipulation',
     discard_to_hand_size: 'deck_manipulation',
 

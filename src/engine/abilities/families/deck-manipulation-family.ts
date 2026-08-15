@@ -47,6 +47,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'look_at_top':
                 await this.executeLookAtTop(effect, context);
                 break;
+            case 'we_know_the_way':
+                await this.executeWeKnowTheWay(effect, context);
+                break;
 
             case 'shuffle_own_deck':
                 // Shuffle the acting player's deck in place (e.g. Let's Get Dangerous).
@@ -1273,6 +1276,79 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             if (this.turnManager) {
                 this.turnManager.logger.info(`${player.name} looks at top ${amount} card(s): ${cardNames}`);
             }
+        }
+    }
+
+    /**
+     * "We Know the Way" (APP-701): Shuffle a chosen card from your discard into your deck.
+     * Reveal the top card. If it has the SAME NAME as the chosen card, you may play it for free;
+     * otherwise put it into your hand. The name linkage between the chosen discard card and the
+     * revealed card is why this is a bespoke handler rather than a composition of existing effects.
+     */
+    private async executeWeKnowTheWay(effect: any, context: GameContext): Promise<void> {
+        if (!this.turnManager) return;
+        const player = context.player;
+
+        // Step 1: shuffle a chosen card from the discard into the deck; remember its name.
+        let chosenName: string | undefined;
+        if (player.discard.length > 0) {
+            let chosen: any;
+            try {
+                const response = await this.turnManager.requestChoice({
+                    id: `wktw-discard-${Date.now()}`,
+                    type: 'choose_card_from_zone',
+                    playerId: player.id,
+                    prompt: 'Choose a card from your discard to shuffle into your deck',
+                    options: player.discard.map((c: any) => ({ id: c.instanceId, display: c.name, card: c, valid: true })),
+                    min: 1,
+                    max: 1,
+                    timestamp: Date.now(),
+                });
+                chosen = player.discard.find((c: any) => c.instanceId === response.selectedIds?.[0]);
+            } catch {
+                // benign: no choice handler (bot/test) — fall back to the first discard card below.
+            }
+            if (!chosen) chosen = player.discard[0];
+            chosenName = chosen.name;
+            moveCardToZone(player, chosen, ZoneType.Deck);
+        }
+
+        this.shuffleArray(player.deck);
+
+        // Step 2: reveal the top card.
+        if (player.deck.length === 0) return;
+        const top = peekDeckTop(player);
+        this.turnManager.logger.info(`[DeckManipulation] We Know the Way — revealed ${top.name}`);
+
+        // Step 3: same name as the chosen card → may play it for free; otherwise → into hand.
+        if (chosenName && top.name === chosenName) {
+            let shouldPlay = true;
+            try {
+                const response = await this.turnManager.requestChoice({
+                    id: `wktw-play-${Date.now()}`,
+                    type: 'yes_no',
+                    playerId: player.id,
+                    prompt: `Play revealed ${top.name} for free?`,
+                    options: [{ id: 'yes', display: 'Yes', valid: true }, { id: 'no', display: 'No', valid: true }],
+                    timestamp: Date.now(),
+                });
+                shouldPlay = response.selectedIds?.[0] === 'yes' && !response.declined;
+            } catch {
+                // benign: no choice handler (bot/test) — default to playing the free card, which is
+                // the beneficial outcome the effect offers.
+            }
+            if (shouldPlay) {
+                takeCardFromTop(player);
+                top.ready = false;
+                top.playedThisTurn = true;
+                moveCardToZone(player, top, ZoneType.Play);
+                this.turnManager.logger.info(`[DeckManipulation] Played revealed ${top.name} for free`);
+            }
+            // Declined: the card stays revealed on top of the deck.
+        } else {
+            takeCardFromTop(player);
+            moveCardToZone(player, top, ZoneType.Hand);
+            this.turnManager.logger.info(`[DeckManipulation] Put revealed ${top.name} into hand`);
         }
     }
 

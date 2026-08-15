@@ -49,4 +49,61 @@ describe('formerly-inert songs actually do something', () => {
         // Song played (left hand), location gained: net hand size is (before − song + location).
         expect(p1.hand.length).toBe(handBefore - 1 + 1);
     });
+
+    // --- We Know the Way ---
+    // "Shuffle chosen card from your discard into your deck. Reveal the top card. If it has the
+    // same name as the chosen card, you may play it for free; otherwise put it into your hand."
+    const WKTW = 'We Know the Way';
+
+    const discardCard = (ownerId: string, name: string) => {
+        const c = h.createCard(ownerId, { name, type: 'Character' as any });
+        c.zone = 'discard' as any;
+        h.getPlayer(ownerId).discard.push(c);
+        return c;
+    };
+
+    it('premise: We Know the Way parses to the we_know_the_way effect', () => {
+        const card = (h as any).loader.getAllCards().find((c: any) => c.fullName === WKTW);
+        expect(card, 'card in DB').toBeDefined();
+        const defs: any[] = parseToAbilityDefinition(card) as any[];
+        const effectTypes = defs.flatMap(d => (d.effects || []).map((e: any) => e.type));
+        expect(effectTypes).toContain('we_know_the_way');
+    });
+
+    it('same-name branch: reveals a matching top card and plays it for free', async () => {
+        const p1 = h.getPlayer(h.p1Id);
+        // Discard and deck both hold an "Aladdin"; after shuffling the chosen one in, the top is
+        // guaranteed to be named Aladdin, so the same-name branch fires deterministically.
+        h.setDeck(h.p1Id, ['Aladdin - Street Rat']);
+        discardCard(h.p1Id, 'Aladdin - Street Rat');
+
+        // Answer both prompts: pick the discard card, then accept the free play.
+        h.turnManager.registerChoiceHandler(h.p1Id, (req: any) => {
+            const isYesNo = req.type === 'yes_no' || (req.options || []).some((o: any) => o.id === 'yes');
+            const selected = isYesNo ? 'yes' : (req.options || [])[0]?.id;
+            return { requestId: req.id, playerId: req.playerId, selectedIds: [selected], declined: false, timestamp: Date.now() };
+        });
+
+        const playBefore = p1.play.length;
+        await h.turnManager.resolveEffect(p1, { type: 'we_know_the_way' } as any, undefined);
+
+        expect(p1.play.length, 'the matching revealed card was played for free').toBe(playBefore + 1);
+        expect(p1.play.some(c => /Aladdin/.test(c.name)), 'an Aladdin entered play').toBe(true);
+        expect(p1.discard.length, 'the chosen discard card left the discard').toBe(0);
+        expect(p1.deck.length, 'one Aladdin played, the other remains in deck').toBe(1);
+    });
+
+    it('different-name branch: puts the revealed top card into hand', async () => {
+        const p1 = h.getPlayer(h.p1Id);
+        // Empty discard → no chosen card → no name can match → the revealed top goes to hand.
+        h.setDeck(h.p1Id, ['Mickey Mouse - True Friend']);
+        p1.discard.length = 0;
+
+        const handBefore = p1.hand.length;
+        await h.turnManager.resolveEffect(p1, { type: 'we_know_the_way' } as any, undefined);
+
+        expect(p1.hand.length, 'the revealed card went to hand').toBe(handBefore + 1);
+        expect(p1.hand.some(c => /Mickey/.test(c.name)), 'Mickey is in hand').toBe(true);
+        expect(p1.deck.length, 'deck is now empty').toBe(0);
+    });
 });

@@ -19,7 +19,7 @@ remeasured, not copied. Re-derive before trusting.
 | `executor.ts` case labels (ratchet) | 96 (was 128; §5/B1 migration) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
-| Inert songs (ratchet) | 2 |
+| Inert songs (ratchet) | 0 (was 2; A8 done) |
 | `APP-612` unresolved target types → no-op | ~81 cards |
 
 F1–F9 are complete. §1–§3 (filter / AST / target-resolution unification) and §6 (single mover) are done.
@@ -63,11 +63,11 @@ The review's core thesis. Each item is a real bug class invisible to a green sui
 | A5 | `character_chosen_for_support` dead | 2 cards | `applySupport` emits with the chosen character as event target (`trigger_target`) | ✅ **done 2026-08-13** (APP-614) |
 | A6 | `card_enters_play` dead | 2 cards | Moved the exert choice onto `exert_self` (executor prompts) + self-gated `CARD_ENTERS_PLAY` emit. **Dead-event class fully cleared** | ✅ **done 2026-08-13** (APP-614) |
 | A7 | `APP-612` unresolved target types | ~81 cards | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie) | ☐ ongoing |
-| A8 | `APP-701` inert songs | 2 (The Islands I Pulled from the Sea, We Know the Way) | Extend generic verb+target composition; **execution** test required before dropping ratchet (parse is not evidence) | ☐ |
+| A8 | `APP-701` inert songs | 2 (The Islands I Pulled from the Sea, We Know the Way) | The Islands → `search_deck` override; We Know the Way → bespoke `we_know_the_way` handler. Both have passing execution tests; inert ratchet **2 → 0** | ✅ **done 2026-08-14** (APP-701) |
 
-**The dead-event class (A1–A6) is fully cleared** — 27 cards revived, ratchet at 0/0. Remaining
-Track A work is the per-card grind, not centralize-then-emit: **A7** (APP-612 no-target types, ~81
-cards) and **A8** (2 inert songs, needs execution tests).
+**The dead-event class (A1–A6) is fully cleared** — 27 cards revived, ratchet at 0/0. **A8 (inert
+songs) is also done** — ratchet 2 → 0. The only remaining Track A work is **A7** (APP-612 no-target
+types, ~81 cards) — the per-card grind.
 
 > Reusable capabilities built into `event-bus.ts` along the way: `fromZone`/`toZone` (A2); a
 > `CARD_MOVED_TO_LOCATION` self-gate + `destination:'self'`/`sourceType` (A3); a `destinationType`

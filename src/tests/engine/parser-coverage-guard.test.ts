@@ -70,11 +70,11 @@ describe('Parser coverage guards', () => {
     it('does not add new inert songs (ratchet — lower this when you fix one)', () => {
         // Baseline lowered 2026-08-04: 9 -> 5 after fixing Sing Together song detection
         // and adding generic mill parsing. 5 -> 2 as further shapes landed.
-        // 2 -> 1 (2026-08-14): "The Islands I Pulled from the Sea" now has a search_deck override
-        // with a passing EXECUTION test (see inert-songs.test.ts). Only "We Know the Way" remains.
-        // These songs parse their sing clause but their real effect is dropped, so
-        // playing them does nothing. Each is a real bug.
-        const KNOWN_INERT = 1;
+        // 2 -> 1 (2026-08-14): "The Islands I Pulled from the Sea" (search_deck override).
+        // 1 -> 0 (2026-08-14): "We Know the Way" (bespoke we_know_the_way handler). Both have
+        // passing EXECUTION tests in inert-songs.test.ts. NO inert songs remain — a new one is a
+        // hard failure. If a song ever drops its real effect again, this goes red.
+        const KNOWN_INERT = 0;
 
 
         expect(
