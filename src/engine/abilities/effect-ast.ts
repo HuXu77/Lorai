@@ -72,6 +72,11 @@ export type TargetAST =
     | { type: 'all_opponents_characters', filter?: any }
     | { type: 'all_my_characters', filter?: any, other?: boolean }
     | { type: 'all_other_characters', filter?: any }
+    // APP-612 group aliases, batch 2 (2026-08-14)
+    | { type: 'this_character' }
+    | { type: 'other_locations', filter?: any, mine?: boolean }
+    | { type: 'all_inkwell_cards', filter?: any, mine?: boolean }
+    | { type: 'all_ink', filter?: any }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

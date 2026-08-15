@@ -111,7 +111,7 @@ export interface CandidateScope {
     /** Allowed card kinds (lowercased `type`), or `'any'` for no kind gate. */
     kinds: 'any' | string[];
     /** Zones to scan; defaults to `['play']`. */
-    zones?: ('play' | 'discard' | 'hand')[];
+    zones?: ('play' | 'discard' | 'hand' | 'inkwell' | 'deck')[];
     /** Exclude the effect's own source card (for "your *other* characters"). */
     excludeSource?: boolean;
 }
@@ -2400,6 +2400,18 @@ export class EffectExecutor {
             }
             case 'all_other_characters':     // Jasmine: "all OTHER exerted characters" — both boards, excluding the source
                 return this.selectCandidateCards({ owner: 'any', kinds: ['character'], excludeSource: true }, (target as any).filter, context);
+
+            // ---- APP-612 group aliases, batch 2 (2026-08-14) ----
+            case 'this_character':           // Hercules: "banish this character" — synonym of self
+                return context.card ? [context.card] : [];
+            case 'other_locations': {        // The Wall: "your OTHER locations can't be challenged"
+                const t: any = target;
+                return this.selectCandidateCards(
+                    { owner: (t.mine || t.filter?.mine) ? 'self' : 'any', kinds: ['location'], excludeSource: true }, t.filter, context);
+            }
+            case 'all_inkwell_cards':        // Mufasa / Belle & Beast: "exert all cards in YOUR inkwell"
+            case 'all_ink':                  // Mufasa: same — every card in your inkwell
+                return this.selectCandidateCards({ owner: 'self', kinds: 'any', zones: ['inkwell'] }, (target as any).filter, context);
 
             // "Opponents need 25 lore to win"
             case 'opponents':

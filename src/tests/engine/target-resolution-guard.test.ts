@@ -40,7 +40,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
     'opposing_character', // 2 card(s), e.g. Gaston - Egotistical Bully
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
-    'all_inkwell_cards', // 2 card(s), e.g. Mufasa - Ruler of Pride Rock
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
     'challenged_character', // 1 card(s), e.g. Prince Phillip - Dragonslayer
     'chosen_own_character', // 1 card(s), e.g. Falling Down the Rabbit Hole
@@ -50,11 +49,8 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'controller_of_banished', // 1 card(s), e.g. Glean
-    'other_locations', // 1 card(s), e.g. The Wall - Border Fortress
-    'this_character', // 1 card(s), e.g. Hercules - Manipulated Hero
     'highest_cost', // 1 card(s), e.g. Choppy Waters
     'opposing_players', // 1 card(s), e.g. Ursula's Contract
-    'all_ink', // 1 card(s), e.g. Mufasa - Ruler of Pride Rock
     'characters_here', // 1 card(s), e.g. Bad-Anon - Villain Support Center
     'triggering_character', // 1 card(s), e.g. Te Kā - Elemental Terror
     'triggered_card', // 1 card(s), e.g. Yzma - Above It All
@@ -72,8 +68,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // Ratchet counters. Lower these as target types get implemented; never raise them.
 // 50/81 → 42/71 (2026-08-14): APP-612 batch 1 — 8 group aliases (locations/items + my/other
 // character groups) wired to selectCandidateCards; see target-alias-batch1.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 42;
-const MAX_AFFECTED_CARDS = 71;
+// 42/71 → 38/67 (2026-08-14): APP-612 batch 2 — this_character (→self), other_locations,
+// all_inkwell_cards/all_ink (your inkwell); see target-alias-batch2.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 38;
+const MAX_AFFECTED_CARDS = 67;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
