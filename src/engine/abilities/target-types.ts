@@ -68,6 +68,11 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'other_locations',
     'all_inkwell_cards',
     'all_ink',
+    // APP-612 location-relative, batch 5 (2026-08-14)
+    'characters_here',
+    'characters_at_location',
+    'chosen_character_at_self',
+    'location_at_self',
 
     // players
     'all_opponents',

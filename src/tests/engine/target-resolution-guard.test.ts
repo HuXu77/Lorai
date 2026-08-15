@@ -42,14 +42,12 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
     'challenged_character', // 1 card(s), e.g. Prince Phillip - Dragonslayer
     'players_with_most_cards', // 1 card(s), e.g. Friar Tuck - Priest of Nottingham
-    'characters_at_location', // 1 card(s), e.g. Atlantica - Concert Hall
     'exerted_characters', // 1 card(s), e.g. Ursula's Plan
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'controller_of_banished', // 1 card(s), e.g. Glean
     'highest_cost', // 1 card(s), e.g. Choppy Waters
     'opposing_players', // 1 card(s), e.g. Ursula's Contract
-    'characters_here', // 1 card(s), e.g. Bad-Anon - Villain Support Center
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
     'singing_characters', // 1 card(s), e.g. Alma Madrigal - Accepting Grandmother
@@ -57,8 +55,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
     'target_owner', // 1 card(s), e.g. Sudden Scare
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
-    'chosen_character_at_self', // 1 card(s), e.g. Andy's Room - Home Base
-    'location_at_self', // 1 card(s), e.g. Carl Fredricksen - On the Move
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
@@ -70,8 +66,11 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // chosen_other_character (→ chosen char excluding source); see target-alias-batch3.test.ts.
 // 36/65 → 34/63 (2026-08-14): APP-612 batch 4 — triggering_character (event subject),
 // triggered_card (the challenge-banished card); see target-alias-batch4.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 34;
-const MAX_AFFECTED_CARDS = 63;
+// 34/63 → 30/61 (2026-08-14): APP-612 batch 5 — location-relative: characters_here /
+// characters_at_location / chosen_character_at_self (chars at the source location) and
+// location_at_self (the location the source is at); see target-alias-batch5.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 30;
+const MAX_AFFECTED_CARDS = 61;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

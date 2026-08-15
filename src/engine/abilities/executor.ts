@@ -1898,6 +1898,19 @@ export class EffectExecutor {
      * an interactive *choice*, not of "which cards match". `getValidTargets` layers them on;
      * a static group effect ("your characters get +1") must reach Ward characters too.
      */
+    /** Every Character in play sitting at the location `locationId` (any owner — you only move
+     *  your own characters to your own locations, so ownership is naturally constrained). */
+    private charactersAtLocation(locationId: string | undefined, _context: GameContext): any[] {
+        if (!this.turnManager || !locationId) return [];
+        const out: any[] = [];
+        for (const p of Object.values(this.turnManager.game.state.players) as any[]) {
+            for (const c of (p.play || [])) {
+                if ((c.type || '').toLowerCase() === 'character' && c.locationId === locationId) out.push(c);
+            }
+        }
+        return out;
+    }
+
     private selectCandidateCards(scope: CandidateScope, filter: any, context: GameContext): any[] {
         if (!this.turnManager) return [];
         const me = context.player.id;
@@ -2419,6 +2432,27 @@ export class EffectExecutor {
             case 'all_inkwell_cards':        // Mufasa / Belle & Beast: "exert all cards in YOUR inkwell"
             case 'all_ink':                  // Mufasa: same — every card in your inkwell
                 return this.selectCandidateCards({ owner: 'self', kinds: 'any', zones: ['inkwell'] }, (target as any).filter, context);
+
+            // ---- APP-612 location-relative, batch 5 (2026-08-14) ----
+            // "characters ... while here" / "they [the characters here]" — the source card is the
+            // LOCATION; resolve to the characters sitting at it (filtered).
+            case 'characters_here':          // Bad-Anon: "Villain characters ... while here"
+            case 'characters_at_location':   // Atlantica: "Characters ... while here"
+            case 'chosen_character_at_self': { // Andy's Room: "you have only 1 character here, they get…"
+                const at = this.charactersAtLocation(context.card?.instanceId, context);
+                const filter = (target as any).filter;
+                return filter ? at.filter((c: any) => this.checkFilter(c, filter, context)) : at;
+            }
+            // "this character" is at a location; return that location (Carl Fredricksen).
+            case 'location_at_self': {
+                const locId = context.card?.locationId;
+                if (!locId || !this.turnManager) return [];
+                for (const p of Object.values(this.turnManager.game.state.players) as any[]) {
+                    const loc = (p.play || []).find((c: any) => c.instanceId === locId);
+                    if (loc) return [loc];
+                }
+                return [];
+            }
 
             // "Opponents need 25 lore to win"
             case 'opponents':

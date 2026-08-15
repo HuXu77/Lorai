@@ -39,7 +39,7 @@ export type TargetAST =
     | { type: 'cards_in_hand' }
     | { type: 'cards_in_opponent_hand' }
     | { type: 'event_target' }
-    | { type: 'chosen_character_at_self' }
+    | { type: 'chosen_character_at_self', filter?: any }  // APP-612 batch 5: chars at the source location
     | { type: 'opposing_character_lowest_cost' }
     | { type: 'chosen_character_item_or_location', filter?: any }
     | { type: 'chosen_item', filter?: any }
@@ -83,6 +83,11 @@ export type TargetAST =
     | { type: 'other_locations', filter?: any, mine?: boolean }
     | { type: 'all_inkwell_cards', filter?: any, mine?: boolean }
     | { type: 'all_ink', filter?: any }
+    // APP-612 location-relative, batch 5 (2026-08-14). Source is a location (…_here/_at_location/
+    // _at_self) or a character at one (location_at_self).
+    | { type: 'characters_here', filter?: any }
+    | { type: 'characters_at_location', filter?: any }
+    | { type: 'location_at_self' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;
