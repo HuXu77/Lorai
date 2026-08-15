@@ -1872,6 +1872,8 @@ export class EffectExecutor {
         // checkFilter enforces it (the preset/mock paths have no player loop to skip on).
         // Derived from the same scope the options list uses, so the two cannot disagree.
         const scope = this.chosenTargetScope(targetType);
+        // "chosen OTHER character" may not pick the source, on every path.
+        if (scope.excludeSource && context.card && card.instanceId === context.card.instanceId) return false;
         const effectiveFilter = { ...(filter || {}) };
         if (scope.owner === 'opponent') effectiveFilter.opposing = true;
         if (scope.owner === 'self') effectiveFilter.mine = true;
@@ -1946,9 +1948,12 @@ export class EffectExecutor {
 
         const owner: CandidateScope['owner'] = targetType.includes('opposing')
             ? 'opponent'
-            : (targetType.includes('your') ? 'self' : 'any');
+            : (targetType.includes('your') || targetType.includes('own') ? 'self' : 'any');
 
-        return { owner, kinds };
+        // "chosen OTHER character" excludes the source (Yzma, Tuk Tuk).
+        const excludeSource = targetType.includes('other');
+
+        return { owner, kinds, excludeSource };
     }
 
     /**
@@ -2146,6 +2151,8 @@ export class EffectExecutor {
                 resolvedTargets = [context.card];
                 break;
             case 'chosen_character':
+            case 'chosen_own_character':      // "one of your characters" (Falling Down the Rabbit Hole) — owner self
+            case 'chosen_other_character':    // "another chosen character" (Yzma, Tuk Tuk) — any board, excludes the source
             case 'chosen_card':
             case 'chosen_card_in_discard': // Added to interactive list
             case 'card_in_discard': // Treat as interactive choice

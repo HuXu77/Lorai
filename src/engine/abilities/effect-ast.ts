@@ -25,6 +25,9 @@ export type TargetAST =
     | { type: 'chosen_card', filter?: any }
     | { type: 'chosen_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'chosen_opposing_character', filter?: any, count?: number, upTo?: boolean }
+    // APP-612 chosen-variants, batch 3 (2026-08-14). own → your characters; other → excludes source.
+    | { type: 'chosen_own_character', filter?: any, count?: number, upTo?: boolean }
+    | { type: 'chosen_other_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'all_characters', filter?: any }
     | { type: 'all_opposing_characters' }
     | { type: 'player' }

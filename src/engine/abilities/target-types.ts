@@ -38,6 +38,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'chosen_opposing_item',
     'chosen_opposing_location',
     'chosen_player',
+    // APP-612 chosen-variants, batch 3 (2026-08-14)
+    'chosen_own_character',
+    'chosen_other_character',
 
     // groups
     'all_characters',

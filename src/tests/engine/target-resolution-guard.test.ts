@@ -34,7 +34,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'revealed_card', // 3 card(s), e.g. Queen's Sensor Core
     'challenging_player', // 2 card(s), e.g. Flynn Rider - Charming Rogue
-    'chosen_other_character', // 2 card(s), e.g. Yzma - Scary Beyond All Reason
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
@@ -42,7 +41,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
     'challenged_character', // 1 card(s), e.g. Prince Phillip - Dragonslayer
-    'chosen_own_character', // 1 card(s), e.g. Falling Down the Rabbit Hole
     'players_with_most_cards', // 1 card(s), e.g. Friar Tuck - Priest of Nottingham
     'characters_at_location', // 1 card(s), e.g. Atlantica - Concert Hall
     'exerted_characters', // 1 card(s), e.g. Ursula's Plan
@@ -70,8 +68,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // character groups) wired to selectCandidateCards; see target-alias-batch1.test.ts.
 // 42/71 → 38/67 (2026-08-14): APP-612 batch 2 — this_character (→self), other_locations,
 // all_inkwell_cards/all_ink (your inkwell); see target-alias-batch2.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 38;
-const MAX_AFFECTED_CARDS = 67;
+// 38/67 → 36/65 (2026-08-14): APP-612 batch 3 — chosen_own_character (→ your chosen char),
+// chosen_other_character (→ chosen char excluding source); see target-alias-batch3.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 36;
+const MAX_AFFECTED_CARDS = 65;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
