@@ -62,6 +62,16 @@ export type TargetAST =
     | { type: 'trigger_target' }                    // the card the event acted ON
     // The attacker in a challenge (eventContext.challenger).
     | { type: 'challenging_character' }
+    // APP-612 group aliases, batch 1 (2026-08-14). Ownership rides in the type name or the
+    // parsed mine/other flags; see _resolveTargetsInternal.
+    | { type: 'all_friendly_locations', filter?: any }
+    | { type: 'your_locations', filter?: any }
+    | { type: 'all_locations', filter?: any, mine?: boolean }
+    | { type: 'all_items', filter?: any, mine?: boolean }
+    | { type: 'all_opposing_items', filter?: any }
+    | { type: 'all_opponents_characters', filter?: any }
+    | { type: 'all_my_characters', filter?: any, other?: boolean }
+    | { type: 'all_other_characters', filter?: any }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

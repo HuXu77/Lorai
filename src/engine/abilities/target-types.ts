@@ -51,6 +51,15 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'all_opposing_characters',
     'each_opposing_character',
     'my_items',
+    // APP-612 group aliases, batch 1 (2026-08-14)
+    'all_friendly_locations',
+    'your_locations',
+    'all_locations',
+    'all_items',
+    'all_opposing_items',
+    'all_opponents_characters',
+    'all_my_characters',
+    'all_other_characters',
 
     // players
     'all_opponents',

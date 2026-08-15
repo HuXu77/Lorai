@@ -2374,6 +2374,33 @@ export class EffectExecutor {
             case 'opposing_characters':
                 return this.selectCandidateCards({ owner: 'opponent', kinds: ['character'] }, (target as any).filter, context);
 
+            // ---- APP-612 group aliases, batch 1 (2026-08-14) ----
+            // Each verified against every producing card. Ownership comes from the type name
+            // where it encodes it, else from the parsed `mine`/`filter.mine` flag; a parsed
+            // `other` maps to excludeSource. Locations/items reuse the same candidate query as
+            // characters, just with different `kinds`.
+            case 'all_friendly_locations':   // "Your locations gain X" (Launchpad, Fat Cat)
+            case 'your_locations':           // "Your locations get +2 ⛉" (Fix-It Felix Jr.)
+                return this.selectCandidateCards({ owner: 'self', kinds: ['location'] }, (target as any).filter, context);
+            case 'all_locations': {          // Vault Door: "Your locations…" — ownership rides in filter.mine
+                const t: any = target;
+                return this.selectCandidateCards({ owner: (t.mine || t.filter?.mine) ? 'self' : 'any', kinds: ['location'] }, t.filter, context);
+            }
+            case 'all_items': {              // Aurora - Lore Guardian: "your items" (mine flag on the target)
+                const t: any = target;
+                return this.selectCandidateCards({ owner: (t.mine || t.filter?.mine) ? 'self' : 'any', kinds: ['item'] }, t.filter, context);
+            }
+            case 'all_opposing_items':       // Figaro: "Opposing items enter play exerted"
+                return this.selectCandidateCards({ owner: 'opponent', kinds: ['item'] }, (target as any).filter, context);
+            case 'all_opponents_characters': // Sandblast / Giant Hourglass: "each opposing character" — alias of all_opposing_characters
+                return this.selectCandidateCards({ owner: 'opponent', kinds: ['character'] }, (target as any).filter, context);
+            case 'all_my_characters': {      // Kuzco: "Your OTHER characters gain Resist" — the `other` flag excludes the source
+                const t: any = target;
+                return this.selectCandidateCards({ owner: 'self', kinds: ['character'], excludeSource: t.other === true }, t.filter, context);
+            }
+            case 'all_other_characters':     // Jasmine: "all OTHER exerted characters" — both boards, excluding the source
+                return this.selectCandidateCards({ owner: 'any', kinds: ['character'], excludeSource: true }, (target as any).filter, context);
+
             // "Opponents need 25 lore to win"
             case 'opponents':
                 if (!this.turnManager) return [];

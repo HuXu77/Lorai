@@ -41,34 +41,26 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'opposing_character', // 2 card(s), e.g. Gaston - Egotistical Bully
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'all_inkwell_cards', // 2 card(s), e.g. Mufasa - Ruler of Pride Rock
-    'all_opponents_characters', // 2 card(s), e.g. Sandblast
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
-    'all_friendly_locations', // 2 card(s), e.g. Launchpad - Hideout Defender
     'challenged_character', // 1 card(s), e.g. Prince Phillip - Dragonslayer
     'chosen_own_character', // 1 card(s), e.g. Falling Down the Rabbit Hole
     'players_with_most_cards', // 1 card(s), e.g. Friar Tuck - Priest of Nottingham
-    'all_locations', // 1 card(s), e.g. Vault Door
     'characters_at_location', // 1 card(s), e.g. Atlantica - Concert Hall
     'exerted_characters', // 1 card(s), e.g. Ursula's Plan
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
-    'all_items', // 1 card(s), e.g. Aurora - Lore Guardian
     'controller_of_banished', // 1 card(s), e.g. Glean
     'other_locations', // 1 card(s), e.g. The Wall - Border Fortress
     'this_character', // 1 card(s), e.g. Hercules - Manipulated Hero
     'highest_cost', // 1 card(s), e.g. Choppy Waters
     'opposing_players', // 1 card(s), e.g. Ursula's Contract
-    'your_locations', // 1 card(s), e.g. Fix-It Felix, Jr. - Niceland Steward
-    'all_my_characters', // 1 card(s), e.g. Kuzco - Selfish Emperor
     'all_ink', // 1 card(s), e.g. Mufasa - Ruler of Pride Rock
     'characters_here', // 1 card(s), e.g. Bad-Anon - Villain Support Center
-    'all_other_characters', // 1 card(s), e.g. Jasmine - Royal Commodore
     'triggering_character', // 1 card(s), e.g. Te Kā - Elemental Terror
     'triggered_card', // 1 card(s), e.g. Yzma - Above It All
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
     'singing_characters', // 1 card(s), e.g. Alma Madrigal - Accepting Grandmother
-    'all_opposing_items', // 1 card(s), e.g. Figaro - Tuxedo Cat
     'each_player_chooses', // 1 card(s), e.g. Metal Scorpion - Deadly Statue
     'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
     'target_owner', // 1 card(s), e.g. Sudden Scare
@@ -78,8 +70,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
-const MAX_UNIMPLEMENTED_TYPES = 50;
-const MAX_AFFECTED_CARDS = 81;
+// 50/81 → 42/71 (2026-08-14): APP-612 batch 1 — 8 group aliases (locations/items + my/other
+// character groups) wired to selectCandidateCards; see target-alias-batch1.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 42;
+const MAX_AFFECTED_CARDS = 71;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

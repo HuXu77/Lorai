@@ -44,14 +44,26 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 99 → 98: put_top_card_under → zone family (§5).
 // 98 → 97: discard_chosen → choice family (§5).
 // 97 → 96: discard_to_hand_size → deck_manipulation family (§5).
-const CASE_LABEL_BASELINE = 96;
+//
+// 2026-08-14: RE-SCOPED to the execute() dispatch switch only. The count used to scan the whole
+// file, which conflated the §5 effect-dispatch switch with unrelated switches (the ~60-case
+// target resolver, modal-label generation). Adding a target-resolver case for APP-612 (A7) is
+// not a §5 regression, so it must not perturb this ratchet. Whole-file was 96; the dispatch
+// switch alone is 34 — the number that actually measures the §5 migration.
+const CASE_LABEL_BASELINE = 34;
 
-describe('execute() case-label ratchet', () => {
-    it(`has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {
-        const count = (src.match(/^\s*case '/gm) || []).length;
+function dispatchSwitchSource(): string {
+    const start = src.indexOf('async execute(effect: EffectAST');
+    const end = src.indexOf('// For placeholder effect types not yet in EffectAST');
+    return src.slice(start, end);
+}
+
+describe('execute() dispatch case-label ratchet', () => {
+    it(`the execute() dispatch switch has at most ${CASE_LABEL_BASELINE} case labels (may only shrink)`, () => {
+        const count = (dispatchSwitchSource().match(/^\s*case '/gm) || []).length;
         expect(
             count,
-            `executor.ts has ${count} case labels; the ratchet is ${CASE_LABEL_BASELINE}. ` +
+            `execute()'s dispatch switch has ${count} case labels; the ratchet is ${CASE_LABEL_BASELINE}. ` +
             `If you migrated effects into families this should DROP — lower the baseline. ` +
             `If it grew, you added inline dispatch that should be a family + an EFFECT_FAMILY row.`
         ).toBeLessThanOrEqual(CASE_LABEL_BASELINE);
