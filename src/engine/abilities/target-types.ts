@@ -73,6 +73,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'characters_at_location',
     'chosen_character_at_self',
     'location_at_self',
+    // APP-612 cost-superlatives, batch 6 (2026-08-14)
+    'opposing_character',
+    'highest_cost',
 
     // players
     'all_opponents',

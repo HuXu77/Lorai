@@ -1911,6 +1911,26 @@ export class EffectExecutor {
         return out;
     }
 
+    /** The single highest- or lowest-cost Character among `cards`, as a one-element array.
+     *  Ties: the rules say the opposing player chooses; the engine picks the first tied card
+     *  deterministically (a real interactive tie-break is a later refinement). */
+    private pickCharacterByCost(cards: any[], mode: 'highest' | 'lowest'): any[] {
+        const chars = (cards || []).filter((c: any) => (c.type || '').toLowerCase() === 'character');
+        if (chars.length === 0) return [];
+        const costOf = (c: any) => c.cost ?? 0;
+        const best = mode === 'highest'
+            ? Math.max(...chars.map(costOf))
+            : Math.min(...chars.map(costOf));
+        const tied = chars.filter((c: any) => costOf(c) === best);
+        return tied.length ? [tied[0]] : [];
+    }
+
+    private opponentPlayers(context: GameContext): any[] {
+        if (!this.turnManager) return [];
+        return (Object.values(this.turnManager.game.state.players) as any[])
+            .filter((p: any) => p.id !== context.player.id);
+    }
+
     private selectCandidateCards(scope: CandidateScope, filter: any, context: GameContext): any[] {
         if (!this.turnManager) return [];
         const me = context.player.id;
@@ -2443,6 +2463,29 @@ export class EffectExecutor {
                 const filter = (target as any).filter;
                 return filter ? at.filter((c: any) => this.checkFilter(c, filter, context)) : at;
             }
+            // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
+            // "the opposing character with the lowest cost" (Gaston) / "the character with the
+            // highest cost each Illumineer has in play" (Endless Staircase).
+            case 'opposing_character': {
+                const opps = this.opponentPlayers(context);
+                if ((target as any).criteria === 'highest_cost_per_player') {
+                    return opps.flatMap((p: any) => this.pickCharacterByCost(p.play, 'highest'));
+                }
+                const mode = (target as any).criteria === 'highest_cost' ? 'highest' : 'lowest';
+                return this.pickCharacterByCost(opps.flatMap((p: any) => p.play), mode);
+            }
+            // "the highest cost character each opposing player has in play" (Choppy Waters).
+            case 'highest_cost': {
+                const opps = this.opponentPlayers(context);
+                if ((target as any).scope === 'each_opponent') {
+                    return opps.flatMap((p: any) => this.pickCharacterByCost(p.play, 'highest'));
+                }
+                const all = this.turnManager
+                    ? (Object.values(this.turnManager.game.state.players) as any[]).flatMap((p: any) => p.play)
+                    : [];
+                return this.pickCharacterByCost(all, 'highest');
+            }
+
             // "this character" is at a location; return that location (Carl Fredricksen).
             case 'location_at_self': {
                 const locId = context.card?.locationId;

@@ -17,7 +17,7 @@ remeasured, not copied. Re-derive before trusting.
 | `npx vitest run` | **529 files, 4934 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
 | `executor.ts` dispatch case labels (ratchet) | 34 (§5/B1; ratchet re-scoped to the execute() switch only) |
-| `APP-612` unimplemented target types / cards | 30 / 61 (was 50 / 81) |
+| `APP-612` unimplemented target types / cards | 28 / 58 (was 50 / 81) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
 | Inert songs (ratchet) | 0 (was 2; A8 done) |
@@ -63,7 +63,7 @@ The review's core thesis. Each item is a real bug class invisible to a green sui
 | A4 | `card_put_under` dead | 9 cards | Centralize placement → emit; **also unified the dual `cardsUnder`/`meta.cardsUnder` representation**; added bus `destinationType` + `destination:'self'` (host) gating | ✅ **done 2026-08-13** (APP-614) |
 | A5 | `character_chosen_for_support` dead | 2 cards | `applySupport` emits with the chosen character as event target (`trigger_target`) | ✅ **done 2026-08-13** (APP-614) |
 | A6 | `card_enters_play` dead | 2 cards | Moved the exert choice onto `exert_self` (executor prompts) + self-gated `CARD_ENTERS_PLAY` emit. **Dead-event class fully cleared** | ✅ **done 2026-08-13** (APP-614) |
-| A7 | `APP-612` unresolved target types | 34 types / 63 cards (was 50 / 81) | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie). **Batches 1–5 done 2026-08-14** (20 types). Remaining are location-relative (here/at_location), superlative, opponent-choice, and mechanic (cost-hook) types | 🚧 ongoing |
+| A7 | `APP-612` unresolved target types | 34 types / 63 cards (was 50 / 81) | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie). **Batches 1–6 done 2026-08-14** (22 types). Remaining are location-relative (here/at_location), superlative, opponent-choice, and mechanic (cost-hook) types | 🚧 ongoing |
 | A8 | `APP-701` inert songs | 2 (The Islands I Pulled from the Sea, We Know the Way) | The Islands → `search_deck` override; We Know the Way → bespoke `we_know_the_way` handler. Both have passing execution tests; inert ratchet **2 → 0** | ✅ **done 2026-08-14** (APP-701) |
 
 **The dead-event class (A1–A6) is fully cleared** — 27 cards revived, ratchet at 0/0. **A8 (inert

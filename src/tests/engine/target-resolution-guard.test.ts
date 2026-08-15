@@ -37,7 +37,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
-    'opposing_character', // 2 card(s), e.g. Gaston - Egotistical Bully
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'owner_of_chosen', // 2 card(s), e.g. Hades - Looking for a Deal
     'challenged_character', // 1 card(s), e.g. Prince Phillip - Dragonslayer
@@ -46,7 +45,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'controller_of_banished', // 1 card(s), e.g. Glean
-    'highest_cost', // 1 card(s), e.g. Choppy Waters
     'opposing_players', // 1 card(s), e.g. Ursula's Contract
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
@@ -69,8 +67,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // 34/63 → 30/61 (2026-08-14): APP-612 batch 5 — location-relative: characters_here /
 // characters_at_location / chosen_character_at_self (chars at the source location) and
 // location_at_self (the location the source is at); see target-alias-batch5.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 30;
-const MAX_AFFECTED_CARDS = 61;
+// 30/61 → 28/58 (2026-08-14): APP-612 batch 6 — cost-superlatives: opposing_character
+// (lowest/highest-cost) and highest_cost (per opponent); see target-alias-batch6.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 28;
+const MAX_AFFECTED_CARDS = 58;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

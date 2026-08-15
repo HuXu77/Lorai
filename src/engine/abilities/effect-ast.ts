@@ -88,6 +88,9 @@ export type TargetAST =
     | { type: 'characters_here', filter?: any }
     | { type: 'characters_at_location', filter?: any }
     | { type: 'location_at_self' }
+    // APP-612 cost-superlatives, batch 6 (2026-08-14)
+    | { type: 'opposing_character', criteria?: string, filter?: any }
+    | { type: 'highest_cost', scope?: string, cardType?: string, filter?: any }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;
