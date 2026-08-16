@@ -88,6 +88,8 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 9 (2026-08-14)
     'singing_characters',
     'players_with_most_cards',
+    // APP-612 batch 10 (2026-08-14)
+    'chosen_item_from_discard',
 
     // players
     'all_opponents',

@@ -2012,23 +2012,24 @@ export class EffectExecutor {
         if (!this.turnManager) return [];
 
         // Handle Discard Targeting
-        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || targetType === 'card_from_discard' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
+        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || targetType === 'card_from_discard' || targetType === 'chosen_item_from_discard' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
             const options: any[] = [];
             const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
 
+            // "return up to 2 ITEM cards from YOUR discard" (Tamatoa): pin owner + kind so the
+            // pick can't offer the opponent's discard or non-item cards.
+            const df = targetType === 'chosen_item_from_discard'
+                ? { ...(filter || {}), mine: true, cardType: 'item' }
+                : filter;
+
             allPlayers.forEach((player: any) => {
                 // If filter specifies mine/opponent, respect it
-                if (filter?.mine && player.id !== context.player.id) return;
-                if (filter?.opponent && player.id === context.player.id) return;
-
-                // If implied "your discard" (default for most effects unless specified)
-                // We'll assume strict ownership if not specified, but usually static parser extracts checking
-                // If parser didn't add mine: true, we check context?
-                // For now, iterate all unless filtered.
+                if (df?.mine && player.id !== context.player.id) return;
+                if (df?.opponent && player.id === context.player.id) return;
 
                 if (player.discard) {
                     player.discard.forEach((card: any) => {
-                        if (this.checkFilter(card, filter, context)) {
+                        if (this.checkFilter(card, df, context)) {
                             options.push({
                                 id: card.instanceId,
                                 display: `${card.name} (Discard)`,
@@ -2188,6 +2189,7 @@ export class EffectExecutor {
             case 'chosen_other_character':    // "another chosen character" (Yzma, Tuk Tuk) — any board, excludes the source
             case 'chosen_card':
             case 'chosen_card_in_discard': // Added to interactive list
+            case 'chosen_item_from_discard': // Tamatoa: interactive item pick from your discard
             case 'card_in_discard': // Treat as interactive choice
             // "Return a character card from your discard to your hand" (Dragon Gem,
             // I Won't Give In) — same interactive discard pick under another name.

@@ -40,7 +40,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
-    'chosen_item_from_discard', // 1 card(s), e.g. Tamatoa - Happy as a Clam
     'each_player_chooses', // 1 card(s), e.g. Metal Scorpion - Deadly Statue
     'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
@@ -66,8 +65,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // controller_of_banished (owner of the chosen card) and revealed_card; see batch8.
 // 21/47 → 19/45 (2026-08-14): APP-612 batch 9 — singing_characters (the singer/event subject),
 // players_with_most_cards (max hand size); see target-alias-batch9.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 19;
-const MAX_AFFECTED_CARDS = 45;
+// 19/45 → 18/44 (2026-08-14): APP-612 batch 10 — chosen_item_from_discard (Tamatoa), routed
+// through the existing discard-pick machinery with an item + your-discard gate; see batch10.
+const MAX_UNIMPLEMENTED_TYPES = 18;
+const MAX_AFFECTED_CARDS = 44;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
