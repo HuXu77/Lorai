@@ -27,7 +27,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'next_card_played', // 8 card(s), e.g. Lantern
     'all_cards', // 5 card(s), e.g. HeiHei - Expanded Consciousness
-    'affected_characters', // 4 card(s), e.g. Fan the Flames
     'player_move_cost', // 4 card(s), e.g. The Sorcerer's Tower - Wondrous Workspace
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
@@ -36,7 +35,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
-    'exerted_characters', // 1 card(s), e.g. Ursula's Plan
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
@@ -67,8 +65,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // players_with_most_cards (max hand size); see target-alias-batch9.test.ts.
 // 19/45 → 18/44 (2026-08-14): APP-612 batch 10 — chosen_item_from_discard (Tamatoa), routed
 // through the existing discard-pick machinery with an item + your-discard gate; see batch10.
-const MAX_UNIMPLEMENTED_TYPES = 18;
-const MAX_AFFECTED_CARDS = 44;
+// 18/44 → 16/39 (2026-08-14): APP-612 batch 11 — affected_characters / exerted_characters (the
+// characters the preceding effect just acted on, via context.targets); see batch11.
+const MAX_UNIMPLEMENTED_TYPES = 16;
+const MAX_AFFECTED_CARDS = 39;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

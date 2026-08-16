@@ -90,6 +90,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'players_with_most_cards',
     // APP-612 batch 10 (2026-08-14)
     'chosen_item_from_discard',
+    // APP-612 batch 11 (2026-08-14) — the characters the preceding effect just acted on
+    'affected_characters',
+    'exerted_characters',
 
     // players
     'all_opponents',

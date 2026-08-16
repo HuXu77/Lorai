@@ -2525,6 +2525,14 @@ export class EffectExecutor {
                 const revealed = (context.eventContext as any)?.revealedCard ?? (context as any).targets?.[0];
                 return revealed ? [revealed] : [];
             }
+            // "Ready chosen character. THEY can't quest" (Fan the Flames, Shield of Virtue, …) /
+            // "Those characters [just exerted] can't ready" (Ursula's Plan) — the characters the
+            // PRECEDING effect just acted on, threaded through context.targets. (End-to-end also
+            // relies on the sequence threading targets; this branch is the resolution half.)
+            case 'affected_characters':
+            case 'exerted_characters':
+                return (context as any).targets ?? [];
+
             // Friar Tuck: "the player or players with the most cards in their hand."
             case 'players_with_most_cards': {
                 if (!this.turnManager) return [];

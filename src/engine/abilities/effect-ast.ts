@@ -105,6 +105,9 @@ export type TargetAST =
     | { type: 'players_with_most_cards' }
     // APP-612 batch 10 (2026-08-14)
     | { type: 'chosen_item_from_discard', count?: number, filter?: any }
+    // APP-612 batch 11 (2026-08-14) — the characters the preceding effect just acted on
+    | { type: 'affected_characters' }
+    | { type: 'exerted_characters' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;
