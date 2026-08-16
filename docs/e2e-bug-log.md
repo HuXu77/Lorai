@@ -487,7 +487,7 @@ dump and drive the modal first.**
   |---|---:|---|---|
   | `chosen_card` | 14 | Let It Go | Heterogeneous — the *filter* carries the meaning (in play vs discard vs opposing). Do not implement as one branch without reading each case. |
   | `specific_card` | 12 | Part of Your World | "Return a character card from your discard." Note the parsed filter is `undefined`, so the character/action/item distinction is ALSO lost — fix the parser first or it will return the wrong card type. |
-  | `next_card_played` | 8 | Lantern | Needs a cost-modifier hook, not a card lookup. |
+  | ~~`next_card_played`~~ | ~~8~~ | Lantern | ✅ **Fixed 2026-08-15 (batch 13).** It IS a cost-modifier hook, not a card lookup: added a marker resolver (returns `[]` by design) AND fixed cost-family to read the affected type + one-shot duration off the marker target (`target.filter.cardType` → filter, `'one_use'` duration), so Lantern/Pluto/Heart of Atlantis/Gaston/Hamm/Scrooge's Top Hat/Dr. Facilier's Cards/Starlight Vial now actually reduce the next card's cost. |
   | `trigger_source` | 8 | Madam Mim - Rival of Merlin | Should resolve from `eventContext`. |
   | `challenging_character` | 6 | Cheshire Cat - Not All There | Available in challenge context. |
   | `all_cards` | 5 | HeiHei - Expanded Consciousness | |

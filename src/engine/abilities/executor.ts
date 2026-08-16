@@ -2708,6 +2708,12 @@ export class EffectExecutor {
                     return cards;
                 }
                 return [];
+            // APP-612 batch 13 (2026-08-15): cost-modifier MARKER. This is NOT a card target —
+            // it rides on a `cost_reduction` effect ("the next character you play costs 1 less").
+            // The reduction is registered against the player by CostFamilyHandler; there is no
+            // card to resolve here, so an empty result is correct, not a silent no-op.
+            case 'next_card_played':
+                return [];
             default:
                 // NOT a no-op. An unrecognised target type means this ability resolved to
                 // zero targets and silently did nothing. Say so, loudly. See target-types.ts.

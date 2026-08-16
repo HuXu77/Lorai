@@ -25,7 +25,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // so those abilities currently DO NOTHING. This list must only ever get shorter.
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
-    'next_card_played', // 8 card(s), e.g. Lantern
     'player_move_cost', // 4 card(s), e.g. The Sorcerer's Tower - Wondrous Workspace
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
@@ -68,8 +67,11 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // characters the preceding effect just acted on, via context.targets); see batch11.
 // 16/39 → 15/34 (2026-08-14): APP-612 batch 12 — all_cards (cards in filter.zone; defaults to
 // your cards, explicit owner:'opponent' overrides; 'location' zone = the location kind); batch12.
-const MAX_UNIMPLEMENTED_TYPES = 15;
-const MAX_AFFECTED_CARDS = 34;
+// 15/34 → 14/26 (2026-08-15): APP-612 batch 13 — next_card_played, a cost-modifier MARKER (not a
+// card target): "the next character you play costs N less" (Lantern, Pluto, Heart of Atlantis, …).
+// cost-family now normalises it to a one-shot, type-filtered reduction; see batch13.
+const MAX_UNIMPLEMENTED_TYPES = 14;
+const MAX_AFFECTED_CARDS = 26;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

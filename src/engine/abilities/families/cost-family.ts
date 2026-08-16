@@ -29,13 +29,28 @@ export class CostFamilyHandler extends BaseFamilyHandler {
             if (!player.costReductions) {
                 player.costReductions = [];
             }
+
+            // APP-612 batch 13: "the next <type> you play this turn costs N less" (Lantern, Pluto,
+            // Heart of Atlantis, …). The parser puts the affected card type on the marker target
+            // (target.filter.cardType), NOT on effect.filter — and a next-card reduction is
+            // one-shot, not a standing modifier. The consumer (play-card-action / ability-system)
+            // matches `filter` as a lowercase type string and only removes `duration: 'one_use'`
+            // entries, so normalise into that shape or the reduction silently does nothing.
+            let effFilter = filter;
+            let effDuration = duration;
+            if (effect.target?.type === 'next_card_played') {
+                const cardType = effect.target?.filter?.cardType;
+                effFilter = cardType ? String(cardType).toLowerCase() : 'all';
+                effDuration = 'one_use';
+            }
+
             player.costReductions.push({
                 amount,
-                filter,
-                duration,
+                filter: effFilter,
+                duration: effDuration,
                 source: context.abilityName || 'Effect'
             });
-            this.turnManager.logger.info(`[CostFamily] Added cost reduction for ${player.name}: -${amount} (Duration: ${duration})`);
+            this.turnManager.logger.info(`[CostFamily] Added cost reduction for ${player.name}: -${amount} (filter: ${effFilter}, duration: ${effDuration})`);
             return;
         }
 
