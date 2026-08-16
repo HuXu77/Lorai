@@ -521,13 +521,18 @@ export class AbilitySystemManager {
                     // Handle cost_reduction effect type
                     if (effect.type === 'cost_reduction') {
                         // CRITICAL FIX: Check effect condition (e.g., presence of named character)
-                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player)) {
+                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player, sourceCard)) {
                             this.turnManager.logger.debug(`[AbilitySystem] Cost reduction condition not met for ${sourceCard.name}`);
                             continue; // Skip if condition not met
                         }
+                        // APP-612 batch 14: static "play" cost markers (Belle's House, Map of
+                        // Treasure Planet) parse the affected card type onto the marker target
+                        // (target.cardType) and the amount as `reduction`, NOT effect.filter/amount.
+                        // Left as-is, effect.filter is undefined → matchesFilter passes ALL cards, so
+                        // Belle's House wrongly reduced every card type. Derive from the marker.
+                        const { filter, amount } = this.resolveCostReductionParams(effect);
                         // Check if this reduction applies to this card
-                        if (this.cardMatchesFilter(card, effect.filter, ctxOf(sourceCard))) {
-                            const amount = effect.amount || 1;
+                        if (this.cardMatchesFilter(card, filter, ctxOf(sourceCard))) {
                             modification -= amount;
                             this.turnManager.logger.debug(`[AbilitySystem] Cost reduction: -${amount} from ${sourceCard.name}`);
                         }
@@ -1184,10 +1189,42 @@ export class AbilitySystemManager {
      * Evaluate presence condition for cost calculations
      * Used to check conditions like "If you have a character named Lady in play"
      */
-    private evaluatePresenceConditionForCost(condition: any, player: any): boolean {
+    /**
+     * Extract the (filter, amount) a `cost_reduction` effect actually applies with.
+     *
+     * Most static cost reductions carry `effect.filter` and `effect.amount`. The "play" cost
+     * markers (Belle's House, Map of Treasure Planet) instead put the affected card type on the
+     * marker target (`target.cardType`) and the amount in `reduction`. Reading `effect.filter`
+     * blind yields `undefined`, and `matchesFilter(card, undefined)` passes EVERY card — so the
+     * reduction leaked to all card types. Only marker targets contribute a filter here; a normal
+     * reduction with a real card target (not a marker) is untouched. Amount falls back to
+     * `reduction` then 1. See APP-612 batch 14.
+     */
+    private resolveCostReductionParams(effect: any): { filter: any, amount: number } {
+        let filter = effect.filter;
+        const tgt = effect.target;
+        if (tgt && typeof tgt === 'object' && tgt.type === 'play') {
+            filter = tgt.filter ?? (tgt.cardType ? { cardType: tgt.cardType } : filter);
+        }
+        const amount = effect.amount ?? effect.reduction ?? 1;
+        return { filter, amount };
+    }
+
+    private evaluatePresenceConditionForCost(condition: any, player: any, sourceCard?: any): boolean {
         if (!condition) return true;
 
         switch (condition.type) {
+            // Belle's House: "…while you have a character here, you pay 1 ⬡ less to play Items."
+            // The location must have at least `count` characters at it (locationId = its instanceId).
+            case 'location_has_character':
+            case 'has_character_here': {
+                if (!sourceCard?.instanceId) return true; // no source to anchor to — fail open
+                const need = condition.count ?? 1;
+                const here = player.play.filter((c: any) =>
+                    (c.type || '').toLowerCase() === 'character' && c.locationId === sourceCard.instanceId);
+                return here.length >= need;
+            }
+
             case 'presence':
                 // Check if player has a card matching the filter in play
                 if (!condition.filter) return true;

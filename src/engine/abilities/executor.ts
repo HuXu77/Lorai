@@ -2714,6 +2714,12 @@ export class EffectExecutor {
             // card to resolve here, so an empty result is correct, not a silent no-op.
             case 'next_card_played':
                 return [];
+            // APP-612 batch 14 (2026-08-15): static play-cost MARKER ("you pay N less to play
+            // <cardType>", Belle's House / Map of Treasure Planet). Consumed by getModifiedCost's
+            // static cost_reduction loop (resolveCostReductionParams reads target.cardType), not by
+            // target resolution — so an empty result is correct, not a silent no-op.
+            case 'play':
+                return [];
             default:
                 // NOT a no-op. An unrecognised target type means this ability resolved to
                 // zero targets and silently did nothing. Say so, loudly. See target-types.ts.

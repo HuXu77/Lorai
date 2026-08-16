@@ -14,10 +14,10 @@ remeasured, not copied. Re-derive before trusting.
 | Check | Value |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **544 files, 4998 tests, 0 failures** |
+| `npx vitest run` | **545 files, 5003 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
 | `executor.ts` dispatch case labels (ratchet) | 34 (§5/B1; ratchet re-scoped to the execute() switch only) |
-| `APP-612` unimplemented target types / cards | 14 / 26 (was 50 / 81) |
+| `APP-612` unimplemented target types / cards | 13 / 25 (was 50 / 81) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
 | Inert songs (ratchet) | 0 (was 2; A8 done) |
@@ -63,7 +63,7 @@ The review's core thesis. Each item is a real bug class invisible to a green sui
 | A4 | `card_put_under` dead | 9 cards | Centralize placement → emit; **also unified the dual `cardsUnder`/`meta.cardsUnder` representation**; added bus `destinationType` + `destination:'self'` (host) gating | ✅ **done 2026-08-13** (APP-614) |
 | A5 | `character_chosen_for_support` dead | 2 cards | `applySupport` emits with the chosen character as event target (`trigger_target`) | ✅ **done 2026-08-13** (APP-614) |
 | A6 | `card_enters_play` dead | 2 cards | Moved the exert choice onto `exert_self` (executor prompts) + self-gated `CARD_ENTERS_PLAY` emit. **Dead-event class fully cleared** | ✅ **done 2026-08-13** (APP-614) |
-| A7 | `APP-612` unresolved target types | 14 types / 26 cards (was 50 / 81) | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie). **Batches 1–13 done** (36 types; batch 13 2026-08-15). Remaining are opponent-choice, compound/plural interactive, and the other cost-modifier markers (`play`, `move_to_location`, `player_move_cost`). Batch 13 (`next_card_played`) was a cost-modifier *marker*: also fixed the cost-family plumbing (filter/duration read from the marker target) so Lantern-class cards actually reduce cost | 🚧 ongoing |
+| A7 | `APP-612` unresolved target types | 13 types / 25 cards (was 50 / 81) | Implement each branch + add to `IMPLEMENTED_TARGET_TYPES`+`TargetAST`, drop the ratchet. Check every producing card first (aliases lie). **Batches 1–14 done** (37 types; batches 13–14 2026-08-15). Remaining are opponent-choice, compound/plural interactive, and two cost-modifier markers (`move_to_location`, `player_move_cost`). Batches 13–14 were cost-modifier *markers* and also fixed the cost plumbing they hang off: batch 13 (`next_card_played`) fixed cost-family (Lantern-class); batch 14 (`play`) fixed getModifiedCost to read filter/amount off the marker target (Belle's House was reducing ALL card types) and to honour the `location_has_character` condition | 🚧 ongoing |
 | A8 | `APP-701` inert songs | 2 (The Islands I Pulled from the Sea, We Know the Way) | The Islands → `search_deck` override; We Know the Way → bespoke `we_know_the_way` handler. Both have passing execution tests; inert ratchet **2 → 0** | ✅ **done 2026-08-14** (APP-701) |
 
 **The dead-event class (A1–A6) is fully cleared** — 27 cards revived, ratchet at 0/0. **A8 (inert

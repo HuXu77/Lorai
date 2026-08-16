@@ -98,6 +98,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 13 (2026-08-15) — cost-modifier marker (next-card-played reduction);
     // resolves to no cards by design, the reduction is registered in cost-family.
     'next_card_played',
+    // APP-612 batch 14 (2026-08-15) — static play-cost marker ("pay N less to play <cardType>");
+    // consumed by getModifiedCost, resolves to no cards by design.
+    'play',
 
     // players
     'all_opponents',

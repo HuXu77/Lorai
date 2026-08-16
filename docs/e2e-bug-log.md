@@ -491,6 +491,7 @@ dump and drive the modal first.**
   | `trigger_source` | 8 | Madam Mim - Rival of Merlin | Should resolve from `eventContext`. |
   | `challenging_character` | 6 | Cheshire Cat - Not All There | Available in challenge context. |
   | `all_cards` | 5 | HeiHei - Expanded Consciousness | |
+  | ~~`play`~~ | ~~2~~ | Belle's House | ✅ **Fixed 2026-08-15 (batch 14).** Static play-cost marker ("pay N less to play `<cardType>`"). getModifiedCost read `effect.filter` (undefined → matched ALL card types, so Belle's House reduced everything); now derives filter/amount off the marker target and honours the `location_has_character` condition (was fail-open). Belle's House (Items, only while a character is at it) + Map of Treasure Planet (Locations). |
 
 - **How to work it:** implement the branch, add the type to `IMPLEMENTED_TARGET_TYPES` **and**
   `TargetAST`, delete its line from the ratchet, lower both counters, and add a test that

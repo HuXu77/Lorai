@@ -30,7 +30,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
-    'play', // 2 card(s), e.g. Belle's House - Maurice's Workshop
     'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
@@ -70,8 +69,12 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // 15/34 → 14/26 (2026-08-15): APP-612 batch 13 — next_card_played, a cost-modifier MARKER (not a
 // card target): "the next character you play costs N less" (Lantern, Pluto, Heart of Atlantis, …).
 // cost-family now normalises it to a one-shot, type-filtered reduction; see batch13.
-const MAX_UNIMPLEMENTED_TYPES = 14;
-const MAX_AFFECTED_CARDS = 26;
+// 14/26 → 13/25 (2026-08-15): APP-612 batch 14 — play, a static play-cost MARKER ("pay N less to
+// play <cardType>", Belle's House / Map of Treasure Planet). getModifiedCost now derives the
+// filter/amount from the marker target (was reducing ALL card types) and honours Belle's House's
+// location_has_character condition; see batch14. (Map stays counted via its move_to_location marker.)
+const MAX_UNIMPLEMENTED_TYPES = 13;
+const MAX_AFFECTED_CARDS = 25;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

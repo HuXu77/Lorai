@@ -115,6 +115,10 @@ export type TargetAST =
     // Lantern). The reduction is registered against the player in cost-family; resolving this
     // target yields no cards by design. filter.cardType names the affected card type.
     | { type: 'next_card_played', filter?: { cardType?: string } }
+    // APP-612 batch 14 (2026-08-15) — static play-cost MARKER ("pay N less to play <cardType>",
+    // Belle's House / Map of Treasure Planet). cardType names the affected type; consumed by
+    // getModifiedCost, resolves to no cards by design.
+    | { type: 'play', cardType?: string, count?: number, filter?: any }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;
