@@ -25,12 +25,10 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // so those abilities currently DO NOTHING. This list must only ever get shorter.
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
-    'player_move_cost', // 4 card(s), e.g. The Sorcerer's Tower - Wondrous Workspace
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
-    'move_to_location', // 2 card(s), e.g. Map of Treasure Planet
     'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
@@ -73,8 +71,14 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // play <cardType>", Belle's House / Map of Treasure Planet). getModifiedCost now derives the
 // filter/amount from the marker target (was reducing ALL card types) and honours Belle's House's
 // location_has_character condition; see batch14. (Map stays counted via its move_to_location marker.)
-const MAX_UNIMPLEMENTED_TYPES = 13;
-const MAX_AFFECTED_CARDS = 25;
+// 13/25 → 11/19 (2026-08-15): APP-612 batch 15 — move-cost MARKERS move_to_location (Map, Raksha)
+// and player_move_cost (Sorcerer's Tower, Jolly Roger, Sherwood Forest, RLS Legacy). getModifiedMoveCost
+// now honours the character filter (Jolly Roger no longer frees non-Pirates), "your characters"
+// ownership, the RLS `conditional`/`has_character_here` wrapper and amount sign, and reduces move
+// cost from move_to_location markers on any controlled card (Map is an Item); see batch15. (Raksha's
+// once_per_turn cap is a documented, separately-tracked limitation — the reduction itself applies.)
+const MAX_UNIMPLEMENTED_TYPES = 11;
+const MAX_AFFECTED_CARDS = 19;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

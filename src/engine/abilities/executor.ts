@@ -2720,6 +2720,14 @@ export class EffectExecutor {
             // target resolution — so an empty result is correct, not a silent no-op.
             case 'play':
                 return [];
+            // APP-612 batch 15 (2026-08-15): move-cost MARKERS, consumed by getModifiedMoveCost, not
+            // by target resolution. `move_to_location` here is the cost_reduction target ("pay N less
+            // to move …", Map of Treasure Planet / Raksha) — distinct from the move_to_location
+            // EFFECT type. `player_move_cost` is the "your characters move here for free/less" marker
+            // (Sorcerer's Tower, Jolly Roger, Sherwood Forest, RLS Legacy). Empty by design.
+            case 'move_to_location':
+            case 'player_move_cost':
+                return [];
             default:
                 // NOT a no-op. An unrecognised target type means this ability resolved to
                 // zero targets and silently did nothing. Say so, loudly. See target-types.ts.

@@ -119,6 +119,13 @@ export type TargetAST =
     // Belle's House / Map of Treasure Planet). cardType names the affected type; consumed by
     // getModifiedCost, resolves to no cards by design.
     | { type: 'play', cardType?: string, count?: number, filter?: any }
+    // APP-612 batch 15 (2026-08-15) — move-cost MARKERS (as TARGETs on a cost_reduction /
+    // move_cost_modifier), consumed by getModifiedMoveCost; resolve to no cards by design.
+    // `move_to_location` here names who a "pay N less to move" reduction helps (its inner target);
+    // it is distinct from the move_to_location EFFECT declared above. `player_move_cost` is the
+    // "your characters move here for free/less" marker (filter = the affected name/subtype).
+    | { type: 'move_to_location', target?: TargetAST, filter?: any }
+    | { type: 'player_move_cost', filter?: any, destination?: string }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

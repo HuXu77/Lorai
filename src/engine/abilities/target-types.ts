@@ -101,6 +101,11 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 14 (2026-08-15) — static play-cost marker ("pay N less to play <cardType>");
     // consumed by getModifiedCost, resolves to no cards by design.
     'play',
+    // APP-612 batch 15 (2026-08-15) — move-cost markers, consumed by getModifiedMoveCost;
+    // resolve to no cards by design. move_to_location = cost_reduction target (Map, Raksha);
+    // player_move_cost = "your characters move here for free/less" (Sorcerer's Tower, Jolly Roger…).
+    'move_to_location',
+    'player_move_cost',
 
     // players
     'all_opponents',

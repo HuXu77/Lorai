@@ -749,44 +749,82 @@ export class AbilitySystemManager {
             });
         }
 
-        // 2. Check Static Abilities on the Location itself
-        // e.g. "Characters move here for free" (The Queen's Castle)
+        // 2. Static abilities ON THE DESTINATION LOCATION — "your <filtered> characters may move
+        //    here for free/less" (Sorcerer's Tower, Jolly Roger, Sherwood Forest, RLS Legacy).
+        //    APP-612 batch 15: the `player_move_cost` marker carries a character filter that was
+        //    previously IGNORED — Jolly Roger freed non-Pirates, etc. Honour the filter, the
+        //    "your characters" ownership, the `conditional` wrapper (RLS), and the amount sign
+        //    (these are always reductions; RLS encodes it as amount:-2, others as 'free').
         if (this.staticAbilities.has(location)) {
             const abilities = this.staticAbilities.get(location) || [];
             abilities.forEach(ability => {
-                if (ability.type === 'static' && ability.effects) {
-                    (ability.effects as any[]).forEach(effect => {
-                        if (effect.type === 'move_cost_reduction' || effect.type === 'move_cost_modifier') {
-                            // Check if it applies to the moving character
-                            // Usually "Characters move to this location for free" implies NO target filter on the character, just the location context
-                            const amount = (effect as any).amount;
-                            if (amount === 'free' || amount === 99) {
-                                modification = -999; // Make it free
-                            } else if (typeof amount === 'number') {
-                                modification -= amount;
-                            }
-                        }
-                    });
-                }
+                if (ability.type !== 'static' || !ability.effects) return;
+                (ability.effects as any[]).forEach(rawEffect => {
+                    let effect = rawEffect;
+                    // Unwrap conditional markers (RLS Legacy: "If you have a character here, …").
+                    if (effect?.type === 'conditional') {
+                        const locOwner = this.turnManager.game.getPlayer(location.ownerId);
+                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, locOwner, location)) return;
+                        effect = effect.effect;
+                    }
+                    if (!effect || (effect.type !== 'move_cost_reduction' && effect.type !== 'move_cost_modifier')) return;
+
+                    const tgt = effect.target;
+                    if (tgt && typeof tgt === 'object' && tgt.type === 'player_move_cost') {
+                        // "your characters" — the moving character must belong to the location's owner.
+                        if (character.ownerId !== location.ownerId) return;
+                        // and match the name/subtype filter, when present.
+                        if (tgt.filter && !this.cardMatchesFilter(character, tgt.filter, ctxOf(location))) return;
+                    }
+
+                    const amount = effect.amount;
+                    if (amount === 'free' || amount === 99) {
+                        modification = -999; // free
+                    } else if (typeof amount === 'number') {
+                        // All move_cost_modifier markers are reductions; magnitude only (RLS: -2).
+                        modification -= Math.abs(amount);
+                    }
+                });
             });
         }
 
-        // 3. Check Static Abilities on the Character
-        // e.g. "This character moves for 1 less"
-        if (this.staticAbilities.has(character)) {
-            const abilities = this.staticAbilities.get(character) || [];
-            abilities.forEach(ability => {
-                if (ability.type === 'static' && ability.effects) {
-                    ability.effects.forEach(effect => {
-                        if (effect.type === 'move_cost_reduction' && (effect as any).target === 'self') {
-                            const amount = (effect as any).amount;
-                            if (typeof amount === 'number') {
-                                modification -= amount;
-                            }
+        // 3. Static abilities on ANY card the moving player controls that reduce move-to-location
+        //    cost. Covers the legacy "This character moves for 1 less" (move_cost_reduction/self)
+        //    AND the APP-612 batch 15 `move_to_location` cost markers (Map of Treasure Planet —
+        //    "your characters" — and Raksha — "this character"). Map is an Item, so it is NOT the
+        //    moving character; iterate every controlled source, not just `character`.
+        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+            if (sourceCard.ownerId !== character.ownerId) continue;
+            for (const ability of abilities) {
+                if (ability.type !== 'static' || !ability.effects) continue;
+                for (const effect of ability.effects as any[]) {
+                    // Legacy: "This character moves for N less."
+                    if (effect.type === 'move_cost_reduction' && effect.target === 'self') {
+                        if (sourceCard.instanceId === character.instanceId && typeof effect.amount === 'number') {
+                            modification -= effect.amount;
                         }
-                    });
+                        continue;
+                    }
+                    // move_to_location cost marker: `cost_reduction` whose target names who it helps.
+                    if (effect.type === 'cost_reduction' && effect.target?.type === 'move_to_location') {
+                        const inner = effect.target.target;
+                        const applies =
+                            inner?.type === 'self'
+                                ? sourceCard.instanceId === character.instanceId
+                                // all_characters(+mine) / any: the reduction covers the owner's characters,
+                                // and we already scoped to sourceCard.ownerId === character.ownerId.
+                                : true;
+                        if (!applies) continue;
+                        // NOTE: Raksha's `once_per_turn` cap is not enforced here — getModifiedMoveCost
+                        // is a pure calculator also used to DISPLAY cost, so it must not consume a
+                        // per-turn budget. The reduction correctly applies; capping it to one move per
+                        // turn is a movement-action concern tracked separately. It never over-reduces a
+                        // single move, only potentially discounts more than one move in a turn.
+                        const reduction = effect.reduction ?? effect.amount ?? 1;
+                        modification -= reduction;
+                    }
                 }
-            });
+            }
         }
 
         return Math.max(0, baseMoveCost + modification);

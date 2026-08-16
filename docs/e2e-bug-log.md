@@ -492,6 +492,8 @@ dump and drive the modal first.**
   | `challenging_character` | 6 | Cheshire Cat - Not All There | Available in challenge context. |
   | `all_cards` | 5 | HeiHei - Expanded Consciousness | |
   | ~~`play`~~ | ~~2~~ | Belle's House | ✅ **Fixed 2026-08-15 (batch 14).** Static play-cost marker ("pay N less to play `<cardType>`"). getModifiedCost read `effect.filter` (undefined → matched ALL card types, so Belle's House reduced everything); now derives filter/amount off the marker target and honours the `location_has_character` condition (was fail-open). Belle's House (Items, only while a character is at it) + Map of Treasure Planet (Locations). |
+  | ~~`player_move_cost`~~ | ~~4~~ | Sorcerer's Tower | ✅ **Fixed 2026-08-15 (batch 15).** "Your `<filter>` characters move here for free/less." getModifiedMoveCost ignored the character filter (Jolly Roger freed non-Pirates), skipped RLS Legacy's `conditional` wrapper, and did `-= amount` so RLS's `amount:-2` INCREASED the cost. Now honours filter + "your characters" ownership + `has_character_here` + amount sign. |
+  | ~~`move_to_location`~~ | ~~2~~ | Map of Treasure Planet | ✅ **Fixed 2026-08-15 (batch 15).** "Pay N less to move your characters/this character to a location." Was not consumed at all; getModifiedMoveCost now reduces move cost from `move_to_location` cost markers on any controlled source (Map is an Item, not the mover). Raksha's `once_per_turn` cap is a documented separate limitation — the reduction applies but a per-turn cap is not yet enforced. |
 
 - **How to work it:** implement the branch, add the type to `IMPLEMENTED_TARGET_TYPES` **and**
   `TargetAST`, delete its line from the ratchet, lower both counters, and add a test that
