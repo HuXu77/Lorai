@@ -26,7 +26,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'next_card_played', // 8 card(s), e.g. Lantern
-    'all_cards', // 5 card(s), e.g. HeiHei - Expanded Consciousness
     'player_move_cost', // 4 card(s), e.g. The Sorcerer's Tower - Wondrous Workspace
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
@@ -67,8 +66,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // through the existing discard-pick machinery with an item + your-discard gate; see batch10.
 // 18/44 → 16/39 (2026-08-14): APP-612 batch 11 — affected_characters / exerted_characters (the
 // characters the preceding effect just acted on, via context.targets); see batch11.
-const MAX_UNIMPLEMENTED_TYPES = 16;
-const MAX_AFFECTED_CARDS = 39;
+// 16/39 → 15/34 (2026-08-14): APP-612 batch 12 — all_cards (cards in filter.zone; defaults to
+// your cards, explicit owner:'opponent' overrides; 'location' zone = the location kind); batch12.
+const MAX_UNIMPLEMENTED_TYPES = 15;
+const MAX_AFFECTED_CARDS = 34;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

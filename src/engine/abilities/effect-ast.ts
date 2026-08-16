@@ -108,6 +108,8 @@ export type TargetAST =
     // APP-612 batch 11 (2026-08-14) — the characters the preceding effect just acted on
     | { type: 'affected_characters' }
     | { type: 'exerted_characters' }
+    // APP-612 batch 12 (2026-08-14) — cards in a zone (filter.zone) matching filter
+    | { type: 'all_cards', filter?: any }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

@@ -2455,6 +2455,32 @@ export class EffectExecutor {
             case 'all_ink':                  // Mufasa: same — every card in your inkwell
                 return this.selectCandidateCards({ owner: 'self', kinds: 'any', zones: ['inkwell'] }, (target as any).filter, context);
 
+            // ---- APP-612 all_cards, batch 12 (2026-08-14) ----
+            // "all cards in <zone> matching <filter>". The filter.zone is either a real zone
+            // (hand/discard — HeiHei, Perdita, Jafar) or the 'location' card KIND in play (Iago,
+            // Destructive Misstep). All five producers act on YOUR cards unless filter.owner is
+            // explicitly 'opponent'. cardType → kinds; name/subtype ride through checkFilter.
+            case 'all_cards': {
+                const f: any = (target as any).filter || {};
+                const owner: CandidateScope['owner'] = f.owner === 'opponent' ? 'opponent' : 'self';
+                let kinds: 'any' | string[] = f.cardType ? [String(f.cardType).toLowerCase()] : 'any';
+                // filter.zone is the PARSER's zone string (not card.zone). 'location' is a card
+                // KIND in play; the others map to real zone arrays. A map keeps this out of the
+                // `.zone === '<zone>'` pattern the zone-enum guard forbids for card.zone.
+                let zones: ('play' | 'discard' | 'hand' | 'inkwell' | 'deck')[] = ['play'];
+                if (f.zone === 'location') {
+                    kinds = ['location'];
+                } else if (typeof f.zone === 'string') {
+                    const byZone: Record<string, ('play' | 'discard' | 'hand' | 'inkwell' | 'deck')[]> = {
+                        hand: ['hand'], discard: ['discard'], inkwell: ['inkwell'], deck: ['deck'], play: ['play'],
+                    };
+                    if (byZone[f.zone]) zones = byZone[f.zone];
+                }
+                const rest: any = { ...f };
+                delete rest.zone; delete rest.owner; delete rest.cardType; delete rest.mine;
+                return this.selectCandidateCards({ owner, kinds, zones }, rest, context);
+            }
+
             // ---- APP-612 location-relative, batch 5 (2026-08-14) ----
             // "characters ... while here" / "they [the characters here]" — the source card is the
             // LOCATION; resolve to the characters sitting at it (filtered).
