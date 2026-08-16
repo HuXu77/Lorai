@@ -100,6 +100,9 @@ export type TargetAST =
     | { type: 'target_owner' }
     | { type: 'controller_of_banished' }
     | { type: 'revealed_card' }
+    // APP-612 batch 9 (2026-08-14)
+    | { type: 'singing_characters' }
+    | { type: 'players_with_most_cards' }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

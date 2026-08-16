@@ -2523,6 +2523,13 @@ export class EffectExecutor {
                 const revealed = (context.eventContext as any)?.revealedCard ?? (context as any).targets?.[0];
                 return revealed ? [revealed] : [];
             }
+            // Friar Tuck: "the player or players with the most cards in their hand."
+            case 'players_with_most_cards': {
+                if (!this.turnManager) return [];
+                const players = Object.values(this.turnManager.game.state.players) as any[];
+                const max = Math.max(...players.map((p: any) => p.hand?.length ?? 0));
+                return players.filter((p: any) => (p.hand?.length ?? 0) === max);
+            }
 
             // "All cards in your hand count as having ◉"
             case 'cards_in_hand': {
@@ -2613,6 +2620,9 @@ export class EffectExecutor {
             // Te Kā: "whenever an opposing character is exerted, banish THEM." The exerted
             // character is the event's subject (evt.card) — same as trigger_source.
             case 'triggering_character':
+            // Alma Madrigal: "whenever one or more of your characters sings a song, ready THOSE
+            // characters." CARD_SINGS_SONG fires per singer with the singer as evt.card.
+            case 'singing_characters':
             // "they" in "Whenever you play a character, THEY gain Resist +1" — the card that
             // caused the trigger. A synonym of `trigger_card`; it had no case, so 8 cards'
             // keyword grants silently applied to nobody.
