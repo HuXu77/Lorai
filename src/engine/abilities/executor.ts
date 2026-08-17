@@ -234,6 +234,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'utility',
     additional_ink: 'utility', ink_from_hand: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch
     keyword: 'zone', // §5/B1: Boost keyword-as-effect (put top card under) migrated to the zone family
+    boost: 'zone', put_card_under: 'zone', // §5/B1: put-under effects migrated to the zone family
     choice: 'utility', event_target: 'utility',
     cascade: 'utility', each_player_chooses_action: 'utility', play_additional_card: 'utility',
 
@@ -464,13 +465,6 @@ export class EffectExecutor {
                 break;
 
             // ====== TIER 1 CRITICAL EFFECTS ======
-            case 'boost':
-                await this.executeBoost(effect as any, context);
-                break;
-            case 'put_card_under':
-                await this.executePutCardUnder(effect, context);
-                break;
-
             case 'exert':
                 await this.executeExert(effect as any, context);
                 break;
@@ -1287,113 +1281,6 @@ export class EffectExecutor {
     // ============================================================================
     // TIER 1 CRITICAL EFFECTS (Essential for gameplay)
     // ============================================================================
-
-    /**
-     * Exert self (ready → exerted)
-     */
-
-    /**
-     * Ready self (exerted → ready)
-     */
-
-    /**
-     * Execute boost ability - pay ink to place top deck card under character
-     * 
-     * Boost is a keyword ability that allows paying ink to put the top card of the
-     * player's deck facedown under the character. Can only be used once per turn.
-     * 
-     * @param effect - Boost effect with ink cost
-     * @param context - Game context
-     */
-    private async executeBoost(effect: { type: 'boost', cost: number }, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-
-        const card = context.card;
-        // IMPORTANT: Fetch FRESH player from game state, not context.player which may be stale
-        const player = this.turnManager.game.state.players[context.player.id];
-        const cost = effect.cost;
-
-        // NOTE: Ink cost and Usage Limits are handled by TurnManager for 'activated' abilities.
-        // We do NOT check usage here because TurnManager already marked it as used before calling execute.
-
-        // Place top deck card under character
-        if (player.deck.length > 0) {
-            const topCard = takeCardFromTop(player)!;
-
-            // One sanctioned path: keeps cardsUnder/meta.cardsUnder in sync and emits CARD_PUT_UNDER.
-            await putCardUnder(this.turnManager, card, topCard, { facedown: true });
-
-            this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${card.meta.cardsUnder.length} total)`);
-        } else {
-            this.turnManager.logger.debug(`[${player.name}] No cards in deck to Boost.`);
-            return;
-        }
-
-        // CRITICAL: Recalculate static abilities to apply conditional effects like Flynn Rider's buff
-        this.turnManager.recalculateEffects();
-    }
-
-    /**
-     * Place a card under a character
-     * 
-     * Moves a card from a specified source to under a target character, typically facedown.
-     * Used by various effects including Boost, placement abilities, and "put under" mechanics.
-     * 
-     * @param effect - Put card under effect
-     * @param context - Game context
-     */
-    private async executePutCardUnder(effect: any, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-        const player = context.player;
-
-        const source = effect.source; // 'top_of_deck', 'chosen', etc.
-        const facedown = effect.facedown !== false; // Default to facedown
-        const optional = effect.optional || false;
-
-        // Resolve targets using standard mechanism
-        const targets = await this.resolveTargets(effect.target, context);
-
-        if (targets.length === 0) {
-            if (optional) {
-                this.turnManager.logger.debug(`[executePutCardUnder] No valid targets or selection cancelled, skipping optional effect.`);
-                return;
-            }
-            this.turnManager.logger.debug(`[executePutCardUnder] No target found.`);
-            return;
-        }
-
-        const targetCharacter = targets[0];
-
-        // Resolve source card
-        let cardToPlace = null;
-
-        if (source === 'top_of_deck') {
-            if (player.deck.length > 0) {
-                cardToPlace = takeCardFromTop(player)!;
-            } else if (!optional) {
-                this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
-                return;
-            }
-        } else {
-            this.turnManager.logger.warn(`[executePutCardUnder] Unsupported source: ${source}`);
-            return;
-        }
-
-        if (cardToPlace) {
-            await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown });
-
-            this.turnManager.logger.info(`📥 Placed ${facedown ? 'facedown card' : cardToPlace.name} under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
-
-            // Mark Boost as used for this turn (even if card was placed via another ability)
-            // This ensures UI hides Boost button since the effect has already happened
-            if (!targetCharacter.meta.usedAbilities) targetCharacter.meta.usedAbilities = {};
-            targetCharacter.meta.usedAbilities.boost = this.turnManager.game.state.turnCount;
-
-            // CRITICAL: Recalculate static abilities to apply conditional effects like Flynn Rider's buff
-            this.turnManager.recalculateEffects();
-        }
-    }
-
 
     /**
      * Shuffle into deck

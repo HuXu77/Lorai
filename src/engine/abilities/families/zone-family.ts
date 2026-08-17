@@ -74,6 +74,12 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             case 'keyword':
                 await this.executeKeyword(effect, context);
                 break;
+            case 'boost':
+                await this.executeBoost(effect, context);
+                break;
+            case 'put_card_under':
+                await this.executePutCardUnder(effect, context);
+                break;
             default:
                 this.turnManager?.logger.warn(`ZoneFamilyHandler: Unknown effect type ${effect.type}`);
         }
@@ -110,6 +116,63 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         (cardToPlace as any).ready = true;
         await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown: true });
         this.turnManager?.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
+    }
+
+    // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Boost — place the top deck card under
+    // this character facedown (ink cost + usage limits handled by TurnManager for activated abilities).
+    private async executeBoost(effect: any, context: GameContext): Promise<void> {
+        if (!this.turnManager) return;
+        const card = context.card;
+        // Fetch fresh player from game state (context.player may be stale).
+        const player = this.turnManager.game.state.players[context.player.id];
+
+        if (player.deck.length === 0) {
+            this.turnManager.logger.debug(`[${player.name}] No cards in deck to Boost.`);
+            return;
+        }
+        const topCard = takeCardFromTop(player)!;
+        await putCardUnder(this.turnManager, card, topCard, { facedown: true });
+        this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${card.meta.cardsUnder.length} total)`);
+        // Recalculate static abilities so conditional buffs (e.g. Flynn Rider) pick up the change.
+        this.turnManager.recalculateEffects();
+    }
+
+    // §5/B1 (2026-08-17): migrated verbatim from executor.ts. "Put a card under a chosen character"
+    // (currently source: top_of_deck). Also stamps the boost usage marker so the UI hides the button.
+    private async executePutCardUnder(effect: any, context: GameContext): Promise<void> {
+        if (!this.turnManager) return;
+        const player = context.player;
+        const source = effect.source; // e.g. 'top_of_deck'
+        const facedown = effect.facedown !== false;
+        const optional = effect.optional || false;
+
+        const targets = await this.resolveTargets(effect.target, context);
+        if (targets.length === 0) {
+            this.turnManager.logger.debug(`[executePutCardUnder] ${optional ? 'No target/cancelled, skipping optional.' : 'No target found.'}`);
+            return;
+        }
+        const targetCharacter = targets[0];
+
+        let cardToPlace: any = null;
+        if (source === 'top_of_deck') {
+            if (player.deck.length > 0) {
+                cardToPlace = takeCardFromTop(player)!;
+            } else if (!optional) {
+                this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
+                return;
+            }
+        } else {
+            this.turnManager.logger.warn(`[executePutCardUnder] Unsupported source: ${source}`);
+            return;
+        }
+
+        if (cardToPlace) {
+            await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown });
+            this.turnManager.logger.info(`📥 Placed ${facedown ? 'facedown card' : cardToPlace.name} under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
+            if (!targetCharacter.meta.usedAbilities) targetCharacter.meta.usedAbilities = {};
+            targetCharacter.meta.usedAbilities.boost = this.turnManager.game.state.turnCount;
+            this.turnManager.recalculateEffects();
+        }
     }
 
     // Migrated verbatim from executor.ts (§5). Force sacrifice of cards (move to discard).

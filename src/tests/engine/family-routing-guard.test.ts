@@ -53,7 +53,9 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 34 → 32 (2026-08-17): lose_lore / lore_loss → draw_lore family (logic moved, not delegated).
 // 32 → 30 (2026-08-17): additional_ink / ink_from_hand → utility family (logic moved).
 // 30 → 28 (2026-08-17): enters_with_damage → utility; keyword (Boost) → zone family (logic moved).
-const CASE_LABEL_BASELINE = 28;
+// 28 → 26 (2026-08-17): boost / put_card_under → zone family (logic moved; dead exert_self/ready_self
+// doc comments swept up too).
+const CASE_LABEL_BASELINE = 26;
 
 function dispatchSwitchSource(): string {
     const start = src.indexOf('async execute(effect: EffectAST');
