@@ -188,6 +188,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     prevent_opponent_lore_gain: 'opponent_interaction', steal_lore_from_opponent: 'opponent_interaction',
     force_opponent_to_choose: 'opponent_interaction', opponent_return_to_hand: 'opponent_interaction',
     opponent_choice_action: 'opponent_interaction', opponent_choice_damage: 'opponent_interaction',
+    opponents_choose_action: 'opponent_interaction', // APP-612 b20: each/together opponent banishes their card
     opponent_choice_return_to_hand: 'opponent_interaction', opponent_discard_excess_hand: 'opponent_interaction',
     opponent_pay_to_banish_self: 'opponent_interaction', opponent_play_return_self: 'opponent_interaction',
     opponent_together_choice_banish: 'opponent_interaction', opponent_reveal_conditional_hand_bottom: 'opponent_interaction',
@@ -2792,6 +2793,15 @@ export class EffectExecutor {
             // (Sorcerer's Tower, Jolly Roger, Sherwood Forest, RLS Legacy). Empty by design.
             case 'move_to_location':
             case 'player_move_cost':
+                return [];
+            // APP-612 batch 20 (2026-08-17): opponent-forced-choice MARKERS. The opponent chooses one
+            // of their own cards; the choosing + banish is performed inline by the
+            // opponent_choice_action / opponents_choose_action handlers (which read the target spec,
+            // never resolve it). Be King pairs opponent_choice_action with a `banish` whose target is
+            // `opponent_chosen_character` — resolving that to [] is correct, the sibling effect does
+            // the banish, so this does not double-banish.
+            case 'opponent_chosen':
+            case 'opponent_chosen_character':
                 return [];
             default:
                 // NOT a no-op. An unrecognised target type means this ability resolved to

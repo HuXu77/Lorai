@@ -14,10 +14,10 @@ remeasured, not copied. Re-derive before trusting.
 | Check | Value |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **550 files, 5024 tests, 0 failures** |
+| `npx vitest run` | **551 files, 5029 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
 | `executor.ts` dispatch case labels (ratchet) | 34 (§5/B1; ratchet re-scoped to the execute() switch only) |
-| `APP-612` unimplemented target types / cards | 8 / 15 (was 50 / 81) |
+| `APP-612` unimplemented target types / cards | 6 / 11 (was 50 / 81) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
 | Inert songs (ratchet) | 0 (was 2; A8 done) |

@@ -115,6 +115,11 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 19 (2026-08-17) — "each Illumineer banishes one of their characters/items/
     // locations" (Metal Scorpion): resolves to each player's least-valuable card of each kind.
     'each_player_chooses',
+    // APP-612 batch 20 (2026-08-17) — opponent-forced-choice markers (Tamatoa, Fortunate Hit,
+    // Disastrous Sandstorm, Be King). The opponent_choice_action / opponents_choose_action handlers
+    // pick + banish inline; these resolve to no cards by design.
+    'opponent_chosen',
+    'opponent_chosen_character',
 
     // players
     'all_opponents',

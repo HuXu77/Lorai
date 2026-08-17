@@ -42,6 +42,10 @@ export type TargetAST =
     | { type: 'chosen_character_at_self', filter?: any }  // APP-612 batch 5: chars at the source location
     | { type: 'chosen_character_at_location', filter?: any, count?: number, upTo?: boolean } // APP-612 b18: interactive pick among chars here
     | { type: 'each_player_chooses', filter?: { characters?: number, items?: number, locations?: number } } // APP-612 b19: each player's least-valuable card of each kind
+    // APP-612 b20: opponent-forced-choice markers — the opponent_choice_action/opponents_choose_action
+    // handlers pick + banish inline; these resolve to no cards.
+    | { type: 'opponent_chosen', filter?: any, mine?: boolean, cardType?: string | string[] }
+    | { type: 'opponent_chosen_character', count?: number }
     | { type: 'opposing_character_lowest_cost' }
     | { type: 'chosen_character_item_or_location', filter?: any }
     | { type: 'chosen_item', filter?: any }

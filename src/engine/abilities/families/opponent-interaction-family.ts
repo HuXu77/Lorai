@@ -695,22 +695,22 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const action = effect.action;
                 const targetSpec = effect.target || {};
 
-                // Determine source of cards for the choice
-                // If mine=true, opponent chooses from YOUR board.
-                // Otherwise (default), opponent chooses from THEIR board.
+                // Determine source of cards for the choice.
+                // If mine=true, the opponent chooses from YOUR board (Fortunate Hit: "opposing
+                // players choose one of YOUR items"). Otherwise they choose from THEIR own board.
+                // Only the TOP-LEVEL `mine` is trusted: Be King parses a stray `mine:true` into the
+                // nested filter alongside "one of THEIR characters", so reading it there would wrongly
+                // target the caster.
                 const candidateSource = targetSpec.mine === true ? player : opponent;
 
-                // Filter candidates from play based on cardType
+                // The kind restriction may sit on the target (Fortunate Hit: cardType:'item') or in
+                // its nested filter (Be King: filter.cardType:'character'). Honour either.
+                const kindSpec = targetSpec.cardType ?? targetSpec.filter?.cardType;
+
                 let candidates = candidateSource.play;
-
-                if (targetSpec.cardType) {
-                    const types = Array.isArray(targetSpec.cardType)
-                        ? targetSpec.cardType.map((t: string) => t.toLowerCase())
-                        : [targetSpec.cardType.toLowerCase()];
-
-                    candidates = candidates.filter((c: any) =>
-                        c.type && types.includes(c.type.toLowerCase())
-                    );
+                if (kindSpec) {
+                    const types = (Array.isArray(kindSpec) ? kindSpec : [kindSpec]).map((t: string) => t.toLowerCase());
+                    candidates = candidates.filter((c: any) => c.type && types.includes(c.type.toLowerCase()));
                 }
 
                 if (candidates.length > 0) {
@@ -761,7 +761,55 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
+            // APP-612 batch 20: "each opposing player chooses and banishes one of their <kinds>"
+            // (Disastrous Sandstorm) / "the opposing players together choose … of theirs and banish
+            // it" (Tamatoa). Same "least bad" bot pick as opponent_choice_action, but iterated over
+            // every opponent — or, for `opponents_together`, a single card from the combined pool.
+            case 'opponents_choose_action': {
+                const act = effect.action || 'banish';
+                const spec = effect.target || {};
+                const kindSpec2 = spec.cardType ?? spec.filter?.cardType;
+                const kinds = kindSpec2
+                    ? (Array.isArray(kindSpec2) ? kindSpec2 : [kindSpec2]).map((t: string) => t.toLowerCase())
+                    : null;
+                const fromMine = spec.mine === true; // choose from the caster's board (rare)
+                const opponents = (Object.values(this.turnManager.game.state.players) as any[])
+                    .filter((p: any) => p.id !== player.id);
+
+                const poolOf = (owner: any) => {
+                    const src = fromMine ? player : owner;
+                    return kinds
+                        ? (src.play || []).filter((c: any) => c.type && kinds.includes(c.type.toLowerCase()))
+                        : (src.play || []);
+                };
+                const leastValuable = (cards: any[]) =>
+                    [...cards].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
+
+                const applyTo = async (owner: any, card: any) => {
+                    if (!card) return;
+                    if (act === 'banish') {
+                        await banishCard(this.turnManager, fromMine ? player : owner, card, context.card);
+                    } else if (act === 'discard') {
+                        moveCardToZone(fromMine ? player : owner, card, ZoneType.Discard);
+                    }
+                    this.turnManager.logger.info(`[OpponentInteraction] opponents_choose_action: ${act} ${card.name}`);
+                };
+
+                if (effect.chooser === 'opponents_together') {
+                    // One card total, from whichever opponent's board it belongs to.
+                    const combined = opponents.flatMap((opp: any) => poolOf(opp).map((c: any) => ({ owner: opp, card: c })));
+                    if (combined.length > 0) {
+                        const pick = combined.sort((a, b) => (a.card.cost || 0) - (b.card.cost || 0))[0];
+                        await applyTo(pick.owner, pick.card);
+                    }
+                } else {
+                    // One card per opponent.
+                    for (const opp of opponents) {
+                        await applyTo(opp, leastValuable(poolOf(opp)));
+                    }
+                }
                 break;
+            }
 
             case 'opponent_reveal_top':
                 // Logic:
