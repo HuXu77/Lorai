@@ -211,7 +211,9 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     double_lore_gain: 'draw_lore', lore_cost_to_activate: 'draw_lore', quest_debuff_chosen: 'draw_lore',
     quest_gain_equal_cost_ink: 'draw_lore', quest_gain_ink_equal_cost: 'draw_lore',
     quest_play_ally_free: 'draw_lore', quest_play_item_free: 'draw_lore',
-    lose_lore: 'draw_lore', lore_loss: 'draw_lore', // §5/B1: migrated from the execute() switch
+    lose_lore: 'draw_lore', lore_loss: 'draw_lore', gain_lore: 'draw_lore', // §5/B1: migrated from the execute() switch
+    discard: 'choice', // §5/B1: migrated from the execute() switch
+    exert: 'ready_exert', // §5/B1: migrated from the execute() switch
 
     // static_effect
     conditional_buff_subtype_in_play: 'static_effect', conditional_multi_buff_subtype_count: 'static_effect',
@@ -436,12 +438,6 @@ export class EffectExecutor {
                     }
                 }
                 break;
-            case 'discard':
-                await this.executeDiscard(effect, context);
-                break;
-            case 'gain_lore':
-                await this.executeGainLore(effect, context);
-                break;
             case 'sequence':
                 await this.executeSequence(effect, context);
                 break;
@@ -462,11 +458,6 @@ export class EffectExecutor {
                         await handler.execute({ ...effect, type: 'look_and_move', destination: (effect as any).destination || 'top' } as any, context);
                     }
                 }
-                break;
-
-            // ====== TIER 1 CRITICAL EFFECTS ======
-            case 'exert':
-                await this.executeExert(effect as any, context);
                 break;
 
             // ====== METADATA EFFECTS (No execution needed) ======
@@ -1005,42 +996,6 @@ export class EffectExecutor {
         }
     }
 
-    /**
-     * Discard cards
-     */
-    private async executeDiscard(effect: Extract<EffectAST, { type: 'discard' }>, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-
-        const amount = effect.amount;
-        // Resolve targets (players)
-        const targets = await this.resolvePlayerTargets(effect.target, context);
-
-        targets.forEach(player => {
-            // Discard from hand to discard pile
-            // TODO: Implement 'choose card to discard' logic using ChoiceHandler
-            // Currently defaulting to 'pop' (last card) as placeholder behavior
-            for (let i = 0; i < amount && player.hand.length > 0; i++) {
-                const card = player.hand.pop();
-                if (card) {
-                    moveCardToZone(player, card, ZoneType.Discard);
-                    if (this.turnManager) {
-                        this.turnManager.trackZoneChange(card, 'hand', 'discard');
-                    }
-                }
-            }
-
-            if (this.turnManager) {
-                const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-                this.turnManager.logger.info(`[EffectExecutor] ${player.name} discarded ${amount} card(s)${source}`);
-                this.turnManager.logger.effect(
-                    player.name,
-                    `Discarded ${amount} card(s)`,
-                    context.card?.name,
-                    { amount: amount, handRemaining: player.hand.length }
-                );
-            }
-        });
-    }
 
     /**
      * Modify stats
@@ -1192,22 +1147,6 @@ export class EffectExecutor {
         this.turnManager.logger.info(`[EffectExecutor] Granted ability "${effect.ability}" to ${targets.length} card(s)`);
     }
 
-    /**
-     * Gain lore
-     */
-    private async executeGainLore(effect: Extract<EffectAST, { type: 'gain_lore' }>, context: GameContext): Promise<void> {
-        const amount = this.conditionEvaluator!.evaluateExpression(effect.amount, context);
-        const player = context.player;
-
-        // Add lore to player
-        player.lore += amount;
-
-        if (this.turnManager) {
-            const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} gained ${amount} lore (Total: ${player.lore})${source}`);
-            this.turnManager.checkWinCondition(player);
-        }
-    }
 
     /**
      * Execute sequence of effects
@@ -3056,27 +2995,4 @@ export class EffectExecutor {
     /**
      * Return card from discard to hand/deck
      */
-    /**
-     * Exert target
-     */
-    private async executeExert(effect: { type: 'exert', target: TargetAST, optional?: boolean }, context: GameContext): Promise<boolean | void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        // Check if optional
-        const shouldExecute = await this.checkOptional(effect, context, `Do you want to exert ${targets.length > 1 ? targets.length + ' cards' : 'card'}?`);
-        if (!shouldExecute) return false;
-
-        targets.forEach((target: any) => {
-            if (target.ready) {
-                target.ready = false;
-            }
-        });
-
-        if (this.turnManager && targets.length > 0) {
-            const targetNames = targets.map((t: any) => t.name).join(', ');
-            this.turnManager.logger.info(`⤵️ Exerted ${targetNames}`);
-        }
-
-        return true;
-    }
 }

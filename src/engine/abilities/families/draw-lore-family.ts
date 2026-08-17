@@ -173,6 +173,17 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 // This would be a triggered ability allowing play action.
                 break;
 
+            // §5/B1 (2026-08-17): migrated verbatim from executor.ts. The controlling player gains
+            // lore (amount may be an expression, so it goes through the executor's conditionEvaluator).
+            case 'gain_lore': {
+                const amount = this.executor.conditionEvaluator.evaluateExpression(effect.amount, context);
+                player.lore += amount;
+                const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
+                this.turnManager.logger.info(`[DrawLore] ${player.name} gained ${amount} lore (Total: ${player.lore})${source}`);
+                this.turnManager.checkWinCondition(player);
+                break;
+            }
+
             // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Target players lose lore
             // (floored at 0). `lose_lore` and `lore_loss` are two parser spellings of the same effect.
             case 'lose_lore':

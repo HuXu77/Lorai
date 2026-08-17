@@ -269,6 +269,20 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 await this.executeCantReady(effect, context);
                 break;
 
+            // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Exert chosen target(s); the
+            // effect may be optional (a "you may" prompt) via the executor's checkOptional.
+            case 'exert': {
+                const targets = await this.resolveTargets(effect.target, context);
+                const shouldExecute = await this.executor.checkOptional(
+                    effect, context, `Do you want to exert ${targets.length > 1 ? targets.length + ' cards' : 'card'}?`);
+                if (!shouldExecute) break;
+                targets.forEach((target: any) => { if (target.ready) target.ready = false; });
+                if (targets.length > 0) {
+                    this.turnManager.logger.info(`⤵️ Exerted ${targets.map((t: any) => t.name).join(', ')}`);
+                }
+                break;
+            }
+
             default:
                 this.turnManager.logger.warn(`[ReadyExertFamily] Unhandled ready/exert effect: ${effect.type}`);
                 break;

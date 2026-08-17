@@ -63,7 +63,33 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             case 'discard_chosen':
                 await this.executeDiscardChosen(effect, context);
                 break;
+            case 'discard':
+                await this.executeDiscard(effect, context);
+                break;
         }
+    }
+
+    // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Target players discard N cards.
+    // (Placeholder selection: pops the last card — matches the pre-migration behavior; a
+    // "choose card to discard" prompt is a separate TODO carried over from the executor.)
+    private async executeDiscard(effect: any, context: GameContext): Promise<void> {
+        if (!this.turnManager) return;
+        const amount = effect.amount;
+        const targets = await this.executor.resolvePlayerTargets(effect.target, context);
+
+        targets.forEach((player: any) => {
+            for (let i = 0; i < amount && player.hand.length > 0; i++) {
+                const card = player.hand.pop();
+                if (card) {
+                    moveCardToZone(player, card, ZoneType.Discard);
+                    this.turnManager.trackZoneChange(card, 'hand', 'discard');
+                }
+            }
+            const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
+            this.turnManager.logger.info(`[Choice] ${player.name} discarded ${amount} card(s)${source}`);
+            this.turnManager.logger.effect(player.name, `Discarded ${amount} card(s)`, context.card?.name,
+                { amount, handRemaining: player.hand.length });
+        });
     }
 
     // Migrated verbatim from executor.ts (§5). Choose a card (self/opponent) from a hand and discard it.

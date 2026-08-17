@@ -55,7 +55,10 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // 30 → 28 (2026-08-17): enters_with_damage → utility; keyword (Boost) → zone family (logic moved).
 // 28 → 26 (2026-08-17): boost / put_card_under → zone family (logic moved; dead exert_self/ready_self
 // doc comments swept up too).
-const CASE_LABEL_BASELINE = 26;
+// 26 → 23 (2026-08-17): gain_lore → draw_lore, discard → choice, exert → ready_exert. These needed
+// executor-private helpers (conditionEvaluator / resolvePlayerTargets / checkOptional), all reachable
+// via this.executor from the family handlers. Logic moved verbatim.
+const CASE_LABEL_BASELINE = 23;
 
 function dispatchSwitchSource(): string {
     const start = src.indexOf('async execute(effect: EffectAST');
