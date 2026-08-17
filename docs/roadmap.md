@@ -14,7 +14,7 @@ remeasured, not copied. Re-derive before trusting.
 | Check | Value |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **546 files, 5010 tests, 0 failures** |
+| `npx vitest run` | **547 files, 5014 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
 | `executor.ts` dispatch case labels (ratchet) | 34 (§5/B1; ratchet re-scoped to the execute() switch only) |
 | `APP-612` unimplemented target types / cards | 11 / 19 (was 50 / 81) |

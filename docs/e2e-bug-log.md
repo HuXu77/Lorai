@@ -495,6 +495,16 @@ dump and drive the modal first.**
   | ~~`player_move_cost`~~ | ~~4~~ | Sorcerer's Tower | ✅ **Fixed 2026-08-15 (batch 15).** "Your `<filter>` characters move here for free/less." getModifiedMoveCost ignored the character filter (Jolly Roger freed non-Pirates), skipped RLS Legacy's `conditional` wrapper, and did `-= amount` so RLS's `amount:-2` INCREASED the cost. Now honours filter + "your characters" ownership + `has_character_here` + amount sign. |
   | ~~`move_to_location`~~ | ~~2~~ | Map of Treasure Planet | ✅ **Fixed 2026-08-15 (batch 15).** "Pay N less to move your characters/this character to a location." Was not consumed at all; getModifiedMoveCost now reduces move cost from `move_to_location` cost markers on any controlled source (Map is an Item, not the mover). Raksha's `once_per_turn` cap is a documented separate limitation — the reduction applies but a per-turn cap is not yet enforced. |
 
+- **`play_for_free` target-filter bug (fixed 2026-08-17, batch 16, behavioral — no ratchet move).**
+  The play restriction parses onto the target marker (`target.filter`), but `executePlayForFree`
+  read `effect.filter` (undefined) and offered EVERY card in hand for free. Fixed to read
+  `effect.target.filter`, alias `costLimit`→`maxCost`, and resolve the `same_name_as_self` sentinel
+  against the source card — so Just in Time (character ≤5), Aladdin (Ally ≤3) and Bad-Anon (same
+  name) now restrict correctly. The `card_from_hand`/`character` target types stay on the ratchet:
+  Pride Lands (`play_from_discard` resolves its `character` target and needs interactive discard
+  selection) and Hades - Double Dealer (the `play_card` effect type is entirely unimplemented, and
+  its `same_as_banished` sentinel needs banished-from-cost context) are not yet done.
+
 - **How to work it:** implement the branch, add the type to `IMPLEMENTED_TARGET_TYPES` **and**
   `TargetAST`, delete its line from the ratchet, lower both counters, and add a test that
   asserts the cards that must NOT be hit as well as the ones that must.

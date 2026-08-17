@@ -2889,7 +2889,22 @@ export class EffectExecutor {
 
         if (!this.turnManager) return;
         const player = context.player;
-        const filter = effect.filter || {};
+
+        // APP-612 batch 16: the play restriction is parsed onto the TARGET marker
+        // (`target.filter`), not `effect.filter`. Reading `effect.filter` blind gave `{}`, so
+        // "play a character with cost 5 or less for free" (Just in Time) and "play an Ally with
+        // cost 3 or less" (Aladdin) offered EVERY card in hand for free. Prefer the target filter.
+        const rawFilter = (effect as any).target?.filter ?? effect.filter ?? {};
+        const filter: any = { ...rawFilter };
+        // "…with the same name as this character" (Bad-Anon's granted ability) — resolve the
+        // sentinel against the source card so the name filter is a real name.
+        if (filter.name === 'same_name_as_self') {
+            filter.name = context.card?.name ?? context.card?.fullName;
+        }
+        // `costLimit` is a play-restriction alias for `maxCost` (matchesFilter understands maxCost).
+        if (filter.costLimit !== undefined && filter.maxCost === undefined) {
+            filter.maxCost = filter.costLimit;
+        }
 
         // Log: { type: 'play_for_free', filter: { cardType: 'character', maxCost: 2 }, optional: true }
         if (this.turnManager) {
