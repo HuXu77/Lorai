@@ -232,6 +232,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     cards_in_hand: 'utility', cards_in_opponent_hand: 'utility', attribute_of_target: 'utility',
     deck_copy_limit: 'utility', deck_limit_increase: 'utility', deck_limit_override: 'utility',
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'utility',
+    additional_ink: 'utility', ink_from_hand: 'utility', // §5/B1: migrated from the execute() switch
     choice: 'utility', event_target: 'utility',
     cascade: 'utility', each_player_chooses_action: 'utility', play_additional_card: 'utility',
 
@@ -448,9 +449,6 @@ export class EffectExecutor {
             case 'conditional_action':
                 await this.executeConditionalAction(effect as any, context);
                 break;
-            case 'additional_ink':
-                await this.executeAdditionalInk(effect as any, context);
-                break;
             case 'for_each':
                 await this.executeForEach(effect, context);
                 break;
@@ -505,9 +503,6 @@ export class EffectExecutor {
                 break;
             case 'modal_choice':
                 await this.executeModalChoice(effect as any, context);
-                break;
-            case 'ink_from_hand':
-                await this.executeInkFromHand(effect as any, context);
                 break;
             // ====== TIER 2: SIMPLE STATE EFFECTS ======
             // case 'for_each': // Already handled above
@@ -1266,20 +1261,6 @@ export class EffectExecutor {
         } else {
             // Execute base action if condition is not met
             await this.execute(effect.base_action, context);
-        }
-    }
-
-    /**
-     * Grant additional ink ability
-     */
-    private async executeAdditionalInk(effect: { type: 'additional_ink' }, context: GameContext): Promise<void> {
-        const player = context.player;
-
-        // Grant ability to ink an additional card this turn
-        player.canInkAdditional = true;
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} can ink an additional card this turn`);
         }
     }
 
@@ -2881,70 +2862,6 @@ export class EffectExecutor {
 
 
 
-    /**
-     * Ink from Hand - Put a card from hand into inkwell
-     */
-    private async executeInkFromHand(effect: { type: 'ink_from_hand', optional?: boolean }, context: GameContext): Promise<void> {
-        const player = context.player;
-
-        if (!this.turnManager) return;
-
-        // Check if player has cards in hand
-        if (player.hand.length === 0) {
-            this.turnManager.logger.debug(`[EffectExecutor] ${player.name} has no cards to ink from hand`);
-            return;
-        }
-
-        let cardToInk: any;
-
-        // Use requestChoice to allow player selection (and Bot controller support)
-        // `valid: true` is required — CardSelectionChoice renders
-        // `disabled={!option.valid}`, so omitting it disabled every option. The
-        // prompt is REQUIRED (no cancel) and the ability cost is already spent, so
-        // the player was softlocked with the board covered by the overlay.
-        const options = player.hand.map((c: any) => ({
-            id: c.instanceId,
-            display: c.name,
-            card: c,
-            valid: true
-        }));
-
-        // Request choice using TARGET_CARD_IN_HAND (ui maps this to hand selection usually)
-        // or fall back to modal list
-        const response = await this.turnManager.requestChoice({
-            id: `ink_${Date.now()}`,
-            type: 'target_card_in_hand', // Enum ChoiceType.TARGET_CARD_IN_HAND
-            playerId: player.id,
-            prompt: "Choose a card to put into your inkwell",
-            options: options,
-            min: 1,
-            max: 1,
-            source: {
-                card: cardToInk,
-                player: player,
-                abilityName: "Ink Card"
-            }
-        });
-
-        if (response && response.selectedIds && response.selectedIds.length > 0) {
-            const selectedId = response.selectedIds[0];
-            cardToInk = player.hand.find((c: any) => c.instanceId === selectedId);
-        }
-
-        if (!cardToInk) {
-            this.turnManager.logger.debug(`[EffectExecutor] No card selected for ink.`);
-            return;
-        }
-
-        // Remove from hand
-        const originalZone = cardToInk.zone || 'hand';
-        moveCardToZone(player, cardToInk, ZoneType.Inkwell);
-
-        this.turnManager.logger.info(`🖌️ ${player.name} put ${cardToInk.name} into their inkwell`);
-        if (this.turnManager.trackZoneChange) {
-            this.turnManager.trackZoneChange(cardToInk, originalZone, 'inkwell');
-        }
-    }
 
     /**
      * Return multiple cards with cost filter

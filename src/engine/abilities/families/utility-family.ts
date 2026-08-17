@@ -150,9 +150,57 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 await this.executePlayAdditionalCard(effect, context);
                 break;
 
+            // §5/B1 (2026-08-17): migrated verbatim from executor.ts — resource effects.
+            case 'additional_ink':
+                // Grant the ability to ink an additional card this turn.
+                context.player.canInkAdditional = true;
+                this.turnManager.logger.info(`[Utility] ${context.player.name} can ink an additional card this turn`);
+                break;
+
+            case 'ink_from_hand':
+                await this.executeInkFromHand(context);
+                break;
+
             default:
                 this.turnManager.logger.warn(`[Utility] Unhandled utility effect: ${effect.type}`);
                 break;
+        }
+    }
+
+    // §5/B1: "put a card from your hand into your inkwell" (player picks). Migrated from executor.
+    private async executeInkFromHand(context: GameContext): Promise<void> {
+        const player = context.player;
+        if (player.hand.length === 0) {
+            this.turnManager.logger.debug(`[Utility] ${player.name} has no cards to ink from hand`);
+            return;
+        }
+
+        // `valid: true` is required — the selection UI disables options without it, which softlocked
+        // the player (the ability cost is already spent and the prompt has no cancel).
+        const options = player.hand.map((c: any) => ({ id: c.instanceId, display: c.name, card: c, valid: true }));
+        const response = await this.turnManager.requestChoice({
+            id: `ink_${Date.now()}`,
+            type: 'target_card_in_hand',
+            playerId: player.id,
+            prompt: 'Choose a card to put into your inkwell',
+            options,
+            min: 1,
+            max: 1,
+            source: { card: undefined, player, abilityName: 'Ink Card' },
+        });
+
+        const selectedId = response?.selectedIds?.[0];
+        const cardToInk = selectedId && player.hand.find((c: any) => c.instanceId === selectedId);
+        if (!cardToInk) {
+            this.turnManager.logger.debug(`[Utility] No card selected for ink.`);
+            return;
+        }
+
+        const originalZone = cardToInk.zone || 'hand';
+        moveCardToZone(player, cardToInk, ZoneType.Inkwell);
+        this.turnManager.logger.info(`🖌️ ${player.name} put ${cardToInk.name} into their inkwell`);
+        if (this.turnManager.trackZoneChange) {
+            this.turnManager.trackZoneChange(cardToInk, originalZone, 'inkwell');
         }
     }
 

@@ -51,7 +51,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // not a §5 regression, so it must not perturb this ratchet. Whole-file was 96; the dispatch
 // switch alone is 34 — the number that actually measures the §5 migration.
 // 34 → 32 (2026-08-17): lose_lore / lore_loss → draw_lore family (logic moved, not delegated).
-const CASE_LABEL_BASELINE = 32;
+// 32 → 30 (2026-08-17): additional_ink / ink_from_hand → utility family (logic moved).
+const CASE_LABEL_BASELINE = 30;
 
 function dispatchSwitchSource(): string {
     const start = src.indexOf('async execute(effect: EffectAST');
