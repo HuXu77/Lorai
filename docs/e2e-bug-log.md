@@ -27,7 +27,7 @@ to all ~4,800 passing tests — see APP-610 through APP-614.
 |----------------|------:|-------|
 | **app-bug — FIXED** | **20** (3 UNVERIFIED — see below) | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 601, 602, 603, 604, 610, 611, 613, 614 (partial) (+INFRA-001) |
 | **app-bug — open** | **1** | APP-608 (Shift condition dropped) |
-| **app-bug — open, ratcheted** | **2** | APP-612 (102 cards resolve to no target), APP-614 (27 cards listen for a dead event) |
+| **app-bug — open, ratcheted** | **1** | APP-614 (27 cards listen for a dead event). ~~APP-612~~ ✅ RESOLVED 2026-08-17 (ratchet 0/0 — every producing card's target now resolves) |
 | **test-bug** | ~28 | APP-615 (missing `data-testid` on `PlayAreaActionMenu` caused timeouts for all in-play actions) |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
 | **metric integrity** | 2 | METRIC-001 (fake 100%), METRIC-002 (name-manifest "coverage") — both reverted |
@@ -471,8 +471,8 @@ dump and drive the modal first.**
   **must not** be buffed (source, non-matching subtype, opponent's copy) alongside those that
   must. A test checking only the buffed card would have passed against the old code.
 
-## APP-612 — 139 cards' abilities resolve to no target and do nothing · app-bug · open (ratcheted)
-- **Layer/Type:** engine · Status: **open, measured, guarded** · opened 2026-08-05
+## APP-612 — 139 cards' abilities resolve to no target and do nothing · app-bug · ✅ RESOLVED 2026-08-17
+- **Layer/Type:** engine · Status: **RESOLVED — every producing card's target type now has a resolver branch (ratchet 0/0, guards regressions only)** · opened 2026-08-05 · closed 2026-08-17
 - **Symptom:** an ability parses, registers, executes — and does nothing, because its target
   type has no branch in `_resolveTargetsInternal`. Looked healthy to logs, tests and the
   coverage matrix.
@@ -481,7 +481,14 @@ dump and drive the modal first.**
   `AbilitySystem.staticEffectTargets` does the same for continuous effects.
 - **Guarded:** `src/tests/engine/target-resolution-guard.test.ts` — a NEW unimplemented
   target type is a hard failure; the known set is a ratchet that may only shrink.
-- **Current: 63 target types / 139 cards.** Biggest remaining, by blast radius:
+- **Final: 0 target types / 0 cards** (was 63 types / 139 at open; the ratchet's own baseline was
+  50/81). Cleared across 25 batches (2026-08-14 → 08-17): group/context aliases (b1–12), the
+  cost-modifier-marker class + its plumbing (b13–15), play-selection (b16–17), location pick (b18),
+  the opponent-forced-choice mechanic (b19–21), compound/plural/state targets (b22–24), and finally
+  Hades' `play_card` + chosen-other-banish cost (b25). The table below is the historical snapshot at
+  open; the strikethrough rows were the last cleared.
+
+  <details><summary>Historical snapshot at open (biggest by blast radius)</summary>
 
   | Target type | Cards | Example | Notes |
   |---|---:|---|---|
@@ -494,20 +501,20 @@ dump and drive the modal first.**
   | ~~`play`~~ | ~~2~~ | Belle's House | ✅ **Fixed 2026-08-15 (batch 14).** Static play-cost marker ("pay N less to play `<cardType>`"). getModifiedCost read `effect.filter` (undefined → matched ALL card types, so Belle's House reduced everything); now derives filter/amount off the marker target and honours the `location_has_character` condition (was fail-open). Belle's House (Items, only while a character is at it) + Map of Treasure Planet (Locations). |
   | ~~`player_move_cost`~~ | ~~4~~ | Sorcerer's Tower | ✅ **Fixed 2026-08-15 (batch 15).** "Your `<filter>` characters move here for free/less." getModifiedMoveCost ignored the character filter (Jolly Roger freed non-Pirates), skipped RLS Legacy's `conditional` wrapper, and did `-= amount` so RLS's `amount:-2` INCREASED the cost. Now honours filter + "your characters" ownership + `has_character_here` + amount sign. |
   | ~~`move_to_location`~~ | ~~2~~ | Map of Treasure Planet | ✅ **Fixed 2026-08-15 (batch 15).** "Pay N less to move your characters/this character to a location." Was not consumed at all; getModifiedMoveCost now reduces move cost from `move_to_location` cost markers on any controlled source (Map is an Item, not the mover). Raksha's `once_per_turn` cap is a documented separate limitation — the reduction applies but a per-turn cap is not yet enforced. |
+  | ~~`card_from_hand`~~ | ~~3~~ | Just in Time / Hades | ✅ **Fixed 2026-08-17 (b16 + b25).** Just in Time / Bad-Anon self-select via `play_for_free` (b16). Hades - Double Dealer (b25) needed a real feature: `use-ability` banishes a *chosen other character* for the cost (was self-banish) and records it; a new `play_card` effect (routed through the deck-manipulation family) plays a same-named hand card for free via the `same_as_banished` sentinel. |
 
-- **`play_for_free` target-filter bug (fixed 2026-08-17, batch 16, behavioral — no ratchet move).**
-  The play restriction parses onto the target marker (`target.filter`), but `executePlayForFree`
-  read `effect.filter` (undefined) and offered EVERY card in hand for free. Fixed to read
-  `effect.target.filter`, alias `costLimit`→`maxCost`, and resolve the `same_name_as_self` sentinel
-  against the source card — so Just in Time (character ≤5), Aladdin (Ally ≤3) and Bad-Anon (same
-  name) now restrict correctly. The `card_from_hand`/`character` target types stay on the ratchet:
-  Pride Lands (`play_from_discard` resolves its `character` target and needs interactive discard
-  selection) and Hades - Double Dealer (the `play_card` effect type is entirely unimplemented, and
-  its `same_as_banished` sentinel needs banished-from-cost context) are not yet done.
+  </details>
 
-- **How to work it:** implement the branch, add the type to `IMPLEMENTED_TARGET_TYPES` **and**
-  `TargetAST`, delete its line from the ratchet, lower both counters, and add a test that
-  asserts the cards that must NOT be hit as well as the ones that must.
+- **`play_for_free` target-filter bug (fixed 2026-08-17, batch 16).** The play restriction parses
+  onto the target marker (`target.filter`), but `executePlayForFree` read `effect.filter`
+  (undefined) and offered EVERY card in hand for free. Fixed to read `effect.target.filter`, alias
+  `costLimit`→`maxCost`, and resolve the `same_name_as_self` sentinel against the source card — so
+  Just in Time (character ≤5), Aladdin (Ally ≤3) and Bad-Anon (same name) now restrict correctly.
+
+- **How it was worked (now closed):** for each target type, implement the branch (or a documented
+  marker + its real consumer), add the type to `IMPLEMENTED_TARGET_TYPES` **and** `TargetAST`,
+  delete its ratchet line, lower both counters, and add a test asserting the cards that must NOT be
+  hit as well as those that must. The guard now stands at 0/0 and blocks any regression.
 
 ## APP-610 — "choose a card from your discard" targeting · app-bug · ✅ FIXED
 - **Layer/Type:** engine · Status: **fixed 2026-08-05** · found while fixing APP-611

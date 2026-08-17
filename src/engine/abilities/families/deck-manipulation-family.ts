@@ -546,6 +546,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
+            // APP-612 b25: play a specific card FROM HAND (Hades - Double Dealer plays a character
+            // with the same name as the one banished for the cost). Delegates to the executor, which
+            // owns the hand self-selection + same_as_banished sentinel resolution.
+            case 'play_card':
+                await this.executor.executePlayCard(effect, context);
+                break;
+
             case 'play_from_discard':
                 // Play card from discard (paying cost or free)
                 let playTargets = await this.executor.resolveTargets(effect.target, context);

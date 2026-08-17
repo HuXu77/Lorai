@@ -2,6 +2,7 @@ import { TurnManager } from '../actions';
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, ZoneType, ActivationCost } from '../models';
 import { executeResolveEffect } from '../effects/resolve';
+import { banishCard } from '../combat/banishment';
 import { GameEvent, EventContext } from '../abilities';
 
 /**
@@ -65,8 +66,19 @@ export async function executeUseAbility(
             if (c.type === 'exert') cost.exert = true;
             if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
             if (c.type === 'discard') cost.discard = (cost.discard || 0) + (c.amount || 0);
-            if (c.type === 'banish') cost.banish = true;
+            if (c.type === 'banish') {
+                cost.banish = true;
+                if (c.target) cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
+            }
         });
+    }
+
+    // "Banish one of your other characters" (Hades) — the ability cannot be used without one.
+    const otherCharacters = () => player.play.filter(
+        (c: any) => (c.type || '').toLowerCase() === 'character' && c.instanceId !== card.instanceId);
+    if (cost.banish && cost.banishTarget === 'other_character' && otherCharacters().length === 0) {
+        turnManager.logger.debug(`[${player.name}] ${card.name} needs another character to banish; cannot activate.`);
+        return false;
     }
 
     // 1. Exert Cost
@@ -130,10 +142,24 @@ export async function executeUseAbility(
     }
 
     if (cost.banish) {
-        // Banish self
-        moveCardToZone(player, card, ZoneType.Discard);
-        turnManager.trackZoneChange(card, ZoneType.Play, ZoneType.Discard);
-        turnManager.logger.action(player.name, `Banished ${card.name} to pay cost`);
+        if (cost.banishTarget === 'other_character') {
+            // "Banish one of your OTHER characters" (Hades). Pick the payload's choice, else the
+            // least valuable other character (bot). Record it so a same_as_banished effect can
+            // reference its name (e.g. "play a character with the same name … for free").
+            const others = otherCharacters();
+            const chosen = (payload?.banishTargetId && others.find((c: any) => c.instanceId === payload.banishTargetId))
+                || [...others].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
+            if (chosen) {
+                card.meta.lastBanishedForCost = { name: chosen.name, fullName: chosen.fullName, instanceId: chosen.instanceId };
+                await banishCard(turnManager, player, chosen, card);
+                turnManager.logger.action(player.name, `Banished ${chosen.name} to pay ${card.name}'s cost`);
+            }
+        } else {
+            // Banish self (default).
+            moveCardToZone(player, card, ZoneType.Discard);
+            turnManager.trackZoneChange(card, ZoneType.Play, ZoneType.Discard);
+            turnManager.logger.action(player.name, `Banished ${card.name} to pay cost`);
+        }
     }
 
     // Extract ability name for logging

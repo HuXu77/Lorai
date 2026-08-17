@@ -25,7 +25,9 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // so those abilities currently DO NOTHING. This list must only ever get shorter.
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
-    'card_from_hand', // 3 card(s), e.g. Just in Time
+    // APP-612 fully cleared 2026-08-17 (batch 25). Every target type a real card produces now has a
+    // resolver branch. This ratchet stays as a guard: a NEW unimplemented target type is a hard
+    // failure, and re-adding a line here (raising the counts) is the only way the set can grow.
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
@@ -93,8 +95,14 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // this location into your hand", Graveyard of Christmas Future). Despite the name it is NOT
 // turn-scoped; resolves to the cards under the source host, and detachCard now removes returned
 // cards from any host's cardsUnder so they don't dangle. See card-put-under.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 1;
-const MAX_AFFECTED_CARDS = 3;
+// 1/3 → 0/0 (2026-08-17): APP-612 batch 25 — card_from_hand. Just in Time / Bad-Anon already
+// self-select via play_for_free (b16); the last blocker, Hades - Double Dealer, needed a real
+// feature: use-ability now banishes a CHOSEN other character for the cost (was self-banish) and
+// records it, and a new play_card effect plays a hand card matching the same_as_banished sentinel
+// for free. card_from_hand is a marker (play effects self-select). APP-612 IS FULLY CLEARED.
+// See hades-play-card.test.ts. This ratchet now guards against regressions only.
+const MAX_UNIMPLEMENTED_TYPES = 0;
+const MAX_AFFECTED_CARDS = 0;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

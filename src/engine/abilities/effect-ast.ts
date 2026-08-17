@@ -26,6 +26,7 @@ export type TargetAST =
     | { type: 'chosen_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'chosen_characters', filter?: any, count?: number, upTo?: boolean } // APP-612 b23: N chosen characters (count threaded from the effect)
     | { type: 'card_put_under_this_turn' } // APP-612 b24: cards currently under the source host (Graveyard)
+    | { type: 'card_from_hand', filter?: any } // APP-612 b25: marker — play effects self-select from hand
     | { type: 'chosen_opposing_character', filter?: any, count?: number, upTo?: boolean }
     // APP-612 chosen-variants, batch 3 (2026-08-14). own → your characters; other → excludes source.
     | { type: 'chosen_own_character', filter?: any, count?: number, upTo?: boolean }
@@ -257,6 +258,7 @@ export type EffectAST =
     | { type: 'scry', amount: number, mode?: string }
     | { type: 'exert_characters', amount: number, optional?: boolean }
     | { type: 'play_for_free', filter: any, optional?: boolean }
+    | { type: 'play_card', target?: TargetAST, filter?: any, free?: boolean } // APP-612 b25: play a specific hand card (Hades)
     | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, otherwise?: 'bottom' }
     | { type: 'reveal_top_card', amount?: number }
     | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }

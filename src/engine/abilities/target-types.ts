@@ -134,6 +134,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 24 (2026-08-17) — "all cards from under this location" (Graveyard of Christmas
     // Future). NOT turn-scoped despite the name; resolves to the cards currently under the source.
     'card_put_under_this_turn',
+    // APP-612 batch 25 (2026-08-17) — marker for the play effects that self-select from hand:
+    // play_for_free (Just in Time, Bad-Anon) and play_card (Hades). Resolves to no cards by design.
+    'card_from_hand',
 
     // players
     'all_opponents',

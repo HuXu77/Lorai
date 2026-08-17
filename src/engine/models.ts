@@ -49,6 +49,7 @@ export interface ActivationCost {
     exert?: boolean;      // Requires exerting (⟳)
     ink?: number;         // Ink cost (⬡)
     banish?: boolean;     // Requires banishing
+    banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades)
     discard?: number;     // Requires discarding N cards
 }
 

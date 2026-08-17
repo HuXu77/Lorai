@@ -167,6 +167,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation',
     look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
     play_from_discard: 'deck_manipulation', play_action_from_discard_then_bottom_deck: 'deck_manipulation',
+    play_card: 'deck_manipulation', // APP-612 b25: play a specific hand card (Hades) — delegates to executor.executePlayCard
     look_and_distribute: 'deck_manipulation', look_and_rearrange: 'deck_manipulation',
     play_with_top_card_revealed: 'deck_manipulation', reveal_hand_opponent_choice_discard: 'deck_manipulation',
     play_reveal_opponent_hand_choice_discard: 'deck_manipulation', all_inkwell: 'deck_manipulation',
@@ -2840,6 +2841,11 @@ export class EffectExecutor {
             case 'opponent_character':
             case 'each_opponent_chooses_one_card_to_keep':
                 return [];
+            // APP-612 batch 25 (2026-08-17): `card_from_hand` MARKER. The play effects self-select
+            // from hand by the target's filter — play_for_free (Just in Time, Bad-Anon) and play_card
+            // (Hades) — so the target itself resolves to no cards by design.
+            case 'card_from_hand':
+                return [];
             default:
                 // NOT a no-op. An unrecognised target type means this ability resolved to
                 // zero targets and silently did nothing. Say so, loudly. See target-types.ts.
@@ -3101,6 +3107,53 @@ export class EffectExecutor {
             this.turnManager.logger.info(`[EffectExecutor] ${player.name} playing ${cardToPlay.name} for free`);
             await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
         }
+    }
+
+    /**
+     * APP-612 batch 25: `play_card` — play a specific card FROM HAND, matched by the target
+     * marker's filter. Hades - Double Dealer plays "a character with the same name as the banished
+     * character for free" — the `same_as_banished` sentinel resolves against the card banished to
+     * pay the ability's cost (recorded on the source's meta by use-ability). Unlike play_for_free
+     * this is mandatory, not a "may". The `card_from_hand` target is a marker (we self-select here).
+     */
+    // Public so the deck-manipulation family (which owns `play_card` routing via EFFECT_FAMILY,
+    // keeping it out of the execute() dispatch switch and its ratchet) can delegate to it.
+    async executePlayCard(effect: any, context: GameContext): Promise<void> {
+        if (!this.turnManager) return;
+        const player = context.player;
+
+        const rawFilter = (effect as any).target?.filter ?? (effect as any).filter ?? {};
+        const filter: any = { ...rawFilter };
+        const hadNameSentinel = rawFilter.name === 'same_as_banished' || rawFilter.name === 'same_name_as_self';
+        if (rawFilter.name === 'same_as_banished') {
+            const rec = context.card?.meta?.lastBanishedForCost;
+            filter.name = rec?.name ?? rec?.fullName;
+        } else if (rawFilter.name === 'same_name_as_self') {
+            filter.name = context.card?.name ?? context.card?.fullName;
+        }
+        if (hadNameSentinel && !filter.name) return; // the name sentinel resolved to nothing
+
+        const eligible = player.hand.filter((c: any) => matchesCardFilter(c, filter));
+        if (eligible.length === 0) {
+            this.turnManager.logger.info(`[EffectExecutor] play_card: no card matching ${JSON.stringify(filter)} in hand`);
+            return;
+        }
+
+        let cardToPlay = eligible[0];
+        if (eligible.length > 1) {
+            const selected = await this.requestTargetChoice({
+                type: 'card_in_hand',
+                prompt: `Choose a ${filter.name || 'card'} to play${effect.free ? ' for free' : ''}`,
+                options: eligible.map((c: any) => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
+                min: 1,
+                max: 1,
+            }, context);
+            cardToPlay = selected[0]?.card || eligible.find((c: any) => c.instanceId === selected[0]?.id) || eligible[0];
+        }
+
+        this.turnManager.logger.info(`[EffectExecutor] ${player.name} plays ${cardToPlay.name}${effect.free ? ' for free' : ''}`);
+        const options = effect.free ? { free: true } : undefined;
+        await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, options);
     }
     /**
      * Reveal top card of deck
