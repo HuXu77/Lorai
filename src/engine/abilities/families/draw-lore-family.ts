@@ -173,6 +173,21 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 // This would be a triggered ability allowing play action.
                 break;
 
+            // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Target players lose lore
+            // (floored at 0). `lose_lore` and `lore_loss` are two parser spellings of the same effect.
+            case 'lose_lore':
+            case 'lore_loss': {
+                const targets = await this.resolveTargets(effect.target, context);
+                const amount = effect.amount;
+                targets.forEach((target: any) => {
+                    if (target.lore !== undefined) {
+                        target.lore = Math.max(0, target.lore - amount);
+                        this.turnManager.logger.info(`[DrawLore] ${target.name} lost ${amount} lore (Total: ${target.lore})`);
+                    }
+                });
+                break;
+            }
+
             default:
                 this.turnManager.logger.warn(`[DrawLore] Unhandled draw/lore effect: ${effect.type}`);
                 break;

@@ -211,6 +211,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     double_lore_gain: 'draw_lore', lore_cost_to_activate: 'draw_lore', quest_debuff_chosen: 'draw_lore',
     quest_gain_equal_cost_ink: 'draw_lore', quest_gain_ink_equal_cost: 'draw_lore',
     quest_play_ally_free: 'draw_lore', quest_play_item_free: 'draw_lore',
+    lose_lore: 'draw_lore', lore_loss: 'draw_lore', // §5/B1: migrated from the execute() switch
 
     // static_effect
     conditional_buff_subtype_in_play: 'static_effect', conditional_multi_buff_subtype_count: 'static_effect',
@@ -438,9 +439,6 @@ export class EffectExecutor {
             case 'gain_lore':
                 await this.executeGainLore(effect, context);
                 break;
-            case 'lose_lore':
-                await this.executeLoseLore(effect, context);
-                break;
             case 'sequence':
                 await this.executeSequence(effect, context);
                 break;
@@ -455,9 +453,6 @@ export class EffectExecutor {
                 break;
             case 'for_each':
                 await this.executeForEach(effect, context);
-                break;
-            case 'lore_loss':
-                await this.executeLoreLoss(effect as any, context);
                 break;
             case 'enters_with_damage':
                 await this.executeEntersWithDamage(effect as any, context);
@@ -1233,24 +1228,6 @@ export class EffectExecutor {
     }
 
     /**
-     * Lose lore
-     */
-    private async executeLoseLore(effect: Extract<EffectAST, { type: 'lose_lore' }>, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        // Remove lore from target players
-        targets.forEach(target => {
-            if (target.lore !== undefined) {
-                target.lore = Math.max(0, target.lore - effect.amount);
-            }
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${targets.length} player(s) lost ${effect.amount} lore`);
-        }
-    }
-
-    /**
      * Execute sequence of effects
      */
     private async executeSequence(effect: Extract<EffectAST, { type: 'sequence' }>, context: GameContext): Promise<void> {
@@ -1304,25 +1281,6 @@ export class EffectExecutor {
         if (this.turnManager) {
             this.turnManager.logger.info(`[EffectExecutor] ${player.name} can ink an additional card this turn`);
         }
-    }
-
-    /**
-     * Lore loss effect - subtract lore from target players
-     */
-    private async executeLoreLoss(effect: { type: 'lore_loss', amount: number, target: TargetAST }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const amount = effect.amount;
-
-        targets.forEach((target: any) => {
-            // Target should be a player
-            if (target.lore !== undefined) {
-                target.lore = Math.max(0, target.lore - amount);
-
-                if (this.turnManager) {
-                    this.turnManager.logger.info(`[EffectExecutor] ${target.name} lost ${amount} lore (Total: ${target.lore})`);
-                }
-            }
-        });
     }
 
     /**

@@ -50,7 +50,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // target resolver, modal-label generation). Adding a target-resolver case for APP-612 (A7) is
 // not a §5 regression, so it must not perturb this ratchet. Whole-file was 96; the dispatch
 // switch alone is 34 — the number that actually measures the §5 migration.
-const CASE_LABEL_BASELINE = 34;
+// 34 → 32 (2026-08-17): lose_lore / lore_loss → draw_lore family (logic moved, not delegated).
+const CASE_LABEL_BASELINE = 32;
 
 function dispatchSwitchSource(): string {
     const start = src.indexOf('async execute(effect: EffectAST');
