@@ -28,8 +28,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'card_from_hand', // 3 card(s), e.g. Just in Time
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
-    'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
-    'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
 ]);
 
@@ -84,8 +82,12 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // Sandstorm) + opponent_chosen_character (Be King). Implemented the opponents_choose_action handler
 // (each/together opponent banishes one of their cards) and taught opponent_choice_action to honour
 // a nested cardType filter; these targets are markers the handlers pick inline. See opponent-choice-banish.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 6;
-const MAX_AFFECTED_CARDS = 11;
+// 6/11 → 4/9 (2026-08-17): APP-612 batch 21 — opponent_character (Daisy Duck: opponent returns one
+// of their characters to hand) and each_opponent_chooses_one_card_to_keep (Cataclysmic Cyclone: each
+// opponent keeps one permanent, loses the rest). Implemented opponent_choice_return and
+// global_banish_except_chosen; targets are markers the handlers act on inline. See opponent-choice-return-keep.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 4;
+const MAX_AFFECTED_CARDS = 9;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

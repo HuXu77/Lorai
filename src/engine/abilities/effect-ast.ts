@@ -46,6 +46,10 @@ export type TargetAST =
     // handlers pick + banish inline; these resolve to no cards.
     | { type: 'opponent_chosen', filter?: any, mine?: boolean, cardType?: string | string[] }
     | { type: 'opponent_chosen_character', count?: number }
+    // APP-612 b21: opponent_choice_return (Daisy Duck) / global_banish_except_chosen (Cataclysmic
+    // Cyclone) markers — handlers act inline; resolve to no cards.
+    | { type: 'opponent_character' }
+    | { type: 'each_opponent_chooses_one_card_to_keep' }
     | { type: 'opposing_character_lowest_cost' }
     | { type: 'chosen_character_item_or_location', filter?: any }
     | { type: 'chosen_item', filter?: any }

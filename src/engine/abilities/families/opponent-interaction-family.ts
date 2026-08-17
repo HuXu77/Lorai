@@ -811,6 +811,44 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 break;
             }
 
+            // APP-612 batch 21: "chosen opponent chooses one of their characters and returns that
+            // card to their hand" (Daisy Duck - Multitalented Pirate). The forced bounce is bad for
+            // the opponent, so the bot gives up its least valuable character (cheapest).
+            case 'opponent_choice_return': {
+                const chars = (opponent.play || []).filter((c: any) => (c.type || '').toLowerCase() === 'character');
+                if (chars.length === 0) {
+                    this.turnManager.logger.info('[OpponentInteraction] opponent_choice_return: opponent has no character to return');
+                    break;
+                }
+                const chosen = [...chars].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
+                await returnCardToHand(this.turnManager, opponent, chosen);
+                this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent returns ${chosen.name} to hand`);
+                break;
+            }
+
+            // APP-612 batch 21: "each Illumineer chooses one of their characters, items, or locations
+            // [to keep]. Then banish all OTHER opposing characters, items, and locations."
+            // (Cataclysmic Cyclone.) Each opponent keeps their most valuable permanent; everything
+            // else of theirs is banished.
+            case 'global_banish_except_chosen': {
+                const opponents = (Object.values(this.turnManager.game.state.players) as any[])
+                    .filter((p: any) => p.id !== player.id);
+                const PERMANENTS = ['character', 'item', 'location'];
+                for (const opp of opponents) {
+                    const permanents = (opp.play || []).filter((c: any) => PERMANENTS.includes((c.type || '').toLowerCase()));
+                    if (permanents.length === 0) continue;
+                    // Keep the most valuable (the opponent's best card survives).
+                    const keep = [...permanents].sort((a: any, b: any) => (b.cost || 0) - (a.cost || 0))[0];
+                    for (const c of permanents) {
+                        if (c.instanceId !== keep.instanceId) {
+                            await banishCard(this.turnManager, opp, c, context.card);
+                        }
+                    }
+                    this.turnManager.logger.info(`[OpponentInteraction] 🌪️ ${opp.name} keeps ${keep.name}, loses the rest`);
+                }
+                break;
+            }
+
             case 'opponent_reveal_top':
                 // Logic:
                 // 1. Reveal top card

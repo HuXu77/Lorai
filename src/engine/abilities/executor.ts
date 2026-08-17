@@ -189,6 +189,8 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     force_opponent_to_choose: 'opponent_interaction', opponent_return_to_hand: 'opponent_interaction',
     opponent_choice_action: 'opponent_interaction', opponent_choice_damage: 'opponent_interaction',
     opponents_choose_action: 'opponent_interaction', // APP-612 b20: each/together opponent banishes their card
+    opponent_choice_return: 'opponent_interaction', // APP-612 b21: opponent returns one of their characters to hand
+    global_banish_except_chosen: 'opponent_interaction', // APP-612 b21: each opponent keeps one card, loses the rest
     opponent_choice_return_to_hand: 'opponent_interaction', opponent_discard_excess_hand: 'opponent_interaction',
     opponent_pay_to_banish_self: 'opponent_interaction', opponent_play_return_self: 'opponent_interaction',
     opponent_together_choice_banish: 'opponent_interaction', opponent_reveal_conditional_hand_bottom: 'opponent_interaction',
@@ -2802,6 +2804,12 @@ export class EffectExecutor {
             // the banish, so this does not double-banish.
             case 'opponent_chosen':
             case 'opponent_chosen_character':
+                return [];
+            // APP-612 batch 21 (2026-08-17): more opponent-forced-choice markers, consumed inline by
+            // opponent_choice_return (Daisy Duck) and global_banish_except_chosen (Cataclysmic
+            // Cyclone). No card to resolve here by design.
+            case 'opponent_character':
+            case 'each_opponent_chooses_one_card_to_keep':
                 return [];
             default:
                 // NOT a no-op. An unrecognised target type means this ability resolved to

@@ -120,6 +120,11 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // pick + banish inline; these resolve to no cards by design.
     'opponent_chosen',
     'opponent_chosen_character',
+    // APP-612 batch 21 (2026-08-17) — more opponent-forced-choice markers: opponent_choice_return
+    // (Daisy Duck returns one of their characters) and global_banish_except_chosen (Cataclysmic
+    // Cyclone: each opponent keeps one, loses the rest). Handlers act inline; resolve to no cards.
+    'opponent_character',
+    'each_opponent_chooses_one_card_to_keep',
 
     // players
     'all_opponents',
