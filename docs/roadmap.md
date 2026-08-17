@@ -16,7 +16,7 @@ remeasured, not copied. Re-derive before trusting.
 | `npx tsc --noEmit` | clean |
 | `npx vitest run` | **556 files, 5046 tests, 0 failures** |
 | Direct zone-array mutations (ratchet) | 19 |
-| `executor.ts` dispatch case labels (ratchet) | 34 (§5/B1; ratchet re-scoped to the execute() switch only) |
+| `executor.ts` dispatch case labels (ratchet) | **23** (§5/B1 at its natural floor; was 34) |
 | `APP-612` unimplemented target types / cards | **0 / 0 — CLEARED** (was 50 / 81) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |
 | Hand-rolled heal-reduction sites outside `healing.ts` | 2 (both damage-MOVE) |
@@ -86,7 +86,7 @@ Track A bugs recurring.
 
 | # | Item | Scope | Status |
 |---|---|---|---|
-| B1 | §5 finish family migration | inline case labels in `executor.ts` still hold real logic; **ratchet 128 → 96** (→ deck_manipulation: put_on_top/put_on_bottom/mill/mill_until/look_at_top; → stat: set_strength/set_willpower/add_counter/modify_stats_by_count; → ready_exert: exert_self/ready_self/cant_ready; → damage: move_damage; → prevention: prevent_next_damage; → specialized: create_copy/counter_ability/flashback/create_token/area_effect/ward/gain_control/reveal_hand; → zone: sacrifice/vanish/put_top_card_under; → deck_manipulation: tutor_specific/reveal_and_draw/discard_to_hand_size; → utility: cascade/each_player_chooses_action/play_additional_card; → choice: discard_chosen; 2026-08-13) | 🚧 ongoing — migrate each into its family; the `family-routing-guard` ratchet drops as you go |
+| B1 | §5 finish family migration | inline case labels in `executor.ts` still hold real logic; **ratchet 128 → 96** (→ deck_manipulation: put_on_top/put_on_bottom/mill/mill_until/look_at_top; → stat: set_strength/set_willpower/add_counter/modify_stats_by_count; → ready_exert: exert_self/ready_self/cant_ready; → damage: move_damage; → prevention: prevent_next_damage; → specialized: create_copy/counter_ability/flashback/create_token/area_effect/ward/gain_control/reveal_hand; → zone: sacrifice/vanish/put_top_card_under; → deck_manipulation: tutor_specific/reveal_and_draw/discard_to_hand_size; → utility: cascade/each_player_chooses_action/play_additional_card; → choice: discard_chosen; 2026-08-13). **Re-scoped to the execute() dispatch switch (34) 2026-08-14; then 2026-08-17: 34 → 23** — lose_lore/lore_loss→draw_lore, additional_ink/ink_from_hand/enters_with_damage→utility, keyword(Boost)/boost/put_card_under→zone, gain_lore→draw_lore, discard→choice, exert→ready_exert. | ✅ **at natural floor 2026-08-17** — the remaining 23 are genuinely inline: ability wrappers (activated/triggered/static/resolution), control flow (sequence/conditional/for_each), transform-and-delegate adapters (heal_and_draw/look_at_top_deck), core draw/damage/heal (propagated returns), choice/play orchestration (modal/play_for_free), and metadata no-ops (sing_cost). |
 | B2 | §8 AST constructors adoption | ~1,170 literal target/effect sites | ☐ ongoing — new/edited sites use `ast.ts` constructors; migrate opportunistically |
 
 The user's handoff names **B1 (§5)** the highest-value remaining *architectural* area.
