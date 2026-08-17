@@ -27,7 +27,7 @@ to all ~4,800 passing tests — see APP-610 through APP-614.
 |----------------|------:|-------|
 | **app-bug — FIXED** | **20** (3 UNVERIFIED — see below) | APP-001, 001b, 002, 003, 004, 005, 401, 402, 501, 502, 601, 602, 603, 604, 610, 611, 613, 614 (partial) (+INFRA-001) |
 | **app-bug — open** | **1** | APP-608 (Shift condition dropped) |
-| **app-bug — open, ratcheted** | **1** | APP-614 (27 cards listen for a dead event). ~~APP-612~~ ✅ RESOLVED 2026-08-17 (ratchet 0/0 — every producing card's target now resolves) |
+| **app-bug — open, ratcheted** | **0** | ~~APP-614~~ ✅ RESOLVED 2026-08-17 (dead-events ratchet 0/0). ~~APP-612~~ ✅ RESOLVED 2026-08-17 (target-resolution ratchet 0/0). Both guards now stand as regression fences. |
 | **test-bug** | ~28 | APP-615 (missing `data-testid` on `PlayAreaActionMenu` caused timeouts for all in-play actions) |
 | **withdrawn (false positive)** | 1 | APP-201 — see the lesson below |
 | **metric integrity** | 2 | METRIC-001 (fake 100%), METRIC-002 (name-manifest "coverage") — both reverted |
@@ -42,8 +42,8 @@ to all ~4,800 passing tests — see APP-610 through APP-614.
 All four were invisible to a fully green suite. Read these before assuming the engine works:
 
 1. **Unknown target type → `default: return []`.** The ability "succeeded" while doing
-   nothing. 264 card-instances. (APP-612)
-2. **Event listened for but never emitted.** The trigger waits forever. 40 cards. (APP-614)
+   nothing. 264 card-instances. (APP-612 — ✅ RESOLVED 2026-08-17, ratchet 0/0)
+2. **Event listened for but never emitted.** The trigger waits forever. 40 cards. (APP-614 — ✅ RESOLVED 2026-08-17, ratchet 0/0)
 3. **Targeting approximated rather than filtered.** Static buffs treated `all_characters` as
    "everything", so a subtype-limited buff hit the opponent's board. (APP-613)
 4. **Errors swallowed at `debug` level.** A failed prompt silently picked a game outcome.
@@ -608,8 +608,8 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
   a broad `/Play/` match hit the covered inline one → 30s timeout. `playCardFromHand` now scopes
   to the dialog. Keep this in mind when writing new interaction helpers.
 
-## APP-614 — triggered abilities listening for events the engine never emits · app-bug · partly fixed
-- **Layer/Type:** engine · Status: **2 events fixed 2026-08-05; 8 remain (ratcheted)**
+## APP-614 — triggered abilities listening for events the engine never emits · app-bug · ✅ RESOLVED 2026-08-17
+- **Layer/Type:** engine · Status: **RESOLVED — every triggered ability's event is now emitted (dead-events ratchet 0/0, verified independently 2026-08-17). The guard stands as a regression fence.** · opened 2026-08-05 · closed 2026-08-17
 - **Symptom:** a card's triggered ability simply never fires. No error, no warning. The
   ability parses, registers a listener, and waits forever for an event nothing sends.
 - **How it was found:** implementing the `challenging_character` target type (H2) did not
@@ -628,22 +628,23 @@ with `--workers=1`, read `test-results/<dir>/error-context.md`, classify into an
 - **Verification:** `src/tests/engine/banished-in-challenge.test.ts` — the Cat banishes his
   killer, and does NOT when he survives. Note Cheshire Cat has 0 strength, so the attacker
   takes no combat damage; if the attacker dies it can only be the ability.
-- ⚠️ **Still dead — 8 events, 33 cards.** Ratcheted by
-  `src/tests/engine/dead-events-guard.test.ts`; a NEW dead event is a hard failure.
+- ✅ **All dead events revived — 0 events / 0 cards.** Ratcheted at 0/0 by
+  `src/tests/engine/dead-events-guard.test.ts`; a NEW dead event is now a hard failure.
 
   | Event | Cards | Note |
   |---|---:|---|
   | ~~`card_put_under`~~ | ~~9~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | ~~`card_healed`~~ | ~~6~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | ~~`card_moved_to_location`~~ | ~~5~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
-  | `on_quest` | 4 | **alias** of the emitted `card_quested` — likely a one-line parser fix |
+  | ~~`on_quest`~~ | ~~4~~ | ✅ REVIVED — now emitted (normalised to the emitted `card_quested` path) |
   | ~~`card_returned_to_hand`~~ | ~~3~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
   | ~~`character_chosen_for_support`~~ | ~~2~~ | ✅ REVIVED 2026-08-13 — see follow-up below |
-  | `card_chosen` | 2 | e.g. Archimedes - Exceptional Owl |
-  | `card_enters_play` | 2 | **alias** of the emitted `card_played` — likely a one-line fix |
+  | ~~`card_chosen`~~ | ~~2~~ | ✅ REVIVED — now emitted (e.g. Archimedes - Exceptional Owl) |
+  | ~~`card_enters_play`~~ | ~~2~~ | ✅ REVIVED 2026-08-13 — self-gated emit; see follow-up below |
 
-- **Start with the two aliases** (`on_quest`, `card_enters_play`): 6 cards for what is
-  probably a single line each, either normalising at the parser or adding a second emit.
+- **Verified 2026-08-17:** an independent scan (parse every card's triggered events, cross-check
+  against every `emitEvent(...)` site) reports **0 listened events with no emitter**. `on_quest` and
+  `card_chosen` — the last two the table still flagged — are both emitted. Nothing dead remains.
 
 ### APP-614 follow-up — `card_enters_play` revived 2026-08-13 (2 cards) — DEAD EVENTS CLEARED
 The last dead event, and the one the earlier notes flagged as **NOT a mechanical revive**: Lord
@@ -668,7 +669,7 @@ character gains Resist +2; declining leaves him READY and grants nothing. Guard:
 
 **Dead-events ratchet is now 0 / 0.** All of APP-614's dead-event class is cleared; the guard's
 `KNOWN_DEAD_EVENTS` set is intentionally empty, so any new listener for an unemitted event is a hard
-failure. (Other APP-614 subclasses — APP-612 no-target resolution, APP-701 inert songs — remain.)
+failure. (The cross-referenced subclasses are also done now: APP-612 no-target resolution ✅ RESOLVED 2026-08-17, APP-701 inert songs ✅ done 2026-08-14.)
 
 ### APP-614 follow-up — `character_chosen_for_support` revived 2026-08-13 (2 cards)
 When a Support character quests it adds its ¤ to a chosen character, but `applySupport`
