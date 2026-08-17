@@ -2559,6 +2559,16 @@ export class EffectExecutor {
                 }
                 return picks;
             }
+            // APP-612 batch 22 (2026-08-17): "this character AND one of your other characters" — the
+            // compound target of Tuk Tuk / Russell / Carl's move_to_location. Resolves to the source
+            // card plus one interactively-chosen OTHER character of yours (delegated to the existing
+            // chosen_other_character machinery, which excludes the source and honours mine/owner).
+            case 'self_and_chosen_other': {
+                const self = context.card ? [context.card] : [];
+                const others = await this.resolveTargets(
+                    { type: 'chosen_other_character', filter: (target as any).filter } as any, context);
+                return [...self, ...others.filter((c: any) => !self.some((s: any) => s.instanceId === c.instanceId))];
+            }
             // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
             // "the opposing character with the lowest cost" (Gaston) / "the character with the
             // highest cost each Illumineer has in play" (Endless Staircase).

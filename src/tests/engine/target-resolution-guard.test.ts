@@ -26,7 +26,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'card_from_hand', // 3 card(s), e.g. Just in Time
-    'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
 ]);
@@ -86,8 +85,11 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // of their characters to hand) and each_opponent_chooses_one_card_to_keep (Cataclysmic Cyclone: each
 // opponent keeps one permanent, loses the rest). Implemented opponent_choice_return and
 // global_banish_except_chosen; targets are markers the handlers act on inline. See opponent-choice-return-keep.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 4;
-const MAX_AFFECTED_CARDS = 9;
+// 4/9 → 3/6 (2026-08-17): APP-612 batch 22 — self_and_chosen_other ("this character and one of your
+// other characters", Tuk Tuk / Russell / Carl): resolves to the source plus one chosen OTHER
+// character of yours (delegated to chosen_other_character). See self-and-chosen-other.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 3;
+const MAX_AFFECTED_CARDS = 6;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

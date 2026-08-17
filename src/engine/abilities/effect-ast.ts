@@ -34,7 +34,7 @@ export type TargetAST =
     | { type: 'chosen_player' }
     | { type: 'all_opponents' }
     | { type: 'chosen', filter?: any }
-    | { type: 'self_and_chosen_other' }
+    | { type: 'self_and_chosen_other', filter?: any } // APP-612 b22: self + one chosen OTHER character of yours
     | { type: 'my_items', filter?: any }
     | { type: 'cards_in_hand' }
     | { type: 'cards_in_opponent_hand' }

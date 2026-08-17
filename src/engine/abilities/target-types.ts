@@ -125,6 +125,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // Cyclone: each opponent keeps one, loses the rest). Handlers act inline; resolve to no cards.
     'opponent_character',
     'each_opponent_chooses_one_card_to_keep',
+    // APP-612 batch 22 (2026-08-17) — "this character and one of your other characters" (Tuk Tuk,
+    // Russell, Carl): the source plus one chosen OTHER character of yours.
+    'self_and_chosen_other',
 
     // players
     'all_opponents',
