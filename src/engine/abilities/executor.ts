@@ -2579,6 +2579,15 @@ export class EffectExecutor {
                     { type: 'chosen_other_character', filter: (target as any).filter } as any, context);
                 return [...self, ...others.filter((c: any) => !self.some((s: any) => s.instanceId === c.instanceId))];
             }
+            // APP-612 batch 24 (2026-08-17): "all cards from under this location" (Graveyard of
+            // Christmas Future). Despite the name, this is NOT turn-scoped — the card text is "put ALL
+            // cards from under this location into your hand." Resolves to the cards currently stashed
+            // under the source host; returning them detaches them from cardsUnder via the mover.
+            case 'card_put_under_this_turn': {
+                const host: any = context.card;
+                const under = host?.meta?.cardsUnder ?? host?.cardsUnder ?? [];
+                return [...under]; // copy — the consumer mutates cardsUnder as it moves each card
+            }
             // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
             // "the opposing character with the lowest cost" (Gaston) / "the character with the
             // highest cost each Illumineer has in play" (Endless Staircase).

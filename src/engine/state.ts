@@ -62,6 +62,21 @@ function detachCard(player: any, card: CardInstance): boolean {
             }
         }
     }
+    // Also detach from UNDER a host in play (Boost / "put a card under this character-or-location").
+    // Under-cards live in `host.cardsUnder` (=== `host.meta.cardsUnder`), not a player zone, so
+    // without this a card returned from under a host stayed dangling under it while also appearing
+    // in its new zone (e.g. Graveyard of Christmas Future returning its stashed cards to hand).
+    for (const host of (player.play || [])) {
+        const under = host?.meta?.cardsUnder ?? host?.cardsUnder;
+        if (!Array.isArray(under)) continue;
+        for (let i = under.length - 1; i >= 0; i--) {
+            const same = card.instanceId != null ? under[i].instanceId === card.instanceId : under[i] === card;
+            if (same) {
+                under.splice(i, 1); // cardsUnder and meta.cardsUnder are the same array reference
+                wasSomewhere = true;
+            }
+        }
+    }
     return wasSomewhere;
 }
 

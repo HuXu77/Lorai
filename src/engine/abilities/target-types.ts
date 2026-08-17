@@ -131,6 +131,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 23 (2026-08-17) — "N chosen characters" (Gumbo Pot heals 2, Voyage moves 2):
     // plural chosen_character; count threaded from the effect (heal.count / move.amount).
     'chosen_characters',
+    // APP-612 batch 24 (2026-08-17) — "all cards from under this location" (Graveyard of Christmas
+    // Future). NOT turn-scoped despite the name; resolves to the cards currently under the source.
+    'card_put_under_this_turn',
 
     // players
     'all_opponents',

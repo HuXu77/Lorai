@@ -26,7 +26,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'card_from_hand', // 3 card(s), e.g. Just in Time
-    'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
 ]);
 
 // Ratchet counters. Lower these as target types get implemented; never raise them.
@@ -90,8 +89,12 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // 3/6 → 2/4 (2026-08-17): APP-612 batch 23 — chosen_characters ("N chosen characters", Gumbo Pot
 // heals 2 / Voyage moves 2): plural chosen_character, count threaded onto target.count from the
 // effect (heal.count / move.amount) by the consuming handlers. See chosen-characters.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 2;
-const MAX_AFFECTED_CARDS = 4;
+// 2/4 → 1/3 (2026-08-17): APP-612 batch 24 — card_put_under_this_turn ("put all cards from under
+// this location into your hand", Graveyard of Christmas Future). Despite the name it is NOT
+// turn-scoped; resolves to the cards under the source host, and detachCard now removes returned
+// cards from any host's cardsUnder so they don't dangle. See card-put-under.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 1;
+const MAX_AFFECTED_CARDS = 3;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
