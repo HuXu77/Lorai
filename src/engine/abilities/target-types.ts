@@ -109,6 +109,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 17 (2026-08-17) — bare `character`: interactive pick from your discard for
     // play_from_discard (Pride Lands). play_for_free (Aladdin) self-selects and ignores this.
     'character',
+    // APP-612 batch 18 (2026-08-17) — "chosen character here" (Training Grounds): interactive pick
+    // among the characters at the source location.
+    'chosen_character_at_location',
 
     // players
     'all_opponents',

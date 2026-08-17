@@ -40,6 +40,7 @@ export type TargetAST =
     | { type: 'cards_in_opponent_hand' }
     | { type: 'event_target' }
     | { type: 'chosen_character_at_self', filter?: any }  // APP-612 batch 5: chars at the source location
+    | { type: 'chosen_character_at_location', filter?: any, count?: number, upTo?: boolean } // APP-612 b18: interactive pick among chars here
     | { type: 'opposing_character_lowest_cost' }
     | { type: 'chosen_character_item_or_location', filter?: any }
     | { type: 'chosen_item', filter?: any }

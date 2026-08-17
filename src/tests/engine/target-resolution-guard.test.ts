@@ -30,7 +30,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
-    'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
     'each_player_chooses', // 1 card(s), e.g. Metal Scorpion - Deadly Statue
     'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
@@ -79,8 +78,10 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // 11/19 → 10/17 (2026-08-17): APP-612 batch 17 — bare `character`: interactive pick from your
 // discard for play_from_discard (Pride Lands - Jungle Oasis); play_for_free (Aladdin) self-selects
 // from hand and ignores the resolver. See play-from-discard-character.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 10;
-const MAX_AFFECTED_CARDS = 17;
+// 10/17 → 9/16 (2026-08-17): APP-612 batch 18 — chosen_character_at_location ("chosen character
+// here gets…", Training Grounds): interactive pick among the characters at the source location.
+const MAX_UNIMPLEMENTED_TYPES = 9;
+const MAX_AFFECTED_CARDS = 16;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

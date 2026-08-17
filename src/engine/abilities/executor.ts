@@ -2502,6 +2502,36 @@ export class EffectExecutor {
                 const filter = (target as any).filter;
                 return filter ? at.filter((c: any) => this.checkFilter(c, filter, context)) : at;
             }
+            // APP-612 batch 18 (2026-08-17): "Chosen character here gets …" (Training Grounds).
+            // Like chosen_character_at_self the candidate pool is the characters at the SOURCE
+            // location, but the player picks one rather than every character being affected.
+            case 'chosen_character_at_location': {
+                const filter = (target as any).filter;
+                const here = this.charactersAtLocation(context.card?.instanceId, context)
+                    .filter((c: any) => !filter || this.checkFilter(c, filter, context));
+                if (here.length === 0) return [];
+
+                // Preset (event-supplied) target, if it is genuinely one of the characters here.
+                const preset = context.eventContext?.targetCard;
+                if (preset && here.some((c: any) => c.instanceId === preset.instanceId)) return [preset];
+
+                // Mock choice (tests).
+                const mock = this.turnManager && (this.turnManager as any).mockPendingChoice;
+                if (mock) {
+                    const picked = here.filter((c: any) => mock.includes(c.instanceId));
+                    if (picked.length > 0) return picked;
+                }
+
+                const count = (target as any).count || 1;
+                const selected = await this.requestTargetChoice({
+                    type: 'character',
+                    prompt: `Choose a character here for ${context.abilityName || 'ability'}`,
+                    options: here.map((c: any) => ({ id: c.instanceId, display: c.name, card: c, valid: true })),
+                    min: (target as any).upTo ? 0 : count,
+                    max: count,
+                }, context);
+                return selected.map((s: any) => s.card || here.find((c: any) => c.instanceId === s.id)).filter(Boolean);
+            }
             // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
             // "the opposing character with the lowest cost" (Gaston) / "the character with the
             // highest cost each Illumineer has in play" (Endless Staircase).
