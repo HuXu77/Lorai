@@ -161,6 +161,16 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 await this.executeInkFromHand(context);
                 break;
 
+            // §5/B1 (2026-08-17): migrated from executor.ts — a card enters play already damaged.
+            case 'enters_with_damage': {
+                const card = context.card;
+                if (card) {
+                    card.damage = (card.damage || 0) + effect.amount;
+                    this.turnManager.logger.info(`[Utility] ${card.name} enters play with ${effect.amount} damage`);
+                }
+                break;
+            }
+
             default:
                 this.turnManager.logger.warn(`[Utility] Unhandled utility effect: ${effect.type}`);
                 break;

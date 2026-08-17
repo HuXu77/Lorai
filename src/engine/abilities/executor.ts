@@ -232,7 +232,8 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     cards_in_hand: 'utility', cards_in_opponent_hand: 'utility', attribute_of_target: 'utility',
     deck_copy_limit: 'utility', deck_limit_increase: 'utility', deck_limit_override: 'utility',
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'utility',
-    additional_ink: 'utility', ink_from_hand: 'utility', // §5/B1: migrated from the execute() switch
+    additional_ink: 'utility', ink_from_hand: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch
+    keyword: 'zone', // §5/B1: Boost keyword-as-effect (put top card under) migrated to the zone family
     choice: 'utility', event_target: 'utility',
     cascade: 'utility', each_player_chooses_action: 'utility', play_additional_card: 'utility',
 
@@ -452,14 +453,6 @@ export class EffectExecutor {
             case 'for_each':
                 await this.executeForEach(effect, context);
                 break;
-            case 'enters_with_damage':
-                await this.executeEntersWithDamage(effect as any, context);
-                break;
-
-            case 'keyword':
-                await this.executeKeyword(effect as any, context);
-                break;
-
             case 'look_at_top_deck':
                 {
                     const handler = this.familyHandlers.get('deck_manipulation');
@@ -1264,21 +1257,6 @@ export class EffectExecutor {
         }
     }
 
-    /**
-     * Enters with damage - apply damage when card enters play
-     */
-    private async executeEntersWithDamage(effect: { type: 'enters_with_damage', amount: number }, context: GameContext): Promise<void> {
-        const card = context.card;
-        const amount = effect.amount;
-
-        if (card) {
-            card.damage = (card.damage || 0) + amount;
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`[EffectExecutor] ${card.name} enters play with ${amount} damage`);
-            }
-        }
-    }
 
 
 
@@ -1416,51 +1394,6 @@ export class EffectExecutor {
         }
     }
 
-    /**
-     * Execute a keyword effect (e.g. Boost)
-     */
-    private async executeKeyword(effect: { type: 'keyword', keyword: string, keywordValue?: string, keywordValueNumber?: number }, context: GameContext): Promise<boolean> {
-        if (effect.keyword.toLowerCase() === 'boost') {
-            const boostCost = effect.keywordValueNumber || parseInt(effect.keywordValue || '0');
-            const player = context.player;
-
-            // Check ink manually
-            const availableInk = player.inkwell.filter((c: any) => c.ready).length;
-            if (availableInk < boostCost) {
-                if (this.turnManager) this.turnManager.logger.debug(`[BOOST] Not enough ink to Boost. Need ${boostCost}, have ${availableInk}`);
-                return false;
-            }
-
-            // Pay cost
-            let paid = 0;
-            for (const ink of player.inkwell) {
-                if (ink.ready && paid < boostCost) {
-                    ink.ready = false;
-                    paid++;
-                }
-            }
-            if (this.turnManager) this.turnManager.logger.action(player.name, `Paid ${boostCost} ink to Boost`);
-
-            // Execute Put Card Under logic manually for "Top Deck -> Self"
-            const targetCharacter = context.card;
-            if (!targetCharacter) return false;
-
-            if (player.deck.length === 0) {
-                if (this.turnManager) this.turnManager.logger.debug(`[BOOST] No cards in deck.`);
-                return false;
-            }
-
-            const cardToPlace = takeCardFromTop(player)!;
-            (cardToPlace as any).ready = true;
-
-            await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown: true });
-
-            if (this.turnManager) this.turnManager.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
-            return true;
-        }
-
-        return false;
-    }
 
     /**
      * Shuffle into deck

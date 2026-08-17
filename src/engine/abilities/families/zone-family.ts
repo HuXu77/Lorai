@@ -71,9 +71,45 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             case 'put_top_card_under':
                 await this.executePutTopCardUnder(effect, context);
                 break;
+            case 'keyword':
+                await this.executeKeyword(effect, context);
+                break;
             default:
                 this.turnManager?.logger.warn(`ZoneFamilyHandler: Unknown effect type ${effect.type}`);
         }
+    }
+
+    // §5/B1 (2026-08-17): migrated from executor.ts. The only keyword handled inline as an EFFECT is
+    // Boost ("pay N ink to put the top card of your deck under this character"); everything else is a
+    // static/parsed keyword handled elsewhere. Kept verbatim.
+    private async executeKeyword(effect: any, context: GameContext): Promise<void> {
+        if (effect.keyword?.toLowerCase() !== 'boost') return;
+
+        const boostCost = effect.keywordValueNumber || parseInt(effect.keywordValue || '0');
+        const player = context.player;
+
+        const availableInk = player.inkwell.filter((c: any) => c.ready).length;
+        if (availableInk < boostCost) {
+            this.turnManager?.logger.debug(`[BOOST] Not enough ink to Boost. Need ${boostCost}, have ${availableInk}`);
+            return;
+        }
+
+        let paid = 0;
+        for (const ink of player.inkwell) {
+            if (ink.ready && paid < boostCost) { ink.ready = false; paid++; }
+        }
+        this.turnManager?.logger.action(player.name, `Paid ${boostCost} ink to Boost`);
+
+        const targetCharacter = context.card;
+        if (!targetCharacter || player.deck.length === 0) {
+            this.turnManager?.logger.debug(`[BOOST] No target or empty deck.`);
+            return;
+        }
+
+        const cardToPlace = takeCardFromTop(player)!;
+        (cardToPlace as any).ready = true;
+        await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown: true });
+        this.turnManager?.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
     }
 
     // Migrated verbatim from executor.ts (§5). Force sacrifice of cards (move to discard).

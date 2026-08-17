@@ -52,7 +52,8 @@ const src = fs.readFileSync(EXECUTOR, 'utf8');
 // switch alone is 34 — the number that actually measures the §5 migration.
 // 34 → 32 (2026-08-17): lose_lore / lore_loss → draw_lore family (logic moved, not delegated).
 // 32 → 30 (2026-08-17): additional_ink / ink_from_hand → utility family (logic moved).
-const CASE_LABEL_BASELINE = 30;
+// 30 → 28 (2026-08-17): enters_with_damage → utility; keyword (Boost) → zone family (logic moved).
+const CASE_LABEL_BASELINE = 28;
 
 function dispatchSwitchSource(): string {
     const start = src.indexOf('async execute(effect: EffectAST');
