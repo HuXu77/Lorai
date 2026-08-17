@@ -126,6 +126,10 @@ export type TargetAST =
     // "your characters move here for free/less" marker (filter = the affected name/subtype).
     | { type: 'move_to_location', target?: TargetAST, filter?: any }
     | { type: 'player_move_cost', filter?: any, destination?: string }
+    // APP-612 batch 17 (2026-08-17) — bare "a character (card)" target of play_from_discard
+    // (Pride Lands) / play_for_free (Aladdin). Resolves to an interactive your-discard character
+    // pick; play_for_free self-selects from hand and ignores it.
+    | { type: 'character', filter?: any }
     // NOTE: `chosen_from_discard` was declared here twice as a TARGET type but had no branch
     // in `_resolveTargetsInternal` and no case in `getValidTargets` — so any card using it
     // resolved to nothing and its ability silently did nothing (Metamorphosis). Removed;

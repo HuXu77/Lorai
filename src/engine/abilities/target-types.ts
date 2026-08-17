@@ -106,6 +106,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // player_move_cost = "your characters move here for free/less" (Sorcerer's Tower, Jolly Roger…).
     'move_to_location',
     'player_move_cost',
+    // APP-612 batch 17 (2026-08-17) — bare `character`: interactive pick from your discard for
+    // play_from_discard (Pride Lands). play_for_free (Aladdin) self-selects and ignores this.
+    'character',
 
     // players
     'all_opponents',

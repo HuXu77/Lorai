@@ -29,7 +29,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'self_and_chosen_other', // 3 card(s), e.g. Tuk Tuk - Lively Partner
     'opponent_chosen', // 3 card(s), e.g. Tamatoa - Grabby Crab
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
-    'character', // 2 card(s), e.g. Pride Lands - Jungle Oasis
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'chosen_character_at_location', // 1 card(s), e.g. Training Grounds - Impossible Pillar
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
@@ -77,8 +76,11 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // ownership, the RLS `conditional`/`has_character_here` wrapper and amount sign, and reduces move
 // cost from move_to_location markers on any controlled card (Map is an Item); see batch15. (Raksha's
 // once_per_turn cap is a documented, separately-tracked limitation — the reduction itself applies.)
-const MAX_UNIMPLEMENTED_TYPES = 11;
-const MAX_AFFECTED_CARDS = 19;
+// 11/19 → 10/17 (2026-08-17): APP-612 batch 17 — bare `character`: interactive pick from your
+// discard for play_from_discard (Pride Lands - Jungle Oasis); play_for_free (Aladdin) self-selects
+// from hand and ignores the resolver. See play-from-discard-character.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 10;
+const MAX_AFFECTED_CARDS = 17;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

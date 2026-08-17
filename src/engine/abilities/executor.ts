@@ -2012,15 +2012,21 @@ export class EffectExecutor {
         if (!this.turnManager) return [];
 
         // Handle Discard Targeting
-        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || targetType === 'card_from_discard' || targetType === 'chosen_item_from_discard' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
+        if (targetType === 'chosen_card_in_discard' || targetType === 'card_in_discard' || targetType === 'card_from_discard' || targetType === 'chosen_item_from_discard' || targetType === 'character' || (targetType === 'chosen_card' && filter?.zone?.includes('discard'))) {
             const options: any[] = [];
             const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
 
             // "return up to 2 ITEM cards from YOUR discard" (Tamatoa): pin owner + kind so the
             // pick can't offer the opponent's discard or non-item cards.
+            // APP-612 batch 17: a bare `character` target of `play_from_discard` ("play a character
+            // from your discard", Pride Lands) is an interactive pick from YOUR discard, gated to
+            // characters. (Its only other producer, play_for_free/Aladdin, self-selects from hand
+            // and never calls this resolver.)
             const df = targetType === 'chosen_item_from_discard'
                 ? { ...(filter || {}), mine: true, cardType: 'item' }
-                : filter;
+                : targetType === 'character'
+                    ? { ...(filter || {}), mine: true, cardType: 'character' }
+                    : filter;
 
             allPlayers.forEach((player: any) => {
                 // If filter specifies mine/opponent, respect it
@@ -2184,6 +2190,11 @@ export class EffectExecutor {
             case 'self':
                 resolvedTargets = [context.card];
                 break;
+            // APP-612 batch 17: bare `character` — an interactive pick from YOUR discard, used by
+            // `play_from_discard` ("play a character from your discard", Pride Lands). getValidTargets
+            // scopes it to your discard characters; play_for_free (Aladdin) self-selects and never
+            // reaches here.
+            case 'character':
             case 'chosen_character':
             case 'chosen_own_character':      // "one of your characters" (Falling Down the Rabbit Hole) — owner self
             case 'chosen_other_character':    // "another chosen character" (Yzma, Tuk Tuk) — any board, excludes the source
