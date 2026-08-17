@@ -31,7 +31,6 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'opponent_chosen_character', // 1 card(s), e.g. Be King Undisputed
     'opponent_character', // 1 card(s), e.g. Daisy Duck - Multitalented Pirate
-    'each_player_chooses', // 1 card(s), e.g. Metal Scorpion - Deadly Statue
     'each_opponent_chooses_one_card_to_keep', // 1 card(s), e.g. Cataclysmic Cyclone
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
 ]);
@@ -80,8 +79,11 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // from hand and ignores the resolver. See play-from-discard-character.test.ts.
 // 10/17 → 9/16 (2026-08-17): APP-612 batch 18 — chosen_character_at_location ("chosen character
 // here gets…", Training Grounds): interactive pick among the characters at the source location.
-const MAX_UNIMPLEMENTED_TYPES = 9;
-const MAX_AFFECTED_CARDS = 16;
+// 9/16 → 8/15 (2026-08-17): APP-612 batch 19 — each_player_chooses ("each Illumineer banishes one
+// of their characters/items/locations", Metal Scorpion): resolves to each player's least-valuable
+// card of each kind, which the wrapping `banish` effect then banishes. See each-player-chooses.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 8;
+const MAX_AFFECTED_CARDS = 15;
 
 const ROOT = path.resolve(__dirname, '../../..');
 

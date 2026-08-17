@@ -2532,6 +2532,30 @@ export class EffectExecutor {
                 }, context);
                 return selected.map((s: any) => s.card || here.find((c: any) => c.instanceId === s.id)).filter(Boolean);
             }
+            // APP-612 batch 19 (2026-08-17): "each Illumineer chooses and banishes one of their
+            // characters, one item, and one location" (Metal Scorpion). Feeds a `banish` effect, so
+            // this must resolve to the actual cards each player gives up. "Each Illumineer" is every
+            // player (including the source's controller). filter names how many of each kind:
+            // { characters: 1, items: 1, locations: 1 }. Each player's own choice is modelled as the
+            // least-valuable card of that kind (the same "least bad" bot logic the opponent-choice
+            // handler already uses).
+            case 'each_player_chooses': {
+                const filter: any = (target as any).filter || {};
+                const players = this.turnManager
+                    ? (Object.values(this.turnManager.game.state.players) as any[])
+                    : [];
+                const KINDS: [string, string][] = [['characters', 'character'], ['items', 'item'], ['locations', 'location']];
+                const picks: any[] = [];
+                for (const p of players) {
+                    for (const [key, kind] of KINDS) {
+                        const n = filter[key];
+                        if (!n) continue;
+                        const pool = (p.play || []).filter((c: any) => (c.type || '').toLowerCase() === kind);
+                        picks.push(...[...pool].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0)).slice(0, n));
+                    }
+                }
+                return picks;
+            }
             // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
             // "the opposing character with the lowest cost" (Gaston) / "the character with the
             // highest cost each Illumineer has in play" (Endless Staircase).
