@@ -128,6 +128,9 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 22 (2026-08-17) — "this character and one of your other characters" (Tuk Tuk,
     // Russell, Carl): the source plus one chosen OTHER character of yours.
     'self_and_chosen_other',
+    // APP-612 batch 23 (2026-08-17) — "N chosen characters" (Gumbo Pot heals 2, Voyage moves 2):
+    // plural chosen_character; count threaded from the effect (heal.count / move.amount).
+    'chosen_characters',
 
     // players
     'all_opponents',

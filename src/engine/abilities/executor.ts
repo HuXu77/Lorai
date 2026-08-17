@@ -955,7 +955,12 @@ export class EffectExecutor {
      * Heal (remove damage)
      */
     private async executeHeal(effect: any, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
+        // "Heal N damage from each of <count> chosen characters" (Gumbo Pot): the number of
+        // characters to choose lives on the effect (effect.count), not the chosen_characters target.
+        const healTarget = effect.count && effect.target?.type === 'chosen_characters'
+            ? { ...effect.target, count: effect.count }
+            : effect.target;
+        const targets = await this.resolveTargets(healTarget, context);
         const amount = this.conditionEvaluator!.evaluateExpression(effect.amount, context);
 
         for (const target of targets) {
@@ -2199,6 +2204,11 @@ export class EffectExecutor {
             // reaches here.
             case 'character':
             case 'chosen_character':
+            // APP-612 batch 23: "N chosen characters" (Gumbo Pot heals 2, Voyage moves 2). Plural of
+            // chosen_character; the COUNT is carried on the effect (heal.count / move.amount), so the
+            // consuming handlers thread it onto target.count before resolving — see executeHeal /
+            // handleMoveToLocation. The interactive machinery below already honours target.count.
+            case 'chosen_characters':
             case 'chosen_own_character':      // "one of your characters" (Falling Down the Rabbit Hole) — owner self
             case 'chosen_other_character':    // "another chosen character" (Yzma, Tuk Tuk) — any board, excludes the source
             case 'chosen_card':

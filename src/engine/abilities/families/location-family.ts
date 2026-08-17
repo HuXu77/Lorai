@@ -29,8 +29,13 @@ export class LocationFamilyHandler extends BaseFamilyHandler {
     // -- Implementation --
 
     private async handleMoveToLocation(effect: any, context: GameContext) {
+        // "Move <amount> chosen characters …" (Voyage): the count of characters to choose is on the
+        // effect (effect.amount), not the chosen_characters target — thread it onto target.count.
+        const moveTarget = effect.amount && effect.target?.type === 'chosen_characters'
+            ? { ...effect.target, count: effect.amount }
+            : effect.target;
         // Resolve characters to move
-        const characters = await this.resolveTargets(effect.target, context);
+        const characters = await this.resolveTargets(moveTarget, context);
         if (!characters || characters.length === 0) return;
 
         // Resolve Destination

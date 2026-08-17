@@ -26,7 +26,6 @@ import { IMPLEMENTED_TARGET_TYPES, isTargetTypeImplemented } from '../../engine/
 // Tracked as APP-612. Ordered by blast radius.
 const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'card_from_hand', // 3 card(s), e.g. Just in Time
-    'chosen_characters', // 2 card(s), e.g. Gumbo Pot
     'card_put_under_this_turn', // 1 card(s), e.g. Graveyard of Christmas Future - Lonely Resting Place
 ]);
 
@@ -88,8 +87,11 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // 4/9 → 3/6 (2026-08-17): APP-612 batch 22 — self_and_chosen_other ("this character and one of your
 // other characters", Tuk Tuk / Russell / Carl): resolves to the source plus one chosen OTHER
 // character of yours (delegated to chosen_other_character). See self-and-chosen-other.test.ts.
-const MAX_UNIMPLEMENTED_TYPES = 3;
-const MAX_AFFECTED_CARDS = 6;
+// 3/6 → 2/4 (2026-08-17): APP-612 batch 23 — chosen_characters ("N chosen characters", Gumbo Pot
+// heals 2 / Voyage moves 2): plural chosen_character, count threaded onto target.count from the
+// effect (heal.count / move.amount) by the consuming handlers. See chosen-characters.test.ts.
+const MAX_UNIMPLEMENTED_TYPES = 2;
+const MAX_AFFECTED_CARDS = 4;
 
 const ROOT = path.resolve(__dirname, '../../..');
 
