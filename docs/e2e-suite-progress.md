@@ -6,7 +6,7 @@
 - **Branch:** `test/e2e-suite-buildout`
 - **Goal:** prove every ability in the game works, at every layer (engine / turn-manager / UI),
   with tests as the evidence. Target: ~99% proven, via a green suite + the coverage matrix.
-- **Last updated:** 2026-08-06
+- **Last updated:** 2026-08-17
 
 ---
 
@@ -14,22 +14,29 @@
 
 | Metric | Value |
 |---|---|
-| vitest (engine) | **4,815 passing / 502 of 502 files, 0 errors** (~2 min) |
+| vitest (engine) | **5,046 passing / 556 of 556 files, 0 errors** (~2.5 min) — measured 2026-08-17 |
 | `npx tsc --noEmit` | **clean** |
-| Playwright `test:e2e:fast` | **136 passing / 0 failing / 9 skipped** (~3 min) — measured 2026-08-07 |
-| Playwright `test:e2e:cards` | **377 passing** (~13 min) |
-| Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere |
-| Abilities that silently target nothing | **81 cards / 50 target types** (ratcheted, see APP-612) |
-| Triggered abilities listening for a never-emitted event | **27 cards / 6 events** (ratcheted, see APP-614) |
-| Inert songs (parse but do nothing) | **2** (ratcheted — execution-tested, not parse-only) |
-| Cards the parser cannot parse | 3 + 83 handled by manual overrides |
+| Playwright `test:e2e:fast` | **136 passing / 0 failing / 9 skipped** (~3 min) — measured 2026-08-07 (not re-run 08-17; engine-only changes since) |
+| Playwright `test:e2e:cards` | **377 passing** (~13 min) — measured earlier |
+| Card reference coverage | **75.6%** — 548 of 2,249 cards untested anywhere (not re-measured 08-17) |
+| Abilities that silently target nothing | **0 cards / 0 types — CLEARED 2026-08-17** (was 81/50; APP-612, ratchet now a fence) |
+| Triggered abilities listening for a never-emitted event | **0 cards / 0 events — CLEARED** (was 27/6; APP-614, verified 2026-08-17) |
+| Inert songs (parse but do nothing) | **0** (was 2; APP-701 done) |
+| `executor.ts` dispatch case labels (§5/B1) | **23** — at natural floor (was 34) |
+| Direct zone-array mutations (§6) | **4** — genuine residuals only (was 19) |
+| Cards the parser cannot parse | 3 + 83 handled by manual overrides (not re-measured 08-17) |
 
-**Next task:** keep working APP-612 down (81 cards remain). The pure aliases are done; what
-is left needs real implementation, not renaming. Biggest: `next_card_played` (8 cards —
-needs a cost-modifier hook, not a card lookup), `all_cards` (5 — zone-scoped groups),
-`affected_characters` (4), `player_move_cost` (4). See the APP-612 table for the trap in each.
+**Next task (pick one — see the handoff block at the bottom of this file for full detail):**
+1. **APP-608** — the one remaining verified, non-ratcheted engine bug: "if you used Shift to play
+   them" trigger condition is silently dropped by the parser (Baymax's Charging Station fires on
+   any Floodborn play). Needs a parser representation of the clause + trigger enforcement + a
+   parser-coverage-guard case. Grep first — the phrasing recurs across sets.
+2. **Re-verify APP-603 (Shift variants) and APP-604 (Vanish)** — marked FIXED but never confirmed
+   against the cards; their tests pass but the behaviour is unchecked.
+3. **Coverage grind** — 548 cards untested anywhere; extend the execution-test coverage matrix.
 
-Both `test:e2e:fast` and vitest are **fully green** as of 2026-08-07.
+All four engine ratchets (APP-612, APP-614, §5/B1, §6) now hold at/near their floors and stand as
+regression fences. vitest is **fully green** as of 2026-08-17.
 
 ### ⚠️ Corrections to the 2026-08-06 session's claims
 
@@ -53,9 +60,12 @@ unconfirmed** — their tests pass, but nobody has checked the behaviour against
 
 Read this before telling anyone the engine "works".
 
-- **The engine is green, not correct.** 4,815 passing vitest tests coexist with **81 cards
-  whose abilities resolve to no target** and **27 more whose triggers can never fire**. A
-  green suite means "nothing we test regressed", not "the game is right".
+- **The engine is green, not correct.** This principle predates the fixes: for months, a green
+  suite coexisted with **81 cards whose abilities resolved to no target** and **27 more whose
+  triggers could never fire** — all invisible to every metric. Those two classes are now cleared
+  (APP-612 / APP-614, ratchets at 0/0 as of 2026-08-17), but the lesson stands: a green suite means
+  "nothing we test regressed", not "the game is right". New silent-failure classes can still exist
+  where no guard yet looks.
 - **Bugs of this class hide behind passing tests by design.** Every defect found on
   2026-08-05 — an infinite loop, a keyword-buff that hit the opponent's board, 12 cards
   broken by one stray space — was invisible to the entire suite and to the coverage matrix.
@@ -424,13 +434,16 @@ far looked healthy to the tests, the logs, and the coverage matrix.
    `IMPLEMENTED_TARGET_TYPES` (`abilities/target-types.ts`). `tsc` rejects a resolver case
    that isn't declared, and `target-resolution-guard.test.ts` fails if the two drift.
 
-### The ratchets (these may shrink, never grow)
+### The ratchets (these may shrink, never grow) — current as of 2026-08-17
 
 | Guard | Tracks | Current |
 |---|---|---|
-| `target-resolution-guard.test.ts` | target types with no resolver branch | **50 types / 81 cards** |
-| `dead-events-guard.test.ts` | events cards listen for but nothing emits | **6 events / 27 cards** |
-| `parser-coverage-guard.test.ts` | songs that parse but do nothing | **2** |
+| `target-resolution-guard.test.ts` | target types with no resolver branch | **0 / 0 — CLEARED** (was 50/81) |
+| `dead-events-guard.test.ts` | events cards listen for but nothing emits | **0 / 0 — CLEARED** (was 6/27) |
+| `parser-coverage-guard.test.ts` | songs that parse but do nothing | **0** (was 2) |
+| `family-routing-guard.test.ts` | inline `execute()` dispatch cases (§5/B1) | **23** — natural floor (was 34) |
+| `move-card-guard.test.ts` | direct zone-array mutations (§6) | **4** — genuine residuals (was 19) |
+| `heal-centralization-guard.test.ts` | hand-rolled damage-reduction outside `healing.ts` | **2** — damage-MOVE residuals |
 | `no-swallowed-errors.test.ts` | catch blocks that swallow | **0 unjustified** |
 | `manual-overrides-integrity.test.ts` | drift in the 83 manual overrides | — |
 
@@ -587,3 +600,7 @@ confirm any bug they report (one earlier agent report was a false positive).
 | 2026-08-07 | APP-619 type gate: preset/mock paths | The preset (event-supplied) and mock (test) paths never gated on card type, so a `chosen_item` effect handed a Character was accepted — a card the options list would never offer. Folded the gate into the shared predicate; broke exactly 4 tests, all incomplete fixtures (mocks missing `type: 'Character'`), corrected. Guard `chosen-target-type-gate.test.ts`, proven-fail. vitest 509 files / 4,859 tests; e2e 136/0/9. |
 | 2026-08-07 | APP-619 #1/#2: one predicate for chosen-target validity | `getValidTargets` has one caller — the resolver's own interactive branch — so it is the options *projection*, not a rival resolver. The real duplication was the per-card "legal chosen target?" decision, done 3× (options list / preset / mock) with divergent Ward checks (`hasAbilityKeyword` vs raw `keywords.includes('Ward')`, which misses `keywordAbilities` Ward). Unified into `passesChosenTargetFilter`; shadow-diff over the full vitest suite showed **0 live divergence** (recalc syncs `keywords` from `baseKeywords`, so the Ward gap is latent). Guard `chosen-target-predicate-guard.test.ts`, proven-fail by re-inlining. Surfaced but left for dedicated tasks: the **type-gate** divergence (preset/mock accept a Character for a `chosen_item` target) and the full `forChoice` projection. vitest 508 files / 4,854 tests; e2e 136/0/9. |
 | 2026-08-07 | APP-619 #5: recalculate → canonical filter | recalculate's two inline static loops hand-rolled filter matching that ignored `name`, so "your characters named Jetsam gain X" hit your whole board (silently-wider). A shadow-diff over the full vitest suite found **66 divergences from `matchesFilter`, all corrections** (17 name over-matches + 1 case-sensitivity), none behaviourally tested. Both loops now call the canonical `matchesFilter`. Guard `bugs/recalculate-name-filter.test.ts` — its **negative** assertion fails against the old code (proven by reverting). Left documented, not fixed: opposing static buffs still iterate only `player.play` (wrong board), entangled with the recalculate/getModifiedStat dual-application. vitest 4,851 tests / 507 files, 0 errors; e2e 136/0/9. **Remaining for §3: the executor ↔ getValidTargets merge (#1/#2), the largest and explicitly last.** |
+| 2026-08-14→17 | **APP-612 CLEARED (0/0)** — all 25 batches | Drove the target-resolution ratchet **50/81 → 0/0** across 25 verified batches. Group/context aliases (b1–12), then this session (b13–25): the cost-modifier-marker class + its plumbing (`next_card_played`/`play`/`move_to_location`/`player_move_cost` — Lantern/Belle's House/Jolly Roger/RLS/Map/Raksha now actually work), play-selection (`play_for_free` no longer offers any card free; `character` discard-pick), `chosen_character_at_location`, the **opponent-forced-choice mechanic built from scratch** (`each_player_chooses`/`opponents_choose_action`/`opponent_choice_return`/`global_banish_except_chosen` — Metal Scorpion/Tamatoa/Daisy Duck/Cataclysmic Cyclone/Be King/Fortunate Hit/Disastrous Sandstorm), `self_and_chosen_other`, `chosen_characters` (count threaded from the effect), `card_put_under_this_turn` (+ core `detachCard` fix), and finally Hades' new `play_card` effect + chosen-other-banish cost. Each batch: execution test with a negative assertion that fails against old code, ratchet lowered, full suite green. |
+| 2026-08-17 | **APP-614 verified CLEARED (0/0)** | Dead-events class was already cleared (A1–A6, 08-13) but the docs were stale ("8 remain/40 cards/partly fixed"). Independently re-scanned every card's triggered events vs every `emitEvent(...)` site: **0 listened events with no emitter**. `on_quest`/`card_chosen` are emitted. Docs corrected. No code change. |
+| 2026-08-17 | **§5/B1 finished at floor (34 → 23)** | Migrated 11 inline `execute()` dispatch cases into cohesive families (draw_lore: lose_lore/lore_loss/gain_lore; utility: additional_ink/ink_from_hand/enters_with_damage; zone: keyword(Boost); choice: discard; ready_exert: exert). Logic moved verbatim, routed via `EFFECT_FAMILY`. Remaining 23 are legitimately inline (wrappers, control flow, adapters, core draw/damage/heal with propagated returns, choice/play orchestration, metadata no-ops). |
+| 2026-08-17 | **§6 zone mutations (19 → 4)** | Removed 15 direct zone-array mutations: redundant manual removals before helpers that already detach (putCardsOnTop/Bottom/moveCardToZone), token/copy creation via moveCardToZone, gain_control add-side. 4 genuine residuals remain (2× play-from-discard temporary removal, banish-ally out-of-game-vs-discard rules question, gain_control cross-owner detach). vitest 5,046 tests / 556 files, 0 errors throughout. |
