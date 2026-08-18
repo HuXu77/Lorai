@@ -15,7 +15,7 @@ remeasured, not copied. Re-derive before trusting.
 |---|---|
 | `npx tsc --noEmit` | clean |
 | `npx vitest run` | **556 files, 5046 tests, 0 failures** |
-| Direct zone-array mutations (ratchet) | 19 |
+| Direct zone-array mutations (ratchet) | **4** (was 19; §6 residuals only — 2× play-from-discard, banish-ally, gain_control cross-owner) |
 | `executor.ts` dispatch case labels (ratchet) | **23** (§5/B1 at its natural floor; was 34) |
 | `APP-612` unimplemented target types / cards | **0 / 0 — CLEARED** (was 50 / 81) |
 | Dead events / affected cards (ratchet) | **0 / 0 — cleared** |

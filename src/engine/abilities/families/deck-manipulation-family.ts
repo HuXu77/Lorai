@@ -254,15 +254,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                 if (moveTargets.length > 0) {
                     moveTargets.forEach((card: any) => {
-                        // Remove from current zone (simplified, assumes unique instance)
-                        // This helper utility handles removal if registered properly, but here we do manual for safety
-                        if (card.zone === ZoneType.Play) {
-                            const idx = player.play.findIndex((c: any) => c.instanceId === card.instanceId);
-                            if (idx !== -1) player.play.splice(idx, 1);
-                        }
-                        // Handle other zones if necessary
-
-                        card.zone = ZoneType.Deck;
+                        // putCardsOnTop/Bottom detach from the card's current zone and set card.zone.
                         if (destination === 'top') {
                             putCardsOnTop(player, card);
                         } else {
@@ -653,11 +645,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                     // Process selected cards
                     selectedIds.forEach((id: string) => {
-                        const cardIndex = player.hand.findIndex((c: any) => c.instanceId === id);
-                        if (cardIndex !== -1) {
-                            const [card] = player.hand.splice(cardIndex, 1);
-                            card.zone = ZoneType.Deck;
-
+                        const card = player.hand.find((c: any) => c.instanceId === id);
+                        if (card) {
+                            // putCardsOnTop/Bottom detach from hand and set card.zone.
                             if (destination === 'top') {
                                 putCardsOnTop(player, card);
                             } else {
@@ -670,10 +660,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 } else {
                     // Fallback for tests without interaction: Move valid number from end of hand array
                     const count = Math.min(amount, player.hand.length);
-                    const cards = player.hand.splice(player.hand.length - count, count);
+                    const cards = player.hand.slice(player.hand.length - count);
 
                     cards.forEach((card: any) => {
-                        card.zone = ZoneType.Deck;
+                        // putCardsOnTop/Bottom detach from hand and set card.zone.
                         if (destination === 'top') {
                             putCardsOnTop(player, card);
                         } else {

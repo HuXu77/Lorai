@@ -915,9 +915,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             return;
         }
 
-        // Move
-        player.discard = player.discard.filter(c => c.instanceId !== targetCardId);
-        cardInDiscard.zone = ZoneType.Deck;
+        // Move (putCardsOnTop detaches from discard and sets card.zone).
         putCardsOnTop(player, cardInDiscard); // Push to end (top)
         turnManager.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Deck);
 
@@ -1083,9 +1081,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         if (targetId) {
             const card = player.discard.find(c => c.instanceId === targetId);
             if (card) {
-                player.discard = player.discard.filter(c => c.instanceId !== targetId);
-                card.zone = ZoneType.Deck;
-                putCardsOnBottom(player, card); // Bottom
+                putCardsOnBottom(player, card); // Bottom (detaches from discard and sets card.zone)
                 turnManager.trackZoneChange(card, ZoneType.Discard, ZoneType.Deck);
                 turnManager.logger.action(player.name, `Returned ${card.name} to bottom of deck.`);
             }

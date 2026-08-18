@@ -156,9 +156,14 @@ describe('deck ordering and draw identity', () => {
 describe('direct zone-array mutation ratchet', () => {
     // Engine source (excluding state.ts, the sanctioned home of moveCard/addCardToZone).
     const ENGINE = path.resolve(__dirname, '../../engine');
-    // The §6 migration is complete. Deck ordering now has its own sanctioned helpers; the
-    // residual sites are new token/copy creation and cross-owner control changes.
-    const BASELINE = 19;
+    // The §6 migration is complete. 2026-08-17: 19 → 4. Most residuals were redundant manual
+    // removals right before a helper that already detaches (putCardsOnTop/Bottom, moveCardToZone) —
+    // deleted — plus token/copy creation, which moveCardToZone handles for fresh cards (detach is a
+    // no-op). The 4 that remain are genuine: two "remove from discard to play the card during its
+    // own resolution" sites (no transient zone for a resolving card), a banish-ally whose
+    // out-of-game-vs-discard destination is a separate rules question, and the gain_control
+    // cross-owner detach (moveCard is single-player and cannot reach another player's zones).
+    const BASELINE = 4;
 
     function walk(dir: string): string[] {
         const out: string[] = [];

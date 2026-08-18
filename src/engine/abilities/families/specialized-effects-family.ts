@@ -574,12 +574,11 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 zone: target.zone
             };
 
-            // Add to same zone
+            // Add to the same zone via the sanctioned mover (a fresh copy isn't in any zone yet,
+            // so detach is a no-op and card.zone stays in lockstep with array membership).
             const player = context.player;
-            if (target.zone === ZoneType.Play) {
-                player.play.push(copy);
-            } else if (target.zone === ZoneType.Hand) {
-                player.hand.push(copy);
+            if (target.zone === ZoneType.Play || target.zone === ZoneType.Hand) {
+                moveCardToZone(player, copy, target.zone);
             }
 
             if (this.turnManager) {
@@ -633,7 +632,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 isToken: true
             };
 
-            player.play.push(token as any);
+            moveCardToZone(player, token as any, ZoneType.Play);
         }
 
         if (this.turnManager) {
@@ -688,12 +687,12 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             ) as any;
 
             if (originalOwner && originalOwner.id !== player.id) {
-                // Remove from original owner
+                // Cross-owner control change: detach from the original owner's play (moveCard is
+                // single-player and cannot reach another player's zones — this filter is the genuine
+                // §6 residual), then add to the new controller via the sanctioned mover.
                 originalOwner.play = originalOwner.play.filter((c: any) => c !== target);
-
-                // Add to new controller
-                player.play.push(target);
                 target.ownerId = player.id;
+                moveCardToZone(player, target, ZoneType.Play);
 
                 if (this.turnManager) {
                     this.turnManager.logger.info(`${player.name} gains control of ${target.name}`);

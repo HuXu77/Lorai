@@ -207,25 +207,13 @@ export class TurnManager {
 
         this.logger.info(`[Setup] ${player.name} is mulliganing ${cardInstanceIds.length} cards.`);
 
-        // 1. Put selected cards on bottom of deck
-        const cardsToMulligan: CardInstance[] = [];
+        // 1. Put selected cards on bottom of deck. Collect (don't reassign hand) — putCardsOnBottom
+        // detaches each from hand and sets card.zone.
+        const cardsToMulligan: CardInstance[] = player.hand.filter(card => cardInstanceIds.includes(card.instanceId));
 
-        // Remove selected cards from hand and preserve their explicit bottom-deck ordering.
-        player.hand = player.hand.filter(card => {
-            if (cardInstanceIds.includes(card.instanceId)) {
-                cardsToMulligan.push(card);
-                return false;
-            }
-            return true;
-        });
-
-        // Put them on bottom of deck (order doesn't strictly matter as we shuffle after, 
+        // Put them on bottom of deck (order doesn't strictly matter as we shuffle after,
         // but rules say put on bottom then draw then shuffle)
-        cardsToMulligan.forEach(card => {
-            card.zone = ZoneType.Deck;
-            // Add to beginning of array (bottom of deck stack)
-            putCardsOnBottom(player, card);
-        });
+        cardsToMulligan.forEach(card => putCardsOnBottom(player, card));
 
         // 2. Draw back up to 7
         const cardsToDraw = 7 - player.hand.length;
@@ -1859,9 +1847,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                     }
                 }
 
-                // Move to top of deck
-                player.discard = player.discard.filter(c => c.instanceId !== targetCard.instanceId);
-                cardInDiscard.zone = ZoneType.Deck;
+                // Move to top of deck (putCardsOnTop detaches from discard and sets card.zone).
                 putCardsOnTop(player, cardInDiscard);
                 this.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Deck); // Track zone change
                 this.logger.action(player.name, `Returned ${cardInDiscard.name} from discard to top of deck.`);
@@ -1912,9 +1898,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 this.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Hand);
                 this.logger.action(player.name, `Returned ${cardInDiscard.name} to hand (${condition?.subtype} in play)`);
             } else {
-                // False branch: Return to top of deck
-                player.discard = player.discard.filter(c => c.instanceId !== targetCardId);
-                cardInDiscard.zone = ZoneType.Deck;
+                // False branch: Return to top of deck (putCardsOnTop detaches + sets card.zone).
                 putCardsOnTop(player, cardInDiscard);
                 this.trackZoneChange(cardInDiscard, ZoneType.Discard, ZoneType.Deck);
                 this.logger.action(player.name, `Put ${cardInDiscard.name} on top of deck (no ${condition?.subtype})`);
@@ -2915,11 +2899,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 }
             }
 
-            // Remove from discard
-            player.discard = player.discard.filter(c => c.instanceId !== targetId);
-
-            // Place on TOP of the deck (deck.push adds to end, deck.pop removes from end)
-            cardInDiscard.zone = ZoneType.Deck;
+            // Place on TOP of the deck (putCardsOnTop detaches from discard and sets card.zone).
             putCardsOnTop(player, cardInDiscard);
 
             this.logger.action(player.name, `Put ${cardInDiscard.name} from discard on top of deck`);

@@ -291,11 +291,8 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 if (destination === 'hand') {
                     await returnCardToHand(this.turnManager, player, card);
                 } else if (destination === 'top_of_deck') {
-                    // Deck ordering: moveCardToZone only pushes to the top, so the
-                    // put-on-top splice+unshift stays hand-rolled (see docs/deferred-flags.md F3).
-                    player.discard.splice(index, 1);
+                    // putCardsOnBottom detaches from discard and sets card.zone.
                     putCardsOnBottom(player, card);
-                    card.zone = ZoneType.Deck;
                 }
 
                 if (this.turnManager) {

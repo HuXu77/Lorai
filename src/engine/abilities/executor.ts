@@ -1316,13 +1316,11 @@ export class EffectExecutor {
         targets.forEach((card: any) => {
             const index = player.discard.indexOf(card);
             if (index !== -1) {
-                player.discard.splice(index, 1);
-
+                // moveCardToZone / putCardsOnBottom detach from discard and set card.zone.
                 if (destination === 'hand') {
                     moveCardToZone(player, card, ZoneType.Hand);
                 } else if (destination === 'top_of_deck') {
                     putCardsOnBottom(player, card);
-                    card.zone = ZoneType.Deck;
                 }
 
                 if (this.turnManager) {
