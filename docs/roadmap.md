@@ -10,7 +10,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Check | Value (2026-12-30) |
 |---|---|
-| Unit tests | 5,240 passing (5,048 before Phase 2) |
+| Unit tests | 5,380 passing (5,048 before Phase 2) |
 | `npm run test:e2e:fast` | 136 passing, 9 skipped |
 | `npm run test:e2e:cards` | not re-run since August |
 | Typecheck | clean |
@@ -58,19 +58,20 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.2 | Board conditions: cards in play, hand, discard, inkwell; damage; lore | `conditions/board.ts` | ✅ 2026-12-30 (106 → 60) |
 | 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift | `conditions/turn-history.ts`, `turn-log.ts` | ✅ 2026-12-30 (60 → 27) |
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `conditions/legacy.ts`, `ability-system.ts`, `event-bus.ts` | ✅ 2026-12-30 (178 → 93 cards; the rest are 2.11–2.16) |
-| 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ◐ |
+| 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (19 cards) | `conditions/outcome.ts`, `parsers/outcome-parser.ts` | ✅ 2026-12-30 (20 → 1) |
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
 | 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
-| 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.16, Anna - Soothing Sister not looked at) |
+| 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
 | 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
-| 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist); each effect also gets a fresh context, so "reveal, then if …" always takes "otherwise" | `use-ability.ts`, `executor.ts`; after 2.5 | ☐ |
+| 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist). A `sequence` now shares one context; separate effects still don't, so "reveal, then if …" can take "otherwise" | `use-ability.ts`, `executor.ts` | ☐ |
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
-| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns, Magica De Spell's discard protection (15+ discard sites) | one agent per item | ☐ |
+| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
 | 2.17 | The guard skips actions with no `abilities` array, hiding Get to Safety! (always draws), Right Behind You and Time to Go! (parts missing) | guard, action parser | ☐ |
+| 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -109,11 +110,16 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
   Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
   for a restricted character (the engine refuses it).
+- Start-of-turn triggers are not awaited, so the turn's draw happens before Jack-Jack Parr's "top card" step.
+- Poisoned Apple ("banish her instead") has the same wording as the 2.5 cards but was not checked.
 - Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
 an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
-that same action); damage moved onto a character counts as "took damage".
+that same action); damage moved onto a character counts as "took damage". The Queen - Jealous
+Beauty: with fewer than 3 cards in the discard they move but give no lore. Charles Muntz and Fairy Godmother: declining counts
+as "Otherwise". Prince John's Mirror: the opponent chooses what to discard. "Jafar's locations" means the locations of whoever
+controls Iago. Maximus - Team Champion: "any" means any characters. "Up to N damage" always moves the maximum.
 
 ## Phase 3 — Hyperia City
 
@@ -162,3 +168,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.9 and 2.11 merged. Restrictions such as "can't be challenged" and "can't quest" mostly did nothing before;
   they are now enforced, as is Challenger granted by another card. About 25 cards whose unconditional effect started working
   this way have no test of their own (granted Challenger is covered by `granted-challenger.test.ts`).
+- **2026-12-30** — 2.5 merged (20 → 1). Conditions about what an ability just did now read a record of each step. Several cards
+  were broken beyond the condition and were fixed with it (The Queen moved nothing; Goliath did nothing).
