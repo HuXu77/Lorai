@@ -2,7 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { matchesFilter } from '../card-filter';
 import type { GameContext } from '../executor';
 import { ChoiceType } from '../../models';
-import { healCharacter } from '../../combat';
+import { checkMovedDamage, healCharacter } from '../../combat';
 import { recordDamage } from '../../conditions';
 
 /**
@@ -332,7 +332,8 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
     }
 
     // Migrated verbatim from executor.ts (§5). Moving damage is NOT dealing/healing damage
-    // (Lorcana rule), so it stays a direct mutation and does not route through healCharacter.
+    // (Lorcana rule), so it stays a direct mutation and does not route through healCharacter. It can
+    // still be lethal, so the destination is checked afterwards.
     private async executeMoveDamage(effect: any, context: GameContext): Promise<void> {
         const sources = await this.resolveTargets(effect.from, context);
         const destinations = await this.resolveTargets(effect.to, context);
@@ -351,6 +352,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`Moved ${damageToMove} damage from ${source.name} to ${destination.name}`);
+                await checkMovedDamage(this.turnManager, destination, context);
             }
         }
     }

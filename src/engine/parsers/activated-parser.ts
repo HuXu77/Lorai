@@ -1588,9 +1588,9 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
             staticEffects.forEach(e => effects.push(e));
         }
-        // Remove damage (Cleansing Rainwater)
+        // Remove damage, unless parseStaticEffects above already found it (it would heal twice)
         const removeMatch = effectText.match(/^remove up to (\d+) damage/i);
-        if (removeMatch) {
+        if (removeMatch && !effects.some(e => e.type === 'heal')) {
             const amount = parseInt(removeMatch[1]);
             const target: any = { type: 'chosen' };
             if (effectText.match(/from each of your characters/i)) {

@@ -30,7 +30,7 @@ export async function checkBanishment(
     inChallenge = false
 ): Promise<void> {
     if (card.damage >= (card.willpower ?? 0)) {
-        if (banisher) {
+        if (inChallenge && banisher) {
             // Two DIFFERENT events, from the two sides of the same banish:
             //
             //   CHALLENGE_BANISH                 — "when this character banishes another"
@@ -70,6 +70,32 @@ export async function checkBanishment(
 
         await banishCard(turnManager, player, card, banisher);
     }
+}
+
+/** Checks waiting for an ability to finish, by the context its effects share. */
+const heldChecks = new WeakMap<object, Array<() => Promise<void>>>();
+
+/**
+ * A character is banished for its damage once the ability has finished resolving, not halfway:
+ * Luisa Madrigal - Confident Climber takes damage and may pass all of it on in the same ability.
+ * Call this before running an ability's effects, and `releaseBanishmentChecks` after them.
+ */
+export function holdBanishmentChecks(context: object): void {
+    heldChecks.set(context, []);
+}
+
+export async function releaseBanishmentChecks(context: object): Promise<void> {
+    const checks = heldChecks.get(context) ?? [];
+    heldChecks.delete(context);
+    for (const check of checks) await check();
+}
+
+/** Damage was moved onto `card`: banish it if that is lethal, now or when the ability has resolved. */
+export async function checkMovedDamage(turnManager: TurnManager, card: CardInstance, context: { card?: CardInstance }): Promise<void> {
+    const check = async () => turnManager.checkBanishment(turnManager.game.getPlayer(card.ownerId), card, context.card);
+    const held = heldChecks.get(context);
+    if (held) held.push(check);
+    else await check();
 }
 
 /**
