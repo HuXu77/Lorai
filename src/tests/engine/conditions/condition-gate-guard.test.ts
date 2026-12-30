@@ -3,7 +3,7 @@ import { CONDITION_RULES, extractGate, gateOpen } from '../../../engine/conditio
 import { findDroppedConditions } from './dropped-conditions';
 
 /** Ratchet: lower when conditions are fixed, never raise. Run with PRINT_DROPPED=1 to list them. */
-const MAX_DROPPED = 27;
+const MAX_DROPPED = 20;
 
 describe('No card may silently lose its "if …" condition', () => {
     it('does not drop more conditions than the ratchet allows', () => {

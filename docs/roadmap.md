@@ -59,7 +59,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift | `conditions/turn-history.ts`, `turn-log.ts` | ✅ 2026-12-30 (60 → 27) |
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `conditions/legacy.ts`, `ability-system.ts`, `event-bus.ts` | ✅ 2026-12-30 (178 → 93 cards; the rest are 2.11–2.16) |
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ◐ |
-| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber, Helga Sinclair - Prepared for Anything) | after 2.3; needs `conditions/index.ts` | ◐ |
+| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
 | 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
 | 2.9 | Gates ignored in `getModifiedKeywords`: Powerline's Rush and Maximus - Relentless Stallion's Challenger are always on | `ability-system.ts`; after 2.4 | ◐ |
@@ -70,6 +70,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up | one agent per item | ☐ |
+| 2.17 | The guard skips actions with no `abilities` array, hiding Get to Safety! (always draws), Right Behind You and Time to Go! (parts missing) | guard, action parser | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -96,6 +97,12 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - `passTurn` does not wait for end-of-turn triggers. Conditions are now decided up front, but the effects still overlap the next turn.
 - These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
 - Putting a card into the inkwell by an effect emits no `card_inked`, so "this turn" ink counts can miss cards.
+- **Moving damage never banishes**: a character can end up with damage at or above its willpower and stay in play. Affects every move-damage card.
+- "When you play this character, choose one:" is parsed as activated and never fires (Baloo - Carefree Bear, Jasmine - Royal
+  Seafarer, Little John - Sir Reginald). Same for "At the start of your turn … choose one".
+- `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
+- Red Alert's lore loss does nothing and its "3 ¤ or less" limit is missing; The Terror That Flaps in the Night can target your own characters.
+- Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
 an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
@@ -142,3 +149,6 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   was mistaken for a condition (Daisy Duck - Trendy Traveler).
 - **2026-12-30** — 2.4 merged. One evaluator now serves the older condition formats and fails closed (cost discounts still
   fail open, for Owl Island and Raksha). "At the start/end of your turn" no longer fires on the opponent's turn (35 cards).
+- **2026-12-30** — 2.6 merged (27 → 20). Also fixed on the way: ten cards that returned two cards from the discard instead of one,
+  "top of your deck" returns that went to the bottom, and move-damage cards that used the wrong source or destination. These
+  extras are covered by a parse comparison and the existing suite, not by new play tests.
