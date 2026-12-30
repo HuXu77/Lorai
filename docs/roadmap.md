@@ -15,7 +15,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 | `npm run test:e2e:cards` | 379 passing |
 | Typecheck | clean |
 | Card data | sets 1–13, Q1, Q2 (downloaded July 2026) |
-| Branch | everything is on `main`, pushed and deployed on 2026-12-30 (second deploy: 2.7, 2.13, 2.17, 2.19) |
+| Branch | everything is on `main`, pushed and deployed on 2026-12-30 (third deploy, `cb043bc`: 2.12, 2.14, 2.20, 2.22) |
 
 | Set | Released | Status |
 |---|---|---|
@@ -79,9 +79,11 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
-| 2.23 | **66 more effect types reach the executor and do nothing (~93 cards)**; many look like misspellings of working types (`deal_damage`, `lore_gain`, `move_to_inkwell`). Plus 31 static types on 38 cards that no engine code mentions. Listed in `effect-handler-guard.test.ts`; `PRINT_UNHANDLED=1` prints the cards | one parser file at a time | ☐ |
-| 2.24 | "During an opponent's turn, whenever …" parsed as static, so it never fires (12 cards: Bagheera - Guardian Jaguar, Hades - Lord of the Dead, Tramp - Dapper Rascal, Vinnie …). Probably one prefix rule | `triggered-parser.ts` | ☐ |
-| 2.25 | **Losing willpower never banishes** (confirmed: a character with 5 damage that leaves Pride Rock stays in play). Also direct-damage handlers that never check (Mulan - Elite Archer, `opponent_choice_damage`) | `combat/`, `effects/recalculate.ts` | ☐ |
+| 2.23a | Effect types that reach the executor and do nothing, the common ones (~45 cards): `move_to_inkwell`, `remove_keyword`/`add_keyword`, `prevent_quest`, `cant_be_challenged`, `deal_damage`, `lore_gain`, `draw_card`, `ready_character`, damage counters, random discards, `discard_hand`. `PRINT_UNHANDLED=1` on `effect-handler-guard.test.ts` lists all | effect handlers and their emitters | ◐ |
+| 2.23b | The remaining one-card types (~45 cards) | split again after 2.23a | ☐ |
+| 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
+| 2.24 | "During an opponent's turn, whenever …" parsed as static, so it never fires (12 cards: Bagheera - Guardian Jaguar, Hades - Lord of the Dead, Tramp - Dapper Rascal, Vinnie …). Probably one prefix rule | `triggered-parser.ts` | ◐ |
+| 2.25 | **Losing willpower never banishes** (confirmed: a character with 5 damage that leaves Pride Rock stays in play). Also direct-damage handlers that never check (Mulan - Elite Archer, `opponent_choice_damage`) | `combat/`, `effects/recalculate.ts` | ◐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -225,3 +227,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.14 merged. A new guard fails when a card's effect has no code behind it. Not yet deployed.
 - **2026-12-30** — 2.12 merged. Also fixed: self-only keywords and "your other characters" buffs reached the wrong cards in combat, a character
   kept its place at a location that had left play, and a shifted character lost its place.
+- **2026-12-30** — Deployed `cb043bc` after 5,624 unit tests, 521 browser tests, a clean build and 1,200 random games. Next wave started: 2.23a,
+  2.24 (with the triggers misread as "a card is played") and 2.25.
