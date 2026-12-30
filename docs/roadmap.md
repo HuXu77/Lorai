@@ -68,16 +68,17 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
-| 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
+| 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ◐ |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
-| 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
+| 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ◐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
 | 2.19 | **Duplicated and lost cards**: every zone move goes through one function that uses the owner's zones; random full games are now part of the test suite (`random-games.test.ts`) | `state.ts`, zone moves | ✅ 2026-12-30 (105 of 500 games affected → 0 of 4,500) |
-| 2.20 | **"Enters play exerted" does nothing** when unconditional (~20 cards: Flash, Family Fishing Pole, Hidden Trap, Potato …). Drop the `e.gate?.length` check in `play-card-action.ts`, excluding Hamish, Hubert & Harris ("may") and Figaro - Tuxedo Cat (opposing items) | `play-card-action.ts` | ☐ |
+| 2.20 | **"Enters play exerted" does nothing** when unconditional (~20 cards: Flash, Family Fishing Pole, Hidden Trap, Potato …). Drop the `e.gate?.length` check in `play-card-action.ts`, excluding Hamish, Hubert & Harris ("may") and Figaro - Tuxedo Cat (opposing items) | `play-card-action.ts` | ◐ |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
+| 2.22 | Damage bugs from the 2.10 list: moved damage never banishes, effect damage fires "banished in a challenge", cards that heal twice | `combat/`, damage and heal handlers | ◐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -208,3 +209,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   to the same zone it does.
 - **2026-12-30** — Pre-deploy checks for 2.7, 2.13, 2.17 and 2.19: 5,503 unit tests, 521 browser tests, clean build, 1,200 random games.
   Two generated browser tests (Queen of Hearts, Jetsam) gave a "damaged character" card an undamaged target; corrected.
+- **2026-12-30** — Deployed `e6651ab`. Next wave started: 2.12, 2.14, and 2.20 with 2.22.
