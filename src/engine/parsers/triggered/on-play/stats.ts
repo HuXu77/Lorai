@@ -101,7 +101,7 @@ export const STATS_PATTERNS: TriggerPattern[] = [
     },
     // Shift -> Self Stat Boost (Mulan - Elite Archer)
     {
-        pattern: /when you play this character, if you used shift to play (?:her|him|it|them|this character), (?:she|he|it|they|this character) (?:gets|gains) ([+-]\d+) ([◊¤⛉]) this turn/i,
+        pattern: /when you play this character, (?:she|he|it|they|this character) (?:gets|gains) ([+-]\d+) ([◊¤⛉]) this turn/i,
         handler: (match, card, text) => {
             const amount = parseInt(match[1]);
             const statSymbol = match[2];
@@ -112,7 +112,6 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                condition: { type: 'played_via_shift' },
                 effects: [{
                     type: 'modify_stats',
                     stat,

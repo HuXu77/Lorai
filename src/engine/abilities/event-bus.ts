@@ -203,6 +203,13 @@ export class EventBus {
                             }
                         }
                     }
+
+                    // Check isShiftOnSelf filter (e.g. Meilin Lee, Ming Lee)
+                    if (filter.isShiftOnSelf) {
+                        if (!context.wasShifted || context.card !== this.card) {
+                            return false;
+                        }
+                    }
                 }
 
                 // ===== AUTOMATIC SELF-FILTER FOR COMMON PATTERNS =====
@@ -407,6 +414,8 @@ function evaluateCondition(condition: any, context: EventContext, card: any): bo
                 return context.gameState.state.turnPlayerId === card.ownerId;
             }
             return false;
+        case 'played_via_shift':
+            return context.wasShifted === true;
         default:
             console.error(`[EventBus] Unknown condition type: ${condition.type} ${JSON.stringify(condition)}`);
             return false; // Fail safe for unknown conditions

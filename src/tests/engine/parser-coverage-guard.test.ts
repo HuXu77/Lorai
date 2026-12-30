@@ -109,4 +109,18 @@ describe('Parser coverage guards', () => {
             `Baseline is ${KNOWN_UNPARSEABLE}.`
         ).toBeLessThanOrEqual(KNOWN_UNPARSEABLE);
     });
+
+    it("captures the Shift condition for Baymax's Charging Station", () => {
+        const baymax = uniqueCards.find(c => c.fullName === "Baymax's Charging Station");
+        expect(baymax).toBeDefined();
+
+        const defs = parseToAbilityDefinition(baymax) as any[];
+        expect(defs.length).toBeGreaterThan(0);
+        
+        // Assert the shift condition was captured on the trigger ability
+        const triggerAbility = defs.find(d => d.type === 'triggered' && d.event === 'card_played');
+        expect(triggerAbility).toBeDefined();
+        expect(triggerAbility.eventConditions).toBeDefined();
+        expect(triggerAbility.eventConditions).toContainEqual({ type: 'played_via_shift' });
+    });
 });

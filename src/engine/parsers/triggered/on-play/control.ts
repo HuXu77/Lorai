@@ -219,16 +219,15 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Return all other exerted (Jasmine - Shift)
+    // Return all other exerted characters to hand (Jasmine - Royal Commodore)
     {
-        pattern: /^when you play this character, if you used shift to play (?:her|she|it|them), return all other exerted characters to their players' hands/i,
+        pattern: /^when you play this character, return all other exerted characters to their players' hands/i,
         handler: (match, card, text) => {
             return {
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                conditions: [{ type: 'played_via_shift' }],
                 effects: [{
                     type: 'return_to_hand',
                     target: {

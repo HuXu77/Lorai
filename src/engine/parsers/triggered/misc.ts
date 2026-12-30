@@ -1790,7 +1790,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
 
     // Chem Purse: "Whenever you play a character, if you used Shift to play them, they get +4 ¤ this turn."
     {
-        pattern: /^whenever you play a character, if you used shift to play them, they get ([+\-]\d+) [¤◊⛉] this turn/i,
+        pattern: /^whenever you play a character, they get ([+\-]\d+) [¤◊⛉] this turn/i,
         handler: (match: RegExpMatchArray, card: any, text: string) => {
             const amount = parseInt(match[1]);
             return {
@@ -1800,11 +1800,10 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 event: GameEvent.CARD_PLAYED,
                 triggerFilter: { type: 'character', mine: true }, // Listens for any of my characters being played
                 effects: [{
-                    type: 'conditional_stat_modification',
-                    condition: { type: 'status', status: 'shifted', target: 'trigger_card' }, // Checks if the TRIGGERING card was shifted
+                    type: 'modify_stats',
                     stat: 'strength',
                     amount,
-                    target: { type: 'trigger_card' }, // Grants bonus to the character that was played
+                    target: { type: 'trigger_card' },
                     duration: 'turn'
                 }],
                 rawText: text

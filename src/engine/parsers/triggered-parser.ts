@@ -18,6 +18,21 @@ export function parseTriggered(text: string, card: Card, abilities: AbilityDefin
         turnCondition = 'during_your_turn';
     }
 
+    // Handle Shift condition
+    let shiftCondition = false;
+    // We strip it so the remaining text matches standard patterns
+    const shiftPattern1 = /, if you used shift to play (?:her|him|it|them|this character)(, )?/i;
+    const shiftPattern2 = /^If you used Shift to play this character, /i;
+    
+    if (cleanText.match(shiftPattern1)) {
+        cleanText = cleanText.replace(shiftPattern1, (match, comma) => comma ? ', ' : '');
+        shiftCondition = true;
+    } else if (cleanText.match(shiftPattern2)) {
+        cleanText = cleanText.replace(shiftPattern2, '');
+        shiftCondition = true;
+    }
+
+
     // 0. Check Pattern Table (Refactoring Phase 4)
     const patterns = getTriggerPatterns();
     console.log(`[DEBUG-PARSER] Processing Text: "${cleanText.substring(0, 50)}..."`);
@@ -31,18 +46,19 @@ export function parseTriggered(text: string, card: Card, abilities: AbilityDefin
                 const result = handler(match, card, text); // Pass original text for rawText
                 if (result) {
                     console.log(`[DEBUG-PARSER] Match Pattern ${i}: `, Array.isArray(result) ? result.length : 1, 'abilities');
-                    if (turnCondition) {
-                        // Apply turn condition to result(s)
-                        const conditionObj = { type: turnCondition };
+                    if (turnCondition || shiftCondition) {
+                        const conditionsObj: any[] = [];
+                        if (turnCondition) conditionsObj.push({ type: turnCondition });
+                        if (shiftCondition) conditionsObj.push({ type: 'played_via_shift' });
 
                         if (Array.isArray(result)) {
                             result.forEach(ability => {
                                 if (!ability.eventConditions) ability.eventConditions = [];
-                                ability.eventConditions.push(conditionObj);
+                                ability.eventConditions.push(...conditionsObj);
                             });
                         } else {
                             if (!result.eventConditions) result.eventConditions = [];
-                            result.eventConditions.push(conditionObj);
+                            result.eventConditions.push(...conditionsObj);
                         }
                     }
 

@@ -116,14 +116,13 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
     },
     // Tutor Card (Played via Shift - Merlin)
     {
-        pattern: /^when you play this character, if you used shift to play (?:her|him|it|them|this character), you may search your deck for any card, put that card into your hand, then shuffle your deck/i,
+        pattern: /^when you play this character, you may search your deck for any card, put that card into your hand, then shuffle your deck/i,
         handler: (match, card, text) => {
             return {
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                condition: { type: 'played_via_shift' },
                 effects: [{
                     type: 'tutor_card',
                     filters: [{ type: 'card' }], // any card
@@ -637,7 +636,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
     },
     // Shift -> Play for free (Stitch - Rock Star)
     {
-        pattern: /when you play this character, if you used shift to play (?:her|him|it|them|this character), you may play a character with cost (\d+) or less for free/i,
+        pattern: /^when you play this character, you may play a character with cost (\d+) or less for free/i,
         handler: (match, card, text) => {
             const cost = parseInt(match[1]);
             return {
@@ -645,7 +644,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                condition: { type: 'played_via_shift' },
                 effects: [{
                     type: 'play_for_free',
                     filter: { type: 'character', maxCost: cost },
@@ -657,7 +655,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
     },
     // Tutor to Top of Deck (Minnie Mouse - Drum Major)
     {
-        pattern: /when you play this character, if you used shift to play (?:her|him|it|them|this character), you may search your deck for a (.+?) and reveal that card to all players\. Shuffle your deck and put that card on top of it/i,
+        pattern: /^when you play this character, you may search your deck for a (.+?) and reveal that card to all players\. Shuffle your deck and put that card on top of it/i,
         handler: (match, card, text) => {
             const filterText = match[1];
             const filters: any[] = [];
@@ -668,7 +666,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                condition: { type: 'played_via_shift' },
                 effects: [{
                     type: 'tutor_card',
                     filters,
