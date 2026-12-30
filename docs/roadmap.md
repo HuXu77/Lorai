@@ -63,7 +63,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `conditions/legacy.ts`, `ability-system.ts`, `event-bus.ts` | ✅ 2026-12-30 (178 → 93 cards; the rest are 2.11–2.16) |
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (19 cards) | `conditions/outcome.ts`, `parsers/outcome-parser.ts` | ✅ 2026-12-30 (20 → 1) |
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
-| 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ◐ |
+| 2.7 | "While …" and "unless …" clauses, reworded reprints | `conditions/*`, guard | ✅ 2026-12-30 (89 → 30 clauses; 25 of the rest are 2.12, 2.13 leftovers and 2.16) |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
@@ -73,9 +73,11 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
-| 2.17 | The guard skips actions with no `abilities` array, hiding Get to Safety! (always draws), Right Behind You and Time to Go! (parts missing) | guard, action parser | ◐ |
+| 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
 | 2.19 | **Duplicated cards**: in ~2% of random full games one card ends up in two zones (discard + play, discard + hand, deck + play …). Also add the random-game simulation to the test suite; it found this, a crash and an endless loop | `state.ts`, zone moves | ◐ |
+| 2.20 | **"Enters play exerted" does nothing** when unconditional (~20 cards: Flash, Family Fishing Pole, Hidden Trap, Potato …). Drop the `e.gate?.length` check in `play-card-action.ts`, excluding Hamish, Hubert & Harris ("may") and Figaro - Tuxedo Cat (opposing items) | `play-card-action.ts` | ☐ |
+| 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -126,6 +128,12 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - Mystical Rose: "Beast gets +2 ◊" is dropped. Dinner Bell does nothing (`draw_equal_to_damage` has no handler). Sugar Rush Speedway -
   Starting Line deals damage but doesn't move the character. Launchpad - Trusty Sidekick loses his "unless".
 - Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
+- From parses only (2.7 agent), half the text lost: Vanellope - Gutsy Go-Getter, Search for Clues, Don't Be Nervous, Fantastical and
+  Magical, Sail the Azurite Sea, Strange Things, They Never Come Back, You Broke My Smolder, Pete - Space Pirate, Little John, Mickey - Brave
+  Little Prince, Sleepy Hollow, What Else Can I Do? (other card goes to the deck, not the inkwell).
+- From parses only, wrong recipient or target: Aladdin - Barreling Through, Cogsworth - Talking Clock, Hades - Looking for a Deal, Moana - Born Leader.
+- From parses only, nothing parsed: Containment Unit, Merida - Gifted Archer, Source of the Vine, Carl Fredricksen & Russell, Island of
+  Nomanisan (Robot buff), Magic Feather, Bunch of Balloons. `lore_loss` to `all_opponents` may hit every player.
 - Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
@@ -134,6 +142,8 @@ that same action); damage moved onto a character counts as "took damage". The Qu
 Beauty: with fewer than 3 cards in the discard they move but give no lore. Charles Muntz and Fairy Godmother: declining counts
 as "Otherwise". Prince John's Mirror: the opponent chooses what to discard. "Jafar's locations" means the locations of whoever
 controls Iago. Maximus - Team Champion: "any" means any characters. "Up to N damage" always moves the maximum.
+With no opposing characters, "more ¤ than each opposing character" is true. "N ⬡ or more" counts exerted ink too. Prophetic Vision: declining counts
+as "Otherwise".
 
 ## Phase 3 — Hyperia City
 
@@ -189,3 +199,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   "when you play this character" abilities firing for other cards, which could loop forever.
 - **2026-12-30** — 2.13 merged. Also fixed: "put on the bottom of the deck" went to the top, Beast's Mirror never drew, Poisoned Apple
   exerted a Princess instead of banishing her, and "they can't quest" on Gold Coin and Shield of Virtue. Not yet deployed.
+- **2026-12-30** — 2.7 and 2.17 merged. The guard now also reads "while", "unless", reprints and plain-text actions. Not yet deployed.
