@@ -452,6 +452,10 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                 });
             } else {
                 effects.push(...parseStaticEffects(effectText));
+                // Clarabelle: "you may draw cards until you have the same number"
+                if (/^you may /i.test(effectText) && effects[0]?.type === 'draw_until_equal_hand_size') {
+                    effects[0].optional = true;
+                }
             }
 
             if (effects.length > 0) {

@@ -230,6 +230,11 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             return;
         }
 
+        if (amount === 'any') {
+            await this.discardAnyNumber(context, discarded);
+            return;
+        }
+
         const toDiscard = Math.min(amount, player.hand.length);
 
         for (let i = 0; i < toDiscard; i++) {
@@ -262,27 +267,46 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const selectedId = choices.selectedIds[0];
             const cardToDiscard = player.hand.find((c: any) => c.instanceId === selectedId);
 
-            if (cardToDiscard) {
-                moveCardToZone(player, cardToDiscard, ZoneType.Discard);
-                discarded.push(cardToDiscard);
-                recordOutcome(context, 'discarded', discarded);
+            if (cardToDiscard) await this.discardFromHand(cardToDiscard, context, discarded);
+        }
+    }
 
-                if (this.turnManager) {
-                    this.turnManager.trackZoneChange(cardToDiscard, 'hand', 'discard');
-                    this.turnManager.logger.effect(player.name, 'discarded', cardToDiscard.name, {
-                        ability: context.abilityName
-                    });
+    /** Discard one card the player chose, adding it to the outcome "if you discarded …" asks about. */
+    private async discardFromHand(card: any, context: GameContext, discarded: any[]): Promise<void> {
+        const player = context.player;
+        moveCardToZone(player, card, ZoneType.Discard);
+        discarded.push(card);
+        recordOutcome(context, 'discarded', discarded);
 
-                    if (this.turnManager.abilitySystem) {
-                        await this.turnManager.abilitySystem.emitEvent(GameEvent.CARD_DISCARDED, {
-                            card: cardToDiscard,
-                            player: player,
-                            source: context.card
-                        });
-                    }
-                }
+        if (this.turnManager) {
+            this.turnManager.trackZoneChange(card, 'hand', 'discard');
+            this.turnManager.logger.effect(player.name, 'discarded', card.name, {
+                ability: context.abilityName
+            });
+
+            if (this.turnManager.abilitySystem) {
+                await this.turnManager.abilitySystem.emitEvent(GameEvent.CARD_DISCARDED, {
+                    card,
+                    player: player,
+                    source: context.card
+                });
             }
         }
+    }
+
+    /** "Choose and discard any number of cards": one choice, which may be none. */
+    private async discardAnyNumber(context: GameContext, discarded: any[]): Promise<void> {
+        const hand = [...context.player.hand];
+        const chosen = await this.executor.requestTargetChoice({
+            type: 'hand',
+            prompt: 'Choose any number of cards to discard',
+            options: hand.map((card: any) => ({
+                id: card.instanceId, display: card.fullName || card.name, card, valid: true,
+            })),
+            min: 0,
+            max: hand.length,
+        }, context);
+        for (const option of chosen) await this.discardFromHand(option.card, context, discarded);
     }
 
     private async executeChooseCardFromDiscard(effect: { type: 'choose_card_from_discard', filter?: any }, context: GameContext): Promise<void> {

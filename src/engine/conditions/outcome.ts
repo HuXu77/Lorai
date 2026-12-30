@@ -26,7 +26,11 @@ export type Outcomes = Partial<Record<OutcomeStep, Outcome>>;
 export interface OutcomeFilter {
     type?: string[];
     subtype?: string;
+    /** Any one of these. */
+    subtypes?: string[];
     name?: string;
+    minCost?: number;
+    maxCost?: number;
 }
 
 export interface OutcomeCondition {
@@ -70,16 +74,27 @@ export function evaluateOutcome(condition: OutcomeCondition, context: any): bool
         && (!cardUnder || hasCardUnder(card)));
 }
 
-/** "Princess character card", "character or item card", "character named Tod", "Princess cards". */
+/**
+ * "Princess or Queen character card", "character or item card", "character card with cost 5 or less",
+ * "song card", "character named Tod", "Princess cards".
+ */
 function parseCardFilter(text: string): OutcomeFilter | null {
     const m = text.match(
-        /^(?:([A-Z][\w'’-]*) ?)?((?:character|item|action|location)(?: or (?:character|item|action|location))*)?(?: ?cards?)?(?: ?named (.+))?$/);
+        /^(?:([A-Z][\w'’-]*(?: or [A-Z][\w'’-]*)*) ?)?(song|(?:character|item|action|location)(?: or (?:character|item|action|location))*)?(?: ?cards?)?(?: with cost (\d+) or (less|more))?(?: ?named (.+))?$/);
     if (!m) return null;
-    const [, subtype, types, name] = m;
+    const [, subtype, types, cost, bound, name] = m;
     if (!subtype && !types && !name) return null;
+    const subtypes = subtype?.split(' or ') ?? [];
+    if (types === 'song') {
+        // A song is an action with the Song subtype, which leaves no room for another one.
+        if (subtype) return null;
+        subtypes.push('Song');
+    }
     return {
-        ...(subtype && { subtype }),
-        ...(types && { type: types.split(' or ') }),
+        ...(subtypes.length === 1 && { subtype: subtypes[0] }),
+        ...(subtypes.length > 1 && { subtypes }),
+        ...(types && { type: types === 'song' ? ['action'] : types.split(' or ') }),
+        ...(cost && { [bound === 'less' ? 'maxCost' : 'minCost']: Number(cost) }),
         ...(name && { name }),
     };
 }

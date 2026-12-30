@@ -863,29 +863,6 @@ export function parseStaticEffects(text: string): any[] {
     // "Jafar gains X lore"
 
 
-    // Generic "If X, Y. Otherwise, Z." (Desperate Plan)
-    // "If you have no cards in your hand, draw until you have 3 cards in your hand. Otherwise, choose and discard any number of cards, then draw that many cards."
-    const ifOtherwiseMatch = text.match(/^if (.+?),\s*(.+?)\.\s*otherwise,\s*(.+)/i);
-    if (ifOtherwiseMatch) {
-        // This is complex. We need to parse the condition and both branches.
-        const conditionText = ifOtherwiseMatch[1];
-        const trueBranchText = ifOtherwiseMatch[2];
-        const falseBranchText = ifOtherwiseMatch[3];
-
-        // Approximate condition parsing for Desperate Plan
-        let condition: any = { type: 'unknown', text: conditionText };
-        if (conditionText.match(/you have no cards in your hand/i)) {
-            condition = { type: 'hand_size_exact', amount: 0 };
-        }
-
-        return [{
-            type: 'conditional_else',
-            condition,
-            trueEffects: parseStaticEffects(trueBranchText),
-            falseEffects: parseStaticEffects(falseBranchText)
-        }];
-    }
-
     // CAMPAIGN: Disastrous Sandstorm - "Each Illumineer chooses and banishes one of their items or locations."
     const sandstormMatch = text.match(/Each Illumineer chooses and banishes one of their (.+?)(?:$|\.)/i);
     if (sandstormMatch) {

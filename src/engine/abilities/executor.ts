@@ -213,6 +213,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // draw_lore
     gain_lore_when_damaged: 'draw_lore', draw_when_damaged: 'draw_lore', draw_on_sing: 'draw_lore',
     prevent_lore_loss: 'draw_lore', draw_equal_to_count: 'draw_lore', gain_lore_equal_to_cost: 'draw_lore',
+    draw_equal_to_damage: 'draw_lore', draw_until_equal_hand_size: 'draw_lore',
     double_lore_gain: 'draw_lore', lore_cost_to_activate: 'draw_lore', quest_debuff_chosen: 'draw_lore',
     quest_gain_equal_cost_ink: 'draw_lore', quest_gain_ink_equal_cost: 'draw_lore',
     quest_play_ally_free: 'draw_lore', quest_play_item_free: 'draw_lore',
@@ -275,7 +276,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
-    for_owner_of: 'outcome', opponent_discard_to_deck_bottom: 'outcome',
+    for_owner_of: 'outcome', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -383,7 +384,7 @@ export class EffectExecutor {
     async execute(effect: EffectAST, context: GameContext): Promise<boolean | void> {
         // Check optional
         // Skip check for effect types that handle optionality internally with specific prompts
-        const typesWithInternalCheck = ['draw', 'damage', 'banish', 'exert', 'ready', 'ready_card', 'look_and_move', 'play_for_free', 'discard_chosen', 'return_from_discard'];
+        const typesWithInternalCheck = ['draw', 'damage', 'banish', 'exert', 'ready', 'ready_card', 'look_and_move', 'play_for_free', 'discard_chosen', 'return_from_discard', 'draw_until_equal_hand_size'];
         if ((effect as any).optional && !typesWithInternalCheck.includes(effect.type) && !(await this.checkOptional(effect, context))) {
             return false;
         }

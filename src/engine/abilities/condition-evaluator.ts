@@ -54,6 +54,10 @@ export class ConditionEvaluator {
             case 'constant':
                 return expr.value;
 
+            case 'outcome_amount':
+                // "…, then draw THAT MANY cards"
+                return context.outcomes?.[expr.step]?.amount ?? 0;
+
             case 'attribute_of_self':
                 if (context.card) {
                     return (context.card as any)[expr.attribute] || 0;

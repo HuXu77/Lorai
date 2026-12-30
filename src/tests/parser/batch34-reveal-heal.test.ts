@@ -15,9 +15,15 @@ describe('Batch 34: Reveal & Heal Patterns', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('triggered');
             expect((abilities[0] as any).event).toBe('card_played');
-            expect((abilities[0] as any).effects[0].type).toBe('reveal_and_draw');
-            expect((abilities[0] as any).effects[0].amount).toBe(1);
-            expect((abilities[0] as any).effects[0].filter.cardType).toBe('character');
+            expect((abilities[0] as any).effects).toEqual([
+                { type: 'reveal_top_card', optional: true },
+                {
+                    type: 'conditional',
+                    condition: { type: 'outcome', step: 'revealed', filter: { type: ['character'] } },
+                    effect: { type: 'put_that_card', step: 'revealed', destination: 'hand' },
+                    else: { type: 'put_that_card', step: 'revealed', destination: 'bottom' },
+                },
+            ]);
         });
 
 

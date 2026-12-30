@@ -425,30 +425,6 @@ export function parseHighestCostDamageAction(text: string, card: Card, abilities
     return true;
 }
 
-// BATCH 48: Conditional card draw (Remember Who You Are)
-export function parseConditionalDrawAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "if chosen opponent has more cards in their hand than you, draw cards until you have the same number"
-    if (!text.match(/if chosen opponent has more cards in their hand than you, draw cards until you have the same number/i)) {
-        return false;
-    }
-
-    abilities.push({
-        id: generateAbilityId(),
-        cardId: card.id.toString(),
-        type: 'activated',
-        costs: [],
-        effects: [{
-            type: 'conditional_draw',
-            condition: { type: 'opponent_has_more_cards' },
-            amount: { type: 'match_opponent_hand' },
-            target: { type: 'chosen_opponent' }
-        }],
-        rawText: text
-    } as any);
-
-    return true;
-}
-
 export function parseMoveDamageAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     // "Move 1 damage counter from chosen character to chosen opposing character."
     const moveMatch = text.match(/move (\d+) damage counter from chosen character to chosen opposing character/i);

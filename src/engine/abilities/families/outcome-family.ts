@@ -24,6 +24,9 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'for_owner_of':
                 await this.forOwnerOf(effect, context);
                 break;
+            case 'repeat_while':
+                await this.repeatWhile(effect, context);
+                break;
             case 'opponent_discard_to_deck_bottom':
                 await this.opponentDiscardToDeckBottom(effect, context);
                 break;
@@ -49,6 +52,9 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             player, card.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
         if (played) {
             recordOutcome(context, 'played', [card]);
+            // "… and they enter play exerted." Known gap: playCard has no option for this, so the
+            // card's own "when you play" abilities still see it ready.
+            if (effect.exerted && (card.zone as ZoneType) === ZoneType.Play) card.ready = false;
         } else if (from === ZoneType.Deck) {
             putCardsOnTop(player, card);
         } else if (from !== ZoneType.Hand) {
@@ -69,6 +75,16 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         if (hand) moveCardToZone(player, card, ZoneType.Hand);
         else putCardsOnBottom(player, card);
         recordOutcome(context, 'moved', [card]);
+    }
+
+    /**
+     * "If it's a Dragon character card, put it into your hand and repeat this effect." The condition
+     * is about what the effect just did; each repeat takes a card off the deck, so this ends.
+     */
+    private async repeatWhile(effect: any, context: GameContext): Promise<void> {
+        do {
+            await this.executor.execute(effect.effect, context);
+        } while (this.executor.evaluateCondition(effect.condition, context));
     }
 
     /** "Their player may …": resolve an effect as the player who owns the card. */

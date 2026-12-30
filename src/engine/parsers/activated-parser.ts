@@ -1,6 +1,6 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseConditionalDrawAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parsePutUnderItemAction, parsePlayFromUnderItemAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parsePutUnderItemAction, parsePlayFromUnderItemAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
@@ -161,45 +161,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 mode: 'one_top_one_bottom',
                 target: { type: 'self_deck_top' }
             }],
-            rawText: text
-        } as any);
-        return true;
-    }
-
-    // Queen's Sensor Core: "⟳, 2 ⬡ — Reveal the top card of your deck. If it's a Princess or Queen character card, you may put it into your hand. Otherwise, put it on the top of your deck."
-    const royalSearchMatch = text.match(/^[⟳\u27f3],? (\d+) [⬡\u2b21] [—\-–] reveal the top card of your deck\. if it[''']s a (.+?)(?: or (.+?))? character card, you may put (?:it|that card) into your hand\. otherwise.*/i);
-    if (royalSearchMatch) {
-        const inkCost = parseInt(royalSearchMatch[1]);
-        const classif1 = royalSearchMatch[2];
-        const classif2 = royalSearchMatch[3];
-        const classifications = classif2 ? [classif1, classif2] : [classif1];
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            cost: { ink: inkCost, exert: true },
-            effects: [
-                {
-                    type: 'reveal_top_of_deck'
-                },
-                {
-                    type: 'conditional_put_in_hand',
-                    condition: {
-                        type: 'card_type_match',
-                        cardType: 'character',
-                        classifications
-                    },
-                    ifTrue: {
-                        type: 'put_in_hand',
-                        target: { type: 'revealed_card' },
-                        optional: true
-                    },
-                    ifFalse: {
-                        type: 'put_on_top_of_deck',
-                        target: { type: 'revealed_card' }
-                    }
-                }
-            ],
             rawText: text
         } as any);
         return true;
@@ -719,11 +680,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // "Conditional card draw" patterns - MUST BE BEFORE cost separator
-    if (text.match(/^if chosen opponent has more cards in their hand than you, draw cards until/i)) {
-        return parseConditionalDrawAction(text, card, abilities);
-    }
-
     // 1. Parse Costs
     // Look for "Cost: Effect" structure
     // EXCEPTION: "Choose one: ..." is NOT a cost/effect pair, it's a modal choice handled by static/triggered parsers
@@ -974,21 +930,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             amount,
             target: { type: 'all_my_characters', other: true },
             duration: 'next_turn_start'
-        });
-    }
-
-    // Pongo - Determined Father: "Once during your turn" OR "Once per turn, you may pay 2 ⬡ to reveal..."
-    // Handles both variants
-    if (effectText.match(/^once (?:per turn|during your turn), you may pay (\d+) ⬡ to reveal the top card of your deck\. if it[''']s a character card, put it into your hand\. otherwise, put it on the bottom of your deck/i)) {
-        const costMatch = effectText.match(/pay (\d+) ⬡/i);
-        const inkCost = parseInt(costMatch![1]);
-
-        effects.push({
-            type: 'reveal_top_card_conditional',
-            filter: { cardType: 'character' },
-            ifTrue: { destination: 'hand' },
-            ifFalse: { destination: 'bottom_of_deck' },
-            once_per_turn: true
         });
     }
 
