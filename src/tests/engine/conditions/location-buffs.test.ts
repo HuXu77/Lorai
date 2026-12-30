@@ -272,3 +272,12 @@ describe('Combat stats and keywords go to the characters the card names', () => 
         expect(abilities().getModifiedKeywords(theirs, g.opp)).not.toContain('Reckless');
     });
 });
+
+it('a character shifted onto one at a location is at that location', async () => {
+    const tower = g.board("Rapunzel's Tower - Secluded Prison");
+    const elsa = g.board('Elsa - Snow Queen');
+    await g.move(elsa, tower);
+    const shifted = await g.play('Elsa - Spirit of Winter', undefined, { shiftOnto: elsa });
+    expect(shifted.locationId).toBe(tower.instanceId);
+    expect(bonus(shifted)).toEqual({ willpower: 3 });
+});

@@ -228,7 +228,7 @@ async function handleShift(
     card.ready = shiftTarget.ready;
     card.damage = shiftTarget.damage;
     card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
-    card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
+    card.locationId = shiftTarget.locationId;
     card.meta = { ...shiftTarget.meta, shiftedUnder: shiftTarget };
 
     // CRITICAL FIX: Update ability system

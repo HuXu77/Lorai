@@ -68,7 +68,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
-| 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ◐ |
+| 2.12 | Location buffs "while here" | `parsers/while-here.ts`, `effects/recalculate.ts` | ✅ 2026-12-30 (51 → 35 cards; 18 locations. Hundred Acre Island - Pooh's Home is 2.24) |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
 | 2.14 | Effects with no handler on 14 cards ("reveal the top card, if it's …", Desperate Plan, Dinner Bell, Remember Who You Are) | `parsers/outcome-parser.ts` | ✅ 2026-12-30 (61 → 51 cards) |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
@@ -81,6 +81,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 | 2.23 | **66 more effect types reach the executor and do nothing (~93 cards)**; many look like misspellings of working types (`deal_damage`, `lore_gain`, `move_to_inkwell`). Plus 31 static types on 38 cards that no engine code mentions. Listed in `effect-handler-guard.test.ts`; `PRINT_UNHANDLED=1` prints the cards | one parser file at a time | ☐ |
 | 2.24 | "During an opponent's turn, whenever …" parsed as static, so it never fires (12 cards: Bagheera - Guardian Jaguar, Hades - Lord of the Dead, Tramp - Dapper Rascal, Vinnie …). Probably one prefix rule | `triggered-parser.ts` | ☐ |
+| 2.25 | **Losing willpower never banishes** (confirmed: a character with 5 damage that leaves Pride Rock stays in play). Also direct-damage handlers that never check (Mulan - Elite Archer, `opponent_choice_damage`) | `combat/`, `effects/recalculate.ts` | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -113,7 +114,6 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - `executeChallenge` ignores temporary "can't be challenged" effects, though `canChallenge` refuses them.
 - `canChallenge` refuses every ready location, so the UI and bot never offer it.
 - `getModifiedKeywords` treats a card's own triggered or activated keyword grants as always on (up to 9 cards, e.g. Raya - Guidance Seeker, Royal Guard).
-- `recalculate.ts` gives a self-only keyword to all your characters, so the bot may offer illegal challenges.
 - From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
   Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
   for a restricted character (the engine refuses it).
@@ -130,6 +130,8 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   exactly one card for "any number".
 - From the code only: Pete - Wrestling Champ probably never plays anything (`cardName` vs `name`); Colors of the Wind is just "draw 1"; Dash
   Parr's reveal is not parsed.
+- White Agony Plains gives no lore, and `getModifiedStat` returns a non-number for it (confirmed). Illuminary Tunnels (parse only) probably gives
+  a flat +1 instead of one per other location.
 - From reading: `opponent_choice_damage` and other handlers that add damage directly never check for banishment; Morgana Macawber - Reformed
   Spellcaster and Everybody's Got a Weakness move damage from one character, not each; Can't Hold It Back Anymore moves none; Mystical Tree
   - Mama Odie's Home ignores "here"; Casa Madrigal - Courtyard heals chosen characters.
@@ -175,7 +177,7 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Static buffs that hit the wrong player's board (old C1) — hard, see the archived plan | ☐ |
+| 4.1 | Static effects on "opposing characters" (old C1). May be small now: `targetsOf` in `recalculate.ts` only looks at the controller's cards | ☐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
 | 4.3 | Execution tests for sets 11–13 (~547 cards referenced by no test as of August) | ☐ |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
@@ -221,3 +223,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — Deployed `e6651ab`. Next wave started: 2.12, 2.14, and 2.20 with 2.22.
 - **2026-12-30** — 2.20 and 2.22 merged. Not yet deployed.
 - **2026-12-30** — 2.14 merged. A new guard fails when a card's effect has no code behind it. Not yet deployed.
+- **2026-12-30** — 2.12 merged. Also fixed: self-only keywords and "your other characters" buffs reached the wrong cards in combat, a character
+  kept its place at a location that had left play, and a shifted character lost its place.
