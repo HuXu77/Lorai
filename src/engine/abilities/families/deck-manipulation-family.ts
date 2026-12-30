@@ -2,7 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { matchesCardFilter } from '../filters';
-import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop, takeCardsFromTop } from '../../state';
+import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { recordOutcome } from '../../conditions/outcome';
 
@@ -105,9 +105,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Put specific card from discard to top of deck
                 if (player.discard.length > 0) {
                     // Simplified: take first matching card or any card
-                    const card = player.discard.pop();
+                    const card = player.discard[player.discard.length - 1];
                     if (card) {
-                        card.zone = ZoneType.Deck;
                         putCardsOnTop(player, card);
 
                         this.turnManager.logger.info(`[DeckManipulation] ⬆️ Put card from discard to top of deck`, {
@@ -194,15 +193,12 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const handSize = player.hand.length;
                 if (handSize > 0) {
                     const handCards = [...player.hand];
-                    player.hand = [];
-
                     // Add to bottom (start of array)
                     // Note: If deck is [bottom ... top], unshfting puts at bottom.
                     // If deck is [top ... bottom], push puts at bottom.
                     // Lorai codebase convention: pop() draws from 'top' (end of array).
                     // So index 0 is bottom.
                     handCards.forEach((card: any) => {
-                        card.zone = ZoneType.Deck;
                         putCardsOnBottom(player, card);
                     });
 
@@ -525,8 +521,14 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'play_from_discard':
-                // Play card from discard (paying cost or free)
-                let playTargets = await this.executor.resolveTargets(effect.target, context);
+                // Play card from discard (paying cost or free). Always YOUR discard, which most
+                // parsers leave out of the target.
+                let playTargets = await this.executor.resolveTargets(
+                    effect.target && typeof effect.target === 'object'
+                        ? { ...effect.target, filter: { ...effect.target.filter, mine: true } }
+                        : effect.target,
+                    context
+                );
 
                 // Self-target fallback, for cards whose own ability plays them out of the
                 // discard (Lilo - Escape Artist: "if this card is in your discard, you may
@@ -705,14 +707,15 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                         const originalZone = card.zone || 'play';
 
+                        // Before the move: the cards under this one enter the inkwell the same way.
+                        if (exerted || this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', owner)) {
+                            card.ready = false;
+                        }
+
                         moveCardToZone(owner, card, ZoneType.Inkwell);
 
                         if (this.turnManager.trackZoneChange) {
                             this.turnManager.trackZoneChange(card, originalZone, ZoneType.Inkwell);
-                        }
-
-                        if (exerted || this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', owner)) {
-                            card.ready = false;
                         }
 
                         this.turnManager.logger.info(`🖌️ Put ${card.name} into inkwell${exerted ? ' (exerted)' : ''}`);
@@ -732,10 +735,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 if (player.deck.length === 0) return;
 
                 const lookAmount = Math.min(amount, player.deck.length);
-                const lookedCards: any[] = [];
-                for (let i = 0; i < lookAmount; i++) {
-                    lookedCards.push(takeCardFromTop(player));
-                }
+                const lookedCards: any[] = peekCardsFromTop(player, lookAmount).reverse(); // top first
 
                 if (this.turnManager) {
                     this.turnManager.logger.info(`[DeckManipulation] ${player.name} looks at top ${lookedCards.length} cards`);
@@ -987,7 +987,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 const targetPlayers = await this.resolveTargets(effect.target, context);
                 for (const targetPlayer of targetPlayers) {
                     if (targetPlayer && targetPlayer.deck && targetPlayer.deck.length > 0) {
-                        const topCard = takeCardFromTop(targetPlayer); // Remove top card
+                        const topCard = peekDeckTop(targetPlayer);
                         
                         const response = await this.turnManager.requestChoice({
                             id: `scry-placement-${Date.now()}`,
@@ -1145,14 +1145,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const player = context.player;
 
         targets.forEach(target => {
-            const zones = ['hand', 'play', 'discard'] as const;
-            zones.forEach(zone => {
-                const index = player[zone].indexOf(target);
-                if (index !== -1) {
-                    player[zone].splice(index, 1);
-                }
-            });
-
             putCardsOnBottom(player, target);
             target.zone = ZoneType.Deck;
         });
@@ -1167,14 +1159,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const player = context.player;
 
         targets.forEach(target => {
-            const zones = ['hand', 'play', 'discard'] as const;
-            zones.forEach(zone => {
-                const index = player[zone].indexOf(target);
-                if (index !== -1) {
-                    player[zone].splice(index, 1);
-                }
-            });
-
             putCardsOnTop(player, target);
             target.zone = ZoneType.Deck;
         });
@@ -1317,7 +1301,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // the beneficial outcome the effect offers.
             }
             if (shouldPlay) {
-                takeCardFromTop(player);
                 top.ready = false;
                 top.playedThisTurn = true;
                 moveCardToZone(player, top, ZoneType.Play, 'played');
@@ -1325,7 +1308,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             }
             // Declined: the card stays revealed on top of the deck.
         } else {
-            takeCardFromTop(player);
             moveCardToZone(player, top, ZoneType.Hand);
             this.turnManager.logger.info(`[DeckManipulation] Put revealed ${top.name} into hand`);
         }
@@ -1340,7 +1322,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (player.deck.length === 0) return;
 
         // Take top N
-        const lookedAt = takeCardsFromTop(player, lookN); // Removed from deck temporarily
+        const lookedAt = peekCardsFromTop(player, lookN);
 
         // If no turn manager, fallback to auto-pick
         if (!this.turnManager) {
@@ -1430,9 +1412,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (player.deck.length === 0) return;
 
         // Take top N
-        // NOTE: splice removes them. If query is cancelled/timeouts, we must restore them!
-        // But requestChoice awaits indefinitely.
-        const lookedAt = takeCardsFromTop(player, amount);
+        const lookedAt = peekCardsFromTop(player, amount);
 
         if (this.turnManager) {
             const options = lookedAt.map((c: any) => ({
@@ -1664,9 +1644,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
             const decision = response.selectedIds[0];
 
-            // Remove from deck (it's currently at end)
-            takeCardFromTop(player);
-
             if (decision === 'top') {
                 putCardsOnTop(player, card);
                 this.turnManager.logger.info(`[DeckManipulation] Put ${card.name} on TOP of deck`);
@@ -1677,7 +1654,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             }
         } else {
             // Bot/Fallback: Put on bottom (cycle strategy)
-            const popped = takeCardFromTop(player);
+            const popped = peekDeckTop(player);
             if (popped) {
                 putCardsOnBottom(player, popped);
                 this.turnManager.logger.info(`[DeckManipulation] Bot put ${popped.name} on BOTTOM of deck`);
@@ -1698,8 +1675,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const available = Math.min(amount, player.deck.length);
 
         // Take cards from top of deck (end of array)
-        // We REMOVE them to handle placement
-        const topCards = takeCardsFromTop(player, available).reverse(); // top is first in array for UI
+        const topCards = peekCardsFromTop(player, available).reverse(); // top is first in array for UI
         // deck: [A, B, C]. splice(-2) -> [B, C]. We want to show B and C.
         // Actually, usually index 0 is bottom, last index is top.
         // splice(-2) returns [B, C]. C is top.
@@ -1732,20 +1708,16 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (response && response.selectedIds && response.selectedIds.length > 0) {
             const selectedId = response.selectedIds[0];
             const topCard = topCards.find((c: any) => c.instanceId === selectedId);
-            const bottomCard = topCards.find((c: any) => c.instanceId !== selectedId);
+            const bottomCards = topCards.filter((c: any) => c.instanceId !== selectedId);
 
             if (topCard) {
                 // Put on top (push to end of deck)
                 topCard.zone = ZoneType.Deck;
                 putCardsOnTop(player, topCard);
             }
-            if (bottomCard) {
-                // Put on bottom (unshift to start of deck)
-                bottomCard.zone = ZoneType.Deck;
-                putCardsOnBottom(player, bottomCard);
-            }
+            for (const bottomCard of bottomCards) putCardsOnBottom(player, bottomCard);
 
-            this.turnManager.logger.info(`[DeckManipulation] 🔮 Scry: ${topCard?.name} on Top, ${bottomCard?.name} on Bottom`);
+            this.turnManager.logger.info(`[DeckManipulation] 🔮 Scry: ${topCard?.name} on Top, ${bottomCards.map((c: any) => c.name).join(', ')} on Bottom`);
         } else {
             // Cancelled or no choice? Put back in original order?
             // "Look" implies you saw them. If cancelled, maybe just put back?

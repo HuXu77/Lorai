@@ -17,6 +17,7 @@
  */
 
 import { CardInstance } from '../models';
+import { takeCardToPutUnder } from '../state';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 
@@ -36,10 +37,15 @@ export async function putCardUnder(
     // Adopt an existing array from either representation so nothing already placed is lost,
     // then make both names the SAME reference (the dual-source-of-truth cure).
     if (!host.meta.cardsUnder) host.meta.cardsUnder = host.cardsUnder || [];
-    host.meta.cardsUnder.push(card);
     host.cardsUnder = host.meta.cardsUnder;
 
-    card.zone = 'under_character' as any;
+    // The host may have left play since the effect began. Nothing goes under it then, and the
+    // card stays where it is.
+    const players: any[] = Object.values(turnManager?.game?.state?.players ?? {});
+    if (players.length > 0 && !players.some(p => p.play?.some((c: any) => c.instanceId === host.instanceId))) return;
+
+    takeCardToPutUnder(turnManager?.game?.getPlayer?.(card.ownerId), card);
+    host.meta.cardsUnder.push(card);
     (card as any).facedown = opts?.facedown !== false;
 
     if (turnManager?.abilitySystem?.emitEvent) {

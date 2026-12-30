@@ -1,5 +1,5 @@
 import { expireCostReductions } from './cost-reductions';
-import { GameStateManager, PlayerState, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from './state';
+import { GameStateManager, PlayerState, drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop } from './state';
 import { matchesFilter as matchesCardFilterPredicate } from './abilities/card-filter';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, ActionType, GameAction, ActivationCost, ChoiceRequest, ChoiceType } from './models';
 import { canBeChallenged, canInitiateChallenge } from './turn-manager/combat-helpers';
@@ -1753,7 +1753,7 @@ const drawn = drawCard(player)!;
 
                 if (player.deck.length > 0) {
                     // Reveal top card
-                    const revealedCard = takeCardFromTop(player)!;
+                    const revealedCard = peekDeckTop(player);
                     this.logger.info(`[${player.name}] Revealed: ${revealedCard.fullName}`);
 
                     if (revealedCard.fullName === namedCard || revealedCard.name === namedCard) {
@@ -2347,8 +2347,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
             // Banish the Ally
             if (effect.params?.banishTarget) {
-                player.play = player.play.filter(c => c.instanceId !== allyTarget.instanceId);
-                // Banished cards typically go out of the game, not to discard
+                moveCardToZone(player, allyTarget, ZoneType.Discard);
                 this.logger.effect(player.name, `Banished ${allyTarget.name}`);
             }
         }
@@ -2806,7 +2805,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             }
 
             // 1. View Top N Cards
-            const topCards = takeCardsFromTop(player, amount); // Take from end (top)
+            const topCards = peekCardsFromTop(player, amount); // Take from end (top)
             this.logger.info(player.name, `Looking at top ${topCards.length} cards: ${topCards.map(c => c.name).join(', ')}`);
 
             // 2. Select Card (Simulated: First valid match)
@@ -3079,9 +3078,6 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                     const response = await this.requestChoice(choiceRequest);
                     decision = response.selectedIds[0] || 'bottom';
                 }
-
-                // Remove the top card from deck (pop takes from end = top)
-                takeCardFromTop(opp);
 
                 // Execute decision
                 if (decision === 'hand') {
@@ -3897,7 +3893,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             }
 
             // Look at top X cards
-            const cards = takeCardsFromTop(player, amount); // Take from end (top)
+            const cards = peekCardsFromTop(player, amount); // Take from end (top)
             this.logger.info(player.name, `Looking at top ${cards.length} cards`);
 
             // In a real UI, we would ask the user to choose.

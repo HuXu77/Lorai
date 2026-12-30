@@ -1,5 +1,5 @@
 import { gateOpen } from '../conditions';
-import { PlayerState, GameStateManager, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from '../state';
+import { PlayerState, drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop } from '../state';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
@@ -730,7 +730,7 @@ const drawn = drawCard(player)!;
     else if (effect.action === 'boost') {
         if (sourceCard) {
             if (player.deck.length > 0) {
-                const card = takeCardFromTop(player)!;
+                const card = peekDeckTop(player);
                 await putCardUnder(turnManager, sourceCard, card, { facedown: true });
 
                 // Track in turn history for conditional abilities
@@ -839,7 +839,7 @@ const drawn = drawCard(player)!;
 
             if (player.deck.length > 0) {
                 // Reveal top card
-                const revealedCard = takeCardFromTop(player)!;
+                const revealedCard = peekDeckTop(player);
                 turnManager.logger.info(`[${player.name}] Revealed: ${revealedCard.fullName}`);
 
                 if (revealedCard.fullName === namedCard || revealedCard.name === namedCard) {
@@ -1321,9 +1321,6 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 const response = await turnManager.requestChoice(choiceRequest);
                 decision = response.selectedIds[0] || 'bottom';
             }
-
-            // Remove the top card from deck (pop takes from end = top)
-            takeCardFromTop(opp);
 
             // Execute decision
             if (decision === 'hand') {
@@ -2142,7 +2139,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         }
 
         // Look at top X cards
-        const cards = takeCardsFromTop(player, amount); // Take from end (top)
+        const cards = peekCardsFromTop(player, amount); // Take from end (top)
         turnManager.logger.info(player.name, `Looking at top ${cards.length} cards`);
 
         // In a real UI, we would ask the user to choose.
