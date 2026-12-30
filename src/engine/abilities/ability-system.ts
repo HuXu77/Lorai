@@ -6,6 +6,7 @@
  */
 
 import { gateOpen, recordTurnEvent } from '../conditions';
+import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
 import { EffectExecutor, GameContext } from './executor';
@@ -194,6 +195,33 @@ export class AbilitySystemManager {
         return gateOpen(ability.gate, { turnManager: this.turnManager, player, card, eventContext });
     }
 
+    /** Do a triggered ability's gate and legacy conditions hold right now? */
+    private conditionsHold(ability: TriggeredAbility, card: any, eventContext: Partial<EventContext>): boolean {
+        return this.isGateOpen(ability, card, eventContext) && legacyConditionsHold(ability, {
+            turnManager: this.turnManager,
+            player: this.turnManager.game.getPlayer(card.ownerId),
+            card,
+            eventContext,
+            triggerEvent: ability.event,
+        });
+    }
+
+    /**
+     * "Whenever this character quests, if you have 2 or more other Toy characters in play, draw":
+     * some effects carry their own condition, which the executor ignores. `conditional…` effects
+     * are left alone because the executor does evaluate those.
+     */
+    private effectConditionHolds(effect: any, player: any, card: any): boolean {
+        const condition = effect.condition;
+        if (!condition || /^conditional/.test(effect.type) || !knowsLegacyCondition(condition, false)) return true;
+        return this.legacyCondition(condition, player, card);
+    }
+
+    /** Evaluate a condition its own evaluator has no case for, from the player's point of view. */
+    private legacyCondition(condition: any, player: any, card: any): boolean {
+        return evaluateLegacyCondition(condition, { turnManager: this.turnManager, player, card });
+    }
+
     /** Registered static abilities whose gate currently holds. */
     private *activeStaticAbilities(): IterableIterator<[any, StaticAbility[]]> {
         for (const [card, abilities] of this.staticAbilities.entries()) {
@@ -221,7 +249,13 @@ export class AbilitySystemManager {
             // Log as EFFECT so it shows in Ability tab
             this.turnManager.logger.effect('AbilitySystem', `🎭 ${triggered.length} ability(ies) triggered by ${event}`, undefined, { triggeredCount: triggered.length, event });
 
-            const filteredTriggers = triggered;
+            // passTurn emits TURN_END without awaiting it, so by the time a second ability resolves
+            // the next turn has begun and "this turn" / "your turn" mean something else. Decide all
+            // of them now. Every other event checks conditions as each ability resolves.
+            const checkUpFront = event === GameEvent.TURN_END && !this.useQueue;
+            const filteredTriggers = checkUpFront
+                ? triggered.filter(l => this.conditionsHold(l.ability, l.card, context))
+                : triggered;
 
             if (this.useQueue) {
                 // QUEUED MODE: Add to queue for later resolution
@@ -232,7 +266,7 @@ export class AbilitySystemManager {
                 // IMMEDIATE MODE: Execute right away (current behavior)
                 for (const listener of filteredTriggers) {
                     this.turnManager.logger.effect(listener.card.name, `triggered ability: "${listener.ability.abilityName || listener.ability.rawText || 'Ability'}"`);
-                    await this.executeAbility(listener.ability, listener.card, context);
+                    await this.executeAbility(listener.ability, listener.card, context, checkUpFront);
                 }
             }
         }
@@ -241,36 +275,18 @@ export class AbilitySystemManager {
     /**
      * Execute a triggered ability
      */
-    private async executeAbility(ability: AbilityDefinition, card: any, eventContext: Partial<EventContext>): Promise<void> {
+    private async executeAbility(
+        ability: AbilityDefinition,
+        card: any,
+        eventContext: Partial<EventContext>,
+        conditionsChecked = false
+    ): Promise<void> {
         this.turnManager.logger.debug(`[AbilitySystem] Executing ability: ${ability.rawText}`);
         const triggeredAbility = ability as TriggeredAbility;
 
-        if (!this.isGateOpen(ability, card, eventContext)) {
-            this.turnManager.logger.debug(`   [Gate] Not met for ${card.name}'s ability`);
+        if (!conditionsChecked && !this.conditionsHold(triggeredAbility, card, eventContext)) {
+            this.turnManager.logger.debug(`   [Condition] Not met for ${card.name}'s ability`);
             return;
-        }
-
-        // ===== CHECK EVENT CONDITIONS =====
-        // Event conditions filter when an ability can trigger (e.g., "during your turn")
-        if (triggeredAbility.eventConditions && triggeredAbility.eventConditions.length > 0) {
-            for (const condition of triggeredAbility.eventConditions) {
-                const conditionMet = this.evaluateEventCondition(condition, card, eventContext);
-                if (!conditionMet) {
-                    this.turnManager.logger.debug(`   [EventCondition] Not met for ${card.name}'s ability: ${condition.type}`);
-                    return;
-                }
-            }
-        }
-
-        // ===== CRITICAL FIX: Check ability condition before executing =====
-        // Bug #6: "if you have 2 or more other characters" conditions were ignored
-        if (triggeredAbility.condition) {
-            const conditionMet = this.evaluateAbilityCondition(triggeredAbility.condition, card, eventContext);
-            if (!conditionMet) {
-                // Condition not met, don't execute
-                this.turnManager.logger.debug(`   [Condition] Not met for ${card.name}'s ability`);
-                return;
-            }
         }
 
         // CRITICAL FIX: The player in gameContext should be the CARD OWNER (controller)
@@ -328,6 +344,7 @@ export class AbilitySystemManager {
         // Execute each effect
         // If an optional effect is declined, stop executing remaining effects
         for (const effect of effects) {
+            if (!this.effectConditionHolds(effect, gameContext.player, card)) continue;
             try {
                 const shouldContinue = await this.executor.execute(effect, gameContext);
 
@@ -544,7 +561,7 @@ export class AbilitySystemManager {
                     // Handle cost_reduction effect type
                     if (effect.type === 'cost_reduction') {
                         // CRITICAL FIX: Check effect condition (e.g., presence of named character)
-                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player, sourceCard)) {
+                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, sourceCard)) {
                             this.turnManager.logger.debug(`[AbilitySystem] Cost reduction condition not met for ${sourceCard.name}`);
                             continue; // Skip if condition not met
                         }
@@ -564,7 +581,7 @@ export class AbilitySystemManager {
                     // Handle modify_stats with cost field (legacy format)
                     if (effect.type === 'modify_stats' && (effect as any).cost !== undefined) {
                         // CRITICAL FIX: Check effect condition
-                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player)) {
+                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, sourceCard)) {
                             continue;
                         }
                         if (this.cardMatchesFilter(card, (effect as any).filter, ctxOf(sourceCard))) {
@@ -590,7 +607,7 @@ export class AbilitySystemManager {
                     // "If you have a character named Lady in play, you pay 1 ⬡ less to play this character."
                     if (effect.type === 'cost_reduction') {
                         // Check condition (presence of named character)
-                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player)) {
+                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, card)) {
                             this.turnManager.logger.debug(`[AbilitySystem] Self cost reduction condition not met for ${card.name}`);
                             continue;
                         }
@@ -712,7 +729,7 @@ export class AbilitySystemManager {
                     // Handle shift_cost_reduction effect type (cast to any for dynamic checking)
                     const effectAny = effect as any;
                     if (effectAny.type === 'shift_cost_reduction') {
-                        if (effectAny.condition && !this.evaluatePresenceConditionForCost(effectAny.condition, player)) {
+                        if (effectAny.condition && !this.evaluateCostCondition(effectAny.condition, player, sourceCard)) {
                             continue;
                         }
                         if (this.cardMatchesFilter(card, effectAny.filter, ctxOf(sourceCard))) {
@@ -733,7 +750,7 @@ export class AbilitySystemManager {
 
                 for (const effect of ability.effects || []) {
                     if (effect.type === 'shift_cost_reduction') {
-                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, player)) {
+                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, card)) {
                             continue;
                         }
                         const amount = effect.amount || 1;
@@ -789,7 +806,7 @@ export class AbilitySystemManager {
                     // Unwrap conditional markers (RLS Legacy: "If you have a character here, …").
                     if (effect?.type === 'conditional') {
                         const locOwner = this.turnManager.game.getPlayer(location.ownerId);
-                        if (effect.condition && !this.evaluatePresenceConditionForCost(effect.condition, locOwner, location)) return;
+                        if (effect.condition && !this.evaluateCostCondition(effect.condition, locOwner, location)) return;
                         effect = effect.effect;
                     }
                     if (!effect || (effect.type !== 'move_cost_reduction' && effect.type !== 'move_cost_modifier')) return;
@@ -1220,38 +1237,9 @@ export class AbilitySystemManager {
      * This mirrors checkConditionForLore in actions.ts
      */
     private evaluateEffectCondition(condition: any, player: any, card: any): boolean {
-        if (!condition) return true;
-
-        switch (condition.type) {
-            case 'presence':
-                return this.evaluatePresenceConditionForCost(condition, player);
-            case 'self_exerted':
-                return !card.ready;
-            case 'at_location':
-                // Not implemented fully yet, placeholder
-                return false;
-            case 'control_card':
-                // Check if player controls a specific card
-                // Logic implementation pending depending on condition structure
-                // For now reusing presence helper if structure matches
-                return this.evaluatePresenceConditionForCost(condition, player);
-            case 'during_your_turn':
-                return this.turnManager.game.state.turnPlayerId === player.id;
-            case 'has_card_under':
-                return card.meta && card.meta.cardsUnder && card.meta.cardsUnder.length > 0;
-            case 'has_no_damage':
-                return (card.damage || 0) === 0;
-            default:
-                return false;
-        }
+        return !condition || this.legacyCondition(condition, player, card);
     }
 
-
-
-    /**
-     * Evaluate presence condition for cost calculations
-     * Used to check conditions like "If you have a character named Lady in play"
-     */
     /**
      * Extract the (filter, amount) a `cost_reduction` effect actually applies with.
      *
@@ -1273,44 +1261,15 @@ export class AbilitySystemManager {
         return { filter, amount };
     }
 
-    private evaluatePresenceConditionForCost(condition: any, player: any, sourceCard?: any): boolean {
+    /** Conditions on cost changes, like "If you have a character named Lady in play". */
+    private evaluateCostCondition(condition: any, player: any, sourceCard: any): boolean {
         if (!condition) return true;
+        if (knowsLegacyCondition(condition, false)) return this.legacyCondition(condition, player, sourceCard);
 
-        switch (condition.type) {
-            // Belle's House: "…while you have a character here, you pay 1 ⬡ less to play Items."
-            // The location must have at least `count` characters at it (locationId = its instanceId).
-            case 'location_has_character':
-            case 'has_character_here': {
-                if (!sourceCard?.instanceId) return true; // no source to anchor to — fail open
-                const need = condition.count ?? 1;
-                const here = player.play.filter((c: any) =>
-                    (c.type || '').toLowerCase() === 'character' && c.locationId === sourceCard.instanceId);
-                return here.length >= need;
-            }
-
-            case 'presence':
-                // Check if player has a card matching the filter in play
-                if (!condition.filter) return true;
-                return player.play.some((card: any) => {
-                    const nameMatch = (card.name === condition.filter.name) || (card.fullName === condition.filter.name);
-
-                    if (condition.filter.name && !nameMatch) return false;
-
-                    if (condition.filter.subtype) {
-                        const subtypes = card.subtypes || card.classifications || [];
-                        if (!subtypes.some((s: string) => s.toLowerCase() === condition.filter.subtype.toLowerCase())) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                });
-
-            default:
-                // Unknown condition type - pass by default (fail open)
-                this.turnManager.logger.debug(`[AbilitySystem] Unknown cost condition type: ${condition.type}`);
-                return true;
-        }
+        // Fails OPEN: Owl Island and Raksha still use types nothing evaluates (see the known-broken
+        // list in legacy-condition-guard.test.ts), and failing closed would kill their discounts.
+        this.turnManager.logger.debug(`[AbilitySystem] Unknown cost condition type: ${condition.type}`);
+        return true;
     }
 
     /**
@@ -1407,165 +1366,6 @@ export class AbilitySystemManager {
     private cardMatchesFilter(card: any, filter: any, context?: { player?: { id: string }, card?: any }): boolean {
         return matchesFilter(card, filter, context, this.turnManager?.logger);
     }
-
-    /**
-     * Evaluate ability conditions
-     */
-    private evaluateConditions(ability: any, targetCard: any, sourceCard: any): boolean {
-        // If no conditions, always applies
-        if (!ability.eventConditions || ability.eventConditions.length === 0) {
-            return true;
-        }
-
-        // Evaluate each condition
-        for (const condition of ability.eventConditions) {
-            if (condition.type === 'while_here') {
-                // Check if target card is at the same location as source
-                if (targetCard.meta?.location !== sourceCard.instanceId) {
-                    return false;
-                }
-            }
-            // Add more condition types as needed
-        }
-
-        return true;
-    }
-
-    /**
-     * Evaluate event condition (e.g., "during your turn")
-     * These conditions filter when an ability can trigger
-     */
-    private evaluateEventCondition(condition: any, card: any, eventContext: Partial<EventContext>): boolean {
-        if (!condition) return true;
-
-        switch (condition.type) {
-            case 'during_your_turn':
-                // Check if it's the card owner's turn
-                const currentTurnPlayer = this.turnManager.game.state.turnPlayerId;
-                const cardOwner = card.ownerId;
-                const isYourTurn = currentTurnPlayer === cardOwner;
-
-                this.turnManager.logger.debug(`   [EventCondition] during_your_turn: current=${currentTurnPlayer}, owner=${cardOwner}, result=${isYourTurn}`);
-                return isYourTurn;
-
-            case 'opponents_turn':
-                // Check if it's NOT the card owner's turn (i.e., opponent's turn)
-                const currentPlayer = this.turnManager.game.state.turnPlayerId;
-                const owner = card.ownerId;
-                const isOpponentsTurn = currentPlayer !== owner;
-
-                this.turnManager.logger.debug(`   [EventCondition] opponents_turn: current=${currentPlayer}, owner=${owner}, result=${isOpponentsTurn}`);
-                return isOpponentsTurn;
-
-            case 'while_here':
-                // Check if target card is at the same location as source
-                if (eventContext.card && eventContext.card.meta?.location === card.instanceId) {
-                    return true;
-                }
-                return false;
-
-            // Add more event condition types as needed
-            default:
-                this.turnManager.logger.debug(`   [EventCondition] Unknown condition type: ${condition.type}`);
-                return true; // Default to true for unknown types (fail open)
-        }
-    }
-
-    /**
-     * Evaluate root-level ability condition (e.g. "if you have 2 or more other characters")
-     * This is different from eventConditions which are for filtering events
-     */
-    private evaluateAbilityCondition(condition: any, card: any, eventContext: Partial<EventContext>): boolean {
-        if (!condition) return true;
-
-        switch (condition.type) {
-            case 'min_other_characters':
-                // "if you have X or more other characters in play"
-                const player = this.turnManager.game.getPlayer(card.ownerId);
-                if (!player) return false;
-
-                const otherCharacters = player.play.filter((c: any) =>
-                    c.type === 'Character' && c.instanceId !== card.instanceId
-                );
-
-                const required = condition.amount || 2;
-                const actual = otherCharacters.length;
-
-                this.turnManager.logger.debug(`   [Condition] min_other_characters: need ${required}, have ${actual}`);
-                return actual >= required;
-
-            case 'presence':
-                // "if you have a character named X in play"
-                const owner = this.turnManager.game.getPlayer(card.ownerId);
-                if (!owner || !condition.filter) return false;
-
-                const hasCard = owner.play.some((c: any) =>
-                    condition.filter.name ? c.name === condition.filter.name : true
-                );
-
-                return hasCard;
-
-            case 'has_character_in_play':
-                // "if you have a [subtype] character in play"
-                const sourceOwner = this.turnManager.game.getPlayer(card.ownerId);
-                if (!sourceOwner) return false;
-
-                const hasSubtype = sourceOwner.play.some((c: any) =>
-                    c.type === 'Character' &&
-                    c.classifications &&
-                    c.classifications.includes(condition.subtype)
-                );
-
-                return hasSubtype;
-
-            case 'in_discard':
-                // "if this card is in your discard"
-                return card.zone === ZoneType.Discard;
-
-            case 'has_character':
-                // "if you have a [filter] character in play"
-                const hasCharacterOwner = this.turnManager.game.getPlayer(card.ownerId);
-                if (!hasCharacterOwner || !condition.filter) return false;
-
-                return hasCharacterOwner.play.some((c: any) => {
-                    const filter = condition.filter;
-                    if (filter.name && c.name !== filter.name && c.fullName !== filter.name) return false;
-
-                    if (filter.classifications && Array.isArray(filter.classifications)) {
-                        const subtypes = c.subtypes || c.classifications || [];
-                        const hasClassification = filter.classifications.some((cls: string) =>
-                            subtypes.some((s: string) => s.toLowerCase() === cls.toLowerCase())
-                        );
-                        if (!hasClassification) return false;
-                    }
-
-                    if (filter.subtype) {
-                        const subtypes = c.subtypes || c.classifications || [];
-                        if (!subtypes.some((s: string) => s.toLowerCase() === filter.subtype.toLowerCase())) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                });
-
-            case 'opponent_turn':
-            case 'opponents_turn':
-                // Check if it's NOT the card owner's turn
-                const currentTp = this.turnManager.game.state.turnPlayerId;
-                const ownerId = card.ownerId;
-                return currentTp !== ownerId;
-
-            case 'during_your_turn':
-                return this.turnManager.game.state.turnPlayerId === card.ownerId;
-
-            // Add more condition types as needed
-            default:
-                this.turnManager.logger.debug(`   [Condition] Unknown condition type: ${condition.type}`);
-                return true; // Default to true for unknown types (fail open)
-        }
-    }
-
 
     /**
      * Check if an effect applies to a specific card
@@ -1704,6 +1504,13 @@ export class AbilitySystemManager {
                 this.turnManager.logger.effect(card.name, `had no effect: condition not met`);
                 continue;
             }
+            // A triggered ability's condition belongs to its trigger, not to playing the card.
+            const condition = (ability as any).condition;
+            if (condition && ability.type !== 'triggered' && knowsLegacyCondition(condition, false)
+                && !this.legacyCondition(condition, player, card)) {
+                this.turnManager.logger.effect(card.name, `had no effect: condition not met`);
+                continue;
+            }
             const gameContext: GameContext = {
                 player,
                 card,
@@ -1731,6 +1538,7 @@ export class AbilitySystemManager {
                 const triggeredAbility = ability as TriggeredAbility; // or ActivatedAbility (compatible structure for effects)
                 const effects = triggeredAbility.effects || [];
                 for (const effect of effects) {
+                    if (!this.effectConditionHolds(effect, player, card)) continue;
                     try {
                         this.turnManager.logger.debug(`[AbilitySystem] Executing action effect: ${effect.type}`);
                         console.log('[AbilitySystem] Executing action effect:', JSON.stringify(effect));
@@ -1765,6 +1573,7 @@ export class AbilitySystemManager {
                             this.turnManager.logger.debug(`[AbilitySystem] Skipping metadata effect: sing_cost (minCost: ${effect.minCost})`);
                             continue;
                         }
+                        if (!this.effectConditionHolds(effect, player, card)) continue;
 
                         try {
                             await this.executor.execute(effect, gameContext);
