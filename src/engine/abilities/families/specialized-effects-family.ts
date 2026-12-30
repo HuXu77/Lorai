@@ -196,7 +196,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     if (top.name === effect.cardName) {
                         // Play it
                         takeCardFromTop(player);
-                        moveCardToZone(player, top, ZoneType.Play);
+                        moveCardToZone(player, top, ZoneType.Play, 'played');
                         this.turnManager.logger.info(`[Specialized] ✨ Revealed and played ${top.name}`);
                     } else {
                         this.turnManager.logger.info(`[Specialized] 👁️ Revealed ${top.name}, not matching ${effect.cardName}`);

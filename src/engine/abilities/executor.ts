@@ -933,7 +933,7 @@ export class EffectExecutor {
         const amount = this.conditionEvaluator!.evaluateExpression(effect.amount, context);
 
         for (const target of targets) {
-            await healCharacter(this.turnManager, target, amount);
+            await healCharacter(this.turnManager, target, amount, context.player?.id);
         }
 
         if (this.turnManager) {
@@ -1285,7 +1285,7 @@ export class EffectExecutor {
             // Remove from discard
             const index = player.discard.indexOf(card);
             if (index !== -1) {
-                moveCardToZone(player, card, ZoneType.Play);
+                moveCardToZone(player, card, ZoneType.Play, 'played');
 
                 if (this.turnManager) {
                     this.turnManager.logger.action(player.name, `plays ${card.name} from discard${effect.free ? ' for free' : ''}`);
@@ -2930,7 +2930,7 @@ export class EffectExecutor {
         // Add the existing instance to play; never re-instantiate a revealed card.
         revealedCard.ready = false;
         revealedCard.playedThisTurn = true;
-        moveCardToZone(player, revealedCard, ZoneType.Play);
+        moveCardToZone(player, revealedCard, ZoneType.Play, 'played');
 
         if (this.turnManager) {
             this.turnManager.trackZoneChange(revealedCard, 'deck', 'play');

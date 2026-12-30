@@ -209,7 +209,7 @@ async function handleShift(
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
-    moveCardToZone(player, card, ZoneType.Play);
+    moveCardToZone(player, card, ZoneType.Play, 'played');
 
     // Inherit state
     card.ready = shiftTarget.ready;
@@ -272,7 +272,7 @@ async function handleSing(
         s.ready = false;
     });
 
-    moveCardToZone(player, card, ZoneType.Discard);
+    moveCardToZone(player, card, ZoneType.Discard, 'played');
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);
@@ -362,7 +362,7 @@ async function handleNormalPlay(
 
     // Move card from hand to its destination before resolving targets.
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
-    moveCardToZone(player, card, destination);
+    moveCardToZone(player, card, destination, 'played');
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);

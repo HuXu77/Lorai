@@ -3,7 +3,7 @@ import { BOARD_RULES } from './board';
 import { TURN_HISTORY_RULES } from './turn-history';
 
 export type { ConditionRule, GateCondition, GateContext } from './types';
-export { recordTurnEvent, turnEntries } from './turn-log';
+export { recordDamage, recordTurnEvent, turnEntries } from './turn-log';
 
 export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...TURN_HISTORY_RULES];
 

@@ -3,6 +3,7 @@ import { matchesFilter } from '../card-filter';
 import type { GameContext } from '../executor';
 import { ChoiceType } from '../../models';
 import { healCharacter } from '../../combat';
+import { recordDamage } from '../../conditions';
 
 /**
  * Damage Family Handler
@@ -171,7 +172,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 }
 
                 if (amountToHeal > 0) {
-                    await healCharacter(this.turnManager, target, amountToHeal);
+                    await healCharacter(this.turnManager, target, amountToHeal, context.player.id);
 
                     this.turnManager.logger.effect(context.player.name, 'Heal', `Removed ${amountToHeal} damage from ${target.name}`, {
                         type: 'heal',
@@ -192,7 +193,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 let totalRemoved = 0;
 
                 for (const target of healTargets) {
-                    totalRemoved += await healCharacter(this.turnManager, target, target.damage || 0);
+                    totalRemoved += await healCharacter(this.turnManager, target, target.damage || 0, context.player.id);
                 }
 
                 this.turnManager.logger.info(`[DamageFamily] 🏥 Removed ${totalRemoved} total damage`, {
@@ -309,6 +310,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 triggerTargets.forEach((target: any) => {
                     if (target.willpower !== undefined) {
                         target.damage = (target.damage || 0) + triggerAmount;
+                        recordDamage(this.turnManager, target, triggerAmount);
                     }
                 });
 
@@ -345,6 +347,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
         if (damageToMove > 0) {
             source.damage -= damageToMove;
             destination.damage = (destination.damage || 0) + damageToMove;
+            recordDamage(this.turnManager, destination, damageToMove);
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`Moved ${damageToMove} damage from ${source.name} to ${destination.name}`);
