@@ -30,6 +30,7 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Hans - Noble Scoundrel']);
+            test.setPlay('Player 1', ['Ariel - On Human Legs']); // a Princess in play
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
@@ -50,6 +51,8 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Robin Hood - Archery Contestant']);
+            test.setPlay('Player 2', ['Mickey Mouse - Brave Little Tailor']);
+            test.getPlayer('Player 2').play[0].damage = 1; // an opponent has a damaged character
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
@@ -90,6 +93,7 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Alistair Krei - Ambitious Entrepreneur']);
+            test.setPlay('Player 2', ['Dinglehopper']); // an opponent has an item
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
@@ -150,6 +154,7 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Honeymaren - Northuldra Guide']);
+            test.setPlay('Player 2', ['Mickey Mouse - Brave Little Tailor'], false); // an opponent has an exerted character
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
@@ -250,6 +255,7 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Hans - Noble Scoundrel']);
+            test.setPlay('Player 1', ['Ariel - On Human Legs']); // a Princess in play
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
@@ -270,6 +276,9 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Lena Sabrewing - Mysterious Duck']);
+            test.setPlay('Player 1', ['Mickey Mouse - Brave Little Tailor']);
+            const host = test.getPlayer('Player 1').play[0];
+            host.meta = { ...host.meta, cardsUnder: [{ instanceId: 'under' }] } as any; // a character with a card under them
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
@@ -290,6 +299,9 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Coldstone - Reincarnated Cyborg']);
+            test.setPlay('Player 1', ['Goliath - Clan Leader', 'Goliath - Clan Leader']);
+            const p1 = test.getPlayer('Player 1');
+            p1.discard = p1.play.splice(0); // two Gargoyle character cards in the discard
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;

@@ -11,6 +11,9 @@ src/tests/generated-all/
 .next/
 .vercel/
 debug*.ts
+!src/utils/debug.ts
+!src/tests/test-utils/debug-state-builder.ts
+!src/tests/test-utils/debug-state-builder.test.ts
 debug*.js
 debug*.log
 *_debug.log

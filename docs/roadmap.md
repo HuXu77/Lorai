@@ -55,10 +55,22 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | # | Task | Owns | Status |
 |---|---|---|---|
 | 2.1 | Foundation: registry, turn log, engine wiring, guard | `conditions/*` | ✅ 2026-12-30 (119 → 106) |
-| 2.2 | Board conditions: cards in play, hand, discard, inkwell; damage; lore (~52) | `conditions/board.ts` | ◐ |
+| 2.2 | Board conditions: cards in play, hand, discard, inkwell; damage; lore | `conditions/board.ts` | ✅ 2026-12-30 (106 → 60) |
 | 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift (~33) | `conditions/turn-history.ts`, `turn-log.ts` | ◐ |
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `ability-system.ts`, `condition-evaluator.ts`, `event-bus.ts` | ◐ |
-| 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~16) | per-effect; after 2.2–2.4 | ☐ |
+| 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ☐ |
+| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber) | after 2.3; needs `conditions/index.ts` | ☐ |
+| 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
+| 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
+
+**2.8 list** (reported by the 2.2 agent from parse output; confirm each before fixing): Club Door (no
+effects), Miracle Candle (no lore, heals the wrong thing), Elinor - Renowned Diplomat (no lore or draw), Beast - Aggressive
+Lord (you gain nothing), Magic Broom - Dancing Duster ("can't ready" missing), Vixey - Expert Fisher (no cost
+limit, not optional, characters only), Dopey - Knight Apprentice and Kakamora - Long-Range Specialist
+(can't target locations), Pedro Madrigal (heals a chosen character, not himself).
+
+**Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
+an empty inkwell counts as "all cards in your inkwell are exerted".
 
 ## Phase 3 — Hyperia City
 
@@ -93,4 +105,7 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 
 ## Log
 
-- **2026-12-30** — Roadmap rewritten. APP-608 fixed. Condition foundation landed.
+- **2026-12-30** — Roadmap rewritten. APP-608 fixed. Condition foundation landed (119 → 106).
+- **2026-12-30** — 2.2 merged (106 → 60). Seven generated tests had asserted the unconditional behaviour and now
+  set up a board that meets each condition. Three source files hidden by `.gitignore` (`debug*.ts`) are now tracked;
+  without them a fresh clone could not run 7 test files.
