@@ -1175,7 +1175,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 }
             });
 
-            putCardsOnTop(player, target);
+            putCardsOnBottom(player, target);
             target.zone = ZoneType.Deck;
         });
 

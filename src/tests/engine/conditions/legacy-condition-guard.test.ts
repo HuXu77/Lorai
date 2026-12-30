@@ -24,15 +24,6 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | modify_stats | at_location',
         'static | modify_stats | while_at_this_location',
     ],
-    'Activated abilities: useAbility and the executor resolve the effects without reading any condition': [
-        'activated | condition | hand_size_less_than',
-        'activated | condition | played_song_this_turn',
-        'activated | draw | card_count_in_play',
-        'activated | draw | presence',
-        'activated | modify_stats | while_challenging_location',
-        'activated | move_damage | presence',
-        'activated | return_to_hand | presence',
-    ],
     'The executor has no handler for this effect type, so its condition is moot until it does': [
         'activated | conditional_draw | opponent_has_more_cards',
         'activated | conditional_put_in_hand | card_type_match',
@@ -52,6 +43,7 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | cost_reduction | once_per_turn',
     ],
     'Combat-time conditions: the damage step would have to ask, and doesn\'t': [
+        'activated | modify_stats | while_challenging_location', // Olympus Would Be That Way, an action
         'static | conditional_stat_modification | self_being_challenged',
         'static | deal_damage_with_willpower_instead_of_strength | in_challenge',
         'static | grant_keyword | while_being_challenged',
@@ -101,6 +93,7 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
     // executeActionCard: a triggered ability on an action resolves at once, without its condition.
     if (card.type === 'Action') return ability.type === 'triggered' ? nobody : withoutEvent;
     if (ability.type === 'triggered') return withEvent;
+    if (ability.type === 'activated') return withoutEvent; // executeResolveEffect
     const continuous = ability.type === 'static'
         && (ability.keyword || ability.effects?.some((e: any) => ['modify_stats', 'grant_keyword'].includes(e.type)));
     if (continuous) return withoutEvent;
@@ -120,10 +113,10 @@ function effectEvaluator(ability: any, card: any, effect: any, topLevel: boolean
         return topLevel && isEnforced(effect) ? withSubject : nobody;
     }
     if (['conditional', 'conditional_action'].includes(effect.type)) return executor;
-    // executeAbility / executeActionCard check these. The executor does not, so nested effects and
-    // activated abilities on permanents resolve regardless.
+    // executeAbility / executeActionCard / executeResolveEffect check these. The executor does not,
+    // so nested effects resolve regardless.
     const checked = topLevel && !/^conditional/.test(effect.type)
-        && (ability.type === 'triggered' || card.type === 'Action');
+        && (['triggered', 'activated'].includes(ability.type) || card.type === 'Action');
     return checked ? withoutEvent : nobody;
 }
 
@@ -207,9 +200,12 @@ describe('Every legacy condition is evaluated by the code that handles it', () =
         expect(spotsFor('Character', { type: 'triggered', effects: [effect] })).toHaveLength(1);
         expect(spotsFor('Character', { type: 'triggered', effects: [{ type: 'conditional', condition, effect }] })).toHaveLength(2);
         expect(spotsFor('Character', { type: 'static', condition, effects: [{ type: 'modify_stats' }] })).toHaveLength(1);
-        expect(spotsFor('Character', { type: 'activated', condition: { type: 'self_exerted' } })).toHaveLength(1);
+        expect(spotsFor('Character', { type: 'activated', condition })).toHaveLength(1);
+        expect(spotsFor('Character', { type: 'activated', effects: [effect] })).toHaveLength(1);
+        expect(spotsFor('Character', { type: 'activated', effects: [{ type: 'sequence', effects: [effect] }] })).toHaveLength(1);
         // …and stays quiet about one that is evaluated.
         expect(spotsFor('Character', { type: 'triggered', condition: { type: 'self_exerted' } })).toEqual([]);
+        expect(spotsFor('Character', { type: 'activated', condition: { type: 'self_exerted' } })).toEqual([]);
         expect(EXECUTOR_TYPES.size).toBeGreaterThan(20);
     });
 });

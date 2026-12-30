@@ -1,4 +1,5 @@
 import { gateOpen } from '../conditions';
+import { evaluateLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { PlayerState, GameStateManager, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from '../state';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
@@ -21,9 +22,19 @@ function validateTarget(target: CardInstance, sourcePlayerId: string, logger?: a
 }
 
 /**
+ * May this effect of an activated ability happen? A `conditional…` effect is left to the executor,
+ * which chooses between its branches. Anything else fails closed when the condition is unknown.
+ */
+function activatedEffectApplies(effect: any, ctx: { turnManager: TurnManager; player: PlayerState; card?: CardInstance }): boolean {
+    return !effect.condition || /^conditional/.test(effect.type) || evaluateLegacyCondition(effect.condition, ctx);
+}
+
+/**
  * Execute an ability effect on the game state
  * 
  * Extracted from TurnManager to reduce file size.
+ *
+ * @param sharedContext the resolution this effect is part of; only the container branch below passes it.
  */
 export async function executeResolveEffect(
     turnManager: TurnManager,
@@ -31,18 +42,42 @@ export async function executeResolveEffect(
     effect: any,
     sourceCard?: CardInstance,
     targetCard?: CardInstance,
-    payload?: any
+    payload?: any,
+    sharedContext?: GameContext
 ) {
-    // Handle AbilityDefinition (container of effects). A `sequence` is one effect: splitting it up here
-    // would give each step a context of its own, and later steps could not see what earlier ones did.
+    const context: GameContext = sharedContext ?? {
+        player,
+        card: sourceCard,
+        gameState: turnManager.game,
+        eventContext: {
+            event: GameEvent.CARD_PLAYED,
+            timestamp: Date.now(),
+            player,
+            sourceCard,
+            targetCard
+        },
+        abilityName: effect.abilityName || sourceCard?.name,
+        modalChoice: payload?.modalChoice // Pass modal choice
+    };
+
+    // Handle AbilityDefinition (container of effects). Its effects are one resolution and share one
+    // context, so "reveal the top card. If it's …" and "ready chosen character. They …" can see what
+    // the earlier effects did. A `sequence` is a single effect that the executor runs the same way.
     if (effect.effects && Array.isArray(effect.effects) && effect.type !== 'sequence') {
+        const conditionContext = { turnManager, player, card: sourceCard };
+        const isActivated = effect.type === 'activated';
         // Costs are already paid: an activated ability whose "if" is unmet resolves to nothing.
-        if (!gateOpen(effect.gate, { turnManager, player, card: sourceCard })) {
+        if (!gateOpen(effect.gate, conditionContext) || (isActivated && !legacyConditionsHold(effect, conditionContext))) {
             turnManager.logger.effect(sourceCard?.name || 'Ability', 'had no effect: condition not met');
             return;
         }
         for (const subEffect of effect.effects) {
-            await executeResolveEffect(turnManager, player, subEffect, sourceCard, targetCard, payload);
+            // Asked one at a time: an earlier effect can change whether a later one's condition holds.
+            if (isActivated && !activatedEffectApplies(subEffect, conditionContext)) {
+                turnManager.logger.effect(sourceCard?.name || 'Ability', 'had no effect: condition not met');
+                continue;
+            }
+            await executeResolveEffect(turnManager, player, subEffect, sourceCard, targetCard, payload, context);
         }
         return;
     }
@@ -51,21 +86,6 @@ export async function executeResolveEffect(
     // If effect has 'type' (AST) instead of 'action' (Legacy), Use new ability system executor if available
     if (effect.type && !effect.action && turnManager.abilitySystem?.executor) {
         turnManager.logger.debug(`[resolveEffect] Using new ability system executor for effect type: ${effect.type}`);
-        const context: GameContext = {
-            player,
-            card: sourceCard, // Assuming 'card' should be 'sourceCard' based on original context
-            gameState: turnManager.game,
-            eventContext: {
-                event: GameEvent.CARD_PLAYED,
-                timestamp: Date.now(),
-                player,
-                sourceCard,
-                targetCard
-            },
-            abilityName: effect.abilityName || sourceCard?.name,
-            modalChoice: payload?.modalChoice // Pass modal choice
-        };
-
         return turnManager.abilitySystem.executor.execute(effect, context).catch((err: any) => {
             turnManager.logger.error(`[resolveEffect] Executor failed for ${effect.type}: ${err.message}`);
             throw err;

@@ -1195,7 +1195,8 @@ export class EffectExecutor {
         const condition = this.conditionEvaluator!.evaluateCondition(effect.condition, context);
 
         if (condition) {
-            await this.execute(effect.effect, context);
+            // Beast's Mirror's parser calls the branch `then`.
+            await this.execute(effect.effect ?? (effect as any).then, context);
         } else if (effect.else) {
             await this.execute(effect.else, context);
         }
@@ -1208,6 +1209,19 @@ export class EffectExecutor {
         effect: { type: 'conditional_action', base_action: EffectAST, condition: ConditionAST, replacement_action: EffectAST },
         context: GameContext
     ): Promise<void> {
+        // "Exert chosen character. If a Princess character is chosen, banish her instead": the condition
+        // is about the choice, so choose first and give both versions the same target.
+        const chosenTarget = (effect.base_action as any).target;
+        if (effect.condition.type === 'target_has_subtype' && chosenTarget) {
+            await this.resolveTargets(chosenTarget, context);
+            const target = { type: 'same_target' };
+            effect = {
+                ...effect,
+                base_action: { ...effect.base_action, target } as EffectAST,
+                replacement_action: { ...effect.replacement_action, target } as EffectAST,
+                condition: { type: 'outcome', step: 'chosen', filter: { subtype: effect.condition.subtype } } as any,
+            };
+        }
         const conditionMet = this.conditionEvaluator!.evaluateCondition(effect.condition, context);
 
         if (conditionMet) {
@@ -2377,11 +2391,11 @@ export class EffectExecutor {
             }
             // "Ready chosen character. THEY can't quest" (Fan the Flames, Shield of Virtue, …) /
             // "Those characters [just exerted] can't ready" (Ursula's Plan) — the characters the
-            // PRECEDING effect just acted on, threaded through context.targets. (End-to-end also
-            // relies on the sequence threading targets; this branch is the resolution half.)
+            // PRECEDING effect just acted on: context.targets when a `choice` effect set it, otherwise
+            // whatever the preceding effect resolved.
             case 'affected_characters':
             case 'exerted_characters':
-                return (context as any).targets ?? [];
+                return (context as any).targets ?? (context as any).lastResolvedTargets ?? [];
 
             // Friar Tuck: "the player or players with the most cards in their hand."
             case 'players_with_most_cards': {
