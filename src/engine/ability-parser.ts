@@ -11,6 +11,7 @@ import { parseStatic } from './parsers/static-parser';
 import { parseKeywords } from './parsers/keyword-parser';
 import { stripAbilityName } from './parsers/ability-cleaner';
 import { ManualOverrides } from './parsers/manual-overrides';
+import { extractGate, hasLegacyCondition } from './conditions';
 
 /**
  * Detect ability duration based on text patterns
@@ -273,7 +274,7 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         // }
 
         const beforeCount = abilities.length;
-        parseAbilityPart(text.trim(), card, abilities);
+        parseGatedAbility(text.trim(), card, abilities);
         // Tag the abilities produced from this text with their source ability name
         // (e.g. "GET A CLUE"), so the UI can show it as a reference in prompts.
         if (abilityName) {
@@ -295,6 +296,36 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
 
     console.log(`[PARSE COMPLETE] ${card.name}: returning ${abilities.length} abilities`, abilities.map((a: any) => ({ type: a.type, keyword: a.keyword, trigger: a.trigger })));
     return abilities;
+}
+
+/**
+ * Parse an ability, lifting a leading "if …" clause into `gate` (see engine/conditions).
+ *
+ * The clause is removed before pattern matching so "When you play this character, if X, draw a
+ * card" needs only the pattern for "When you play this character, draw a card". Abilities whose
+ * own parser already represents the condition are left exactly as they were.
+ */
+function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinition[]): void {
+    const extracted = extractGate(text);
+    if (!extracted) {
+        parseAbilityPart(text, card, abilities);
+        return;
+    }
+
+    const asWritten: AbilityDefinition[] = [];
+    parseAbilityPart(text, card, asWritten);
+    if (asWritten.length > 0 && hasLegacyCondition(asWritten)) {
+        abilities.push(...asWritten);
+        return;
+    }
+
+    const stripped: AbilityDefinition[] = [];
+    parseAbilityPart(extracted.strippedText, card, stripped);
+    for (const ability of stripped.length > 0 ? stripped : asWritten) {
+        ability.gate = extracted.conditions;
+        ability.rawText = text;
+        abilities.push(ability);
+    }
 }
 
 /**

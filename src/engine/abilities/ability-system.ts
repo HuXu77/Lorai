@@ -5,6 +5,7 @@
  * Registers abilities when cards enter play, executes them when triggered.
  */
 
+import { gateOpen, recordTurnEvent } from '../conditions';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
 import { EffectExecutor, GameContext } from './executor';
@@ -186,6 +187,21 @@ export class AbilitySystemManager {
         this.turnManager.logger.debug(`[AbilitySystem] Unregistered abilities for ${card.fullName || card.name}`);
     }
 
+    /** Is an ability's "if …" gate satisfied, from its controller's point of view? */
+    private isGateOpen(ability: AbilityDefinition, card: any, eventContext?: any): boolean {
+        if (!ability.gate?.length) return true;
+        const player = this.turnManager.game.getPlayer(card.ownerId);
+        return gateOpen(ability.gate, { turnManager: this.turnManager, player, card, eventContext });
+    }
+
+    /** Registered static abilities whose gate currently holds. */
+    private *activeStaticAbilities(): IterableIterator<[any, StaticAbility[]]> {
+        for (const [card, abilities] of this.staticAbilities.entries()) {
+            const active = abilities.filter(a => this.isGateOpen(a, card));
+            if (active.length > 0) yield [card, active];
+        }
+    }
+
     /**
      * Emit an event to trigger abilities
      * Supports two modes:
@@ -197,6 +213,8 @@ export class AbilitySystemManager {
             context.gameState = this.turnManager.game;
         }
         
+        recordTurnEvent(this.turnManager, event, context);
+
         const triggered = this.eventBus.emit(event, context);
 
         if (triggered.length > 0) {
@@ -226,6 +244,11 @@ export class AbilitySystemManager {
     private async executeAbility(ability: AbilityDefinition, card: any, eventContext: Partial<EventContext>): Promise<void> {
         this.turnManager.logger.debug(`[AbilitySystem] Executing ability: ${ability.rawText}`);
         const triggeredAbility = ability as TriggeredAbility;
+
+        if (!this.isGateOpen(ability, card, eventContext)) {
+            this.turnManager.logger.debug(`   [Gate] Not met for ${card.name}'s ability`);
+            return;
+        }
 
         // ===== CHECK EVENT CONDITIONS =====
         // Event conditions filter when an ability can trigger (e.g., "during your turn")
@@ -511,7 +534,7 @@ export class AbilitySystemManager {
         if (card.name.includes('Tramp')) {
             this.turnManager.logger.debug(`[AbilitySystem] Checking cost for Tramp. ParsedEffects: ${card.parsedEffects?.length}`);
         }
-        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+        for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             // Only apply abilities from cards the player controls
             if (sourceCard.ownerId !== player.id) continue;
 
@@ -560,6 +583,7 @@ export class AbilitySystemManager {
         if (card.parsedEffects) {
             for (const ability of card.parsedEffects) {
                 if (ability.type !== 'static') continue;
+                if (!gateOpen(ability.gate, { turnManager: this.turnManager, player, card })) continue;
 
                 for (const effect of ability.effects || []) {
                     // Handle cost_reduction with presence condition (Tramp - Enterprising Dog)
@@ -679,7 +703,7 @@ export class AbilitySystemManager {
         let modification = 0;
 
         // Check all static abilities for shift cost reduction effects
-        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+        for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             // Only apply abilities from cards the player controls
             if (sourceCard.ownerId !== player.id) continue;
 
@@ -705,6 +729,7 @@ export class AbilitySystemManager {
         if (card.parsedEffects) {
             for (const ability of card.parsedEffects) {
                 if (ability.type !== 'static') continue;
+                if (!gateOpen(ability.gate, { turnManager: this.turnManager, player, card })) continue;
 
                 for (const effect of ability.effects || []) {
                     if (effect.type === 'shift_cost_reduction') {
@@ -756,7 +781,7 @@ export class AbilitySystemManager {
         //    "your characters" ownership, the `conditional` wrapper (RLS), and the amount sign
         //    (these are always reductions; RLS encodes it as amount:-2, others as 'free').
         if (this.staticAbilities.has(location)) {
-            const abilities = this.staticAbilities.get(location) || [];
+            const abilities = (this.staticAbilities.get(location) || []).filter(a => this.isGateOpen(a, location));
             abilities.forEach(ability => {
                 if (ability.type !== 'static' || !ability.effects) return;
                 (ability.effects as any[]).forEach(rawEffect => {
@@ -793,7 +818,7 @@ export class AbilitySystemManager {
         //    AND the APP-612 batch 15 `move_to_location` cost markers (Map of Treasure Planet —
         //    "your characters" — and Raksha — "this character"). Map is an Item, so it is NOT the
         //    moving character; iterate every controlled source, not just `character`.
-        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+        for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             if (sourceCard.ownerId !== character.ownerId) continue;
             for (const ability of abilities) {
                 if (ability.type !== 'static' || !ability.effects) continue;
@@ -853,7 +878,7 @@ export class AbilitySystemManager {
 
         // Apply Static Abilities (Continuous Effects)
         // These are stored in this.staticAbilities and not always in activeEffects
-        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+        for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             // Check if source card is in play (or acts from other zones if specified)
             if (sourceCard.zone !== ZoneType.Play) continue;
 
@@ -973,7 +998,7 @@ export class AbilitySystemManager {
         }
 
         // 3. Static Abilities (Continuous) - other cards granting Resist to this card
-        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+        for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             // Check if source card is in play
             if (sourceCard.zone !== ZoneType.Play) continue;
 
@@ -1156,7 +1181,7 @@ export class AbilitySystemManager {
         }
 
         // 2. Check global static abilities (registered from other cards)
-        for (const [sourceCard, abilities] of this.staticAbilities.entries()) {
+        for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             if (sourceCard.zone !== ZoneType.Play && sourceCard.zone !== ZoneType.Inkwell) continue; // Inkwell items might have static abilities? usually just Play
             // Only active cards
             if (sourceCard.zone !== ZoneType.Play) continue;
@@ -1675,6 +1700,10 @@ export class AbilitySystemManager {
             : parseToAbilityDefinition(card);
 
         for (const ability of abilities) {
+            if (!gateOpen((ability as any).gate, { turnManager: this.turnManager, player, card })) {
+                this.turnManager.logger.effect(card.name, `had no effect: condition not met`);
+                continue;
+            }
             const gameContext: GameContext = {
                 player,
                 card,

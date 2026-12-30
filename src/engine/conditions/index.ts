@@ -1,0 +1,72 @@
+import { ConditionRule, GateCondition, GateContext } from './types';
+import { BOARD_RULES } from './board';
+import { TURN_HISTORY_RULES } from './turn-history';
+
+export type { ConditionRule, GateCondition, GateContext } from './types';
+export { recordTurnEvent, turnEntries } from './turn-log';
+
+export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...TURN_HISTORY_RULES];
+
+const RULES_BY_TYPE = new Map(CONDITION_RULES.map(r => [r.type, r]));
+
+/** Parse a clause into its conditions, or null when any part of it is not understood. */
+export function parseClause(clause: string): GateCondition[] | null {
+    const text = clause.trim();
+    for (const rule of CONDITION_RULES) {
+        const parsed = rule.parse(text);
+        if (parsed) return [parsed];
+    }
+    // "you used Shift to play her and none of your characters challenged this turn"
+    for (const m of text.matchAll(/ and /gi)) {
+        const left = parseClause(text.slice(0, m.index));
+        const right = left && parseClause(text.slice(m.index! + m[0].length));
+        if (left && right) return [...left, ...right];
+    }
+    return null;
+}
+
+/**
+ * Lift a leading "if …" clause out of ability text.
+ *
+ * Only a clause that governs the WHOLE ability qualifies. One in a later sentence, or one with an
+ * alternative ("Otherwise", "instead"), governs part of it and must be handled by its own parser.
+ */
+export function extractGate(text: string): { conditions: GateCondition[]; strippedText: string } | null {
+    if (/\b(?:otherwise|instead)\b/i.test(text)) return null;
+    const m = text.match(/^((?:[^.]*?(?:, |[—–] ?|: ))?)if ([^,.]+), (.+)$/i);
+    if (!m) return null;
+    const conditions = parseClause(m[2]);
+    if (!conditions) return null;
+    const [, prefix, , rest] = m;
+    return { conditions, strippedText: prefix ? prefix + rest : rest.charAt(0).toUpperCase() + rest.slice(1) };
+}
+
+/** Do all of an ability's gate conditions hold? Fails CLOSED on a type no rule owns. */
+export function gateOpen(gate: GateCondition[] | undefined, ctx: GateContext): boolean {
+    if (!gate?.length) return true;
+    return gate.every(condition => {
+        const rule = RULES_BY_TYPE.get(condition.type);
+        if (!rule) {
+            console.error(`[Gate] No rule owns condition '${condition.type}' — refusing the ability.`);
+            return false;
+        }
+        return rule.evaluate(condition, ctx);
+    });
+}
+
+/** Does a parsed ability already represent a condition in one of the pre-gate formats? */
+export function hasLegacyCondition(node: any): boolean {
+    const TURN_ONLY = new Set(['during_your_turn', 'opponents_turn', 'opponent_turn', 'my_turn']);
+    const walk = (value: any, key: string): boolean => {
+        if (!value || typeof value !== 'object') return false;
+        if (Array.isArray(value)) return value.some(v => walk(v, key));
+        if (typeof value.type === 'string' && /conditional|(?:^|_)if_/.test(value.type)) return true;
+        return Object.entries(value).some(([k, v]) => {
+            if (/^(?:condition|conditions|eventConditions)$/.test(k)) {
+                if ([v].flat().some((c: any) => c && !TURN_ONLY.has(typeof c === 'string' ? c : c.type))) return true;
+            }
+            return walk(v, k);
+        });
+    };
+    return walk(node, '');
+}

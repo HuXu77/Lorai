@@ -9,6 +9,7 @@
  * - Calculates dynamic stats (e.g. "Get +1 lore for each X")
  */
 
+import { gateOpen } from '../conditions';
 import { PlayerState } from '../state';
 import { CardInstance, CardType, ZoneType } from '../models';
 import type { TurnManager } from '../actions';
@@ -155,6 +156,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                     }
 
                     if (effect.type === 'static') {
+                        if (!gateOpen(effect.gate, { turnManager, player, card })) return;
 
                         // Apply Simple Stat Buffs (Simba etc)
                         // This handles purely static buffs like "Your other characters get +1 Lore" or self-buffs

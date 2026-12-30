@@ -1,3 +1,4 @@
+import { gateOpen } from '../conditions';
 import { PlayerState, GameStateManager, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from '../state';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
@@ -34,6 +35,11 @@ export async function executeResolveEffect(
 ) {
     // Handle AbilityDefinition (container of effects)
     if (effect.effects && Array.isArray(effect.effects)) {
+        // Costs are already paid: an activated ability whose "if" is unmet resolves to nothing.
+        if (!gateOpen(effect.gate, { turnManager, player, card: sourceCard })) {
+            turnManager.logger.effect(sourceCard?.name || 'Ability', 'had no effect: condition not met');
+            return;
+        }
         for (const subEffect of effect.effects) {
             await executeResolveEffect(turnManager, player, subEffect, sourceCard, targetCard, payload);
         }

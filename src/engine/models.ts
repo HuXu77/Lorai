@@ -1,3 +1,4 @@
+import type { TurnLog } from './conditions/turn-log';
 /**
  * The six ink colors in Lorcana.
  * Each card belongs to one color, which determines what inkwell cards can pay for it.
@@ -293,6 +294,7 @@ export interface GameState {
     activeEffects: ContinuousEffect[]; // Global active effects
     winnerId?: string;
     turnHistory?: TurnHistory; // Track zone changes and events this turn
+    turnLog?: TurnLog; // Every event emitted this turn (engine/conditions/turn-log)
 }
 
 // =============================================================================

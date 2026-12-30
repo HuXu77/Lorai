@@ -7,6 +7,7 @@
 
 import { GameEvent, EventContext } from './events';
 import { EffectAST, ConditionAST } from './effect-ast';
+import type { GateCondition } from '../conditions/types';
 
 /**
  * Ability Type
@@ -40,6 +41,9 @@ export interface AbilityDefinition {
     events?: GameEvent[]; // Multiple trigger events (compound abilities like "When X and whenever Y")
     triggerFilter?: any; // For filtering trigger events (e.g., "play an action")
     eventConditions?: ConditionAST[];
+
+    /** "If …" clauses that must all hold for the ability to do anything. See engine/conditions. */
+    gate?: GateCondition[];
 
     // Activation (for activated abilities)
     cost?: ActivationCost;
