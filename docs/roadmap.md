@@ -58,13 +58,13 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.2 | Board conditions: cards in play, hand, discard, inkwell; damage; lore | `conditions/board.ts` | ✅ 2026-12-30 (106 → 60) |
 | 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift | `conditions/turn-history.ts`, `turn-log.ts` | ✅ 2026-12-30 (60 → 27) |
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `conditions/legacy.ts`, `ability-system.ts`, `event-bus.ts` | ✅ 2026-12-30 (178 → 93 cards; the rest are 2.11–2.16) |
-| 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ☐ |
-| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber, Helga Sinclair - Prepared for Anything) | after 2.3; needs `conditions/index.ts` | ☐ |
+| 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ◐ |
+| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber, Helga Sinclair - Prepared for Anything) | after 2.3; needs `conditions/index.ts` | ◐ |
 | 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
-| 2.9 | Gates ignored in `getModifiedKeywords`: Powerline's Rush and Maximus - Relentless Stallion's Challenger are always on | `ability-system.ts`; after 2.4 | ☐ |
+| 2.9 | Gates ignored in `getModifiedKeywords`: Powerline's Rush and Maximus - Relentless Stallion's Challenger are always on | `ability-system.ts`; after 2.4 | ◐ |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
-| 2.11 | Static conditions still ignored: restrictions ("can't be challenged while …") and effects other than stat buffs | `ability-system.ts`, restriction checks; do with 2.9 | ☐ |
+| 2.11 | Static conditions still ignored: restrictions ("can't be challenged while …") and effects other than stat buffs | `ability-system.ts`, restriction checks; do with 2.9 | ◐ |
 | 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
 | 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist); each effect also gets a fresh context, so "reveal, then if …" always takes "otherwise" | `use-ability.ts`, `executor.ts`; after 2.5 | ☐ |
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
