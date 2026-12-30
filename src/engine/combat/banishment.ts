@@ -78,10 +78,13 @@ const heldChecks = new WeakMap<object, Array<() => Promise<void>>>();
 /**
  * A character is banished for its damage once the ability has finished resolving, not halfway:
  * Luisa Madrigal - Confident Climber takes damage and may pass all of it on in the same ability.
- * Call this before running an ability's effects, and `releaseBanishmentChecks` after them.
+ * Call this before running an ability's effects, and `releaseBanishmentChecks` after them if it
+ * returned true. It returns false inside an ability that is already holding them.
  */
-export function holdBanishmentChecks(context: object): void {
+export function holdBanishmentChecks(context: object): boolean {
+    if (heldChecks.has(context)) return false;
     heldChecks.set(context, []);
+    return true;
 }
 
 export async function releaseBanishmentChecks(context: object): Promise<void> {

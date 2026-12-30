@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CardInstance, ZoneType } from '../../engine/models';
+import { holdBanishmentChecks, releaseBanishmentChecks, checkMovedDamage } from '../../engine/combat';
 import { Game, VANILLA } from './conditions/turn-history-game';
 
 /** Moved damage was added to the character it moved to, and nothing then checked its willpower. */
@@ -78,5 +79,16 @@ describe('moving damage onto a character', () => {
             await g.use(luisa);
             expect(luisa.zone).toBe(ZoneType.Discard);
         });
+    });
+
+    it('a group of effects inside an ability leaves the waiting checks to the ability', async () => {
+        const theirs = g.board('Sleepy - Nodding Off', g.opp, { damage: 3 });
+        const context = {};
+        expect(holdBanishmentChecks(context)).toBe(true);
+        await checkMovedDamage(g.h.turnManager, theirs, context);
+        expect(holdBanishmentChecks(context)).toBe(false);
+        expect(theirs.zone).toBe(ZoneType.Play);
+        await releaseBanishmentChecks(context);
+        expect(theirs.zone).toBe(ZoneType.Discard);
     });
 });

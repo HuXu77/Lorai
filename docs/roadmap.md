@@ -76,9 +76,9 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
 | 2.19 | **Duplicated and lost cards**: every zone move goes through one function that uses the owner's zones; random full games are now part of the test suite (`random-games.test.ts`) | `state.ts`, zone moves | ✅ 2026-12-30 (105 of 500 games affected → 0 of 4,500) |
-| 2.20 | **"Enters play exerted" does nothing** when unconditional (~20 cards: Flash, Family Fishing Pole, Hidden Trap, Potato …). Drop the `e.gate?.length` check in `play-card-action.ts`, excluding Hamish, Hubert & Harris ("may") and Figaro - Tuxedo Cat (opposing items) | `play-card-action.ts` | ◐ |
+| 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
-| 2.22 | Damage bugs from the 2.10 list: moved damage never banishes, effect damage fires "banished in a challenge", cards that heal twice | `combat/`, damage and heal handlers | ◐ |
+| 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -100,12 +100,10 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 **2.10 list** (reported by the 2.3 agent; confirm each before fixing):
 - Bestow a Gift and Making Magic do nothing: parser writes `source`/`destination`, handler reads `from`/`to`.
 - Triton's Decree, Unfortunate Situation, Dinky: `opponent_choice_damage` picks from your characters, not the opponent's.
-- Damage from an effect wrongly fires "banished in a challenge" triggers.
 - Some "play from discard / revealed card" paths never emit `CARD_PLAYED`, so "when you play" triggers don't fire.
 - `passTurn` does not wait for end-of-turn triggers. Conditions are now decided up front, but the effects still overlap the next turn.
 - These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
 - Putting a card into the inkwell by an effect emits no `card_inked`, so "this turn" ink counts can miss cards.
-- **Moving damage never banishes**: a character can end up with damage at or above its willpower and stay in play. Affects every move-damage card.
 - "When you play this character, choose one:" is parsed as activated and never fires (Baloo - Carefree Bear, Jasmine - Royal
   Seafarer, Little John - Sir Reginald). Same for "At the start of your turn … choose one".
 - `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
@@ -123,8 +121,12 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Sensitive Sister, Kuzco - Temporary Whale, Madam Mim - Cheating Spellcaster, Ruby Coil, The Sultan - Royal Apparition, Stitch -
   Naughty Experiment, Scrooge McDuck - Miserly Ebenezer, Mickey Mouse - Expedition Leader, Alma Madrigal - Keeper of the Flame,
   Leviathan's Lair - Dangerous Ground.
-- Heals twice: Baymax - Personal Healthcare Companion and Jumbo Pop (confirmed); Cinderella - Gentle and Kind, Cleansing Rainwater and
-  Amber Chromicon parse the same way.
+- Confirmed by play: Figaro - Tuxedo Cat does nothing (opposing items enter ready); Mulan - Elite Archer's splash damage never banishes
+  and may skip Resist; We Don't Talk About Bruno returns two characters and discards nothing (parsed twice, like the double heals);
+  Cinderella - Gentle and Kind can heal a non-Princess; Baymax - Personal Healthcare Companion can heal himself despite "another".
+- From reading: `opponent_choice_damage` and other handlers that add damage directly never check for banishment; Morgana Macawber - Reformed
+  Spellcaster and Everybody's Got a Weakness move damage from one character, not each; Can't Hold It Back Anymore moves none; Mystical Tree
+  - Mama Odie's Home ignores "here"; Casa Madrigal - Courtyard heals chosen characters.
 - Asks twice for one target: Translation Collar (confirmed); Ice Spikes parses the same way.
 - Mystical Rose: "Beast gets +2 ◊" is dropped. Dinner Bell does nothing (`draw_equal_to_damage` has no handler). Sugar Rush Speedway -
   Starting Line deals damage but doesn't move the character. Launchpad - Trusty Sidekick loses his "unless".
@@ -147,7 +149,7 @@ Beauty: with fewer than 3 cards in the discard they move but give no lore. Charl
 as "Otherwise". Prince John's Mirror: the opponent chooses what to discard. "Jafar's locations" means the locations of whoever
 controls Iago. Maximus - Team Champion: "any" means any characters. "Up to N damage" always moves the maximum.
 With no opposing characters, "more ¤ than each opposing character" is true. "N ⬡ or more" counts exerted ink too. Prophetic Vision: declining counts
-as "Otherwise".
+as "Otherwise". A character is banished for moved damage after the whole ability finishes, not midway (Luisa Madrigal - Confident Climber).
 
 ## Phase 3 — Hyperia City
 
@@ -210,3 +212,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — Pre-deploy checks for 2.7, 2.13, 2.17 and 2.19: 5,503 unit tests, 521 browser tests, clean build, 1,200 random games.
   Two generated browser tests (Queen of Hearts, Jetsam) gave a "damaged character" card an undamaged target; corrected.
 - **2026-12-30** — Deployed `e6651ab`. Next wave started: 2.12, 2.14, and 2.20 with 2.22.
+- **2026-12-30** — 2.20 and 2.22 merged. Not yet deployed.

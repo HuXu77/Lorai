@@ -71,7 +71,7 @@ export async function executeResolveEffect(
             turnManager.logger.effect(sourceCard?.name || 'Ability', 'had no effect: condition not met');
             return;
         }
-        holdBanishmentChecks(context);
+        const holdsChecks = holdBanishmentChecks(context);
         for (const subEffect of effect.effects) {
             // Asked one at a time: an earlier effect can change whether a later one's condition holds.
             if (isActivated && !activatedEffectApplies(subEffect, conditionContext)) {
@@ -80,7 +80,7 @@ export async function executeResolveEffect(
             }
             await executeResolveEffect(turnManager, player, subEffect, sourceCard, targetCard, payload, context);
         }
-        await releaseBanishmentChecks(context);
+        if (holdsChecks) await releaseBanishmentChecks(context);
         return;
     }
 
