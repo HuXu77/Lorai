@@ -2,6 +2,7 @@ import { describeUnknownKeys, matchesFilter } from '../abilities/card-filter';
 import { ZoneType } from '../models';
 import { turnEntries } from './turn-log';
 import type { GateContext } from './types';
+import { gateOpen } from './index';
 
 /**
  * Legacy conditions — one evaluator for the pre-gate formats (`ability.condition`,
@@ -126,6 +127,9 @@ const atLocation: Evaluate = (_c, ctx) => {
 };
 
 const RULES: Record<string, Evaluate> = {
+    // Not legacy: registry conditions governing one effect of an ability (see partial.ts).
+    gate: (condition, ctx) => condition.gate?.length > 0 && gateOpen(condition.gate, ctx),
+
     // Whose turn
     during_your_turn: yourTurn,
     my_turn: yourTurn,

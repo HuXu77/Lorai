@@ -12,6 +12,7 @@ import { parseKeywords } from './parsers/keyword-parser';
 import { stripAbilityName } from './parsers/ability-cleaner';
 import { ManualOverrides } from './parsers/manual-overrides';
 import { extractGate, hasLegacyCondition } from './conditions';
+import { extractPartialGate, PartialGate } from './conditions/partial';
 
 /**
  * Detect ability duration based on text patterns
@@ -308,7 +309,11 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
 function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinition[]): void {
     const extracted = extractGate(text);
     if (!extracted) {
-        parseAbilityPart(text, card, abilities);
+        const asWritten: AbilityDefinition[] = [];
+        parseAbilityPart(text, card, asWritten);
+        const partial = hasLegacyCondition(asWritten) ? null : extractPartialGate(text);
+        const joined = partial && joinPartial(partial, text, card);
+        abilities.push(...(joined ? [joined] : asWritten));
         return;
     }
 
@@ -326,6 +331,44 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
         ability.rawText = text;
         abilities.push(ability);
     }
+}
+
+/**
+ * Build the ability for a clause that governs only part of the text (see conditions/partial.ts).
+ * Null unless both halves parse to one ability each, started by the same thing.
+ */
+function joinPartial(partial: PartialGate, text: string, card: Card): AbilityDefinition | null {
+    const parseHalf = (half: string): AbilityDefinition | null => {
+        const parsed: AbilityDefinition[] = [];
+        // parseActivated takes "When you play this character, choose one:" for a cost.
+        if (partial.modal && /^when/i.test(half)) parseTriggered(half, card, parsed);
+        else parseGatedAbility(half, card, parsed);
+        return parsed.length === 1 && parsed[0].effects?.length > 0 ? parsed[0] : null;
+    };
+    const base = parseHalf(partial.otherwise);
+    const met = parseHalf(partial.whenMet);
+    // The executor resolves `conditional`; a continuous effect is never executed.
+    if (!base || !met || base.type === 'static' || base.type !== met.type || base.event !== met.event) return null;
+
+    let whenMet: any[] = met.effects;
+    let otherwise: any[] = base.effects;
+    if (partial.redirect) {
+        if (otherwise.some(e => e.type !== 'return_from_discard')) return null;
+        otherwise = otherwise.map(e => ({ ...e, destination: partial.redirect }));
+    }
+    if (partial.modal) {
+        const [modes] = whenMet;
+        if (whenMet.length !== 1 || modes.type !== 'choose_one' || modes.options.length !== 2) return null;
+        whenMet = modes.options.flatMap((option: any) => option.effects);
+    }
+    const asOne = (effects: any[]) => effects.length === 1 ? effects[0] : { type: 'sequence', effects };
+    const conditional: any = {
+        type: 'conditional',
+        condition: { type: 'gate', gate: partial.conditions },
+        effect: asOne(whenMet),
+        ...(!partial.also && { else: asOne(otherwise) }),
+    };
+    return { ...base, effects: partial.also ? [...otherwise, conditional] : [conditional], rawText: text };
 }
 
 /**

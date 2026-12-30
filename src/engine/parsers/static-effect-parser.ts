@@ -1092,15 +1092,11 @@ export function parseStaticEffects(text: string): any[] {
         const maxCost = parseInt(returnCostMatch[2]);
 
         effects.push({
-            type: 'move_card',
-            source: 'discard',
+            type: 'return_from_discard',
+            // "you may": nothing asks about `optional` here, so allow choosing no card.
+            target: { type: 'chosen_card_in_discard', filter: { cardType, maxCost }, count: 1, upTo: true },
             destination: 'hand',
-            amount: 1,
-            optional: true,
-            filter: {
-                cardType: cardType,
-                costMax: maxCost
-            }
+            optional: true
         });
         return effects;
     }
@@ -4260,17 +4256,18 @@ export function parseStaticEffects(text: string): any[] {
 
     // Move damage (Mama Odie)
     // "move up to 2 damage counters from chosen character to chosen opposing character"
-    const moveDamageMatch = text.match(/move (?:up to )?(\d+) damage (?:counters? )?from (.+?) to (.+)/i);
+    const moveDamageMatch = text.match(/move (?:up to )?(\d+|all(?= damage from (?:this|chosen) )) damage (?:counters? )?from (.+?) to (.+)/i);
     if (moveDamageMatch) {
-        const amount = parseInt(moveDamageMatch[1]);
+        const amount = /all/i.test(moveDamageMatch[1]) ? 'all' : parseInt(moveDamageMatch[1]);
         const fromText = moveDamageMatch[2];
         const toText = moveDamageMatch[3];
 
         let fromTarget = { type: 'chosen_character' };
-        if (fromText.includes('chosen character')) fromTarget = { type: 'chosen_character' };
+        if (fromText.includes('chosen character of yours')) fromTarget = { type: 'chosen_own_character' };
+        if (fromText.includes('this character')) fromTarget = { type: 'self' };
 
         let toTarget = { type: 'chosen_opposing_character' };
-        if (toText.includes('chosen opposing character')) toTarget = { type: 'chosen_opposing_character' };
+        if (toText.includes('this character')) toTarget = { type: 'self' };
 
         effects.push({
             type: 'move_damage',

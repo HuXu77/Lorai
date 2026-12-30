@@ -29,7 +29,7 @@ export function parseClause(clause: string): GateCondition[] | null {
  * Lift a leading "if …" clause out of ability text.
  *
  * Only a clause that governs the WHOLE ability qualifies. One in a later sentence, or one with an
- * alternative ("Otherwise", "instead"), governs part of it and must be handled by its own parser.
+ * alternative ("Otherwise", "instead"), governs part of it: see partial.ts.
  */
 export function extractGate(text: string): { conditions: GateCondition[]; strippedText: string } | null {
     if (/\b(?:otherwise|instead)\b/i.test(text)) return null;
