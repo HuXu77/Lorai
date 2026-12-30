@@ -69,6 +69,8 @@ import { SpecializedEffectsFamilyHandler } from './families/specialized-effects-
 import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
+import { OutcomeFamilyHandler } from './families/outcome-family';
+import { recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
 import { putCardUnder } from '../effects/put-card-under';
@@ -87,6 +89,7 @@ import { putCardUnder } from '../effects/put-card-under';
  * @property modalChoice - Optional: Player's choice for "Choose One" abilities
  * @property payload - Optional: Additional execution data
  * @property variables - Optional: Runtime variables (e.g., loop counters)
+ * @property outcomes - What the steps resolved so far did (see conditions/outcome.ts)
  */
 export interface GameContext {
     player: any; // Player executing the effect
@@ -99,6 +102,7 @@ export interface GameContext {
     payload?: any; // Action payload (choices, targets, etc.);
     targets?: any[]; // Resolved targets available for current effect chain
     variables?: Record<string, any>; // Local variables for loops and complex effects
+    outcomes?: Outcomes;
 }
 
 /**
@@ -268,6 +272,10 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     opponent_discard_choice: 'choice', opponent_reveal_and_discard: 'choice',
     discard_chosen: 'choice',
 
+    // outcome
+    look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
+    for_owner_of: 'outcome', opponent_discard_to_deck_bottom: 'outcome',
+
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
     shift_cost_reduction_subtype: 'cost', reduce_shift_cost_subtype: 'cost', move_cost_reduction: 'cost',
@@ -313,6 +321,7 @@ export class EffectExecutor {
             this.familyHandlers.set('specialized', new SpecializedEffectsFamilyHandler(this));
             // Phase 1 Refactor: Stat modification family
             this.familyHandlers.set('stat', new StatFamilyHandler(this));
+            this.familyHandlers.set('outcome', new OutcomeFamilyHandler(this));
             // Phase 2 Refactor: Zone transfer family
             // this.familyHandlers.set('zone', new ZoneFamilyHandler(this)); // Moved up
 
@@ -377,6 +386,8 @@ export class EffectExecutor {
         if ((effect as any).optional && !typesWithInternalCheck.includes(effect.type) && !(await this.checkOptional(effect, context))) {
             return false;
         }
+
+        if ((effect as any).instead) effect = await this.applyInstead(effect, context);
 
         // Table-driven family routing (§5). Effects whose only job is "hand off to family X"
         // are routed here instead of via 185 identical case labels. Genuine inline logic and
@@ -932,9 +943,11 @@ export class EffectExecutor {
         const targets = await this.resolveTargets(healTarget, context);
         const amount = this.conditionEvaluator!.evaluateExpression(effect.amount, context);
 
+        let removed = 0;
         for (const target of targets) {
-            await healCharacter(this.turnManager, target, amount, context.player?.id);
+            removed += await healCharacter(this.turnManager, target, amount, context.player?.id);
         }
+        recordOutcome(context, 'healed', targets, removed);
 
         if (this.turnManager) {
             this.turnManager.logger.info(`🏥 Healed ${amount} damage from ${targets.length} target(s)`, {
@@ -1158,6 +1171,22 @@ export class EffectExecutor {
     }
 
 
+
+    /**
+     * "Chosen character gets +1 ¤. If a character named Aladdin is chosen, he gets +2 ¤ instead."
+     *
+     * `effect.instead` is `{ condition, change }`: when the condition holds, `change` overrides the
+     * effect's own fields, so only one of the two versions ever happens. The target is chosen first
+     * because the condition may be about it.
+     */
+    private async applyInstead(effect: any, context: GameContext): Promise<EffectAST> {
+        const { instead, ...base } = effect;
+        if (base.target) {
+            await this.resolveTargets(base.target, context);
+            base.target = { type: 'same_target' };
+        }
+        return this.evaluateCondition(instead.condition, context) ? { ...base, ...instead.change } : base;
+    }
 
     /**
      * Execute conditional effect
@@ -1872,6 +1901,7 @@ export class EffectExecutor {
 
         // Cache them
         (context as any).lastResolvedTargets = targets;
+        if (target.type.startsWith('chosen')) recordOutcome(context, 'chosen', targets);
 
         return targets;
     }

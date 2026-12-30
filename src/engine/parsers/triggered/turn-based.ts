@@ -35,11 +35,18 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.TURN_END,
-                effects: [{
-                    type: 'balance_hand',
-                    count,
-                    target: 'active_player'
-                }],
+                effects: [
+                    {
+                        type: 'conditional',
+                        condition: { type: 'turn_player_hand_size', min: count + 1 },
+                        effect: { type: 'balance_hand', amount: parseInt(match[2]), target: 'active_player' }
+                    },
+                    {
+                        type: 'conditional',
+                        condition: { type: 'turn_player_hand_size', max: parseInt(match[3]) - 1 },
+                        effect: { type: 'balance_hand', amount: parseInt(match[4]), target: 'active_player' }
+                    }
+                ],
                 rawText: text
             } as any;
         }
@@ -146,9 +153,11 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.TURN_END,
+                eventConditions: [{ type: 'opponents_turn' }],
                 effects: [{
-                    type: 'opponent_discard_excess_hand',
-                    limit: parseInt(match[2])
+                    type: 'conditional',
+                    condition: { type: 'turn_player_hand_size', min: parseInt(match[1]) + 1 },
+                    effect: { type: 'balance_hand', amount: parseInt(match[2]), target: 'active_player' }
                 }],
                 rawText: text
             } as any;

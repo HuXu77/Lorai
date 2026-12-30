@@ -21,6 +21,7 @@ import { ZoneType } from '../../models';
 import { moveCardToZone, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { putCardUnder } from '../../effects/put-card-under';
+import { recordOutcome } from '../../conditions/outcome';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
 
@@ -285,6 +286,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             this.turnManager.logger.debug(`[ZoneFamily] Resolved ${targets.length} targets from discard`);
         }
 
+        recordOutcome(context, 'returned', targets.filter((card: any) => player.discard.includes(card)));
         for (const card of targets) {
             const index = player.discard.indexOf(card);
             if (index !== -1) {
@@ -309,6 +311,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
      */
     private async executeBanish(effect: any, context: GameContext): Promise<void> {
         const targets = await this.resolveTargets(effect.target, context);
+        recordOutcome(context, 'banished', []);
 
         if (!this.turnManager) return;
 
@@ -325,6 +328,8 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             const targetPlayer = this.turnManager.game.getPlayer(target.ownerId);
             this.turnManager.banishCard(targetPlayer, target);
         });
+        // The move is immediate even though banishCard's triggers are not awaited.
+        recordOutcome(context, 'banished', targets.filter((target: any) => target.zone === ZoneType.Discard));
 
         const targetNames = targets.map((t: any) => t.name).join(', ');
         this.turnManager.logger.effect(context.card.name, 'banished', targetNames, {

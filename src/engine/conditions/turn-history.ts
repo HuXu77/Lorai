@@ -220,6 +220,14 @@ const RULES: ConditionRule[] = [
             return !!plays[plays.length - 1]?.wasShifted;
         },
     },
+    {
+        // "When this character is banished in a challenge, if he had a card under him": the trigger
+        // resolves before the banished card leaves play, so what was under it is still there.
+        type: 'gate_had_card_under',
+        parse: clause => /^s?he had a card under (?:him|her)$/.test(clause)
+            ? { type: 'gate_had_card_under' } : null,
+        evaluate: (_condition, { card }) => (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length > 0,
+    },
 ];
 
 /** Conditions about what has already happened THIS TURN, answered from the turn log. */

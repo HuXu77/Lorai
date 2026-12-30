@@ -4,6 +4,7 @@ import { ZoneType, ChoiceType } from '../../models';
 import { matchesCardFilter } from '../filters';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop, takeCardsFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
+import { recordOutcome } from '../../conditions/outcome';
 
 /**
  * Deck Manipulation Family Handler
@@ -212,40 +213,17 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'balance_hand':
-                // Draw until hand has X cards, or discard if too many
-                const targetAmount = effect.amount;
-                const currentHandSize = player.hand.length;
-
-                if (currentHandSize < targetAmount) {
-                    const drawAmount = targetAmount - currentHandSize;
-                    this.turnManager.drawCards(player.id, drawAmount);
-                    this.turnManager.logger.info(`[DeckManipulation] ⚖️ Balanced hand: Drew ${drawAmount} cards`, {
-                        effectType: 'balance_hand',
-                        action: 'draw',
-                        amount: drawAmount
-                    });
-                } else if (currentHandSize > targetAmount) {
-                    const discardCount = currentHandSize - targetAmount;
-                    // Usually player chooses, but for auto-balance without target/choice specified,
-                    // we might need a choice interaction. If not specified, we might just discard random or last?
-                    // Assuming for now this effect implies a choice or automatic discard.
-                    // Strategy: Discard last added (simple stack) or error if no choice provided?
-                    // Let's implement pseudo-choice: discard last N cards for now if no interaction.
-                    // TODO: Implement choice if required by specific card (usually "Choose X cards to discard")
-
-                    const discarded = player.hand.slice(player.hand.length - discardCount);
-                    discarded.forEach((card: any) => {
-                        moveCardToZone(player, card, ZoneType.Discard);
-                    });
-
-                    this.turnManager.logger.info(`[DeckManipulation] ⚖️ Balanced hand: Discarded ${discardCount} cards`, {
-                        effectType: 'balance_hand',
-                        action: 'discard',
-                        amount: discardCount
-                    });
+            case 'balance_hand': {
+                // "they choose and discard cards until they have 2 / they draw until they have 2"
+                const them = effect.target === 'active_player' ? context.eventContext?.player ?? player : player;
+                const excess = them.hand.length - (effect.amount ?? effect.count);
+                if (excess > 0) {
+                    await this.executor.execute({ type: 'choose_and_discard', amount: excess }, { ...context, player: them });
+                } else if (excess < 0) {
+                    await this.drawCards(them, -excess);
                 }
                 break;
+            }
 
             case 'move_to_top_or_bottom':
                 // Move target cards to top or bottom of deck
@@ -459,6 +437,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'reveal_top_deck':
                 const revealAmount = effect.amount || 1;
                 const revealed = player.deck.slice(-revealAmount);
+                recordOutcome(context, 'revealed', revealed);
                 this.turnManager.logger.info(`[DeckManipulation] 👁️ Revealed top ${revealed.length} card(s)`, {
                     effectType: 'reveal_top_card',
                     cards: revealed.map((c: any) => c.name)
@@ -1211,6 +1190,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         // resolvePlayerTargets handles 'all_opponents'/'opponent'/etc; it lives on the executor.
         const targets = await this.executor.resolvePlayerTargets(effect.target, context);
         const amount = effect.amount;
+        const milled: any[] = [];
 
         targets.forEach((playerToMill: any) => {
             if (!playerToMill || !playerToMill.deck) {
@@ -1224,6 +1204,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     if (card) {
                         moveCardToZone(playerToMill, card, ZoneType.Discard);
                         this.turnManager.trackZoneChange(card, 'deck', 'discard');
+                        milled.push(card);
                     }
                 }
             }
@@ -1235,6 +1216,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 { amount: amount, deckRemaining: playerToMill.deck.length }
             );
         });
+        recordOutcome(context, 'milled', milled);
     }
 
     // Migrated verbatim from executor.ts (§5).

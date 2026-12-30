@@ -15,6 +15,7 @@
 import type { ConditionAST, Expression } from './effect-ast';
 import type { GameContext } from './executor';
 import { evaluateLegacyCondition } from '../conditions/legacy';
+import { evaluateOutcome } from '../conditions/outcome';
 
 export class ConditionEvaluator {
     private turnManager: any = null;
@@ -433,6 +434,15 @@ export class ConditionEvaluator {
 
             case 'deck_building':
                 return true;
+
+            case 'outcome':
+                return evaluateOutcome(condition, context);
+
+            case 'turn_player_hand_size': {
+                // "At the end of each player's turn, if THEY have more than 2 cards in their hand"
+                const size = context.eventContext?.player?.hand?.length;
+                return size !== undefined && size >= (condition.min ?? 0) && size <= (condition.max ?? Infinity);
+            }
 
             case 'has_target':
                 return !!(context.targets && context.targets.length > 0);

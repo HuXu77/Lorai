@@ -6,6 +6,7 @@
  */
 
 import { GameEvent } from './events';
+import type { OutcomeCondition, OutcomeStep } from '../conditions/outcome';
 
 /**
  * Expression - dynamic values
@@ -171,6 +172,8 @@ export type TargetAST =
  * Condition AST
  */
 export type ConditionAST =
+    | OutcomeCondition
+    | { type: 'turn_player_hand_size', min?: number, max?: number }
     | { type: 'is_self', card?: any }
     | { type: 'is_self_or_has_subtype', subtype: string, card?: any }
     | { type: 'has_subtype', subtype: string }
@@ -559,6 +562,13 @@ export type EffectAST =
     // Control flow
     | { type: 'sequence', effects: EffectAST[] }
     | { type: 'conditional', condition: ConditionAST, effect: EffectAST, else?: EffectAST }
+
+    // Acting on what an earlier step of the same ability did (conditions/outcome.ts)
+    | { type: 'look_at_top_card' }
+    | { type: 'play_that_card', step: OutcomeStep, optional?: boolean }
+    | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
+    | { type: 'for_owner_of', step: OutcomeStep, effect: EffectAST }
+    | { type: 'opponent_discard_to_deck_bottom', amount: number }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }
     | { type: 'area_effect', target: TargetAST }
     | { type: 'put_top_card_under', target: TargetAST }

@@ -8,6 +8,7 @@ import type { ChoiceOption } from '../../models';
 import type { ChoiceRequest } from '../../models';
 import { ChoiceType, ZoneType } from '../../models';
 import { GameEvent } from '../events';
+import { recordOutcome } from '../../conditions/outcome';
 
 export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
@@ -215,6 +216,8 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
     private async executeChooseAndDiscard(effect: any, context: GameContext): Promise<void> {
         const player = context.player;
         const amount = effect.amount || 1;
+        const discarded: any[] = [];
+        recordOutcome(context, 'discarded', discarded);
 
         if (this.turnManager) {
             this.turnManager.logger.debug(`[executeChooseAndDiscard] Called for ${player.name}, amount: ${amount}, hand size: ${player.hand.length}`);
@@ -261,6 +264,8 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
             if (cardToDiscard) {
                 moveCardToZone(player, cardToDiscard, ZoneType.Discard);
+                discarded.push(cardToDiscard);
+                recordOutcome(context, 'discarded', discarded);
 
                 if (this.turnManager) {
                     this.turnManager.trackZoneChange(cardToDiscard, 'hand', 'discard');
