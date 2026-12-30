@@ -69,7 +69,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
 | 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
-| 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist). A `sequence` now shares one context; separate effects still don't, so "reveal, then if …" can take "otherwise" | `use-ability.ts`, `executor.ts` | ◐ |
+| 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
@@ -115,12 +115,17 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
   for a restricted character (the engine refuses it).
 - Start-of-turn triggers are not awaited, so the turn's draw happens before Jack-Jack Parr's "top card" step.
-- Poisoned Apple ("banish her instead") has the same wording as the 2.5 cards but was not checked.
 - Triggers misread as "a card is played", which now never fire instead of firing on every card: Cruella De Vil - Miserable
   as Usual, The Queen - Disguised Peddler, Owl - Pirate Lookout, Peter Pan - Shadow Catcher, King Candy - Royal Racer, Pepa Madrigal -
   Sensitive Sister, Kuzco - Temporary Whale, Madam Mim - Cheating Spellcaster, Ruby Coil, The Sultan - Royal Apparition, Stitch -
   Naughty Experiment, Scrooge McDuck - Miserly Ebenezer, Mickey Mouse - Expedition Leader, Alma Madrigal - Keeper of the Flame,
   Leviathan's Lair - Dangerous Ground.
+- Heals twice: Baymax - Personal Healthcare Companion and Jumbo Pop (confirmed); Cinderella - Gentle and Kind, Cleansing Rainwater and
+  Amber Chromicon parse the same way.
+- Asks twice for one target: Translation Collar (confirmed); Ice Spikes parses the same way.
+- Mystical Rose: "Beast gets +2 ◊" is dropped. Dinner Bell does nothing (`draw_equal_to_damage` has no handler). Sugar Rush Speedway -
+  Starting Line deals damage but doesn't move the character. Launchpad - Trusty Sidekick loses his "unless".
+- Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
 - Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
@@ -182,3 +187,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — Pre-deploy checks. Fixed: the production build (lint tripped on a test helper); a crash in every cost
   calculation after "you pay less for the next …" cards (Belle - Inventive Engineer, Doc and ~10 more), whose discounts also never expired;
   "when you play this character" abilities firing for other cards, which could loop forever.
+- **2026-12-30** — 2.13 merged. Also fixed: "put on the bottom of the deck" went to the top, Beast's Mirror never drew, Poisoned Apple
+  exerted a Princess instead of banishing her, and "they can't quest" on Gold Coin and Shield of Virtue. Not yet deployed.
