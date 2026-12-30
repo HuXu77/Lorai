@@ -24,7 +24,8 @@ export function findDroppedConditions(): string[] {
                 defs = parseToAbilityDefinition({ ...card, abilities: [ability], fullTextSections: [ability.fullText] }) as any[];
             } catch { /* parser-coverage-guard owns parse failures */ }
             if (defs.length === 0) continue;
-            const shape = JSON.stringify(defs.map(d => ({ ...d, rawText: undefined, abilityName: undefined, gate: undefined })));
+            const shape = JSON.stringify(defs.map(d => ({ ...d, rawText: undefined, abilityName: undefined, gate: undefined })))
+                .replace(/"condition":"if_you_do",?/g, '');
             const represented = defs.every(d => d.gate?.length) || hasLegacyCondition(defs)
                 || /condition|_if|if_|otherwise|require|reveal|instead/i.test(shape);
             if (!represented) dropped.push(`[${card.setCode}] ${card.fullName} :: if ${clause[1].trim()}`);

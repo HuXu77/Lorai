@@ -56,14 +56,15 @@ export function gateOpen(gate: GateCondition[] | undefined, ctx: GateContext): b
 
 /** Does a parsed ability already represent a condition in one of the pre-gate formats? */
 export function hasLegacyCondition(node: any): boolean {
-    const TURN_ONLY = new Set(['during_your_turn', 'opponents_turn', 'opponent_turn', 'my_turn']);
+    // Whose turn it is, and "if you do" (did the previous step happen), are not the clause in question.
+    const UNRELATED = new Set(['during_your_turn', 'opponents_turn', 'opponent_turn', 'my_turn', 'if_you_do']);
     const walk = (value: any, key: string): boolean => {
         if (!value || typeof value !== 'object') return false;
         if (Array.isArray(value)) return value.some(v => walk(v, key));
         if (typeof value.type === 'string' && /conditional|(?:^|_)if_/.test(value.type)) return true;
         return Object.entries(value).some(([k, v]) => {
             if (/^(?:condition|conditions|eventConditions)$/.test(k)) {
-                if ([v].flat().some((c: any) => c && !TURN_ONLY.has(typeof c === 'string' ? c : c.type))) return true;
+                if ([v].flat().some((c: any) => c && !UNRELATED.has(typeof c === 'string' ? c : c.type))) return true;
             }
             return walk(v, k);
         });

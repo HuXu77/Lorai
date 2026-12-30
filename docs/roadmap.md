@@ -56,21 +56,35 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 |---|---|---|---|
 | 2.1 | Foundation: registry, turn log, engine wiring, guard | `conditions/*` | ✅ 2026-12-30 (119 → 106) |
 | 2.2 | Board conditions: cards in play, hand, discard, inkwell; damage; lore | `conditions/board.ts` | ✅ 2026-12-30 (106 → 60) |
-| 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift (~33) | `conditions/turn-history.ts`, `turn-log.ts` | ◐ |
+| 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift | `conditions/turn-history.ts`, `turn-log.ts` | ✅ 2026-12-30 (60 → 27) |
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `ability-system.ts`, `condition-evaluator.ts`, `event-bus.ts` | ◐ |
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ☐ |
-| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber) | after 2.3; needs `conditions/index.ts` | ☐ |
+| 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber, Helga Sinclair - Prepared for Anything) | after 2.3; needs `conditions/index.ts` | ☐ |
 | 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
+| 2.9 | Gates ignored in `getModifiedKeywords`: Powerline's Rush and Maximus - Relentless Stallion's Challenger are always on | `ability-system.ts`; after 2.4 | ☐ |
+| 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 
-**2.8 list** (reported by the 2.2 agent from parse output; confirm each before fixing): Club Door (no
+**2.8 list** (reported by the 2.2 and 2.3 agents; confirm each before fixing): Club Door (no
 effects), Miracle Candle (no lore, heals the wrong thing), Elinor - Renowned Diplomat (no lore or draw), Beast - Aggressive
 Lord (you gain nothing), Magic Broom - Dancing Duster ("can't ready" missing), Vixey - Expert Fisher (no cost
 limit, not optional, characters only), Dopey - Knight Apprentice and Kakamora - Long-Range Specialist
-(can't target locations), Pedro Madrigal (heals a chosen character, not himself).
+(can't target locations), Pedro Madrigal (heals a chosen character, not himself), Pocahontas - Peacekeeper (no effect parser), Basil - Great
+Mouse Detective (draw never fires), John Smith - Snow Tracker (half the condition lost), Discarded Armor (exert ability
+parsed as static), Maximus - Relentless Stallion (can't challenge ready characters), Cinderella - Dream Come True (draws
+without inking), Kashekim - Wise King (inks exerted, "may" lost), Maleficent - Imperious Traveler (triggers on play, not
+quest), Queen of Hearts - Impatient Traveler (quest trigger parsed as activated).
+
+**2.10 list** (reported by the 2.3 agent; confirm each before fixing):
+- Bestow a Gift and Making Magic do nothing: parser writes `source`/`destination`, handler reads `from`/`to`.
+- Triton's Decree, Unfortunate Situation, Dinky: `opponent_choice_damage` picks from your characters, not the opponent's.
+- Damage from an effect wrongly fires "banished in a challenge" triggers.
+- Some "play from discard / revealed card" paths never emit `CARD_PLAYED`, so "when you play" triggers don't fire.
+- `passTurn` does not wait for end-of-turn triggers.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
-an empty inkwell counts as "all cards in your inkwell are exerted".
+an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
+that same action); damage moved onto a character counts as "took damage".
 
 ## Phase 3 — Hyperia City
 
@@ -109,3 +123,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.2 merged (106 → 60). Seven generated tests had asserted the unconditional behaviour and now
   set up a board that meets each condition. Three source files hidden by `.gitignore` (`debug*.ts`) are now tracked;
   without them a fresh clone could not run 7 test files.
+- **2026-12-30** — 2.3 merged (60 → 27). Every card move is now logged in `state.ts`. Fixed a blind spot where "if you do"
+  was mistaken for a condition (Daisy Duck - Trendy Traveler).
