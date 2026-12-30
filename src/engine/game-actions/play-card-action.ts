@@ -429,6 +429,10 @@ async function handleActionCard(
     return true;
 }
 
+/** "This character enters play exerted": not "may enter" (Hamish, Hubert & Harris) or "opposing items enter" (Figaro). */
+const exertsItselfOnEntry = (effect: any): boolean => effect.type === 'enters_play_exerted'
+    && !effect.optional && (effect.target?.type ?? 'self') === 'self';
+
 /**
  * Handle Permanent card (Character/Item/Location): Goes to play area
  */
@@ -444,10 +448,8 @@ async function handlePermanentCard(
     const game = turnManager.game;
     const abilitySystem = turnManager.abilitySystem;
 
-    // Check for "enters play exerted" effect
     const entersExerted = card.parsedEffects?.some((e: any) => e.action === 'enters_play_exerted' || e.type === 'enters_play_exerted'
-        // Only with a condition ("… unless you have Chip"): the plain wording is still not applied here (known gap).
-        || (e.gate?.length && e.effects?.some((ef: any) => ef.type === 'enters_play_exerted') && abilitySystem.isGateOpen(e, card)))
+        || (e.effects?.some(exertsItselfOnEntry) && abilitySystem.isGateOpen(e, card)))
         || abilitySystem.isRestricted('enter_play_ready', card);
 
     // Check for Bodyguard - "may enter play exerted"
@@ -458,7 +460,7 @@ async function handlePermanentCard(
     );
 
     let bodyguardExerted = false;
-    if (hasBodyguard && turnManager.requestChoice) {
+    if (hasBodyguard && !entersExerted && turnManager.requestChoice) {
         const bodyguardRequest: ChoiceRequest = {
             id: `bodyguard_${card.instanceId}_${Date.now()}`,
             type: ChoiceType.YES_NO,
