@@ -34,10 +34,13 @@ export function canChallenge(
     if (!attacker.ready) return false;
 
     // Rule: Target must be exerted (unless attacker can challenge ready OR target is Location)
-    const canChallengeReady = attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters');
+    const canChallengeReady = attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters')
+        || abilitySystem?.canChallengeReady(attacker, target);
     const isLocation = target.type === 'Location';
 
     if (target.ready && !isLocation && !canChallengeReady) return false;
+
+    if (isChallengeForbidden(abilitySystem, attacker, target)) return false;
 
     // Rule: Evasive - Only characters with Evasive can challenge Evasive
     // Use AbilitySystem.getModifiedKeywords() for clean, condition-aware keyword checking
@@ -78,6 +81,12 @@ export function canChallenge(
     }
 
     return true;
+}
+
+/** Does a continuous effect ("can't challenge", "can't be challenged") forbid this challenge? */
+export function isChallengeForbidden(abilitySystem: any, attacker: CardInstance, target: CardInstance): boolean {
+    return !!abilitySystem && (abilitySystem.isRestricted('challenge', attacker)
+        || abilitySystem.isRestricted('be_challenged', target, attacker));
 }
 
 /**
@@ -148,11 +157,17 @@ export async function executeChallenge(
     }
 
     // Rule: Target must be exerted (Locations can be challenged even if ready)
-    const canChallengeReadyAbility = attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters');
+    const canChallengeReadyAbility = attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters')
+        || abilitySystem.canChallengeReady(attacker, target);
     const isLocation = target.type === 'Location';
 
     if (target.ready && !isLocation && !canChallengeReadyAbility) {
         logger.debug(`${target.name} is ready and cannot be challenged.`);
+        return false;
+    }
+
+    if (isChallengeForbidden(abilitySystem, attacker, target)) {
+        logger.debug(`${attacker.name} can't challenge ${target.name}.`);
         return false;
     }
 
@@ -230,6 +245,7 @@ export async function executeChallenge(
         const bonus = (challengerEffect as any).amount || (challengerEffect as any).value || 0;
         attackerDmg += bonus;
     }
+    attackerDmg += abilitySystem.getGrantedChallenger(attacker);
 
     // Check for granted Challenger effects
     const activeChallengerEffects = game.state.activeEffects.filter(e =>

@@ -35,7 +35,8 @@ describe('Ink Action Logging', () => {
         turnManager = {
             logger: logger as any,
             abilitySystem: {
-                emitEvent: vi.fn().mockResolvedValue(undefined)
+                emitEvent: vi.fn().mockResolvedValue(undefined),
+                isRestricted: () => false
             }
         } as any;
 

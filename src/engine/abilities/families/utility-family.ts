@@ -208,6 +208,7 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
 
         const originalZone = cardToInk.zone || 'hand';
         moveCardToZone(player, cardToInk, ZoneType.Inkwell);
+        if (this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', player)) cardToInk.ready = false;
         this.turnManager.logger.info(`🖌️ ${player.name} put ${cardToInk.name} into their inkwell`);
         if (this.turnManager.trackZoneChange) {
             this.turnManager.trackZoneChange(cardToInk, originalZone, 'inkwell');

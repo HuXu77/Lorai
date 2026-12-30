@@ -3,6 +3,7 @@ import * as path from 'path';
 import { describe, it, expect } from 'vitest';
 import { parseToAbilityDefinition } from '../../../engine/ability-parser';
 import { knowsLegacyCondition } from '../../../engine/conditions/legacy';
+import { allowsChallengingReady, forbiddenActions } from '../../../engine/abilities/static-restrictions';
 
 /**
  * Guard against conditions stored in the pre-gate formats (`ability.condition`,
@@ -18,6 +19,7 @@ const ROOT = path.resolve(__dirname, '../../../..');
 /** ⚠️ RATCHET: why it is broken → `ability type | where | condition type`. May only shrink. */
 const KNOWN_BROKEN: Record<string, string[]> = {
     'Location buffs ("characters get +1 ¤ while here"): the condition is about the character receiving the buff, but the static evaluators are only given the location': [
+        'static | condition | while_here',
         'static | grant_keyword | while_at_this_location',
         'static | modify_stats | at_location',
         'static | modify_stats | while_at_this_location',
@@ -56,19 +58,6 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | invulnerable | card_put_under_this_turn',
         'static | prevent_damage | <none>',
     ],
-    'Static restrictions: whoever enforces the restriction (challenge, quest, play) never asks': [
-        'static | restriction | and',
-        'static | restriction | characters_at_location',
-        'static | restriction | control_card',
-        'static | restriction | during_your_turn',
-        'static | restriction | has_card_in_play',
-        'static | restriction | has_exerted_character_at_this_location',
-        'static | restriction | has_other_exerted_character',
-        'static | restriction | opposing_character_damaged_this_turn',
-        'static | restriction | presence',
-        'static | restriction | unless_have_card',
-        'static | restriction | while_self_exerted',
-    ],
     'Static permissions and alternative costs that the play/activate/sing paths don\'t consult': [
         'static | ability_cost_reduction | presence',
         'static | activated | opponents_turn',
@@ -77,27 +66,20 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | cost_modification | singing_song',
         'static | play_for_free | presence',
     ],
-    'Condition on a static ability whose effects are neither modify_stats nor grant_keyword, the only two whose consumers read it': [
+    'Condition on a static ability with no effect that anything enforces: mostly "During your turn, whenever …" triggers misparsed as static, and play permissions': [
         'static | condition | at_any_location',
         'static | condition | during_illumineers_turn',
         'static | condition | during_your_turn',
         'static | condition | event_occurred',
-        'static | condition | hand_empty',
         'static | condition | self_exerted',
-        'static | condition | unless_location',
-        'static | condition | unless_presence',
-        'static | condition | while_here',
     ],
     'Static effect types whose consumers ignore the condition, if they have a consumer at all': [
-        'static | cant_lose_lore | during_opponents_turns',
         'static | draw | self_exerted',
-        'static | enter_play_exerted | self_exerted',
-        'static | inkwell_restriction | self_exerted',
         'static | prevention | during_opponents_turn',
     ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 93;
+const MAX_BROKEN_CARDS = 66;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(
@@ -109,7 +91,9 @@ type Evaluator = (condition: any) => boolean;
 const withEvent: Evaluator = c => knowsLegacyCondition(c, true);
 const withoutEvent: Evaluator = c => knowsLegacyCondition(c, false);
 const executor: Evaluator = c => EXECUTOR_TYPES.has(c?.type) || knowsLegacyCondition(c, true);
-const readyPhase: Evaluator = c => c?.type === 'hand_size';
+/** AbilitySystemManager.isRestricted / canChallengeReady, which say which card or player they ask about. */
+const withSubject: Evaluator = c => knowsLegacyCondition(c, false, true);
+const isEnforced = (effect: any) => forbiddenActions(effect).length > 0 || allowsChallengingReady(effect);
 const nobody: Evaluator = () => false;
 
 /** Which code reads a condition written on the ability itself? */
@@ -119,7 +103,8 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
     if (ability.type === 'triggered') return withEvent;
     const continuous = ability.type === 'static'
         && (ability.keyword || ability.effects?.some((e: any) => ['modify_stats', 'grant_keyword'].includes(e.type)));
-    return continuous ? withoutEvent : nobody;
+    if (continuous) return withoutEvent;
+    return ability.type === 'static' && ability.effects?.some(isEnforced) ? withSubject : nobody;
 }
 
 /** Which code reads a condition written on an effect? */
@@ -132,7 +117,7 @@ function effectEvaluator(ability: any, card: any, effect: any, topLevel: boolean
             // The rule for while_challenging leans on performChallenge, which reads only the keyword.
             return c => withoutEvent(c) && (c.type !== 'while_challenging' || ability.keyword === 'challenger');
         }
-        return topLevel && effect.restriction === 'cant_ready' ? readyPhase : nobody;
+        return topLevel && isEnforced(effect) ? withSubject : nobody;
     }
     if (['conditional', 'conditional_action'].includes(effect.type)) return executor;
     // executeAbility / executeActionCard check these. The executor does not, so nested effects and

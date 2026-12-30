@@ -176,6 +176,7 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
             // §5/B1 (2026-08-17): migrated verbatim from executor.ts. The controlling player gains
             // lore (amount may be an expression, so it goes through the executor's conditionEvaluator).
             case 'gain_lore': {
+                if (this.turnManager.abilitySystem?.isRestricted?.('gain_lore', player)) break;
                 const amount = this.executor.conditionEvaluator.evaluateExpression(effect.amount, context);
                 player.lore += amount;
                 const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
@@ -191,7 +192,7 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 const targets = await this.resolveTargets(effect.target, context);
                 const amount = effect.amount;
                 targets.forEach((target: any) => {
-                    if (target.lore !== undefined) {
+                    if (target.lore !== undefined && !this.turnManager.abilitySystem?.isRestricted?.('lose_lore', target)) {
                         target.lore = Math.max(0, target.lore - amount);
                         this.turnManager.logger.info(`[DrawLore] ${target.name} lost ${amount} lore (Total: ${target.lore})`);
                     }

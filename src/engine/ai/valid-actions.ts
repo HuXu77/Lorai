@@ -68,7 +68,12 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         return false;
     });
 
+    const isRestricted: typeof manager.abilitySystem.isRestricted = (action, subject, challenger) =>
+        !!manager.abilitySystem?.isRestricted(action, subject, challenger);
+
     player.hand.forEach(card => {
+        if (isRestricted('play', card)) return;
+
         const cost = manager.abilitySystem ? manager.abilitySystem.getModifiedCost(card, player) : card.cost;
         if (cost <= readyInk) {
             if (restrictedSongs && card.subtypes.includes('Song')) {
@@ -133,6 +138,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             return;
         }
 
+        if (isRestricted('quest', card)) return;
+
         actions.push({ type: ActionType.Quest, playerId, cardId: card.instanceId });
     });
 
@@ -160,13 +167,12 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             return isDry || hasRush;
         });
         // CRITICAL: Characters must be exerted to be challenged. Locations can be challenged regardless of state.
-        const exertedTargets = opponent.play.filter(c =>
-            (!c.ready && c.type === 'Character') ||
-            c.type === CardType.Location
-        );
+        const targets = opponent.play.filter(c => c.type === 'Character' || c.type === CardType.Location);
 
         readyAttackers.forEach(attacker => {
-            exertedTargets.forEach(target => {
+            targets.forEach(target => {
+                if (target.ready && target.type === 'Character'
+                    && !manager.abilitySystem?.canChallengeReady(attacker, target)) return;
                 if (!manager.canChallenge(attacker, target)) return;
 
                 actions.push({
@@ -181,12 +187,13 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
     // 5. Sing Song
     // Characters with cost >= 3 (or Singer N keyword) can exert to sing songs from hand
-    const songCards = player.hand.filter(card => card.subtypes?.includes('Song'));
+    const songCards = player.hand.filter(card => card.subtypes?.includes('Song') && !isRestricted('play', card));
     if (songCards.length > 0) {
         // Find eligible singers: ready, dry characters that can sing
         const eligibleSingers = player.play.filter(character => {
             if (!character.ready) return false;
             if (character.turnPlayed >= manager.game.state.turnCount) return false; // Not dry
+            if (isRestricted('sing', character)) return false;
             return true;
         });
 

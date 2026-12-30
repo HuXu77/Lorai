@@ -62,14 +62,14 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
 | 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
-| 2.9 | Gates ignored in `getModifiedKeywords`: Powerline's Rush and Maximus - Relentless Stallion's Challenger are always on | `ability-system.ts`; after 2.4 | ◐ |
+| 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
-| 2.11 | Static conditions still ignored: restrictions ("can't be challenged while …") and effects other than stat buffs | `ability-system.ts`, restriction checks; do with 2.9 | ◐ |
+| 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.16, Anna - Soothing Sister not looked at) |
 | 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
 | 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist); each effect also gets a fresh context, so "reveal, then if …" always takes "otherwise" | `use-ability.ts`, `executor.ts`; after 2.5 | ☐ |
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
-| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up | one agent per item | ☐ |
+| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns, Magica De Spell's discard protection (15+ discard sites) | one agent per item | ☐ |
 | 2.17 | The guard skips actions with no `abilities` array, hiding Get to Safety! (always draws), Right Behind You and Time to Go! (parts missing) | guard, action parser | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
@@ -102,6 +102,13 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Seafarer, Little John - Sir Reginald). Same for "At the start of your turn … choose one".
 - `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
 - Red Alert's lore loss does nothing and its "3 ¤ or less" limit is missing; The Terror That Flaps in the Night can target your own characters.
+- `executeChallenge` ignores temporary "can't be challenged" effects, though `canChallenge` refuses them.
+- `canChallenge` refuses every ready location, so the UI and bot never offer it.
+- `getModifiedKeywords` treats a card's own triggered or activated keyword grants as always on (up to 9 cards, e.g. Raya - Guidance Seeker, Royal Guard).
+- `recalculate.ts` gives a self-only keyword to all your characters, so the bot may offer illegal challenges.
+- From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
+  Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
+  for a restricted character (the engine refuses it).
 - Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
@@ -152,3 +159,6 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.6 merged (27 → 20). Also fixed on the way: ten cards that returned two cards from the discard instead of one,
   "top of your deck" returns that went to the bottom, and move-damage cards that used the wrong source or destination. These
   extras are covered by a parse comparison and the existing suite, not by new play tests.
+- **2026-12-30** — 2.9 and 2.11 merged. Restrictions such as "can't be challenged" and "can't quest" mostly did nothing before;
+  they are now enforced, as is Challenger granted by another card. About 25 cards whose unconditional effect started working
+  this way have no test of their own (granted Challenger is covered by `granted-challenger.test.ts`).

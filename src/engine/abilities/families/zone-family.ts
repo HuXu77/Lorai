@@ -375,7 +375,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             const owner = this.turnManager.game.getPlayer(card.ownerId);
             if (!owner) return;
 
-            card.ready = !exerted;
+            card.ready = !exerted && !this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', owner);
             moveCardToZone(owner, card, ZoneType.Inkwell);
 
             if (this.turnManager) {
@@ -433,7 +433,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             // Take from top of deck (end of array)
             const card = takeCardFromTop(targetPlayer);
             if (card) {
-                card.ready = !effect.exerted; // Facedown is visual only; ready/exerted is functional
+                card.ready = !effect.exerted && !this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', targetPlayer); // Facedown is visual only; ready/exerted is functional
                 moveCardToZone(targetPlayer, card, ZoneType.Inkwell);
 
                 this.turnManager.trackZoneChange(card, 'deck', 'inkwell');

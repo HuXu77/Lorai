@@ -6,6 +6,7 @@
  */
 
 import { gateOpen, recordTurnEvent } from '../conditions';
+import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
@@ -220,6 +221,86 @@ export class AbilitySystemManager {
     /** Evaluate a condition its own evaluator has no case for, from the player's point of view. */
     private legacyCondition(condition: any, player: any, card: any): boolean {
         return evaluateLegacyCondition(condition, { turnManager: this.turnManager, player, card });
+    }
+
+    /**
+     * Does a static ability, or one effect of it, apply right now? Every condition it carries (gate,
+     * legacy condition on the ability, legacy condition on the effect) is checked here and nowhere
+     * else. `subject` is the card or player being asked about, for conditions such as "while here".
+     */
+    private staticApplies(ability: any, effect: any, sourceCard: any, subject?: any): boolean {
+        if (!this.isGateOpen(ability, sourceCard)) return false;
+        const conditions = [ability.condition, effect?.condition].filter(Boolean);
+        if (conditions.length === 0) return true;
+        const player = this.turnManager.game.getPlayer(sourceCard.ownerId);
+        return conditions.every(condition => evaluateLegacyCondition(condition, {
+            turnManager: this.turnManager, player, card: sourceCard, subject,
+        }));
+    }
+
+    /** Continuous effects of the wanted kind that apply right now, from every card in play. */
+    private *activeStaticEffects(wanted: (effect: any) => boolean, subject?: any): IterableIterator<[any, any]> {
+        const sources: [any, any[]][] = [...this.staticAbilities.entries()].filter(([card]) => card.zone === ZoneType.Play);
+        // A card still in hand isn't registered, but "You can't play this character unless…" is about it.
+        if (Array.isArray(subject?.parsedEffects) && !this.staticAbilities.has(subject)) {
+            sources.push([subject, subject.parsedEffects.filter((a: any) => !a.type || a.type === 'static')]);
+        }
+        for (const [card, abilities] of sources) {
+            for (const ability of abilities) {
+                for (const effect of ability.effects ?? []) {
+                    if (wanted(effect) && this.staticApplies(ability, effect, card, subject)) yield [card, effect];
+                }
+            }
+        }
+    }
+
+    /**
+     * Does a continuous effect forbid this right now? `subject` is the card that would do it (or have
+     * it done to it), or the player for the player-level actions. `challenger` is who would be
+     * challenging, for "can't be challenged by …"; without one only blanket restrictions count.
+     */
+    isRestricted(action: RestrictedAction, subject: any, challenger?: any): boolean {
+        for (const [source, effect] of this.activeStaticEffects(e => forbiddenActions(e).includes(action), subject)) {
+            if (this.restrictionCovers(action, effect, subject, source)
+                && (action !== 'be_challenged' || restrictsChallenger(effect, challenger))) {
+                this.turnManager.logger.debug(`[AbilitySystem] ${source.name} stops ${subject.name}: ${action}`);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private restrictionCovers(action: RestrictedAction, effect: any, subject: any, source: any): boolean {
+        const targetType = effect.target?.type ?? effect.target;
+        const targetsOpponents = ['all_opponents', 'opponents'].includes(targetType);
+        if (action === 'enter_inkwell_ready' || action === 'gain_lore' || action === 'lose_lore') {
+            return (subject.id !== source.ownerId) === targetsOpponents;
+        }
+        if (action === 'play' && targetsOpponents) {
+            return subject.ownerId !== source.ownerId && subject.type === 'Action'
+                && this.cardMatchesFilter(subject, effect.filter, ctxOf(source));
+        }
+        return this.staticEffectTargets(subject, effect.target, source);
+    }
+
+    /** May this character challenge that one even though it is ready? */
+    canChallengeReady(attacker: any, target?: any): boolean {
+        for (const [source, effect] of this.activeStaticEffects(e => allowsChallengingReady(e, target), attacker)) {
+            if (this.staticEffectTargets(attacker, effect.target, source)) return true;
+        }
+        return false;
+    }
+
+    /** Challenger +N this character has been granted by continuous effects, its own included. */
+    getGrantedChallenger(card: any): number {
+        const grants = (e: any) => e.type === 'grant_keyword' && /^challenger/i.test(String(e.keyword));
+        let total = 0;
+        for (const [source, effect] of this.activeStaticEffects(grants, card)) {
+            if (this.staticEffectTargets(card, effect.target, source)) {
+                total += effect.amount ?? Number(/\d+/.exec(effect.keyword)?.[0] ?? 0);
+            }
+        }
+        return total;
     }
 
     /** Registered static abilities whose gate currently holds. */
@@ -907,17 +988,7 @@ export class AbilitySystemManager {
                         if (amount === 0) continue;
 
 
-                        // Check conditions
-                        if ((ability as any).condition) {
-                            const cond = (ability as any).condition;
-                            const result = this.evaluateEffectCondition(cond, this.turnManager.game.getPlayer(sourceCard.ownerId), sourceCard);
-                            if (!result) continue;
-                        }
-
-                        if (effect.condition) {
-                            const result = this.evaluateEffectCondition(effect.condition, this.turnManager.game.getPlayer(sourceCard.ownerId), sourceCard);
-                            if (!result) continue;
-                        }
+                        if (!this.staticApplies(ability, effect, sourceCard)) continue;
 
                         // Determine if this card is the target
                         const isTarget = this.staticEffectTargets(card, (effect as any).target, sourceCard);
@@ -1020,16 +1091,8 @@ export class AbilitySystemManager {
             if (sourceCard.zone !== ZoneType.Play) continue;
 
             for (const ability of abilities) {
-                // Check ability-level conditions
-                if (ability.condition && !this.evaluateEffectCondition(ability.condition, this.turnManager.game.getPlayer(sourceCard.ownerId), sourceCard)) {
-                    continue;
-                }
-
                 for (const effect of ability.effects) {
-                    // Check effect-level conditions
-                    if ('condition' in effect && effect.condition && !this.evaluateEffectCondition(effect.condition, this.turnManager.game.getPlayer(sourceCard.ownerId), sourceCard)) {
-                        continue;
-                    }
+                    if (!this.staticApplies(ability, effect, sourceCard)) continue;
 
                     // Check if ability grants Resist
                     let amount = 0;
@@ -1136,10 +1199,7 @@ export class AbilitySystemManager {
         // Helper to add keywords from effects
         const processEffects = (abilities: any[], sourceCard: any) => {
             for (const ability of abilities) {
-                // Check ability-level conditions
-                if (ability.condition && !this.evaluateEffectCondition(ability.condition, this.turnManager.game.getPlayer(sourceCard.ownerId), sourceCard)) {
-                    continue;
-                }
+                if (!this.staticApplies(ability, undefined, sourceCard)) continue;
 
                 // BACKWARDS COMPATIBILITY: Handle old test format with action: 'keyword_X'
                 if (ability.action && ability.action.startsWith('keyword_')) {
@@ -1165,10 +1225,7 @@ export class AbilitySystemManager {
                 if (!ability.effects || !Array.isArray(ability.effects)) continue;
 
                 for (const effect of ability.effects) {
-                    // Check effect-level conditions
-                    if ('condition' in effect && effect.condition && !this.evaluateEffectCondition(effect.condition, this.turnManager.game.getPlayer(sourceCard.ownerId), sourceCard)) {
-                        continue;
-                    }
+                    if (!this.staticApplies(ability, effect, sourceCard)) continue;
 
                     // Handle 'grant_keyword' and simple 'keyword' type
                     if (effect.type === 'grant_keyword' || effect.type === 'keyword') {
@@ -1293,7 +1350,8 @@ export class AbilitySystemManager {
      */
     private staticEffectTargets(card: any, targetSpec: any, sourceCard: any): boolean {
         const type = typeof targetSpec === 'string' ? targetSpec : targetSpec?.type;
-        const filter = (typeof targetSpec === 'object' && targetSpec?.filter) || {};
+        // Ursula - Sea Witch Queen carries `other` on the target itself.
+        const filter = { ...(targetSpec?.other && { other: true }), ...targetSpec?.filter };
 
         // No target, or an explicit self target, means the source card only.
         if (!type || type === 'self') {
@@ -1314,8 +1372,13 @@ export class AbilitySystemManager {
                 break;
             case 'all_opposing_characters':
             case 'each_opposing_character':
+            case 'opposing_characters':
                 inScope = !sameOwner;
                 break;
+            case 'your_locations':
+            case 'other_locations':
+                return sameOwner && card.type === 'Location'
+                    && (type === 'your_locations' || card.instanceId !== sourceCard.instanceId);
             default:
                 this.turnManager.logger.error(
                     `[AbilitySystem] UNIMPLEMENTED static target type '${type}' on ` +
