@@ -18,7 +18,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
-import { moveCardToZone, putCardsOnTop, takeCardFromTop } from '../../state';
+import { moveCardToZone, peekDeckTop, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { putCardUnder } from '../../effects/put-card-under';
 import { recordOutcome } from '../../conditions/outcome';
@@ -113,7 +113,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             return;
         }
 
-        const cardToPlace = takeCardFromTop(player)!;
+        const cardToPlace = peekDeckTop(player);
         (cardToPlace as any).ready = true;
         await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown: true });
         this.turnManager?.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
@@ -131,7 +131,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             this.turnManager.logger.debug(`[${player.name}] No cards in deck to Boost.`);
             return;
         }
-        const topCard = takeCardFromTop(player)!;
+        const topCard = peekDeckTop(player);
         await putCardUnder(this.turnManager, card, topCard, { facedown: true });
         this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${card.meta.cardsUnder.length} total)`);
         // Recalculate static abilities so conditional buffs (e.g. Flynn Rider) pick up the change.
@@ -157,7 +157,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         let cardToPlace: any = null;
         if (source === 'top_of_deck') {
             if (player.deck.length > 0) {
-                cardToPlace = takeCardFromTop(player)!;
+                cardToPlace = peekDeckTop(player);
             } else if (!optional) {
                 this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
                 return;
@@ -223,7 +223,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
 
             if (owner.deck.length > 0) {
-                const card = takeCardFromTop(owner);
+                const card = peekDeckTop(owner);
                 if (card) {
                     await putCardUnder(this.turnManager, target, card, { facedown: true });
 

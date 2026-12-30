@@ -77,6 +77,10 @@ export function trackPlayer(player: object, state: GameState): void {
     gameOfPlayer.set(player, state);
 }
 
+export function gameOf(player: object): GameState | undefined {
+    return gameOfPlayer.get(player);
+}
+
 /**
  * The log of the turn each event happened in. passTurn does not wait for end-of-turn triggers, so
  * the second of them is checked after the next turn has begun and must still see its own turn.

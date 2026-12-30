@@ -1,5 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
-import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop, takeCardsFromTop } from '../../state';
+import { moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../../state';
 import { returnCardToHand } from '../../combat';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
@@ -103,7 +103,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 // Look at top N, one to hand, rest to bottom
                 {
                     const amount = effect.amount || 1;
-                    const looked = takeCardsFromTop(player, amount);
+                    const looked = peekCardsFromTop(player, amount);
                     if (looked.length === 0) return;
 
                     let selectedId: string | null = null;
@@ -160,7 +160,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     
                     for (const targetPlayer of targets) {
                         if (!targetPlayer || !targetPlayer.deck) continue;
-                        const cards = takeCardsFromTop(targetPlayer, amount);
+                        const cards = peekCardsFromTop(targetPlayer, amount);
                         cards.forEach((c: any) => {
                             if (effect.facedown) c.facedown = true;
                             if (effect.exerted) c.ready = false;
@@ -179,7 +179,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
 
             case 'reveal_and_put_multiple':
                 // Reveal top cards and put them somewhere
-                const revealed = takeCardsFromTop(player, effect.amount);
+                const revealed = peekCardsFromTop(player, effect.amount);
                 revealed.forEach((c: any) => {
                     if (effect.destination === 'hand') {
                         moveCardToZone(player, c, ZoneType.Hand);
@@ -195,7 +195,6 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     const top = peekDeckTop(player);
                     if (top.name === effect.cardName) {
                         // Play it
-                        takeCardFromTop(player);
                         moveCardToZone(player, top, ZoneType.Play, 'played');
                         this.turnManager.logger.info(`[Specialized] ✨ Revealed and played ${top.name}`);
                     } else {

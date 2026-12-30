@@ -1,5 +1,5 @@
 import { BaseFamilyHandler } from './base-family-handler';
-import { moveCardToZone, peekDeckTop, putCardsOnBottom, takeCardFromTop } from '../../state';
+import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
 import { banishCard } from '../../combat/banishment';
@@ -984,15 +984,13 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     const decision = response.selectedIds[0];
 
                     // Execute decision
-                    // Remove card from deck NOW
-                    const poppedCard = takeCardFromTop(opponent)!;
 
                     if (decision === 'hand') {
-                        moveCardToZone(opponent, poppedCard, ZoneType.Hand);
-                        this.turnManager.logger.info(`[OpponentInteraction] ✋ ${opponent.name} put ${poppedCard.name} into hand`);
+                        moveCardToZone(opponent, topCard, ZoneType.Hand);
+                        this.turnManager.logger.info(`[OpponentInteraction] ✋ ${opponent.name} put ${topCard.name} into hand`);
                     } else {
-                        putCardsOnBottom(opponent, poppedCard);
-                        this.turnManager.logger.info(`[OpponentInteraction] ⬇️ ${opponent.name} put ${poppedCard.name} on bottom of deck`);
+                        putCardsOnBottom(opponent, topCard);
+                        this.turnManager.logger.info(`[OpponentInteraction] ⬇️ ${opponent.name} put ${topCard.name} on bottom of deck`);
                     }
                 }
                 break;

@@ -72,7 +72,7 @@ import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
 import { singersOf } from '../conditions';
 import { recordOutcome, type Outcomes } from '../conditions/outcome';
-import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
+import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
 import { putCardUnder } from '../effects/put-card-under';
 
@@ -2871,12 +2871,7 @@ export class EffectExecutor {
         const amount = effect.amount;
 
         // Look at top X cards
-        const cardsToLook = [];
-        for (let i = 0; i < amount; i++) {
-            if (player.deck.length > 0) {
-                cardsToLook.push(takeCardFromTop(player));
-            }
-        }
+        const cardsToLook = peekCardsFromTop(player, amount).reverse(); // top first
 
         if (cardsToLook.length === 0) return;
 
@@ -2922,7 +2917,6 @@ export class EffectExecutor {
         // Deck convention: end of array = top (see reveal/mill), start = bottom (see look_and_move).
         const putRevealedOnBottom = () => {
             if (player.deck.length > 0 && peekDeckTop(player).instanceId === revealedCard.instanceId) {
-                takeCardFromTop(player);
                 putCardsOnBottom(player, revealedCard);
                 if (this.turnManager) {
                     this.turnManager.logger.info(`[EffectExecutor] ${player.name} put revealed ${revealedCard.name} on the bottom of their deck`);
@@ -2959,22 +2953,6 @@ export class EffectExecutor {
 
         if (this.turnManager) {
             this.turnManager.logger.info(`[EffectExecutor] ${player.name} playing revealed card ${revealedCard.name} for free`);
-        }
-
-        // Remove from deck (it was just revealed, so it's still on top or popped? 
-        // reveal_top_card just peeked at it (deck[length-1]). It didn't pop it.
-        // So we need to pop it from deck.
-
-        // Check if it's still on top of deck
-        if (player.deck.length > 0 && peekDeckTop(player).instanceId === revealedCard.instanceId) {
-            takeCardFromTop(player);
-        } else {
-            // It might have moved?
-            if (this.turnManager) {
-                this.turnManager.logger.warn(`[EffectExecutor] Revealed card ${revealedCard.name} is not on top of deck anymore?`);
-            }
-            // Try to find it in deck and remove it?
-            // For now assume it is.
         }
 
         // Add the existing instance to play; never re-instantiate a revealed card.

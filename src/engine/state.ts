@@ -8,7 +8,7 @@ import {
     ContinuousEffect
 } from './models';
 import { parseToAbilityDefinition } from './ability-parser';
-import { MoveReason, recordMove, trackPlayer } from './conditions/turn-log';
+import { gameOf, MoveReason, recordMove, trackPlayer } from './conditions/turn-log';
 // import { v4 as uuidv4 } from 'uuid';
 
 // Simple ID generator if we don't want to add uuid dependency yet
@@ -42,63 +42,133 @@ export function takeCardFromBottom(player: any): any {
     return player.deck.shift();
 }
 
-/** Remove up to `amount` top cards, returned in their existing bottom-to-top order. */
-export function takeCardsFromTop(player: any, amount: number): CardInstance[] {
-    if (amount <= 0) return [];
-    return player.deck.splice(-Math.min(amount, player.deck.length));
+/**
+ * Up to `amount` top cards, in their existing bottom-to-top order. They stay in the deck until
+ * something moves them: a card held outside every zone while a player chooses is lost if the
+ * effect then doesn't place it.
+ */
+export function peekCardsFromTop(player: any, amount: number): CardInstance[] {
+    return amount > 0 ? player.deck.slice(-amount) : [];
 }
 
-/** Remove a card from wherever it is. Returns whether it was found, and the zone it came from. */
+/** Take an existing card out of wherever it is, to be put under another card. */
+export function takeCardToPutUnder(player: any, card: CardInstance): void {
+    const stack = takeStack(card, detachCard(player, card).from, UNDER);
+    card.zone = UNDER;
+    for (const under of stack) relocate(player, under, ZoneType.Discard, 'push');
+}
+
+const isSame = (a: any, b: any) => (b.instanceId != null ? a.instanceId === b.instanceId : a === b);
+
+/** The player whose zones a card belongs in: its owner, if we know the game they are in. */
+function ownerOf(player: any, card: any): any {
+    return gameOf(player)?.players[card.ownerId] ?? player;
+}
+
+/** The cards directly under `host`, in every representation (they normally share one array). */
+function underArrays(host: any): any[][] {
+    return [...new Set([host?.meta?.cardsUnder, host?.cardsUnder])].filter(Array.isArray) as any[][];
+}
+
+/** The characters `card` was shifted onto, topmost first. */
+function shiftedUnder(card: any): any[] {
+    const found: any[] = [];
+    for (let c = card?.meta?.shiftedUnder; c; c = c.meta?.shiftedUnder) found.push(c);
+    return found;
+}
+
+/**
+ * Remove a card from wherever it is, in either player's zones or under a card in play. Returns
+ * whether it was found, and the zone it came from.
+ */
 function detachCard(player: any, card: CardInstance): { wasSomewhere: boolean; from: ZoneType } {
     let wasSomewhere = false;
     let from = card.zone; // already taken out of its array (e.g. off the top of the deck)
-    for (const [zone, key] of ZONE_KEYS) {
-        const arr = player[key];
-        if (!Array.isArray(arr)) continue;
-        for (let i = arr.length - 1; i >= 0; i--) {
-            const sameInstance = card.instanceId != null
-                ? arr[i].instanceId === card.instanceId
-                : arr[i] === card;
-            if (sameInstance) {
+    for (const p of new Set<any>([player, ...Object.values(gameOf(player)?.players ?? {})])) {
+        if (!p) continue;
+        for (const [zone, key] of ZONE_KEYS) {
+            const arr = p[key];
+            if (!Array.isArray(arr)) continue;
+            for (let i = arr.length - 1; i >= 0; i--) {
+                if (!isSame(arr[i], card)) continue;
                 arr.splice(i, 1);
                 if (!wasSomewhere) from = zone;
                 wasSomewhere = true;
             }
         }
-    }
-    // Also detach from UNDER a host in play (Boost / "put a card under this character-or-location").
-    // Under-cards live in `host.cardsUnder` (=== `host.meta.cardsUnder`), not a player zone, so
-    // without this a card returned from under a host stayed dangling under it while also appearing
-    // in its new zone (e.g. Graveyard of Christmas Future returning its stashed cards to hand).
-    for (const host of (player.play || [])) {
-        const under = host?.meta?.cardsUnder ?? host?.cardsUnder;
-        if (!Array.isArray(under)) continue;
-        for (let i = under.length - 1; i >= 0; i--) {
-            const same = card.instanceId != null ? under[i].instanceId === card.instanceId : under[i] === card;
-            if (same) {
-                under.splice(i, 1); // cardsUnder and meta.cardsUnder are the same array reference
+        // Under-cards live on their host, not in a zone array, so a card returned from under one
+        // would otherwise stay there as well as appearing in its new zone.
+        for (const host of p.play || []) {
+            for (const under of underArrays(host)) {
+                for (let i = under.length - 1; i >= 0; i--) {
+                    if (!isSame(under[i], card)) continue;
+                    under.splice(i, 1);
+                    wasSomewhere = true;
+                }
+            }
+            for (const above of [host, ...shiftedUnder(host)]) {
+                if (!above.meta?.shiftedUnder || !isSame(above.meta.shiftedUnder, card)) continue;
+                above.meta.shiftedUnder = above.meta.shiftedUnder.meta?.shiftedUnder;
+                from = UNDER;
                 wasSomewhere = true;
+                break;
             }
         }
     }
     return { wasSomewhere, from };
 }
 
+/** Where a card under another one is, as far as the turn log is concerned: in no zone. */
+const UNDER = 'under_character' as ZoneType;
+
+/**
+ * A stack leaves play together: the cards under `card` go to the same zone it does. `card` keeps
+ * its list of them, for abilities that ask what was under it, until it enters play again.
+ */
+function takeStack(card: any, from: ZoneType, to: ZoneType): any[] {
+    if (from !== ZoneType.Play && to === ZoneType.Play) {
+        delete card.cardsUnder;
+        if (card.meta) {
+            delete card.meta.cardsUnder;
+            delete card.meta.shiftedUnder;
+        }
+    }
+    if (from !== ZoneType.Play || to === ZoneType.Play) return [];
+    const stack = [...new Set([...underArrays(card).flat(), ...shiftedUnder(card)])];
+    for (const under of stack) {
+        under.zone = UNDER;
+        under.facedown = to === ZoneType.Inkwell;
+        under.ready = to !== ZoneType.Inkwell || card.ready; // "into your inkwell facedown and exerted"
+        under.damage = 0;
+        if (under.baseStrength !== undefined) under.strength = under.baseStrength;
+        if (under.baseWillpower !== undefined) under.willpower = under.baseWillpower;
+        if (under.baseLore !== undefined) under.lore = under.baseLore;
+    }
+    return stack;
+}
+
+/** The one place a card changes zone. `end` is the end of the array it is added to. */
+function relocate(player: any, card: any, to: ZoneType, end: 'push' | 'unshift', reason?: MoveReason): boolean {
+    const key = ZONE_KEYS.find(([z]) => z === to)?.[1];
+    if (!key) throw new Error(`Unknown zone: ${to}`);
+    const { wasSomewhere, from } = detachCard(player, card);
+    const stack = takeStack(card, from, to);
+    const owner = ownerOf(player, card);
+    card.zone = to;
+    owner[key][end](card);
+    recordMove(owner, card, from, to, reason);
+    for (const under of stack) relocate(player, under, to, end);
+    return wasSomewhere;
+}
+
 /** Place existing instances on top, preserving the cards' supplied bottom-to-top order. */
 export function putCardsOnTop(player: any, ...cards: any[]): void {
-    for (const card of cards) {
-        const { from } = detachCard(player, card);
-        recordMove(player, card, from, ZoneType.Deck);
-        card.zone = ZoneType.Deck;
-        player.deck.push(card);
-    }
+    for (const card of cards) relocate(player, card, ZoneType.Deck, 'push');
 }
 
 /** Place existing instances on bottom, preserving the cards' supplied bottom-to-top order. */
 export function putCardsOnBottom(player: any, ...cards: any[]): void {
-    for (const card of cards) recordMove(player, card, detachCard(player, card).from, ZoneType.Deck);
-    for (const card of cards) card.zone = ZoneType.Deck;
-    player.deck.unshift(...cards);
+    for (const card of [...cards].reverse()) relocate(player, card, ZoneType.Deck, 'unshift');
 }
 
 /** Draw the top card without re-instantiating it or changing its instance ID. */
@@ -115,6 +185,8 @@ export function drawCard(player: any): CardInstance | undefined {
  *
  * The §6 bug class is a card whose array and `card.zone` disagree — `banishCard` gated on the
  * stale `card.zone` and silently did nothing. Anything routed through here can't produce that.
+ * A card only ever goes to its OWNER's zones, whichever player is passed, and takes the cards
+ * under it along when it leaves play.
  * It touches ONLY location; state resets (ready, damage) are the caller's business. Works on
  * any player-shaped object with the five zone arrays (not just `PlayerState`), so mocks and
  * real state alike stay consistent.
@@ -125,13 +197,7 @@ export function drawCard(player: any): CardInstance | undefined {
  * @returns true if the card was found in some zone and moved; false if it was floating.
  */
 export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType, reason?: MoveReason): boolean {
-    const { wasSomewhere, from } = detachCard(player, card);
-    card.zone = toZone;
-    const targetKey = ZONE_KEYS.find(([z]) => z === toZone)?.[1];
-    if (!targetKey) throw new Error(`Unknown zone: ${toZone}`);
-    player[targetKey].push(card);
-    recordMove(player, card, from, toZone, reason);
-    return wasSomewhere;
+    return relocate(player, card, toZone, 'push', reason);
 }
 
 export class PlayerState implements Player {
