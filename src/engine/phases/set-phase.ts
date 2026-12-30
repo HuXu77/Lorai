@@ -35,7 +35,7 @@ export function executeSetPhase(turnManager: TurnManager, player: PlayerState): 
         if (card.type === 'Location') {
             // Use card.lore directly as it is the source of truth after recalculateEffects
             const lore = card.lore || 0;
-            if (lore > 0) {
+            if (lore > 0 && !abilitySystem.isRestricted('gain_lore', player)) {
                 player.lore += lore;
                 logger.action(player.name, `Gained ${lore} lore from location ${card.name}`);
             }

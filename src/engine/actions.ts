@@ -10,7 +10,7 @@ import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as draw
 import { executeRecalculateEffects, evaluateCondition, executeResolveEffect } from './effects';
 import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
 import { getValidActions as getValidActionsHelper } from './ai/valid-actions';
-import { executeChallenge, canChallenge as canChallengeHelper, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
+import { executeChallenge, isChallengeForbidden, canChallenge as canChallengeHelper, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
 
 // Conditional import for Node.js environment only
 let GameLogger: any, LogLevel: any, LogColor: any;
@@ -847,7 +847,8 @@ export class TurnManager {
         // We assume 'attackerCanChallengeReady' is false unless specific effects are active (not passed here yet, but we can check effects)
         // Check for "can challenge ready characters" effect on attacker
         const canChallengeReady = attacker.keywords?.includes('Charge') || // Not Charge, maybe specific ability?
-            attacker.parsedEffects?.some((e: any) => e.type === 'can_challenge_ready');
+            attacker.parsedEffects?.some((e: any) => e.type === 'can_challenge_ready') ||
+            this.abilitySystem.canChallengeReady(attacker, target);
 
         // Alert = "This character can challenge as if they had Evasive", so it must
         // satisfy the same gate. combat/challenge.ts was taught this (APP-602) but this
@@ -878,6 +879,8 @@ export class TurnManager {
         }
 
         // Restrictions
+        if (isChallengeForbidden(this.abilitySystem, attacker, target)) return false;
+
         const restrictions = this.game.state.activeEffects.filter(e =>
             e.type === 'restriction' &&
             e.targetCardIds?.includes(target.instanceId)
@@ -3931,7 +3934,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
     */
     public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string) {
-        if (amount <= 0) return;
+        if (amount <= 0 || this.abilitySystem.isRestricted('be_dealt_damage', card)) return;
 
         let finalAmount = amount;
 

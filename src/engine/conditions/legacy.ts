@@ -1,5 +1,6 @@
 import { describeUnknownKeys, matchesFilter } from '../abilities/card-filter';
 import { ZoneType } from '../models';
+import { gateOpen } from './index';
 import { turnEntries } from './turn-log';
 import type { GateContext } from './types';
 
@@ -15,6 +16,8 @@ import type { GateContext } from './types';
 export interface LegacyContext extends GateContext {
     /** The event the ability listens for. Event contexts don't reliably carry it themselves. */
     triggerEvent?: string;
+    /** For static abilities: the card or player the effect would apply to, when the caller asks per target. */
+    subject?: any;
 }
 
 type Evaluate = (condition: any, ctx: LegacyContext) => boolean;
@@ -102,8 +105,8 @@ const handEmpty: Evaluate = (_c, ctx) => ctx.player?.hand?.length === 0;
 const presence: Evaluate = (condition, ctx) => {
     if (!condition.filter) return false;
     const { characterAtLocation, exerted, ...filter } = condition.filter;
-    return (characterAtLocation ? charactersHere(ctx) : inPlay(ctx)).some(c =>
-        (!exerted || isExerted(c)) && matches(c, filter, ctx));
+    return (characterAtLocation ? charactersHere(ctx) : inPlay(ctx)).filter(c =>
+        (!exerted || isExerted(c)) && matches(c, filter, ctx)).length >= (condition.amount ?? 1);
 };
 
 const characterHere: Evaluate = (condition, ctx) => {
@@ -116,21 +119,38 @@ const characterHere: Evaluate = (condition, ctx) => {
 
 const exertedCharacterHere: Evaluate = (_c, ctx) => charactersHere(ctx).some(isExerted);
 
-/** On a location, "here" is that location; on anything else, the event's card is at any location. */
+/**
+ * On a location, "here" is that location; on anything else, the card is at any location. The card is
+ * the one the static effect would apply to, or else the triggering event's.
+ */
 const atLocation: Evaluate = (_c, ctx) => {
+    const who = ctx.subject ?? ctx.eventContext?.card;
     if (ctx.card?.type === 'Location') {
-        const locationId = ctx.eventContext?.card?.locationId;
-        return !!locationId && locationId === ctx.card.instanceId;
+        return !!who?.locationId && who.locationId === ctx.card.instanceId;
     }
-    return !!(ctx.eventContext?.card ?? ctx.card)?.locationId;
+    return !!(who ?? ctx.card)?.locationId;
 };
 
+const exertedSelf: Evaluate = (_c, ctx) => isExerted(ctx.card);
+
 const RULES: Record<string, Evaluate> = {
+    // Combinators
+    and: (condition, ctx) => condition.conditions.every((c: any) => evaluateLegacyCondition(c, ctx)),
+    // "Unless …": holds, so the restriction applies, while the clause inside does not.
+    unless_gate: (condition, ctx) => !gateOpen(condition.gate, ctx),
+    unless_presence: (condition, ctx) => !presence(condition, ctx),
+    unless_have_card: (condition, ctx) => !presence(condition, ctx),
+    unless_location: (_c, ctx) => !ctx.card?.locationId,
+    // Peter Pan - Never Land Prankster: asked about each opposing player separately.
+    unless_opponent_challenged_this_turn: (_c, ctx) => !turnEntries(ctx.turnManager, 'card_challenged')
+        .some(e => e.challenger?.ownerId === ctx.subject?.id),
+
     // Whose turn
     during_your_turn: yourTurn,
     my_turn: yourTurn,
     opponent_turn: opponentsTurn,
     opponents_turn: opponentsTurn,
+    during_opponents_turns: opponentsTurn,
 
     // The triggering event
     is_self: (_c, { card, eventContext }) => {
@@ -175,7 +195,9 @@ const RULES: Record<string, Evaluate> = {
     },
 
     // This card
-    self_exerted: (_c, ctx) => isExerted(ctx.card),
+    self_exerted: exertedSelf,
+    while_self_exerted: exertedSelf,
+    while_exerted: exertedSelf,
     self_status: (condition, ctx) => isExerted(ctx.card) === (condition.status === 'exerted'),
     has_no_damage: (_c, ctx) => (ctx.card?.damage ?? 0) === 0,
     has_card_under: (_c, ctx) => (ctx.card?.meta?.cardsUnder ?? ctx.card?.cardsUnder ?? []).length > 0,
@@ -192,11 +214,14 @@ const RULES: Record<string, Evaluate> = {
     location_has_character: characterHere,
     characters_at_location: characterHere,
     while_here_exerted: exertedCharacterHere,
+    has_exerted_character_at_this_location: exertedCharacterHere,
 
     // Your board, hand and discard
     presence,
     has_character: presence,
     have_character_in_play: presence,
+    has_other_exerted_character: (_c, ctx) =>
+        inPlay(ctx).some(c => isCharacter(c) && isExerted(c) && !isSame(c, ctx.card)),
     min_other_characters: (condition, ctx) =>
         inPlay(ctx).filter(c => isCharacter(c) && !isSame(c, ctx.card)).length >= (condition.amount ?? 2),
     has_character_with_stat: (condition, ctx) => inPlay(ctx).some(c =>
@@ -219,6 +244,8 @@ const RULES: Record<string, Evaluate> = {
         inPlay(ctx).filter(c => c.type === 'Item').length >= condition.threshold,
     hand_empty: handEmpty,
     empty_hand: handEmpty,
+    hand_size: (condition, ctx) =>
+        !!ctx.player?.hand && ctx.player.hand.length >= (condition.min ?? condition.amount),
     while_hand_size: (condition, ctx) =>
         !!ctx.player?.hand && compare(ctx.player.hand.length, condition.operator, condition.amount),
     ink_count: (condition, ctx) =>
@@ -231,6 +258,9 @@ const RULES: Record<string, Evaluate> = {
     opponent_has_more_ink: (_c, ctx) => opponents(ctx).some(p => p.inkwell.length > ctx.player.inkwell.length),
     opposing_character_has_damage: (_c, ctx) =>
         opponents(ctx).some(p => p.play.some((c: any) => isCharacter(c) && (c.damage ?? 0) > 0)),
+    opposing_character_damaged_this_turn: (_c, ctx) => gateOpen([{
+        type: 'gate_took_damage', subject: { noun: { type: 'Character' }, owner: 'opponent', min: 1 },
+    }], ctx),
     // Genie - Towering Phantasm: "if each Illumineer has an exerted character in play"
     each_opponent_has: (condition, ctx) => {
         const { status, zone: _zone, ...filter } = condition.filter ?? {};
@@ -244,6 +274,8 @@ const RULES: Record<string, Evaluate> = {
 const SUPPORTED_FORM: Record<string, (condition: any) => boolean> = {
     event_occurred: c => c.event in RESTATED_TRIGGERS || c.event in EVENTS_THIS_TURN,
     count_check: c => !c.filter?.event || c.filter.event === 'cards_put_into_discard_this_turn',
+    and: c => c.conditions.every((inner: any) => knowsLegacyCondition(inner, false, true)),
+    hand_size: c => typeof (c.min ?? c.amount) === 'number',
 };
 
 const normalise = (condition: any) => typeof condition === 'string' ? { type: condition } : condition;
@@ -257,10 +289,13 @@ const isBareFilter = (condition: any) =>
 const NEEDS_EVENT = new Set(['is_self', 'is_self_or_has_subtype', 'in_challenge', 'played_via_shift',
     'while_here', 'at_location', 'character_with_keyword_banished', 'target_has_subtype', 'drawn_cards_count_check']);
 
-export function knowsLegacyCondition(raw: any, hasEvent = true): boolean {
+/** Conditions about the card or player a static effect applies to, for callers that say who that is. */
+const NEEDS_SUBJECT = new Set(['while_here', 'at_location']);
+
+export function knowsLegacyCondition(raw: any, hasEvent = true, hasSubject = false): boolean {
     const condition = normalise(raw);
     if (isBareFilter(condition)) return hasEvent;
-    if (!hasEvent && (NEEDS_EVENT.has(condition?.type) || condition?.event in RESTATED_TRIGGERS)) return false;
+    if (!hasEvent && !(hasSubject && NEEDS_SUBJECT.has(condition?.type)) && (NEEDS_EVENT.has(condition?.type) || condition?.event in RESTATED_TRIGGERS)) return false;
     return Object.prototype.hasOwnProperty.call(RULES, condition?.type)
         && (SUPPORTED_FORM[condition.type]?.(condition) ?? true);
 }
@@ -269,7 +304,7 @@ const reported = new Set<string>();
 
 export function evaluateLegacyCondition(raw: any, ctx: LegacyContext): boolean {
     const condition = normalise(raw);
-    if (!knowsLegacyCondition(condition, !!ctx.eventContext)) {
+    if (!knowsLegacyCondition(condition, !!ctx.eventContext, !!ctx.subject)) {
         const shape = JSON.stringify(condition);
         const card = ctx.card?.fullName || ctx.card?.name || 'unknown card';
         // Continuous effects ask on every recalculation; say it once per card and condition.
@@ -281,7 +316,7 @@ export function evaluateLegacyCondition(raw: any, ctx: LegacyContext): boolean {
     }
     return isBareFilter(condition)
         ? eventCharacterMatches({ filter: condition }, ctx)
-        : RULES[condition.type](condition, ctx);
+        : RULES[condition.type](condition, ctx) !== !!condition.negate; // `negate`: "unless …"
 }
 
 /** Do all of an ability's legacy conditions hold? */

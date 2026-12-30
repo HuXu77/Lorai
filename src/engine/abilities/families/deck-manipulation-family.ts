@@ -703,7 +703,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             this.turnManager.trackZoneChange(card, originalZone, ZoneType.Inkwell);
                         }
 
-                        if (exerted) {
+                        if (exerted || this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', player)) {
                             card.ready = false;
                         }
 
@@ -732,7 +732,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             this.turnManager.trackZoneChange(card, originalZone, ZoneType.Inkwell);
                         }
 
-                        if (exerted) {
+                        if (exerted || this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', owner)) {
                             card.ready = false;
                         }
 

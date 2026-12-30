@@ -137,6 +137,39 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
             return null;
         }
     },
+    // "While this character is exerted and you have no cards in your hand, …" (Tiana - Celebrating Princess)
+    {
+        pattern: /^while this character is exerted and you have no cards in (?:your )?hand, (.+)/i,
+        createAbility: (match, card, text) => {
+            const effects = parseStaticEffects(match[1]);
+            if (effects.length === 0) return null;
+            return {
+                id: generateAbilityId(),
+                cardId: card.id.toString(),
+                type: 'static',
+                condition: { type: 'and', conditions: [{ type: 'self_exerted' }, { type: 'hand_empty' }] },
+                effects,
+                rawText: text
+            } as any;
+        }
+    },
+    // "While you have another Pirate character in play, this character gains Challenger +3." (Kakamora)
+    // Other "while you have another …" cards still lose this condition: roadmap 2.7.
+    {
+        pattern: /^while you have another (\w+) character in play, (this character gains challenger .+)/i,
+        createAbility: (match, card, text) => {
+            const effects = parseStaticEffects(match[2]);
+            if (effects.length === 0) return null;
+            return {
+                id: generateAbilityId(),
+                cardId: card.id.toString(),
+                type: 'static',
+                condition: { type: 'presence', filter: { type: 'character', subtype: match[1], other: true } },
+                effects,
+                rawText: text
+            } as any;
+        }
+    },
     // While you have no cards in hand (Static)
     {
         pattern: /^while you have no cards in (?:your )?hand, (.+)/i,
@@ -238,7 +271,8 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
                 condition: { type: 'while_here' },
                 effects: [{
                     type: 'restriction',
-                    restriction: 'cant_be_challenged'
+                    restriction: 'cant_be_challenged',
+                    target: { type: 'all_characters' }
                 }],
                 rawText: text
             } as any;
@@ -312,7 +346,7 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
                 type: 'static',
                 condition: {
                     type: 'unless_presence',
-                    filter: { subtype: match[1].toLowerCase() }
+                    filter: { subtype: match[1].toLowerCase(), other: true }
                 },
                 effects: [{
                     type: 'restriction',
@@ -342,7 +376,8 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
     },
     // If you have a character named X in play, reduce cost (LeFou)
     {
-        pattern: /if you have a character named (.+) in play, (.+)/i,
+        // "While this character is exerted, if you have …" (Panic) has its own pattern below.
+        pattern: /(?<!exerted, )if you have a character named (.+) in play, (.+)/i,
         createAbility: (match, card, text) => {
             const name = match[1];
             const effectText = match[2];

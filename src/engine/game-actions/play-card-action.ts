@@ -91,6 +91,17 @@ export async function executePlayCard(
         return false;
     }
 
+    if (turnManager.abilitySystem.isRestricted('play', card)) {
+        logger.debug(`${card.name} can't be played: an effect forbids it`);
+        return false;
+    }
+    const silenced = prepared.mode === 'sing'
+        && prepared.singers.find(singer => turnManager.abilitySystem.isRestricted('sing', singer));
+    if (silenced) {
+        logger.debug(`${silenced.name} can't sing`);
+        return false;
+    }
+
     // Nothing above this line may mutate gameplay state. Execution starts only after
     // the complete attempt has one successful preflight verdict.
     if (prepared.mode === 'shift') {
@@ -436,7 +447,8 @@ async function handlePermanentCard(
     const abilitySystem = turnManager.abilitySystem;
 
     // Check for "enters play exerted" effect
-    const entersExerted = card.parsedEffects?.some(e => e.action === 'enters_play_exerted' || (e as any).type === 'enters_play_exerted');
+    const entersExerted = card.parsedEffects?.some(e => e.action === 'enters_play_exerted' || (e as any).type === 'enters_play_exerted')
+        || abilitySystem.isRestricted('enter_play_ready', card);
 
     // Check for Bodyguard - "may enter play exerted"
     const hasBodyguard = card.parsedEffects?.some((e: any) =>

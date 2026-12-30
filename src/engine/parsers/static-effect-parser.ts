@@ -1,6 +1,7 @@
 import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget } from './pattern-matchers';
 import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
+import { parseClause } from '../conditions';
 
 export function parseStaticEffects(text: string): any[] {
     const effects: any[] = [];
@@ -812,7 +813,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'restriction',
             restriction: 'jafars_locations_cant_be_challenged',
-            target: { type: 'all_cards', filter: { zone: 'location', owner: 'opponent' } }
+            target: { type: 'your_locations' } // only Jafar's own deck has this text
         });
     }
 
@@ -1112,10 +1113,23 @@ export function parseStaticEffects(text: string): any[] {
     const cantQuestMatch = text.match(/^this character can't quest unless (.+)/i);
     if (cantQuestMatch) {
         const conditionText = cantQuestMatch[1];
+        const gate = parseClause(conditionText.replace(/\.$/, ''));
         effects.push({
             type: 'restriction',
             restriction: 'cant_quest',
-            unless: conditionText
+            unless: conditionText,
+            ...(gate && { condition: { type: 'unless_gate', gate } })
+        });
+        return effects;
+    }
+
+    // Willie the Giant: "This character can't quest or challenge unless you put a card under him this turn."
+    if (text.match(/^this character can't quest or challenge unless you put a card under (?:him|her|them|it) this turn/i)) {
+        effects.push({
+            type: 'restriction',
+            restriction: 'cant_challenge_or_quest',
+            target: { type: 'self' },
+            condition: { type: 'card_put_under_this_turn', negate: true }
         });
         return effects;
     }
@@ -2005,14 +2019,15 @@ export function parseStaticEffects(text: string): any[] {
     const whileHaveItemCantBeChallengedMatch = text.match(/^while you have an? (.+?) in play, this character can'?t be challenged/i);
     if (whileHaveItemCantBeChallengedMatch) {
         const cardType = whileHaveItemCantBeChallengedMatch[1].toLowerCase();
+        // Boo: "While you have an exerted character named Sulley in play, …"
+        const exertedNamed = whileHaveItemCantBeChallengedMatch[1].match(/^exerted character named (.+)$/i);
         effects.push({
             type: 'restriction',
             restriction: 'cant_be_challenged',
             target: { type: 'self' },
-            condition: {
-                type: 'has_card_in_play',
-                cardType
-            }
+            condition: exertedNamed
+                ? { type: 'presence', filter: { type: 'character', name: exertedNamed[1], exerted: true } }
+                : { type: 'has_card_in_play', cardType }
         });
         return effects;
     }
@@ -3472,6 +3487,19 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // Ed: "Damaged characters can't challenge this character." King of Hearts: "… your characters."
+    const damagedCantChallengeMatch = text.match(/damaged characters can't\s+challenge (this character|your characters)/i);
+    if (damagedCantChallengeMatch) {
+        const self = damagedCantChallengeMatch[1].toLowerCase() === 'this character';
+        effects.push({
+            type: 'restriction',
+            restriction: self ? 'cant_challenge_target' : 'cant_challenge_yours',
+            target: self ? { type: 'self' } : { type: 'all_characters', filter: { mine: true } },
+            sourceFilter: { damaged: true }
+        });
+        return effects;
+    }
+
     // Damaged characters can't challenge (Batch 48)
     if (text.match(/damaged characters can't challenge/i)) {
         effects.push({
@@ -3540,7 +3568,8 @@ export function parseStaticEffects(text: string): any[] {
             condition: {
                 type: 'presence',
                 amount,
-                filter: { type: 'character', mine: true }
+                filter: { type: 'character', mine: true },
+                negate: true
             }
         });
         return effects;
@@ -3552,7 +3581,8 @@ export function parseStaticEffects(text: string): any[] {
             type: 'restriction',
             restriction: 'cant_play_unless',
             condition: {
-                type: 'opposing_character_damaged_this_turn'
+                type: 'opposing_character_damaged_this_turn',
+                negate: true
             }
         });
         return effects;
@@ -3560,10 +3590,12 @@ export function parseStaticEffects(text: string): any[] {
 
     // Opponents can't play actions (Pete)
     // "Opponents can't play actions until the start of your next turn."
-    if (text.match(/opponents can't play actions/i)) {
+    const cantPlayActionsMatch = text.match(/opponents can't play actions(?: with cost (\d+) or more)?/i);
+    if (cantPlayActionsMatch) {
         effects.push({
             type: 'restriction',
             restriction: 'cant_play_actions',
+            ...(cantPlayActionsMatch[1] && { filter: { minCost: parseInt(cantPlayActionsMatch[1]) } }),
             target: { type: 'all_opponents' },
             duration: text.match(/until the start of your next turn/i) ? 'next_turn_start' : undefined
         });
@@ -3585,7 +3617,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'restriction',
             restriction: 'cant_be_challenged',
-            target: { type: 'my_characters', filter: { name: cantBeChallengedMatch[1].toLowerCase() } }
+            target: { type: 'your_characters', filter: { name: cantBeChallengedMatch[1].toLowerCase() } }
         });
         return effects;
     }

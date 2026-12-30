@@ -58,59 +58,10 @@ export function executeReadyPhase(turnManager: TurnManager, player: PlayerState)
             }
         }
 
-        // 3. Check parsed effects (static abilities)
-        if (canReady && card.parsedEffects) {
-            // Debug logging for troubleshooting
-            if (card.name.includes("Demona")) {
-                logger.debug(`Checking effects for ${card.name}. Effects: ${JSON.stringify(card.parsedEffects)}`);
-            }
-
-            // Fix: parseEffects is an array of AbilityDefinitions, each containing an 'effects' array
-            card.parsedEffects.forEach((ability: any) => {
-                if (ability.effects) {
-                    ability.effects.forEach((effect: any) => {
-                        // Check for "can't ready" restriction
-                        const isCantReady = effect.type === 'restriction' && effect.restriction === 'cant_ready';
-                        const isConditionalCantReady = effect.type === 'conditional_cant_ready'; // Legacy/Specific parser output
-                        const isLegacyAction = effect.action === 'cant_ready_if_hand_size';
-
-                        if (isCantReady || isConditionalCantReady || isLegacyAction) {
-                            // Check for Condition: Hand Size
-                            if (effect.condition && effect.condition.type === 'hand_size') {
-                                let threshold = 0;
-                                if (effect.condition.min !== undefined) {
-                                    threshold = effect.condition.min;
-                                } else if (effect.condition.amount !== undefined) {
-                                    threshold = effect.condition.amount; // Handle both schemas
-                                }
-
-                                if (player.hand.length >= threshold) {
-                                    canReady = false;
-                                    logger.debug(`[${player.name}] ${card.name} cannot ready (Hand size ${player.hand.length} >= ${threshold}).`);
-                                }
-                            }
-                            // Check for direct amount (Legacy)
-                            else if (effect.amount && isLegacyAction) {
-                                const threshold = typeof effect.amount === 'number' ? effect.amount : parseInt(effect.amount);
-                                if (player.hand.length >= threshold) {
-                                    canReady = false;
-                                    logger.debug(`[${player.name}] ${card.name} cannot ready (Hand size ${player.hand.length} >= ${threshold}).`);
-                                }
-                            }
-                            // Unconditional 'cant_ready' (if reached here without condition logic filtering it out)
-                            else if (isCantReady && !effect.condition && (!effect.duration || effect.duration === 'permanent')) {
-                                // If it really checks "cant ready at start of turn" it might be here
-                                // But usually those are handled by active effects.
-                                // If this is a static ability on the card that says "This character can't ready", it applies.
-                                if (effect.timing === 'turn_start' || !effect.timing) {
-                                    canReady = false;
-                                    logger.debug(`[${player.name}] ${card.name} cannot ready (Unconditional).`);
-                                }
-                            }
-                        }
-                    });
-                }
-            });
+        // 3. Continuous effects, this card's own or another card's
+        if (canReady && abilitySystem.isRestricted('ready', card)) {
+            canReady = false;
+            logger.debug(`[${player.name}] ${card.name} cannot ready (Static Ability).`);
         }
 
         if (canReady) {

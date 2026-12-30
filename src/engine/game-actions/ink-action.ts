@@ -36,7 +36,8 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
     }
 
     // Move to Inkwell
-    card.ready = true; // Enters ready - Rules say "facedown and ready" (4.3.3.2)
+    // Enters ready - Rules say "facedown and ready" (4.3.3.2) - unless an effect says otherwise
+    card.ready = !turnManager.abilitySystem.isRestricted('enter_inkwell_ready', player);
     moveCardToZone(player, card, ZoneType.Inkwell);
 
     player.inkedThisTurn = true;

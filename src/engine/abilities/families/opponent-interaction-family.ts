@@ -346,6 +346,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
             case 'opponent_loses_lore':
                 // Opponent loses lore
                 const loreAmount = effect.amount || 1;
+                if (this.turnManager.abilitySystem?.isRestricted?.('lose_lore', opponent)) break;
                 opponent.lore = Math.max(0, opponent.lore - loreAmount);
 
                 this.turnManager.logger.info(`[OpponentInteraction] 📉 Opponent lost ${loreAmount} lore`, {

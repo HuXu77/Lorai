@@ -54,7 +54,7 @@ export async function executeQuest(
     const cantQuest = game.state.activeEffects.some(e =>
         e.restrictionType === 'cant_quest' &&
         e.targetCardIds?.includes(card.instanceId)
-    );
+    ) || abilitySystem.isRestricted('quest', card);
 
     if (cantQuest) {
         logger.debug(`${card.name} cannot quest due to an effect.`);
@@ -103,8 +103,9 @@ export async function executeQuest(
     });
 
     // Calculate Lore (including conditionals)
-    const totalLore = abilitySystem ? abilitySystem.getModifiedStat(card, 'lore') : (card.lore || 0);
-    const baseLore = card.lore || 0;
+    const cantGainLore = abilitySystem?.isRestricted('gain_lore', player);
+    const baseLore = cantGainLore ? 0 : (card.lore || 0);
+    const totalLore = abilitySystem && !cantGainLore ? abilitySystem.getModifiedStat(card, 'lore') : baseLore;
     const conditionalLore = totalLore - baseLore;
 
     player.lore += totalLore;

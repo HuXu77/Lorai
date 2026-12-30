@@ -44,7 +44,7 @@ const KNOWN_KEYS = new Set([
     // structural
     'type', 'filter', 'filters',
     // identity
-    'name', 'cardType', 'subtype', 'subtypes', 'classification', 'classifications',
+    'name', 'notName', 'cardType', 'subtype', 'subtypes', 'classification', 'classifications',
     'keyword', 'hasKeyword',
     // ownership / exclusion
     'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds',
@@ -117,6 +117,9 @@ export function matchesFilter(
             return false;
         }
     }
+
+    // "Your characters not named Mor'du"
+    if (filter.notName && matchesFilter(card, { name: filter.notName })) return false;
 
     // ---- card type -------------------------------------------------------------
     // Case-INSENSITIVE, with 'song' meaning "Action with the Song subtype".
