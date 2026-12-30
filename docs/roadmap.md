@@ -70,7 +70,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
 | 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ◐ |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
-| 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ◐ |
+| 2.14 | Effects with no handler on 14 cards ("reveal the top card, if it's …", Desperate Plan, Dinner Bell, Remember Who You Are) | `parsers/outcome-parser.ts` | ✅ 2026-12-30 (61 → 51 cards) |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
@@ -79,6 +79,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
+| 2.23 | **66 more effect types reach the executor and do nothing (~93 cards)**; many look like misspellings of working types (`deal_damage`, `lore_gain`, `move_to_inkwell`). Plus 31 static types on 38 cards that no engine code mentions. Listed in `effect-handler-guard.test.ts`; `PRINT_UNHANDLED=1` prints the cards | one parser file at a time | ☐ |
+| 2.24 | "During an opponent's turn, whenever …" parsed as static, so it never fires (12 cards: Bagheera - Guardian Jaguar, Hades - Lord of the Dead, Tramp - Dapper Rascal, Vinnie …). Probably one prefix rule | `triggered-parser.ts` | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -124,11 +126,15 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - Confirmed by play: Figaro - Tuxedo Cat does nothing (opposing items enter ready); Mulan - Elite Archer's splash damage never banishes
   and may skip Resist; We Don't Talk About Bruno returns two characters and discards nothing (parsed twice, like the double heals);
   Cinderella - Gentle and Kind can heal a non-Princess; Baymax - Personal Healthcare Companion can heal himself despite "another".
+- `play_that_card` with "enters play exerted" exerts the card just after its own "when you play" abilities have run. The bot always picks
+  exactly one card for "any number".
+- From the code only: Pete - Wrestling Champ probably never plays anything (`cardName` vs `name`); Colors of the Wind is just "draw 1"; Dash
+  Parr's reveal is not parsed.
 - From reading: `opponent_choice_damage` and other handlers that add damage directly never check for banishment; Morgana Macawber - Reformed
   Spellcaster and Everybody's Got a Weakness move damage from one character, not each; Can't Hold It Back Anymore moves none; Mystical Tree
   - Mama Odie's Home ignores "here"; Casa Madrigal - Courtyard heals chosen characters.
 - Asks twice for one target: Translation Collar (confirmed); Ice Spikes parses the same way.
-- Mystical Rose: "Beast gets +2 ◊" is dropped. Dinner Bell does nothing (`draw_equal_to_damage` has no handler). Sugar Rush Speedway -
+- Mystical Rose: "Beast gets +2 ◊" is dropped. Sugar Rush Speedway -
   Starting Line deals damage but doesn't move the character. Launchpad - Trusty Sidekick loses his "unless".
 - Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
 - From parses only (2.7 agent), half the text lost: Vanellope - Gutsy Go-Getter, Search for Clues, Don't Be Nervous, Fantastical and
@@ -150,6 +156,7 @@ as "Otherwise". Prince John's Mirror: the opponent chooses what to discard. "Jaf
 controls Iago. Maximus - Team Champion: "any" means any characters. "Up to N damage" always moves the maximum.
 With no opposing characters, "more ¤ than each opposing character" is true. "N ⬡ or more" counts exerted ink too. Prophetic Vision: declining counts
 as "Otherwise". A character is banished for moved damage after the whole ability finishes, not midway (Luisa Madrigal - Confident Climber).
+Declining to play or take a revealed card counts as "Otherwise" (Oswald, Simba - King in the Making). Desperate Plan may discard zero cards.
 
 ## Phase 3 — Hyperia City
 
@@ -213,3 +220,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   Two generated browser tests (Queen of Hearts, Jetsam) gave a "damaged character" card an undamaged target; corrected.
 - **2026-12-30** — Deployed `e6651ab`. Next wave started: 2.12, 2.14, and 2.20 with 2.22.
 - **2026-12-30** — 2.20 and 2.22 merged. Not yet deployed.
+- **2026-12-30** — 2.14 merged. A new guard fails when a card's effect has no code behind it. Not yet deployed.

@@ -63,7 +63,7 @@ const KNOWN_BROKEN: Record<string, string[]> = {
     ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 61;
+const MAX_BROKEN_CARDS = 51;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(
