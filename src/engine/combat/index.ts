@@ -6,6 +6,8 @@
  */
 
 export { executeChallenge, canChallenge, isChallengeForbidden } from './challenge';
-export { checkBanishment, banishCard, triggerBanishEffects } from './banishment';
+export {
+    checkBanishment, checkMovedDamage, holdBanishmentChecks, releaseBanishmentChecks, banishCard, triggerBanishEffects,
+} from './banishment';
 export { healCharacter } from './healing';
 export { returnCardToHand } from './return-to-hand';

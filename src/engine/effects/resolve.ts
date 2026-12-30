@@ -4,7 +4,7 @@ import { PlayerState, drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, p
 import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceRequest, ChoiceType } from '../models';
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
-import { banishCard, healCharacter, returnCardToHand } from '../combat';
+import { banishCard, healCharacter, holdBanishmentChecks, releaseBanishmentChecks, returnCardToHand } from '../combat';
 import { putCardUnder } from './put-card-under';
 import { evaluateCondition } from './recalculate';
 
@@ -71,6 +71,7 @@ export async function executeResolveEffect(
             turnManager.logger.effect(sourceCard?.name || 'Ability', 'had no effect: condition not met');
             return;
         }
+        holdBanishmentChecks(context);
         for (const subEffect of effect.effects) {
             // Asked one at a time: an earlier effect can change whether a later one's condition holds.
             if (isActivated && !activatedEffectApplies(subEffect, conditionContext)) {
@@ -79,6 +80,7 @@ export async function executeResolveEffect(
             }
             await executeResolveEffect(turnManager, player, subEffect, sourceCard, targetCard, payload, context);
         }
+        await releaseBanishmentChecks(context);
         return;
     }
 
