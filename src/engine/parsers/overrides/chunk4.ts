@@ -222,7 +222,7 @@ export const chunk4Overrides: Record<string, any[]> = {
     {
       type: "static",
       abilityName: "QUITE A SIGHT",
-      condition: { type: "while_here" },
+      condition: { type: "has_character_here" },
       effects: [
         {
           type: "modify_stats",

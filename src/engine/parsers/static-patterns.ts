@@ -489,44 +489,6 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
             } as any;
         }
     },
-    // Location: Characters here get +X stats (Hidden Cove, Ursula's Lair)
-    // "Characters here get +1 🛡️."
-    // "Characters named Ursula get +1 ◊ while here."
-    {
-        pattern: /^characters (?:named (.+?) )?get ([+\-]\d+) (.+?)(?: and ([+\-]\d+) (.+?))? while here/i,
-        createAbility: (match, card) => {
-            const nameFilter = match[1];
-            const amount1 = parseInt(match[2]);
-            const stat1 = parseStat(match[3]);
-
-            const effects: any[] = [{
-                type: 'modify_stats',
-                target: { type: 'all_characters', filter: { zone: 'location' } },
-                modifiers: { [stat1]: amount1 }
-            }];
-
-            if (nameFilter) {
-                effects[0].target.filter.name = nameFilter;
-            }
-
-            if (match[4] && match[5]) {
-                const amount2 = parseInt(match[4]);
-                const stat2 = parseStat(match[5]);
-                effects[0].modifiers[stat2] = amount2;
-            }
-
-            // "while here" condition
-            effects[0].condition = { type: 'at_location', locationId: card.id.toString() };
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'static',
-                effects,
-                rawText: match[0]
-            } as any;
-        }
-    },
     // Location: Characters here gain keyword
     // "Characters here have Evasive."
     {
@@ -539,9 +501,8 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
                 type: 'static',
                 effects: [{
                     type: 'grant_keyword',
-                    target: { type: 'all_characters', filter: { zone: 'location' } },
-                    keyword,
-                    condition: { type: 'at_location', locationId: card.id.toString() }
+                    target: { type: 'all_characters', filter: { at_location: 'self' } },
+                    keyword
                 }],
                 rawText: match[0]
             } as any;

@@ -89,6 +89,12 @@ export class Game {
         if (!ok) throw new Error(`Could not use ${card.name}`);
     }
 
+    async move(character: CardInstance, location: CardInstance) {
+        if (!await this.act({ type: ActionType.Move, cardId: character.instanceId, destinationId: location.instanceId })) {
+            throw new Error(`${character.name} could not move`);
+        }
+    }
+
     async pass() { await this.act({ type: ActionType.PassTurn }); }
 
     cost(card: CardInstance, player = this.me): number {

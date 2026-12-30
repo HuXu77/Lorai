@@ -18,12 +18,6 @@ const ROOT = path.resolve(__dirname, '../../../..');
 
 /** ⚠️ RATCHET: why it is broken → `ability type | where | condition type`. May only shrink. */
 const KNOWN_BROKEN: Record<string, string[]> = {
-    'Location buffs ("characters get +1 ¤ while here"): the condition is about the character receiving the buff, but the static evaluators are only given the location': [
-        'static | condition | while_here',
-        'static | grant_keyword | while_at_this_location',
-        'static | modify_stats | at_location',
-        'static | modify_stats | while_at_this_location',
-    ],
     'The executor has no handler for this effect type, so its condition is moot until it does': [
         'activated | conditional_draw | opponent_has_more_cards',
         'activated | conditional_put_in_hand | card_type_match',

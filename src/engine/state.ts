@@ -127,6 +127,7 @@ const UNDER = 'under_character' as ZoneType;
  */
 function takeStack(card: any, from: ZoneType, to: ZoneType): any[] {
     if (from !== ZoneType.Play && to === ZoneType.Play) {
+        delete card.locationId; // kept until now for "banished while here"
         delete card.cardsUnder;
         if (card.meta) {
             delete card.meta.cardsUnder;
