@@ -4,6 +4,9 @@
  * A gate is a list of conditions (ALL must hold) stored on `AbilityDefinition.gate`. Each condition
  * type is owned by exactly one ConditionRule, which both parses the clause and evaluates it, so a
  * clause can never be parsed into something nothing evaluates.
+ *
+ * A clause governing only part of an ability is the same list on a `conditional` effect instead, as
+ * `condition: { type: 'gate', gate }`. See partial.ts.
  */
 export interface GateCondition {
     type: string;

@@ -1728,7 +1728,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             });
         }
         const returnDiscardMatch = effectText.match(/return (?:an? )?(?:(.+) )?(character|item|action|song) card (?:named (.+?) )?from your discard to your hand/i);
-        if (returnDiscardMatch) {
+        if (returnDiscardMatch && !effects.some(e => e.type === 'return_from_discard')) {
             const cardType = returnDiscardMatch[2].toLowerCase();
             let subtype: string | undefined = undefined;
 

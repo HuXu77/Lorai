@@ -342,7 +342,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
         const source = sources[0];
         const destination = destinations[0];
 
-        const damageToMove = Math.min(effect.amount, source.damage || 0);
+        const damageToMove = Math.min(effect.amount === 'all' ? Infinity : effect.amount, source.damage || 0);
 
         if (damageToMove > 0) {
             source.damage -= damageToMove;

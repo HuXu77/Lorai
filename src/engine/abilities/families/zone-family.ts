@@ -18,7 +18,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
-import { moveCardToZone, putCardsOnBottom, takeCardFromTop } from '../../state';
+import { moveCardToZone, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { putCardUnder } from '../../effects/put-card-under';
 
@@ -291,8 +291,8 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 if (destination === 'hand') {
                     await returnCardToHand(this.turnManager, player, card);
                 } else if (destination === 'top_of_deck') {
-                    // putCardsOnBottom detaches from discard and sets card.zone.
-                    putCardsOnBottom(player, card);
+                    // putCardsOnTop detaches from discard and sets card.zone.
+                    putCardsOnTop(player, card);
                 }
 
                 if (this.turnManager) {
