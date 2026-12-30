@@ -14,7 +14,6 @@ import { evaluateLegacyCondition } from '../conditions/legacy';
 import { PlayerState } from '../state';
 import { CardInstance, CardType, ZoneType } from '../models';
 import type { TurnManager } from '../actions';
-import { matchesFilter } from '../abilities/card-filter';
 
 /**
  * Recalculate all effects in the game state
@@ -31,6 +30,9 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
     players.forEach(player => {
         player.loreGoal = 20;
         player.play.forEach(card => {
+            // A character whose location has left play is no longer at one
+            if (card.locationId && !player.play.some(c => c.instanceId === card.locationId)) delete card.locationId;
+
             // Reset stats to base
             if (card.baseStrength !== undefined) {
                 card.strength = card.baseStrength;
@@ -54,6 +56,14 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
             card.challenger = 0; // Reset challenger to 0 (will be recalculated from keywords)
         });
     });
+
+    /**
+     * Who a continuous effect applies to, by the same rule getModifiedStat and getModifiedKeywords use.
+     * Only the controller's own cards: "opposing characters get …" is roadmap 4.1.
+     */
+    const targetsOf = (source: CardInstance, controller: { play: CardInstance[] }, target: any) =>
+        controller.play.filter(c => turnManager.abilitySystem.staticEffectTargets(c, target, source));
+    const afterKeywords: (() => void)[] = [];
 
     // PASS 2: Apply effects
     players.forEach(player => {
@@ -226,79 +236,29 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                                         amount = typeof subEffect.amount === 'number' ? subEffect.amount : parseInt(String(subEffect.amount));
                                     }
 
-                                    const stat = subEffect.stat;
-                                    const target = subEffect.target;
-                                    const filter = target?.filter; // e.g. { subtype: 'Villain' }
-
-                                    // Apply to appropriate targets
-                                    // Identify targets based on filter
-                                    // CRITICAL: Previously iterate player.play. But logic should apply `amount` to `target`.
-                                    // If target is self (which it is for Hades), we just modify `card`.
-                                    // BUT the existing code iterates `player.play` to find targets.
-
-                                    // Let's use the existing target iteration logic, just passed `amount`.
-
-                                    player.play.forEach(targetCard => {
-                                        // Respect 'self' target type (or a missing target, which implies self):
-                                        // "While X, this gets +1 Lore" must not apply to every card.
-                                        const targetType = target?.type || target;
-                                        const isSelfTarget = !targetType || targetType === 'self';
-
-                                        if (isSelfTarget && targetCard.instanceId !== card.instanceId) {
-                                            return;
-                                        }
-
-                                        // Filter matching goes through THE canonical predicate. The inline
-                                        // version here understood only mine/subtype/subtypes/other and
-                                        // silently ignored `name` — so "your characters named Jetsam get +3"
-                                        // was buffing every one of your characters. See docs/filter-unification.md.
-                                        const matches = matchesFilter(targetCard, filter, {
-                                            player: { id: player.id },
-                                            card: { instanceId: card.instanceId },
-                                        }, turnManager.logger);
-
-                                        // Apply stat modification if matches
-                                        if (matches) {
-                                            // Allow Characters and Locations (for Lore/Willpower)
-                                            // Items/Actions don't usually have stats modified this way, but costs are handled elsewhere
-                                            if (targetCard.type === CardType.Character || targetCard.type === CardType.Location) {
-                                                if (stat === 'strength' && targetCard.type === CardType.Character) {
-                                                    targetCard.strength = (targetCard.strength || 0) + amount;
-                                                } else if (stat === 'willpower') {
-                                                    targetCard.willpower = (targetCard.willpower || 0) + amount;
-                                                } else if (stat === 'lore') {
-                                                    targetCard.lore = (targetCard.lore || 0) + amount;
-                                                }
-                                            }
-                                        }
+                                    // `modifiers` is the other way to write it: { willpower: 2, lore: 1 }
+                                    const changes: Record<string, number> = subEffect.modifiers ?? { [subEffect.stat]: amount };
+                                    const apply = () => targetsOf(card, player, subEffect.target).forEach(targetCard => {
+                                        // Items and actions don't have these stats
+                                        const isCharacter = targetCard.type === CardType.Character;
+                                        if (!isCharacter && targetCard.type !== CardType.Location) return;
+                                        if (changes.strength && isCharacter) targetCard.strength = (targetCard.strength || 0) + changes.strength;
+                                        if (changes.willpower) targetCard.willpower = (targetCard.willpower || 0) + changes.willpower;
+                                        if (changes.lore) targetCard.lore = (targetCard.lore || 0) + changes.lore;
                                     });
-                                } else if (subEffect.type === 'grant_keyword') {
-                                    const target = subEffect.target;
-                                    const filter = target?.filter;
+                                    // "Characters with Support get …" has to see the Support granted by cards
+                                    // this loop hasn't reached yet.
+                                    if (subEffect.target?.filter?.keyword) afterKeywords.push(apply);
+                                    else apply();
+                                } else if (subEffect.type === 'grant_keyword' && subEffect.keyword) {
+                                    // Handle string or object keyword
                                     const keyword = subEffect.keyword;
-
-                                    if (keyword) {
-                                        player.play.forEach(targetCard => {
-                                            // Same canonical filter predicate as the stat path above.
-                                            // The inline version ignored `name`, so "your characters
-                                            // named Jetsam gain X" granted to your whole board.
-                                            const matches = matchesFilter(targetCard, filter, {
-                                                player: { id: player.id },
-                                                card: { instanceId: card.instanceId },
-                                            }, turnManager.logger);
-
-                                            // Apply keyword if matches
-                                            if (matches && targetCard.type === CardType.Character) {
-                                                if (!targetCard.keywords) targetCard.keywords = [];
-                                                // Handle string or object keyword
-                                                const keywordName = typeof keyword === 'string' ? keyword : keyword.name;
-
-                                                if (!targetCard.keywords.includes(keywordName)) {
-                                                    targetCard.keywords.push(keywordName);
-                                                }
-                                            }
-                                        });
-                                    }
+                                    const keywordName = typeof keyword === 'string' ? keyword : keyword.name;
+                                    targetsOf(card, player, subEffect.target).forEach(targetCard => {
+                                        if (targetCard.type !== CardType.Character) return;
+                                        if (!targetCard.keywords) targetCard.keywords = [];
+                                        if (!targetCard.keywords.includes(keywordName)) targetCard.keywords.push(keywordName);
+                                    });
                                 }
                             });
                         }
@@ -488,6 +448,8 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
             }
         });
     });
+
+    afterKeywords.forEach(apply => apply());
 
     // Apply Global/Active Effects (Modifications)
     turnManager.game.state.activeEffects.forEach(effect => {

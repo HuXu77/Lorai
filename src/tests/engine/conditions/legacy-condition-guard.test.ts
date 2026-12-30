@@ -18,12 +18,6 @@ const ROOT = path.resolve(__dirname, '../../../..');
 
 /** ⚠️ RATCHET: why it is broken → `ability type | where | condition type`. May only shrink. */
 const KNOWN_BROKEN: Record<string, string[]> = {
-    'Location buffs ("characters get +1 ¤ while here"): the condition is about the character receiving the buff, but the static evaluators are only given the location': [
-        'static | condition | while_here',
-        'static | grant_keyword | while_at_this_location',
-        'static | modify_stats | at_location',
-        'static | modify_stats | while_at_this_location',
-    ],
     'Actions with a delayed trigger ("whenever one of your characters quests this turn") resolve on the spot when played and never listen': [
         'triggered | condition | <none>',
     ],
@@ -63,7 +57,7 @@ const KNOWN_BROKEN: Record<string, string[]> = {
     ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 51;
+const MAX_BROKEN_CARDS = 35;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(

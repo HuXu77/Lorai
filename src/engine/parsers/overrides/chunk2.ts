@@ -200,7 +200,7 @@ export const chunk2Overrides: Record<string, any[]> = {
       effects: [
         {
           type: "modify_stats",
-          target: { type: "chosen_character_at_self" },
+          target: { type: "all_characters", filter: { at_location: "self" } },
           modifiers: { willpower: 2, lore: 1 }
         } as any
       ]

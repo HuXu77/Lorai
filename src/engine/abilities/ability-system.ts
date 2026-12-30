@@ -1345,7 +1345,7 @@ export class AbilitySystemManager {
      * Ownership, "other", and subtype filters are all honoured here. An unrecognised target
      * type returns false and is reported — never silently treated as "everything".
      */
-    private staticEffectTargets(card: any, targetSpec: any, sourceCard: any): boolean {
+    staticEffectTargets(card: any, targetSpec: any, sourceCard: any): boolean {
         const type = typeof targetSpec === 'string' ? targetSpec : targetSpec?.type;
         // Ursula - Sea Witch Queen carries `other` on the target itself.
         const filter = { ...(targetSpec?.other && { other: true }), ...targetSpec?.filter };

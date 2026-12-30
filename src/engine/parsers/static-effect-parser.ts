@@ -2,6 +2,7 @@ import { parseDuration, parseStat, parseStatModification, parseTargetFilter, par
 import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
+import { parseWhileHere } from './while-here';
 
 export function parseStaticEffects(text: string): any[] {
     const effects: any[] = [];
@@ -26,6 +27,9 @@ export function parseStaticEffects(text: string): any[] {
         });
         return effects;
     }
+
+    const whileHere = parseWhileHere(text);
+    if (whileHere) return whileHere;
 
     // Generic "If X, Y instead" Replacement Effect (Pongo - Old Rascal)
     // "deal 2 damage to chosen character. If you have a character named Perdita in play, you may deal 4 damage instead."
@@ -1592,87 +1596,6 @@ export function parseStaticEffects(text: string): any[] {
         }
     }
 
-    // Location Stat Buffs (Pride Lands, Institute of Technology)
-    // "Characters get +2 ⛉ while here."
-    // "Inventor characters get +1 ⛉ while here."
-    const locationStatBuffMatch = text.match(/^((?:.+?) )?characters get \+(\d+) ([◊¤🛡️⛉]) while here/i);
-    if (locationStatBuffMatch) {
-        const subtype = locationStatBuffMatch[1] ? locationStatBuffMatch[1].trim() : undefined;
-        const amount = parseInt(locationStatBuffMatch[2]);
-        const symbol = locationStatBuffMatch[3];
-        let stat = 'strength';
-        if (['🛡️', '⛉'].includes(symbol)) stat = 'willpower';
-        if (['◊'].includes(symbol)) stat = 'lore';
-        if (['¤'].includes(symbol)) stat = 'strength';
-
-        const filter: any = { at_this_location: true };
-        if (subtype) filter.subtype = subtype;
-
-        effects.push({
-            type: 'modify_stats',
-            stat,
-            amount,
-            target: { type: 'all_characters', filter },
-            condition: { type: 'while_at_this_location' }
-        });
-        return effects;
-    }
-
-    // PHASE 3: Characters with Keyword get stats (The Great Illuminary)
-    // "Characters with Support get +1 ◊ and +2 ⛉ while here."
-    const charactersWithKeywordStatsMatch = text.match(/^characters with (.+?) get ([+-]\d+) ([◊¤🛡️⛉])(?: and ([+-]\d+) ([◊¤🛡️⛉]))? while here/i);
-    if (charactersWithKeywordStatsMatch) {
-        const keyword = charactersWithKeywordStatsMatch[1].trim();
-        const amount1 = parseInt(charactersWithKeywordStatsMatch[2]);
-        const symbol1 = charactersWithKeywordStatsMatch[3];
-
-        const effectsToPush: any[] = [];
-
-        // Helper to parse symbol to stat
-        const getStat = (sym: string) => {
-            if (['🛡️', '⛉'].includes(sym)) return 'willpower';
-            if (['◊'].includes(sym)) return 'lore';
-            if (['¤'].includes(sym)) return 'strength';
-            return 'strength';
-        };
-
-        effectsToPush.push({
-            type: 'modify_stats',
-            stat: getStat(symbol1),
-            amount: amount1,
-            target: {
-                type: 'all_characters',
-                filter: {
-                    at_this_location: true,
-                    keywords: [keyword.toLowerCase()]
-                }
-            },
-            condition: { type: 'while_at_this_location' }
-        });
-
-        // Handle second stat if present
-        if (charactersWithKeywordStatsMatch[4] && charactersWithKeywordStatsMatch[5]) {
-            const amount2 = parseInt(charactersWithKeywordStatsMatch[4]);
-            const symbol2 = charactersWithKeywordStatsMatch[5];
-            effectsToPush.push({
-                type: 'modify_stats',
-                stat: getStat(symbol2),
-                amount: amount2,
-                target: {
-                    type: 'all_characters',
-                    filter: {
-                        at_this_location: true,
-                        keywords: [keyword.toLowerCase()]
-                    }
-                },
-                condition: { type: 'while_at_this_location' }
-            });
-        }
-
-        effects.push(...effectsToPush);
-        return effects;
-    }
-
     // PHASE 3: Opposing characters with cost X or less can't challenge (Jafar)
     // "Opposing characters with cost 4 or less can't challenge."
     const opposingCostRestrictionMatch = text.match(/^opposing characters with cost (\d+) or less can't challenge/i);
@@ -1685,36 +1608,6 @@ export function parseStaticEffects(text: string): any[] {
                 type: 'all_opposing_characters',
                 filter: { cost: costThreshold, costComparison: 'less_or_equal' }
             }
-        });
-        return effects;
-    }
-
-    // Location Keyword Grants (Maui's Place of Exile, etc.)
-    // "Characters gain Resist +1 while here."
-    // "Characters gain Ward while here."
-    const locationKeywordGrantMatch = text.match(/^characters gain (.+?) while here/i);
-    if (locationKeywordGrantMatch) {
-        const keyword = locationKeywordGrantMatch[1].trim();
-
-        effects.push({
-            type: 'grant_keyword',
-            keyword,
-            target: { type: 'all_characters', filter: { at_this_location: true } },
-            condition: { type: 'while_at_this_location' }
-        });
-        return effects;
-    }
-
-    // PHASE 7D: Location keyword grant with reminder (RLS Legacy - Solar Galleon)
-    // "Characters gain Evasive while here. (Only characters with Evasive can challenge them.)"
-    const locationKeywordWithReminderMatch = text.match(/^characters gain (.+?) while here\.\s*\([^)]+\)/i);
-    if (locationKeywordWithReminderMatch) {
-        const keyword = locationKeywordWithReminderMatch[1].trim();
-        effects.push({
-            type: 'grant_keyword',
-            keyword,
-            target: { type: 'all_characters', filter: { at_this_location: true } },
-            condition: { type: 'while_at_this_location' }
         });
         return effects;
     }
@@ -1846,28 +1739,6 @@ export function parseStaticEffects(text: string): any[] {
                     { type: 'unless_opponent_challenged_this_turn' }
                 ]
             }
-        });
-        return effects;
-    }
-
-    // Owl Island: Static Evasive while here
-    // "Characters with 6 ⬡ or more gain Evasive while here."
-    // Generic pattern: "Characters with [CONDITION] gain [KEYWORD] while here."
-    const locationGrantKeywordMatch = text.match(/^characters with (\d+) (?:strength|¤|willpower|⛉) or more gain (.+?) while here/i);
-    if (locationGrantKeywordMatch) {
-        const amount = parseInt(locationGrantKeywordMatch[1]);
-        const keyword = locationGrantKeywordMatch[2];
-        effects.push({
-            type: 'grant_keyword',
-            keyword,
-            target: {
-                type: 'all_characters',
-                filter: {
-                    at_this_location: true,
-                    minStrength: amount // assuming strength/¤
-                }
-            },
-            condition: { type: 'while_at_this_location' }
         });
         return effects;
     }
