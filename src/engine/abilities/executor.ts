@@ -70,6 +70,7 @@ import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
+import { singersOf } from '../conditions';
 import { recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
@@ -2497,6 +2498,11 @@ export class EffectExecutor {
             // Alma Madrigal: "whenever one or more of your characters sings a song, ready THOSE
             // characters." CARD_SINGS_SONG fires per singer with the singer as evt.card.
             case 'singing_characters':
+                // On the song itself ("if 2 or more characters sang this song, ready them").
+                if (target.type === 'singing_characters' && context.card?.type === 'Action') {
+                    const sang = singersOf(this.turnManager, context.card);
+                    return context.player.play.filter((c: any) => sang.includes(c.instanceId));
+                }
             // "they" in "Whenever you play a character, THEY gain Resist +1" — the card that
             // caused the trigger. A synonym of `trigger_card`; it had no case, so 8 cards'
             // keyword grants silently applied to nobody.

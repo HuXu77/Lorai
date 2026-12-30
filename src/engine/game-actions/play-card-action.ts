@@ -9,6 +9,7 @@
  */
 
 import { costReductionCovers } from '../cost-reductions';
+import { recordSingers } from '../conditions';
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
@@ -286,6 +287,8 @@ async function handleSing(
 
     moveCardToZone(player, card, ZoneType.Discard, 'played');
 
+    recordSingers(turnManager, card, singers);
+
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);
 
@@ -442,7 +445,9 @@ async function handlePermanentCard(
     const abilitySystem = turnManager.abilitySystem;
 
     // Check for "enters play exerted" effect
-    const entersExerted = card.parsedEffects?.some(e => e.action === 'enters_play_exerted' || (e as any).type === 'enters_play_exerted')
+    const entersExerted = card.parsedEffects?.some((e: any) => e.action === 'enters_play_exerted' || e.type === 'enters_play_exerted'
+        // Only with a condition ("… unless you have Chip"): the plain wording is still not applied here (known gap).
+        || (e.gate?.length && e.effects?.some((ef: any) => ef.type === 'enters_play_exerted') && abilitySystem.isGateOpen(e, card)))
         || abilitySystem.isRestricted('enter_play_ready', card);
 
     // Check for Bodyguard - "may enter play exerted"

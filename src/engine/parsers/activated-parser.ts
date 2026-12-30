@@ -658,7 +658,8 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                         cardType: 'character',
                         costLimit: parseInt(match![1])
                     }
-                }
+                },
+                optional: true
             }],
             rawText: text
         } as any);

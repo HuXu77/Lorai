@@ -252,6 +252,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
             targets = await this.resolveTargets(effect.target, context);
         }
 
+        recordOutcome(context, 'returned', targets);
         for (const target of targets) {
             const owner = this.turnManager.game.getPlayer(target.ownerId);
             if (!owner) continue;

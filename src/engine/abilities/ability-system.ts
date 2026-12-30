@@ -191,7 +191,7 @@ export class AbilitySystemManager {
     }
 
     /** Is an ability's "if …" gate satisfied, from its controller's point of view? */
-    private isGateOpen(ability: AbilityDefinition, card: any, eventContext?: any): boolean {
+    isGateOpen(ability: AbilityDefinition, card: any, eventContext?: any): boolean {
         if (!ability.gate?.length) return true;
         const player = this.turnManager.game.getPlayer(card.ownerId);
         return gateOpen(ability.gate, { turnManager: this.turnManager, player, card, eventContext });
@@ -289,7 +289,10 @@ export class AbilitySystemManager {
         for (const [source, effect] of this.activeStaticEffects(e => allowsChallengingReady(e, target), attacker)) {
             if (this.staticEffectTargets(attacker, effect.target, source)) return true;
         }
-        return false;
+        // "Chosen character can challenge ready characters this turn."
+        return ((this.turnManager.game.state.activeEffects ?? []) as any[]).some(e =>
+            e.type === 'ability_grant' && e.targetCardIds?.includes(attacker.instanceId)
+            && allowsChallengingReady({ type: e.type, ability: e.ability }, target));
     }
 
     /** Challenger +N this character has been granted by continuous effects, its own included. */
@@ -1361,6 +1364,7 @@ export class AbilitySystemManager {
                 break;
             case 'all_friendly_characters':
             case 'your_characters':
+            case 'my_characters':
             case 'other_characters':
                 inScope = sameOwner;
                 break;
