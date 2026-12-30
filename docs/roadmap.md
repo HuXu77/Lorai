@@ -10,12 +10,12 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Check | Value (2026-12-30) |
 |---|---|
-| Unit tests | 5,380 passing (5,048 before Phase 2) |
+| Unit tests | 5,390 passing (5,048 before Phase 2) |
 | `npm run test:e2e:fast` | 136 passing, 9 skipped |
-| `npm run test:e2e:cards` | not re-run since August |
+| `npm run test:e2e:cards` | 379 passing |
 | Typecheck | clean |
 | Card data | sets 1–13, Q1, Q2 (downloaded July 2026) |
-| Branch | `test/e2e-suite-buildout`, ~150 commits ahead of `main`, **never pushed** |
+| Branch | everything is on `main`, pushed and deployed from `de7bc07` on 2026-12-30 |
 
 | Set | Released | Status |
 |---|---|---|
@@ -39,7 +39,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 | # | Task | Status |
 |---|---|---|
 | 1.1 | "If you used Shift" trigger condition (APP-608) | ✅ 2026-12-30. Basil and Pocahontas moved to 2.3 |
-| 1.2 | Push the branch and open a PR to `main` | ☐ needs Mitch's go-ahead |
+| 1.2 | Get the work onto `main` and pushed | ✅ 2026-12-30 (merged directly, no PR) |
 | 1.3 | Remove the merged `feature/location-based-character-layout` branch and four Antigravity worktrees | ☐ needs Mitch's go-ahead |
 
 ## Phase 2 — Dropped "if …" conditions
@@ -63,19 +63,19 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `conditions/legacy.ts`, `ability-system.ts`, `event-bus.ts` | ✅ 2026-12-30 (178 → 93 cards; the rest are 2.11–2.16) |
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (19 cards) | `conditions/outcome.ts`, `parsers/outcome-parser.ts` | ✅ 2026-12-30 (20 → 1) |
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
-| 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
+| 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ◐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
 | 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
-| 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist). A `sequence` now shares one context; separate effects still don't, so "reveal, then if …" can take "otherwise" | `use-ability.ts`, `executor.ts` | ☐ |
+| 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist). A `sequence` now shares one context; separate effects still don't, so "reveal, then if …" can take "otherwise" | `use-ability.ts`, `executor.ts` | ◐ |
 | 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
-| 2.17 | The guard skips actions with no `abilities` array, hiding Get to Safety! (always draws), Right Behind You and Time to Go! (parts missing) | guard, action parser | ☐ |
+| 2.17 | The guard skips actions with no `abilities` array, hiding Get to Safety! (always draws), Right Behind You and Time to Go! (parts missing) | guard, action parser | ◐ |
 | 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
-| 2.19 | **Duplicated cards**: in ~2% of random full games one card ends up in two zones (discard + play, discard + hand, deck + play …). Also add the random-game simulation to the test suite; it found this, a crash and an endless loop | `state.ts`, zone moves | ☐ |
+| 2.19 | **Duplicated cards**: in ~2% of random full games one card ends up in two zones (discard + play, discard + hand, deck + play …). Also add the random-game simulation to the test suite; it found this, a crash and an endless loop | `state.ts`, zone moves | ◐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
