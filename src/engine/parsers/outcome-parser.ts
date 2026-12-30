@@ -212,6 +212,33 @@ function parseStepThenClause(body: string): Effect[] | null {
 /** Abilities with more than one clause, or an "Otherwise". */
 const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
     {
+        // "[You may] reveal the top card of your deck. If it's X, [you may] play it for free / put it
+        // into your hand. Otherwise, put it on the top or bottom of your deck." Mulan - Reflecting,
+        // Mufasa, Oswald, Simba, Chief Bogo, Pongo, Sisu and the Sensor Cores.
+        pattern: /^(you may )?reveal the top card of your deck\. If ([^,.]+), (you may )?(?:(play)|put) (?:it|that \w+) (?:for free|into your hand)( and (?:it|they) enters? play exerted)?( and repeat this effect)?\. Otherwise, put it on (?:the (top|bottom)|either the top or the bottom) of your deck\.?$/i,
+        build: m => {
+            const [, mayReveal, clause, mayAct, play, exerted, repeat, place] = m;
+            const condition = parseOutcomeClause(clause, 'revealed');
+            if (!condition) return null;
+            const act = {
+                ...(play
+                    ? { type: 'play_that_card', step: 'revealed', ...(exerted && { exerted: true }) }
+                    : { type: 'put_that_card', step: 'revealed', destination: 'hand' }),
+                ...(mayAct && { optional: true }),
+            };
+            // The card was only revealed, so it is on the top of the deck already.
+            const otherwise = place === 'top' ? null
+                : place === 'bottom' ? { type: 'put_that_card', step: 'revealed', destination: 'bottom' }
+                    : { type: 'look_and_move_to_top_or_bottom', amount: 1, source: 'deck' };
+            const reveal = { type: 'reveal_top_card', ...(mayReveal && { optional: true }) };
+            // Declining to play or take the card counts as "Otherwise", as for Fairy Godmother.
+            const steps = mayAct && otherwise
+                ? [reveal, when(condition, act), when(outcome(play ? 'played' : 'moved', { none: true }), otherwise)]
+                : [reveal, { ...when(condition, act), ...(otherwise && { else: otherwise }) }];
+            return repeat ? [{ type: 'repeat_while', condition, effect: { type: 'sequence', effects: steps } }] : steps;
+        },
+    },
+    {
         // Jack-Jack Parr - Incredible Potential
         pattern: /^you may put the top card of your deck into your discard\. If its card type is: • character, this character gets \+(\d+) ¤ this turn\. • action or item, this character gets \+(\d+) ◊ this turn\. • location, banish chosen character\.?$/i,
         build: m => {
@@ -268,6 +295,23 @@ const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] 
 /** Whole texts of actions, which have no trigger or cost in front. */
 const ACTION_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
     {
+        // Desperate Plan
+        pattern: /^if ([^,.]+), draw until you have (\d+) cards in your hand\. Otherwise, choose and discard any number of cards, then draw that many cards\.?$/i,
+        build: m => {
+            const gate = parseClause(m[1]);
+            return gate && [{
+                ...when({ type: 'gate', gate }, { type: 'draw_until', threshold: Number(m[2]) }),
+                else: {
+                    type: 'sequence',
+                    effects: [
+                        { type: 'choose_and_discard', amount: 'any' },
+                        { type: 'draw', amount: { type: 'outcome_amount', step: 'discarded' } },
+                    ],
+                },
+            }];
+        },
+    },
+    {
         // What Else Can I Do? Known gap: `one_to_hand_rest_bottom` puts the other card on the bottom
         // of the deck, not into the inkwell.
         pattern: /^look at the top (\d+) cards of your deck\. Put one into your hand and the other into your inkwell facedown and exerted\. If ([^,.]+), your characters gain Ward until the start of your next turn\.?$/i,
@@ -301,6 +345,7 @@ const ACTION_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[]
 
 /** The same kind of text on an action card. */
 export function parseOutcomeAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
+    text = text.replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim(); // some card data has a literal "\n"
     let effects = parseStepThenClause(text);
     for (const { pattern, build } of ACTION_BODIES) {
         const whole = !effects && text.match(pattern);
@@ -323,9 +368,10 @@ export function parseOutcomeAbility(
     abilities: AbilityDefinition[],
     parseShell: (text: string, card: Card, abilities: AbilityDefinition[]) => boolean
 ): boolean {
-    const m = text.match(/^((?:when|whenever|at the) [^,.]+, |[^—.]+ — )(.+)$/i);
+    const m = text.match(
+        /^(During an opponent['’]s turn, )?((?:During your turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
     if (!m) return false;
-    const [, head, body] = m;
+    const [, opponentsTurn, head, body] = m;
 
     let effects = parseStepThenClause(body);
     for (const { pattern, build } of WHOLE_BODIES) {
@@ -334,9 +380,13 @@ export function parseOutcomeAbility(
     }
     if (!effects) return false;
 
+    // Every activated ability can be used once per turn, so "Once per turn, you may pay 2 ⬡ to" is a cost.
+    const shellHead = head.replace(/^Once .+ you may pay (\d+ ⬡) to $/i, '$1 — ');
     const shell: AbilityDefinition[] = [];
-    if (!parseShell(`${head}draw a card.`, card, shell) || shell.length !== 1) return false;
+    if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
     const ability: any = shell[0];
+    // The trigger parsers have no such prefix: most drop it, or take the ability for a static one.
+    if (opponentsTurn) ability.eventConditions = [...(ability.eventConditions ?? []), { type: 'opponents_turn' }];
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,
     // which is what the outcome belongs to.
     ability.effects = ability.type === 'activated' && effects.length > 1 ? [{ type: 'sequence', effects }] : effects;

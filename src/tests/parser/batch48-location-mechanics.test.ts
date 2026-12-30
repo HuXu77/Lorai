@@ -35,7 +35,8 @@ describe('Batch 48: Complex Location & Character Mechanics', () => {
         const mockCard = {
             id: 3,
             name: 'Remember Who You Are',
-            abilities: ['if chosen opponent has more cards in their hand than\nyou, draw cards until you have the same number.']
+            type: 'Action',
+            abilities: ['If chosen opponent has more cards in their hand than\nyou, draw cards until you have the same number.']
         } as any;
 
         const abilities = parseToAbilityDefinition(mockCard);

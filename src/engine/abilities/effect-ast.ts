@@ -16,6 +16,7 @@ export type Expression =
     | { type: 'variable', name: string } // e.g., "damage_removed"
     | { type: 'count', what?: string, filter?: any, source?: string, owner?: string, count?: string } // e.g., "cards in hand" or "damaged_opponent_characters"
     | { type: 'attribute_of_self', attribute: string }
+    | { type: 'outcome_amount', step: OutcomeStep } // how much an earlier step did: "that many cards"
     | { type: 'attribute_of_target', attribute: string, target: TargetAST };
 
 /**
@@ -313,7 +314,7 @@ export type EffectAST =
     | { type: 'set_strength', target: TargetAST, value: number | Expression }
     | { type: 'set_willpower', target: TargetAST, value: number | Expression }
     | { type: 'add_counter', target: TargetAST, counterType?: string, amount?: number }
-    | { type: 'choose_and_discard', amount?: number }
+    | { type: 'choose_and_discard', amount?: number | 'any' }
     | { type: 'draw_and_discard_by_count', countSource?: { type: string, filter?: any }, optional?: boolean }
 
     // Tier 2: Simple State Effects
@@ -408,6 +409,8 @@ export type EffectAST =
     | { type: 'draw_on_sing', amount?: number }
     | { type: 'prevent_lore_loss', target?: TargetAST, duration?: string }
     | { type: 'draw_equal_to_count', count: any }
+    | { type: 'draw_equal_to_damage', target: TargetAST } // Dinner Bell
+    | { type: 'draw_until_equal_hand_size', optional?: boolean } // as many cards as the opponent
     | { type: 'gain_lore_equal_to_cost' }
     | { type: 'double_lore_gain' }
     | { type: 'lore_cost_to_activate', cost: number }
@@ -565,8 +568,9 @@ export type EffectAST =
 
     // Acting on what an earlier step of the same ability did (conditions/outcome.ts)
     | { type: 'look_at_top_card' }
-    | { type: 'play_that_card', step: OutcomeStep, optional?: boolean }
+    | { type: 'play_that_card', step: OutcomeStep, optional?: boolean, exerted?: boolean }
     | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
+    | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"
     | { type: 'for_owner_of', step: OutcomeStep, effect: EffectAST }
     | { type: 'opponent_discard_to_deck_bottom', amount: number }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }

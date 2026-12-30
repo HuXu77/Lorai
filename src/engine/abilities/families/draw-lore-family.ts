@@ -65,6 +65,25 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
+            case 'draw_equal_to_damage': {
+                // Dinner Bell: "Draw cards equal to the damage on chosen character of yours"
+                const damaged = await this.resolveTargets(effect.target, context);
+                const total = damaged.reduce((sum: number, c: any) => sum + (c.damage ?? 0), 0);
+                if (total > 0) await this.turnManager.drawCards(player.id, total);
+                break;
+            }
+
+            case 'draw_until_equal_hand_size': {
+                // "Draw cards until you have the same number" as chosen opponent. The engine plays
+                // two-player games, so there is only one opponent to choose.
+                const missing = (this.getOpponent(player.id)?.hand.length ?? 0) - player.hand.length;
+                // Counted before asking: at the end of a turn, the opponent draws while we wait.
+                if (missing > 0 && await this.executor.checkOptional(effect, context, `Draw ${missing} card(s)?`)) {
+                    await this.turnManager.drawCards(player.id, missing);
+                }
+                break;
+            }
+
             case 'prevent_lore_loss':
                 // Prevent lore loss (passive)
                 this.registerPassiveEffect({

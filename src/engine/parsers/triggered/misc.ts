@@ -1037,33 +1037,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // 24. Put Card Under Trigger (Simba - King in the Making, Mulan - Standing Her Ground)
-    {
-        pattern: /whenever you put a card under this character, you may reveal the top card of your deck\. if it's a character card, you may play that character for free and they enter play exerted\. otherwise, put it on the bottom of your deck/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PUT_UNDER,
-                effects: [{
-                    type: 'reveal_top_deck',
-                    amount: 1,
-                    on_reveal: {
-                        condition: { type: 'character' },
-                        match_effect: [
-                            { type: 'play_for_free', target: 'revealed', exerted: true }
-                        ],
-                        no_match_effect: [
-                            { type: 'move_to_bottom_deck', target: 'revealed' }
-                        ]
-                    }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
     // 37. Damage Redirection (Beast - Selfless Protector)
     // "Whenever one of your other characters would be dealt damage, put that many damage counters on this character instead."
     {
@@ -1602,38 +1575,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Mufasa - Betrayed Leader
-    // "When this character is banished, you may reveal the top card of your deck. If it's a character card, you may play that character for free and they enter play exerted. Otherwise, put it on the top of your deck."
-    {
-        pattern: /^when this character is banished, you may reveal the top card of your deck\. if it's a (.+?) card, you may play (?:that character|it) for free(?: and they enter play exerted)?\. otherwise, put it on the (top|bottom) of your deck/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const cardType = match[1].toLowerCase();
-            const entersExerted = text.includes('enter play exerted');
-            const fallbackLocation = match[2].toLowerCase() === 'top' ? 'top_of_deck' : 'bottom_of_deck';
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_BANISHED,
-                triggerFilter: { target: 'self' },
-                effects: [{
-                    type: 'reveal_top_deck',
-                    amount: 1,
-                    on_reveal: {
-                        condition: { type: 'card_type', cardType },
-                        match_effect: [
-                            { type: 'play_free', optional: true, enters_exerted: entersExerted }
-                        ],
-                        no_match_effect: [
-                            { type: fallbackLocation === 'top_of_deck' ? 'move_to_top_deck' : 'move_to_bottom_deck' }
-                        ]
-                    }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Nana - Darling Family Pet
     // "Whenever you play a Floodborn character, you may remove all damage from chosen character."
     {
@@ -1700,34 +1641,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     type: 'draw',
                     amount: 1,
                     optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Oswald - The Lucky Rabbit
-    // "During your turn, whenever a card is put into your inkwell, you may reveal the top card of your deck. If it's an item card, you may play that item for free and it enters play exerted. Otherwise, put it on the bottom of your deck."
-    {
-        pattern: /(?:during your turn, )?whenever a card is put into your inkwell, you may reveal the top card of your deck\. if it's an item card, you may play that item for free and (?:it|they) (?:enters|enter) play exerted\. otherwise, put it on the bottom of your deck/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_INKED,
-                condition: { type: 'my_turn' },
-                effects: [{
-                    type: 'reveal_top_deck',
-                    amount: 1,
-                    on_reveal: {
-                        condition: { type: 'card_type', cardType: 'item' },
-                        match_effect: [
-                            { type: 'play_free', exerted: true, optional: true }
-                        ],
-                        no_match_effect: [
-                            { type: 'move_to_bottom_deck' }
-                        ]
-                    }
                 }],
                 rawText: text
             } as any;
@@ -1859,32 +1772,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Chief Bogo: "During an opponent's turn, whenever one of your characters with Bodyguard is banished, you may reveal the top card of your deck. If it's a character card with cost 5 or less, you may play that character for free. Otherwise, put it on the top of your deck."
-    {
-        pattern: /^during an opponent[''']s turn, whenever one of your characters with (.+?) is banished, you may reveal the top card of your deck\. if it[''']s a character card with cost (\d+) or less, you may play that character for free\. otherwise, put it on the top of your deck/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const keyword = match[1];
-            const maxCost = parseInt(match[2]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_BANISHED,
-                trigger: { duringOpponentTurn: true, mine: true, filter: { keyword } },
-                effects: [{
-                    type: 'reveal_top_of_deck',
-                    amount: 1
-                }, {
-                    type: 'conditional_play',
-                    condition: { type: 'revealed_is_character', maxCost },
-                    ifTrue: [{ type: 'play_for_free', target: { type: 'revealed_card' } }],
-                    ifFalse: [{ type: 'put_on_top_of_deck', target: { type: 'revealed_card' } }]
-                }],
-                optional: true,
-                rawText: text
-            } as any;
-        }
-    },
     // Aurora - Waking Beauty: "Whenever you remove 1 or more damage from a character, ready this character."
     {
         pattern: /^whenever you remove 1 or more damage from a character, (.+)/i,

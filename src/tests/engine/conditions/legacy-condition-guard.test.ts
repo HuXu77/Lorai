@@ -24,14 +24,6 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | modify_stats | at_location',
         'static | modify_stats | while_at_this_location',
     ],
-    'The executor has no handler for this effect type, so its condition is moot until it does': [
-        'activated | conditional_draw | opponent_has_more_cards',
-        'activated | conditional_put_in_hand | card_type_match',
-        'static | conditional_else | hand_size_exact',
-        'triggered | conditional_play | revealed_is_character',
-        'triggered | on_reveal | card_type',
-        'triggered | on_reveal | character',
-    ],
     'Actions with a delayed trigger ("whenever one of your characters quests this turn") resolve on the spot when played and never listen': [
         'triggered | condition | <none>',
     ],
@@ -112,7 +104,7 @@ function effectEvaluator(ability: any, card: any, effect: any, topLevel: boolean
         }
         return topLevel && isEnforced(effect) ? withSubject : nobody;
     }
-    if (['conditional', 'conditional_action'].includes(effect.type)) return executor;
+    if (['conditional', 'conditional_action', 'repeat_while'].includes(effect.type)) return executor;
     // executeAbility / executeActionCard / executeResolveEffect check these. The executor does not,
     // so nested effects resolve regardless.
     const checked = topLevel && !/^conditional/.test(effect.type)

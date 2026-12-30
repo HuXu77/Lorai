@@ -9,7 +9,7 @@ describe('Batch 49: Complex Quest Triggers & Keywords', () => {
             name: 'Sisu',
             abilities: [{
                 type: 'triggered',
-                fullText: "trust builds trust whenever this character quests, reveal the top card of your deck. if it's a dragon character card, put it into your hand and repeat this effect. otherwise, put it on either the top or the bottom of your deck."
+                fullText: "TRUST BUILDS TRUST Whenever this character quests, reveal the top card of your deck. If it's a Dragon character card, put it into your hand and repeat this effect. Otherwise, put it on either the top or the bottom of your deck."
             }]
         } as any;
 

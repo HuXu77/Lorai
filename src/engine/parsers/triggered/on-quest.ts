@@ -363,35 +363,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // BATCH 49: Sisu - Emboldened Warrior
-        // "Whenever this character quests, reveal the top card of your deck..."
-        {
-            pattern: /whenever this character quests, reveal the top card of your deck\. if it's a dragon character card, put it into your hand and repeat this effect\. otherwise, put it on either the top or the bottom of your deck/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'reveal_top_deck',
-                        amount: 1,
-                        on_reveal: {
-                            condition: { type: 'character', subtype: 'dragon' },
-                            match_effect: [
-                                { type: 'move_to_hand' },
-                                { type: 'repeat_ability' }
-                            ],
-                            no_match_effect: [
-                                { type: 'move_to_top_or_bottom' }
-                            ]
-                        }
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // PHASE 2A: Ready all cards in inkwell (Mufasa - Ruler of Pride Rock)
         // "Whenever this character quests, ready all cards in your inkwell."
         {
@@ -1183,37 +1154,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                             optional: true
                         },
                         rest_to_bottom: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
-        // Mulan - Reflecting
-        // "Whenever this character quests, you may reveal the top card of your deck. If it's a song card, you may play it for free. Otherwise, put it on the top of your deck."
-        {
-            pattern: /whenever this character quests, you may reveal the top card of your deck\. if it's a (.+?) card, you may play it for free\. otherwise, put it on the (top|bottom) of your deck/i,
-            handler: (match, card, text) => {
-                const cardType = match[1].toLowerCase();
-                const fallbackLocation = match[2].toLowerCase() === 'top' ? 'top_of_deck' : 'bottom_of_deck';
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'reveal_top_deck',
-                        amount: 1,
-                        on_reveal: {
-                            condition: { type: 'card_type', cardType },
-                            match_effect: [
-                                { type: 'play_free', optional: true }
-                            ],
-                            no_match_effect: [
-                                { type: fallbackLocation === 'top_of_deck' ? 'move_to_top_deck' : 'move_to_bottom_deck' }
-                            ]
-                        }
                     }],
                     rawText: text
                 } as any;
