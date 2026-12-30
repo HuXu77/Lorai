@@ -7,6 +7,7 @@ import { TestHarness } from '../engine-test-utils';
 import { ActionType, ZoneType } from '../../engine/models';
 import { moveCardToZone, putCardsOnBottom, putCardsOnTop } from '../../engine/state';
 import { putCardUnder } from '../../engine/effects/put-card-under';
+import { Game } from './conditions/turn-history-game';
 
 let harness: TestHarness;
 let me: any;
@@ -125,4 +126,12 @@ describe('cards looked at stay in the deck until they are placed', () => {
         expect(me.deck[5]).toBe(deck[3]);
         expect(me.deck.slice(3, 5)).toEqual([deck[0], deck[1]]);
     });
+});
+
+it('Kevin - Flightless Bird goes to the top of the deck when he quests, not the bottom', async () => {
+    const game = await Game.start();
+    const kevin = game.board('Kevin - Flightless Bird');
+    await game.quest(kevin);
+    expect(game.me.deck.indexOf(kevin)).toBe(20); // the end of the array is the top
+    expect(game.me.play).not.toContain(kevin);
 });

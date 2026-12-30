@@ -75,7 +75,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
-| 2.19 | **Duplicated cards**: in ~2% of random full games one card ends up in two zones (discard + play, discard + hand, deck + play …). Also add the random-game simulation to the test suite; it found this, a crash and an endless loop | `state.ts`, zone moves | ◐ |
+| 2.19 | **Duplicated and lost cards**: every zone move goes through one function that uses the owner's zones; random full games are now part of the test suite (`random-games.test.ts`) | `state.ts`, zone moves | ✅ 2026-12-30 (105 of 500 games affected → 0 of 4,500) |
 | 2.20 | **"Enters play exerted" does nothing** when unconditional (~20 cards: Flash, Family Fishing Pole, Hidden Trap, Potato …). Drop the `e.gate?.length` check in `play-card-action.ts`, excluding Hamish, Hubert & Harris ("may") and Figaro - Tuxedo Cat (opposing items) | `play-card-action.ts` | ☐ |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 
@@ -134,6 +134,9 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - From parses only, wrong recipient or target: Aladdin - Barreling Through, Cogsworth - Talking Clock, Hades - Looking for a Deal, Moana - Born Leader.
 - From parses only, nothing parsed: Containment Unit, Merida - Gifted Archer, Source of the Vine, Carl Fredricksen & Russell, Island of
   Nomanisan (Robot buff), Magic Feather, Bunch of Balloons. `lore_loss` to `all_opponents` may hit every player.
+- "Put them back in any order" (The Queen - Mirror Seeker, Pascal - Inquisitive Pet) puts one card on top and the rest on the bottom.
+- From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
+  (picking one does nothing).
 - Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
@@ -200,3 +203,6 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.13 merged. Also fixed: "put on the bottom of the deck" went to the top, Beast's Mirror never drew, Poisoned Apple
   exerted a Princess instead of banishing her, and "they can't quest" on Gold Coin and Shield of Virtue. Not yet deployed.
 - **2026-12-30** — 2.7 and 2.17 merged. The guard now also reads "while", "unless", reprints and plain-text actions. Not yet deployed.
+- **2026-12-30** — 2.19 merged. Lost cards were far more common than duplicates: "look at the top N" effects and cards under a banished
+  character. Kevin - Flightless Bird went to the bottom of the deck instead of the top. Assumed: the whole stack under a character goes
+  to the same zone it does.

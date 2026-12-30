@@ -1145,7 +1145,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const player = context.player;
 
         targets.forEach(target => {
-            putCardsOnBottom(player, target);
+            putCardsOnTop(player, target);
             target.zone = ZoneType.Deck;
         });
 
