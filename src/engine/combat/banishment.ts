@@ -30,7 +30,7 @@ export async function checkBanishment(
     inChallenge = false
 ): Promise<void> {
     if (card.damage >= (card.willpower ?? 0)) {
-        if (banisher) {
+        if (inChallenge && banisher) {
             // Two DIFFERENT events, from the two sides of the same banish:
             //
             //   CHALLENGE_BANISH                 — "when this character banishes another"
