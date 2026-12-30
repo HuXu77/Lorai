@@ -8,6 +8,7 @@
 import { gateOpen, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
+import { costReductionCovers } from '../cost-reductions';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
 import { EffectExecutor, GameContext } from './executor';
@@ -773,14 +774,7 @@ export class AbilitySystemManager {
 
         // Apply Temporary/Global Cost Reductions (e.g. Lantern, "Your characters cost 1 less")
         if (player.costReductions && player.costReductions.length > 0) {
-            const applicableReductions = player.costReductions.filter((r: any) => {
-                const filter = r.filter?.toLowerCase();
-                if (filter === 'all') return true;
-                if (filter === 'character' && card.type === 'Character') return true;
-                if (filter === 'action' && card.type === 'Action') return true;
-                if (filter === 'item' && card.type === 'Item') return true;
-                return false;
-            });
+            const applicableReductions = player.costReductions.filter((r: any) => costReductionCovers(r, card));
 
             const totalReduction = applicableReductions.reduce((sum: number, r: any) => sum + r.amount, 0);
             modification -= totalReduction;

@@ -1,3 +1,4 @@
+import { isNextCardFilter } from '../../cost-reductions';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 
@@ -41,6 +42,8 @@ export class CostFamilyHandler extends BaseFamilyHandler {
             if (effect.target?.type === 'next_card_played') {
                 const cardType = effect.target?.filter?.cardType;
                 effFilter = cardType ? String(cardType).toLowerCase() : 'all';
+                effDuration = 'one_use';
+            } else if (isNextCardFilter(filter) || duration === 'next_play_this_turn') {
                 effDuration = 'one_use';
             }
 

@@ -1,3 +1,4 @@
+import { expireCostReductions } from './cost-reductions';
 import { GameStateManager, PlayerState, drawCard, moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop, takeCardsFromTop } from './state';
 import { matchesFilter as matchesCardFilterPredicate } from './abilities/card-filter';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, ActionType, GameAction, ActivationCost, ChoiceRequest, ChoiceType } from './models';
@@ -4037,6 +4038,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             player: player,
             timestamp: Date.now()
         }).catch(e => this.logger.error('Error emitting TURN_END', e));
+        expireCostReductions(player);
 
         // Resolve "End of Turn" effects (legacy format)
         // Check all cards in play for on_end_turn triggers

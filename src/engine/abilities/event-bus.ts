@@ -229,11 +229,21 @@ export class EventBus {
                     const eventSourceCard = context.sourceCard || context.card;
 
                     // "When you play this character" - only trigger when THIS card is played
+                    // (The ability's name may come first: "STAY CLOSE When you play this character".)
                     if (triggeredAbility.event === GameEvent.CARD_PLAYED &&
-                        rawText.match(/^when you play this (character|card|item|action)/)) {
+                        rawText.match(/\bwhen\s+you\s+play\s+this\s+(character|card|item|action|location)/)) {
                         if (eventSourceCard !== this.card) {
                             return false;
                         }
+                    }
+
+                    // A trigger the parser misread as "a card is played" ("When this character is
+                    // challenged and banished", "Whenever this character quests"). Firing on every
+                    // card played is worse than not firing, and can loop forever.
+                    if (triggeredAbility.event === GameEvent.CARD_PLAYED &&
+                        rawText.match(/^(when|whenever|while|during|once|⟳)/) &&
+                        !rawText.replace(/\([^)]*\)/g, '').match(/\bplay(s|ed)?\b/)) {
+                        return false;
                     }
 
                     // "Whenever this character sings a song" belongs only to the singer,

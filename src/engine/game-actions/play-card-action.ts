@@ -8,6 +8,7 @@
  * - Triggered abilities through the event bus
  */
 
+import { costReductionCovers } from '../cost-reductions';
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
@@ -343,13 +344,7 @@ async function handleNormalPlay(
 
     // Consume one-use cost reductions
     if (player.costReductions && player.costReductions.length > 0) {
-        const applicableReductions = player.costReductions.filter(r => {
-            if (r.filter === 'all') return true;
-            if (r.filter === 'character' && card.type === CardType.Character) return true;
-            if (r.filter === 'action' && card.type === CardType.Action) return true;
-            if (r.filter === 'item' && card.type === CardType.Item) return true;
-            return false;
-        });
+        const applicableReductions = player.costReductions.filter(r => costReductionCovers(r, card));
 
         if (applicableReductions.length > 0) {
             player.costReductions = player.costReductions.filter(r => {

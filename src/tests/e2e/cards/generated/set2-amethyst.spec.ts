@@ -2180,7 +2180,7 @@ test.describe('Batch: Set 2 Amethyst', () => {
 
                 // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                 // "Confirm Order" is used by OrderCardsChoice.tsx, "Confirm (1)" for multi-select
-                const dismissBtn = gamePage.page.locator('button').filter({ hasText: /Pass|Done|Confirm|Cancel|Select|Decline|Yes|No|Skip/i }).first();
+                const dismissBtn = gamePage.page.locator('button').filter({ hasText: /\b(?:Pass|Done|Confirm|Cancel|Select|Decline|Yes|No|Skip)\b/i }).first();
 
                 // Also look for the blocking overlay to know if we SHOULD be acting
                 // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
