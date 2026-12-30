@@ -10,6 +10,7 @@
  */
 
 import { gateOpen } from '../conditions';
+import { evaluateLegacyCondition } from '../conditions/legacy';
 import { PlayerState } from '../state';
 import { CardInstance, CardType, ZoneType } from '../models';
 import type { TurnManager } from '../actions';
@@ -668,23 +669,9 @@ export function evaluateCondition(player: PlayerState, condition: any, sourceCar
             if (!sourceCard) return false;
             return sourceCard.zone === ZoneType.Discard;
 
-        // CRITICAL FIX: Support presence condition for named card synergies (Lady/Tramp)
-        // "While you have a character named X in play, this character gets +Y stat."
         case 'presence':
-            if (condition.filter) {
-                const presenceFilter = condition.filter;
-                return player.play.some((c: CardInstance) => {
-                    if (presenceFilter.name && c.name !== presenceFilter.name && !c.name.startsWith(presenceFilter.name + ' -')) return false;
-                    if (presenceFilter.subtype) {
-                        const subtypes = c.subtypes || [];
-                        if (!subtypes.some((s: string) => s.toLowerCase() === presenceFilter.subtype.toLowerCase())) {
-                            return false;
-                        }
-                    }
-                    return true;
-                });
-            }
-            return true; // No filter = always true
+            if (!condition.filter) return true;
+            return evaluateLegacyCondition(condition, { turnManager, player, card: sourceCard });
 
         // FIXED: Support "While undamaged" condition
         case 'no_damage':
@@ -692,7 +679,7 @@ export function evaluateCondition(player: PlayerState, condition: any, sourceCar
             return !sourceCard.damage || sourceCard.damage === 0;
 
         default:
-            return false;
+            return evaluateLegacyCondition(condition, { turnManager, player, card: sourceCard });
     }
 }
 

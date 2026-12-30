@@ -14,6 +14,7 @@
 
 import type { ConditionAST, Expression } from './effect-ast';
 import type { GameContext } from './executor';
+import { evaluateLegacyCondition } from '../conditions/legacy';
 
 export class ConditionEvaluator {
     private turnManager: any = null;
@@ -226,13 +227,7 @@ export class ConditionEvaluator {
                 const revealedCard = (context.eventContext as any).revealedCard;
                 if (!revealedCard) return false;
 
-                const filter = condition.filter;
-                if (filter.type) {
-                    if (revealedCard.type !== filter.type && !revealedCard.keywords?.includes(filter.type)) {
-                        return false;
-                    }
-                }
-                return true;
+                return this.revealedCardMatches(revealedCard, condition.filter, context);
 
             case 'status':
                 if (condition.status === 'exerted' && condition.target === 'self' && context.card) {
@@ -240,12 +235,6 @@ export class ConditionEvaluator {
                 }
                 if (condition.status === 'ready' && condition.target === 'self' && context.card) {
                     return context.card.ready === true;
-                }
-                return false;
-
-            case 'my_turn':
-                if (context.player && this.turnManager) {
-                    return this.turnManager.game.state.activePlayerId === context.player.id;
                 }
                 return false;
 
@@ -264,10 +253,8 @@ export class ConditionEvaluator {
                 return false;
 
             case 'played_song_this_turn':
-                if (context.gameState && context.gameState.songsPlayedThisTurn) {
-                    return context.gameState.songsPlayedThisTurn > 0;
-                }
-                return false;
+                // `songsPlayedThisTurn` exists only on older unit-test mocks; the game has a turn log.
+                return context.gameState?.songsPlayedThisTurn > 0 || this.evaluateShared(condition, context);
 
             case 'target_has_subtype':
                 const targetCard = context.eventContext.targetCard;
@@ -278,9 +265,12 @@ export class ConditionEvaluator {
                 }
                 return false;
 
+            case 'my_turn':
             case 'during_your_turn':
                 if (context.player && this.turnManager) {
-                    return this.turnManager.game.state.activePlayerId === context.player.id;
+                    // `activePlayerId` exists only on older unit-test mocks; the game has turnPlayerId.
+                    const state = this.turnManager.game.state;
+                    return (state.turnPlayerId ?? state.activePlayerId) === context.player.id;
                 }
                 return false;
 
@@ -293,13 +283,13 @@ export class ConditionEvaluator {
 
             case 'unless_location':
                 if (context.card) {
-                    return !context.card.atLocation;
+                    return !this.locationOf(context.card);
                 }
                 return true;
 
             case 'while_here':
                 if (context.card) {
-                    return context.card.atLocation === true;
+                    return !!this.locationOf(context.card);
                 }
                 return false;
 
@@ -313,20 +303,21 @@ export class ConditionEvaluator {
                 if (context.card && context.player) {
                     const locationId = condition.location || context.card.instanceId;
                     return context.player.play.some((card: any) =>
-                        card.atLocation === locationId && card.ready === false
+                        this.locationOf(card) === locationId && card.ready === false
                     );
                 }
                 return false;
 
             case 'event_occurred':
-                if (context.gameState && context.gameState.eventHistory) {
+                // `eventHistory` exists only on older unit-test mocks; the game has a turn log.
+                if (context.gameState?.eventHistory) {
                     const currentTurn = context.gameState.turnCount;
                     return context.gameState.eventHistory.some((e: any) =>
                         e.event === condition.event &&
                         (condition.turn === 'this_turn' ? e.turn === currentTurn : true)
                     );
                 }
-                return false;
+                return this.evaluateShared(condition, context);
 
             case 'ink_count':
             case 'ink_available':
@@ -430,13 +421,13 @@ export class ConditionEvaluator {
             case 'at_location':
             case 'at_any_location':
                 if (context.card) {
-                    return !!context.card.atLocation;
+                    return !!this.locationOf(context.card);
                 }
                 return false;
 
             case 'has_damaged_character_at_location':
                 if (context.player) {
-                    return context.player.play.some((c: any) => c.damage > 0 && c.atLocation);
+                    return context.player.play.some((c: any) => c.damage > 0 && this.locationOf(c));
                 }
                 return false;
 
@@ -447,7 +438,29 @@ export class ConditionEvaluator {
                 return !!(context.targets && context.targets.length > 0);
 
             default:
-                return false;
+                return this.evaluateShared(condition, context);
         }
+    }
+
+    private evaluateShared(condition: any, context: GameContext): boolean {
+        return evaluateLegacyCondition(condition, {
+            turnManager: this.turnManager,
+            player: context.player,
+            card: context.card,
+            eventContext: context.eventContext,
+        });
+    }
+
+    /** `atLocation` exists only on older unit-test mocks; the game sets `locationId`. */
+    private locationOf(card: any): any {
+        return card.locationId ?? card.atLocation;
+    }
+
+    /** "If it's a non-character card or a character card named Kevin": `or` and `notCardType` included. */
+    private revealedCardMatches(card: any, filter: any, context: GameContext): boolean {
+        const { or, notCardType, ...rest } = filter ?? {};
+        if (or && !or.some((f: any) => this.revealedCardMatches(card, f, context))) return false;
+        if (notCardType && String(card.type).toLowerCase() === String(notCardType).toLowerCase()) return false;
+        return this.checkFilter(card, rest, context);
     }
 }

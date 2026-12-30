@@ -9,6 +9,7 @@
 import { GameEvent, EventContext, AbilityListener } from './events';
 import { AbilityDefinition, TriggeredAbility } from './types';
 import { matchesFilter } from './card-filter';
+import { evaluateLegacyCondition, LegacyContext } from '../conditions/legacy';
 
 export class EventBus {
     private listeners: Map<GameEvent, Set<AbilityListener>> = new Map();
@@ -90,6 +91,19 @@ export class EventBus {
                         }
                     }
 
+                    // "Whenever THEY draw a card" (Diablo) / "whenever YOU …": whose event it is.
+                    if (filter.player && context.player) {
+                        const isMine = context.player.id === this.card.ownerId;
+                        if (filter.player === 'opponent' && isMine) return false;
+                        if (filter.player === 'self' && !isMine) return false;
+                    }
+
+                    // "Whenever an opponent draws a card DURING THEIR TURN" (Ink Amplifier).
+                    if (filter.active_turn && context.player
+                        && context.gameState?.state?.turnPlayerId !== context.player.id) {
+                        return false;
+                    }
+
                     // Card predicates use the same canonical matcher as effect targeting.
                     // Event-specific keys stay here; duplicating card matching in the bus
                     // made trigger filters drift from every other engine path.
@@ -143,6 +157,8 @@ export class EventBus {
                         source: _source,
                         targetOwner: _targetOwner,
                         condition: _condition,
+                        player: _player,
+                        active_turn: _activeTurn,
                         fromZone: _fromZone,
                         toZone: _toZone,
                         destination: _destination,
@@ -163,27 +179,11 @@ export class EventBus {
                         if (typeof costPaid !== 'number' || costPaid > filter.maxCostPaid) return false;
                     }
 
-                    // "...quests WHILE AT A LOCATION."
+                    // "...quests WHILE AT A LOCATION", "...WHILE THIS CHARACTER IS EXERTED".
                     // Accepts both the bare string and the object form the parser emits.
-                    if (filter.condition) {
-                        const conditionType = typeof filter.condition === 'string'
-                            ? filter.condition
-                            : filter.condition?.type;
-
-                        if (conditionType === 'at_location') {
-                            const card = context.card;
-                            if (!card?.locationId) return false;
-                        } else if (conditionType) {
-                            // Unknown condition: do NOT silently ignore it and let the
-                            // trigger fire unfiltered — that is how an ability starts doing
-                            // the wrong thing rather than nothing.
-                            console.warn(
-                                `[EventBus] Unknown triggerFilter.condition '${conditionType}' on ` +
-                                `"${this.card?.fullName || this.card?.name}" — refusing to trigger ` +
-                                `rather than trigger unfiltered.`
-                            );
-                            return false;
-                        }
+                    if (filter.condition
+                        && !evaluateLegacyCondition(filter.condition, conditionContext(context, this.card))) {
+                        return false;
                     }
 
                     // ===== NEW: Check target owner (e.g., "whenever one of your characters is banished") =====
@@ -210,6 +210,14 @@ export class EventBus {
                             return false;
                         }
                     }
+                }
+
+                // "At the start/end of YOUR turn": these events fire for both players' turns, and many
+                // parsed abilities don't carry a during_your_turn condition.
+                if ((triggeredAbility.event === GameEvent.TURN_START || triggeredAbility.event === GameEvent.TURN_END)
+                    && /\bat the (?:start|end) of your turn\b/i.test(triggeredAbility.rawText || '')
+                    && context.player && context.player.id !== this.card.ownerId) {
+                    return false;
                 }
 
                 // ===== AUTOMATIC SELF-FILTER FOR COMMON PATTERNS =====
@@ -326,9 +334,8 @@ export class EventBus {
                 }
 
                 // Check all conditions
-                return triggeredAbility.eventConditions.every(condition => {
-                    return evaluateCondition(condition, context, this.card);
-                });
+                const ctx = conditionContext(context, this.card);
+                return triggeredAbility.eventConditions.every(condition => evaluateLegacyCondition(condition, ctx));
             }
         };
 
@@ -391,33 +398,8 @@ export class EventBus {
     }
 }
 
-/**
- * Helper: Evaluate a condition
- */
-function evaluateCondition(condition: any, context: EventContext, card: any): boolean {
-    switch (condition.type) {
-        case 'is_self':
-            return context.card === card;
-        case 'in_challenge':
-            return context.inChallenge === true;
-        case 'opponent_turn':
-        case 'opponents_turn':
-            // Check if it is the opponent's turn
-            // We need access to GameState to check turnPlayerId
-            // valid context usually has gameState?
-            if (context.gameState) {
-                return context.gameState.state.turnPlayerId !== card.ownerId;
-            }
-            return false;
-        case 'during_your_turn':
-            if (context.gameState) {
-                return context.gameState.state.turnPlayerId === card.ownerId;
-            }
-            return false;
-        case 'played_via_shift':
-            return context.wasShifted === true;
-        default:
-            console.error(`[EventBus] Unknown condition type: ${condition.type} ${JSON.stringify(condition)}`);
-            return false; // Fail safe for unknown conditions
-    }
+/** The game as the ability's controller sees it when this event happens. */
+function conditionContext(context: EventContext, card: any): LegacyContext {
+    const player = context.gameState?.state?.players?.[card.ownerId] ?? { id: card.ownerId };
+    return { turnManager: { game: context.gameState }, player, card, eventContext: context, triggerEvent: context.event };
 }
