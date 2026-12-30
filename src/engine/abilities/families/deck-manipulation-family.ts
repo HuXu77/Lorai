@@ -594,13 +594,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             }
                         } else if (!success) {
                             // If failed, move back to discard
-                            moveCardToZone(player, cardToPlay, ZoneType.Discard);
+                            moveCardToZone(player, cardToPlay, ZoneType.Discard, 'undo');
                             this.turnManager.logger.warn(`[DeckManipulation] Failed to play ${cardToPlay.name} from discard.`);
                         }
                     } else {
                         // Test/Fallback path: Direct move from discard to play
                         cardToPlay.ready = !effect.enters_exerted;
-                        moveCardToZone(player, cardToPlay, ZoneType.Play);
+                        moveCardToZone(player, cardToPlay, ZoneType.Play, 'played');
                     }
                 }
                 break;
@@ -1338,7 +1338,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 takeCardFromTop(player);
                 top.ready = false;
                 top.playedThisTurn = true;
-                moveCardToZone(player, top, ZoneType.Play);
+                moveCardToZone(player, top, ZoneType.Play, 'played');
                 this.turnManager.logger.info(`[DeckManipulation] Played revealed ${top.name} for free`);
             }
             // Declined: the card stays revealed on top of the deck.

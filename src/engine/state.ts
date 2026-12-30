@@ -8,6 +8,7 @@ import {
     ContinuousEffect
 } from './models';
 import { parseToAbilityDefinition } from './ability-parser';
+import { MoveReason, recordMove, trackPlayer } from './conditions/turn-log';
 // import { v4 as uuidv4 } from 'uuid';
 
 // Simple ID generator if we don't want to add uuid dependency yet
@@ -47,9 +48,11 @@ export function takeCardsFromTop(player: any, amount: number): CardInstance[] {
     return player.deck.splice(-Math.min(amount, player.deck.length));
 }
 
-function detachCard(player: any, card: CardInstance): boolean {
+/** Remove a card from wherever it is. Returns whether it was found, and the zone it came from. */
+function detachCard(player: any, card: CardInstance): { wasSomewhere: boolean; from: ZoneType } {
     let wasSomewhere = false;
-    for (const [, key] of ZONE_KEYS) {
+    let from = card.zone; // already taken out of its array (e.g. off the top of the deck)
+    for (const [zone, key] of ZONE_KEYS) {
         const arr = player[key];
         if (!Array.isArray(arr)) continue;
         for (let i = arr.length - 1; i >= 0; i--) {
@@ -58,6 +61,7 @@ function detachCard(player: any, card: CardInstance): boolean {
                 : arr[i] === card;
             if (sameInstance) {
                 arr.splice(i, 1);
+                if (!wasSomewhere) from = zone;
                 wasSomewhere = true;
             }
         }
@@ -77,13 +81,14 @@ function detachCard(player: any, card: CardInstance): boolean {
             }
         }
     }
-    return wasSomewhere;
+    return { wasSomewhere, from };
 }
 
 /** Place existing instances on top, preserving the cards' supplied bottom-to-top order. */
 export function putCardsOnTop(player: any, ...cards: any[]): void {
     for (const card of cards) {
-        detachCard(player, card);
+        const { from } = detachCard(player, card);
+        recordMove(player, card, from, ZoneType.Deck);
         card.zone = ZoneType.Deck;
         player.deck.push(card);
     }
@@ -91,7 +96,7 @@ export function putCardsOnTop(player: any, ...cards: any[]): void {
 
 /** Place existing instances on bottom, preserving the cards' supplied bottom-to-top order. */
 export function putCardsOnBottom(player: any, ...cards: any[]): void {
-    for (const card of cards) detachCard(player, card);
+    for (const card of cards) recordMove(player, card, detachCard(player, card).from, ZoneType.Deck);
     for (const card of cards) card.zone = ZoneType.Deck;
     player.deck.unshift(...cards);
 }
@@ -114,14 +119,18 @@ export function drawCard(player: any): CardInstance | undefined {
  * any player-shaped object with the five zone arrays (not just `PlayerState`), so mocks and
  * real state alike stay consistent.
  *
+ * Every move is recorded in the turn log; pass `reason` where the zones alone don't say what
+ * happened (see MoveReason).
+ *
  * @returns true if the card was found in some zone and moved; false if it was floating.
  */
-export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType): boolean {
-    const wasSomewhere = detachCard(player, card);
+export function moveCardToZone(player: any, card: CardInstance, toZone: ZoneType, reason?: MoveReason): boolean {
+    const { wasSomewhere, from } = detachCard(player, card);
     card.zone = toZone;
     const targetKey = ZONE_KEYS.find(([z]) => z === toZone)?.[1];
     if (!targetKey) throw new Error(`Unknown zone: ${toZone}`);
     player[targetKey].push(card);
+    recordMove(player, card, from, toZone, reason);
     return wasSomewhere;
 }
 
@@ -240,6 +249,7 @@ export class GameStateManager {
 
         const player = new PlayerState(id, playerName);
         this.state.players[id] = player;
+        trackPlayer(player, this.state);
         return id;
     }
 
@@ -279,6 +289,7 @@ export class GameStateManager {
             const player = new PlayerState(rawPlayer.id, rawPlayer.name);
             Object.assign(player, rawPlayer);
             manager.state.players[id] = player;
+            trackPlayer(player, manager.state);
         });
 
         return manager;

@@ -1,11 +1,27 @@
 /**
  * Turn log — an append-only record of the events emitted this turn.
  *
- * Fed from the one place every event passes through (AbilitySystemManager.emitEvent), before
- * listeners run, so a trigger can see the event that caused it. Entries hold plain snapshots, not
- * live cards: a character banished this turn must still read as it was when it was banished.
- * The log resets itself when the turn changes.
+ * Fed from two choke points:
+ *  - AbilitySystemManager.emitEvent, before listeners run, so a trigger can see the event that
+ *    caused it.
+ *  - the zone movers in engine/state.ts (CARD_MOVED). Many paths discard, mill or banish without
+ *    emitting an event, but every one of them moves the card.
+ * Entries hold plain snapshots, not live cards: a character banished this turn must still read as
+ * it was when it was banished. The log resets itself when the turn changes.
  */
+import type { GameState, ZoneType } from '../models';
+import { GameEvent } from '../abilities/events';
+
+/** Log-only entry: a card changed zone (`from` / `to`). Never emitted to listeners. */
+export const CARD_MOVED = 'card_moved';
+
+/**
+ * Why a card moved, where the zones alone are ambiguous. 'played': an action goes Hand → Discard
+ * just like a discard does, and a permanent put into play was not played. 'undo': puts back a card
+ * whose play failed, so nothing happened.
+ */
+export type MoveReason = 'played' | 'undo';
+
 export interface TurnLogCard {
     instanceId: string;
     ownerId: string;
@@ -23,7 +39,13 @@ export interface TurnLogEntry {
     card?: TurnLogCard;
     sourceCard?: TurnLogCard;
     targetCard?: TurnLogCard;
+    challenger?: TurnLogCard;
     amount?: number;
+    /** The player whose effect did it, when that can differ from the card's owner. */
+    byPlayerId?: string;
+    from?: ZoneType;
+    to?: ZoneType;
+    reason?: MoveReason;
     wasShifted?: boolean;
     inChallenge?: boolean;
 }
@@ -47,8 +69,20 @@ function snapshot(card: any): TurnLogCard | undefined {
     };
 }
 
-function currentLog(turnManager: any): TurnLog | undefined {
-    const state = turnManager?.game?.state;
+/** Zone movers only receive a player, so remember which game each player belongs to. */
+const gameOfPlayer = new WeakMap<object, GameState>();
+
+export function trackPlayer(player: object, state: GameState): void {
+    gameOfPlayer.set(player, state);
+}
+
+/**
+ * The log of the turn each event happened in. passTurn does not wait for end-of-turn triggers, so
+ * the second of them is checked after the next turn has begun and must still see its own turn.
+ */
+const logOfEvent = new WeakMap<object, TurnLog>();
+
+function currentLog(state: GameState | undefined): TurnLog | undefined {
     if (!state) return undefined;
     const key = `${state.turnCount}:${state.turnPlayerId}`;
     if (state.turnLog?.key !== key) state.turnLog = { key, entries: [] };
@@ -56,19 +90,42 @@ function currentLog(turnManager: any): TurnLog | undefined {
 }
 
 export function recordTurnEvent(turnManager: any, event: string, context: any): void {
-    currentLog(turnManager)?.entries.push({
+    const log = currentLog(turnManager?.game?.state);
+    if (!log) return;
+    if (context) logOfEvent.set(context, log);
+    log.entries.push({
         event,
         playerId: context?.player?.id,
         card: snapshot(context?.card),
         sourceCard: snapshot(context?.sourceCard),
         targetCard: snapshot(context?.targetCard),
-        amount: context?.amount,
+        challenger: snapshot(context?.challenger),
+        amount: context?.amount ?? context?.amountHealed,
+        byPlayerId: context?.byPlayerId,
         wasShifted: context?.wasShifted,
         inChallenge: context?.inChallenge,
     });
 }
 
-export function turnEntries(turnManager: any, event?: string): TurnLogEntry[] {
-    const entries = currentLog(turnManager)?.entries ?? [];
+export function recordMove(player: any, card: any, from: ZoneType, to: ZoneType, reason?: MoveReason): void {
+    if (from === to || reason === 'undo') return;
+    currentLog(gameOfPlayer.get(player))?.entries.push({
+        event: CARD_MOVED, playerId: player.id, card: snapshot(card), from, to, reason,
+    });
+}
+
+/** Damage put on a card without going through TurnManager.applyDamage, which emits the event. */
+export function recordDamage(turnManager: any, card: any, amount: number): void {
+    if (amount > 0) {
+        currentLog(turnManager?.game?.state)?.entries.push({
+            event: GameEvent.CARD_DAMAGED, playerId: card.ownerId, card: snapshot(card), amount,
+        });
+    }
+}
+
+/** This turn's entries or, given a triggering event, those of the turn that event happened in. */
+export function turnEntries(turnManager: any, event?: string, eventContext?: object): TurnLogEntry[] {
+    const log = (eventContext && logOfEvent.get(eventContext)) ?? currentLog(turnManager?.game?.state);
+    const entries = log?.entries ?? [];
     return event ? entries.filter(e => e.event === event) : entries;
 }

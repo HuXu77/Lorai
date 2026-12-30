@@ -4,6 +4,7 @@ import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
 import { banishCard } from '../../combat/banishment';
 import { returnCardToHand } from '../../combat';
+import { recordDamage } from '../../conditions';
 
 /**
  * Opponent Interaction Family Handler
@@ -509,6 +510,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             const chosen = damageableChars.find((c: any) => c.instanceId === response.selectedIds[0]);
                             if (chosen) {
                                 chosen.damage = (chosen.damage || 0) + damageAmount;
+                                recordDamage(this.turnManager, chosen, damageAmount);
                                 this.turnManager.logger.info(`[OpponentInteraction] 💥 Opponent chose to damage ${chosen.name} for ${damageAmount}`);
                             }
                         }
@@ -754,6 +756,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     } else if (action === 'damage') {
                         const amount = effect.amount || 0;
                         chosen.damage = (chosen.damage || 0) + amount;
+                        recordDamage(this.turnManager, chosen, amount);
                         this.turnManager.logger.info(`[OpponentInteraction] 💥 Opponent chose to deal ${amount} damage to ${chosen.name}`);
                     }
                 } else {

@@ -319,7 +319,7 @@ const drawn = drawCard(player)!;
 
         if (target) {
             const amount = effect.amount || 0;
-            const actualHeal = await healCharacter(turnManager, target, amount);
+            const actualHeal = await healCharacter(turnManager, target, amount, player.id);
 
             const sourceName = sourceCard ? sourceCard.name : player.name;
             turnManager.logger.effect(sourceName, `Healed ${target.name} for ${actualHeal} damage`);
@@ -574,7 +574,7 @@ const drawn = drawCard(player)!;
 
         if (damagedChar) {
             const maxHeal = effect.amount || 0;
-            const actualHeal = await healCharacter(turnManager, damagedChar, maxHeal);
+            const actualHeal = await healCharacter(turnManager, damagedChar, maxHeal, player.id);
             turnManager.logger.effect(player.name, `Healed ${damagedChar.name} for ${actualHeal}.`);
 
             // Draw cards equal to healed amount
@@ -1583,7 +1583,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
         // Remove damage (up to healAmount, can't go below 0)
         const damageBefore = targetCard.damage || 0;
-        const actualHeal = await healCharacter(turnManager, targetCard, healAmount);
+        const actualHeal = await healCharacter(turnManager, targetCard, healAmount, player.id);
 
         turnManager.logger.effect(player.name, `Removed ${actualHeal} damage from ${targetCard.name}. Damage: ${damageBefore} -> ${targetCard.damage}`);
     }
@@ -1610,7 +1610,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
         // Remove damage (up to specified amount)
         const currentDamage = questingChar.damage || 0;
-        const amountHealed = await healCharacter(turnManager, questingChar, healAmount);
+        const amountHealed = await healCharacter(turnManager, questingChar, healAmount, player.id);
 
         turnManager.logger.effect(player.name, `${questingChar.name}${isHero ? ' (Hero)' : ''} healed ${amountHealed} damage (${currentDamage} -> ${questingChar.damage})`);
     }
@@ -2061,7 +2061,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
         // Remove damage (up to healAmount, can't go below 0)
         const damageBefore = targetCard.damage || 0;
-        const actualHeal = await healCharacter(turnManager, targetCard, healAmount);
+        const actualHeal = await healCharacter(turnManager, targetCard, healAmount, player.id);
 
         turnManager.logger.effect(player.name, `Removed ${actualHeal} damage from ${targetCard.name}. Damage: ${damageBefore} -> ${targetCard.damage}`);
     }

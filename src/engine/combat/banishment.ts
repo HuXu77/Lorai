@@ -19,12 +19,15 @@ import type { TurnManager } from '../actions';
  * @param player - The player who owns the card
  * @param card - The card to check
  * @param banisher - Optional: The card that dealt damage (for triggers)
+ * @param inChallenge - The damage was challenge damage. `banisher` alone does not say so: damage
+ *   from an effect passes its source card too.
  */
 export async function checkBanishment(
     turnManager: TurnManager,
     player: PlayerState,
     card: CardInstance,
-    banisher?: CardInstance
+    banisher?: CardInstance,
+    inChallenge = false
 ): Promise<void> {
     if (card.damage >= (card.willpower ?? 0)) {
         if (banisher) {
@@ -53,6 +56,7 @@ export async function checkBanishment(
             const banishedInChallengeContext = {
                 card,
                 player,
+                inChallenge,
                 challenger: banisher,
                 challengingPlayer: turnManager.game.getPlayer(banisher.ownerId)
             };

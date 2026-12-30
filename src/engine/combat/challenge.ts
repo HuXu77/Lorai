@@ -323,8 +323,8 @@ export async function executeChallenge(
     }
 
     // Check Banishment
-    await checkBanishment(turnManager, player, attacker, target);
-    await checkBanishment(turnManager, opponent, target, attacker);
+    await checkBanishment(turnManager, player, attacker, target, true);
+    await checkBanishment(turnManager, opponent, target, attacker, true);
 
     return true;
 }

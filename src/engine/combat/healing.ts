@@ -27,12 +27,14 @@ import type { TurnManager } from '../actions';
  * trigger filter ("one of YOUR characters is healed") resolves correctly, exactly as the
  * banish-side listeners do.
  *
+ * @param byPlayerId the player whose effect removes it ("if YOU removed damage…").
  * @returns the amount of damage actually removed (0 if the card had none).
  */
 export async function healCharacter(
     turnManager: TurnManager,
     card: CardInstance,
-    amount: number
+    amount: number,
+    byPlayerId?: string
 ): Promise<number> {
     const before = card.damage || 0;
     const healed = Math.max(0, Math.min(before, amount || 0));
@@ -50,6 +52,7 @@ export async function healCharacter(
             sourceCard: card,
             player: turnManager.game.getPlayer(card.ownerId),
             amountHealed: healed,
+            byPlayerId,
             timestamp: Date.now(),
         });
     }
