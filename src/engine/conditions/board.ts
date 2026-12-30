@@ -22,6 +22,8 @@ interface Qualifier {
 interface CardTerm {
     types: string[];
     subtypes?: string[];
+    /** Ink colours: "Amber characters". Capitalised like a subtype, but printed as the card's ink. */
+    colors?: string[];
     names?: string[];
     other?: boolean;
     ready?: boolean;
@@ -32,7 +34,7 @@ interface CardPhrase {
     terms: CardTerm[];
     min?: number;
     max?: number;
-    /** "characters named Dewey and Louie": every term needs its own match. */
+    /** "characters named Dewey and Louie", "a Hero character and a Pirate character": each term needs a match. */
     eachTerm?: boolean;
 }
 
@@ -40,6 +42,7 @@ const KEYWORDS = [
     'Alert', 'Bodyguard', 'Boost', 'Challenger', 'Evasive', 'Reckless', 'Resist', 'Rush', 'Shift',
     'Sing Together', 'Singer', 'Support', 'Vanish', 'Ward',
 ];
+const INK_COLORS = ['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel'];
 const STAT_SYMBOLS: Record<string, 'strength' | 'willpower' | 'lore'> = { '¤': 'strength', '⛉': 'willpower', '◊': 'lore' };
 /** Lowercase words that occur inside printed card names; any other one means the name has ended. */
 const NAME_WORDS = /^(?:a|and|as|at|by|et|for|from|in|into|is|it|o'|of|on|or|the|to|von|vs)$/;
@@ -80,8 +83,11 @@ function parseTerm(text: string, zone: string): { term: CardTerm; allNames?: str
         qualifiers: [],
     };
     if (subtypeText) {
-        term.subtypes = subtypeText.split(/,? or |, /);
-        if (!term.subtypes.every(isSubtype)) return null;
+        const words = subtypeText.split(/,? or |, /);
+        if (!words.every(isSubtype)) return null;
+        const colors = words.filter(w => INK_COLORS.includes(w));
+        if (colors.length > 0 && colors.length < words.length) return null;
+        term[colors.length > 0 ? 'colors' : 'subtypes'] = words;
     }
     if (/damaged/i.test(state ?? '')) term.qualifiers.push({ stat: 'damage', min: 1 });
     else if (state) term.ready = /ready/i.test(state);
@@ -104,7 +110,15 @@ function parseTerm(text: string, zone: string): { term: CardTerm; allNames?: str
 }
 
 /** "another Seven Dwarfs character or a Princess character", "2 or more other Toy characters". */
-function parseCardPhrase(text: string, zone: string, trailing?: string): CardPhrase | null {
+export function parseCardPhrase(text: string, zone: string, trailing?: string): CardPhrase | null {
+    // "a Seven Dwarfs character and a Princess character": each half needs a match.
+    const both = text.split(/ and (?=(?:an?|another) )/i);
+    if (both.length > 1) {
+        const halves = both.map(half => parseCardPhrase(half, zone));
+        if (trailing || !halves.every(half => half?.terms.length === 1 && half.min === 1)) return null;
+        return { terms: halves.flatMap(half => half!.terms), min: 1, eachTerm: true };
+    }
+
     const phrase: CardPhrase = { terms: [], min: 1 };
     const parts = text.split(/ or (?=(?:an?|another) )/i);
     // A trailing "with …" could govern either half of "an X or a Y"; do not guess.
@@ -165,6 +179,7 @@ function matchesTerm(candidate: any, term: CardTerm, { turnManager, card }: Gate
     if (term.other && candidate.instanceId === card?.instanceId) return false;
     if (term.types.length && !term.types.some(cardType => matchesFilter(candidate, { cardType }))) return false;
     if (term.subtypes && !matchesFilter(candidate, { subtypes: term.subtypes })) return false;
+    if (term.colors && !String(candidate.color ?? '').split('-').some(c => term.colors!.includes(c))) return false;
     if (term.names && !term.names.some(name => matchesFilter(candidate, { name }))) return false;
     if (term.ready !== undefined && Boolean(candidate.ready) !== term.ready) return false;
     return term.qualifiers.every(q => {
@@ -175,8 +190,32 @@ function matchesTerm(candidate: any, term: CardTerm, { turnManager, card }: Gate
     });
 }
 
+/**
+ * Clauses that say the same thing as "<who> has <cards> in play" in another word order:
+ * "an opposing damaged character is in play", "another character in play has damage",
+ * "2 or more characters of yours are exerted", "there are 5 or more characters with damage in play".
+ */
+function inPlayInOtherWords(clause: string): { who: Who; cards: string } | null {
+    let m: RegExpMatchArray | null;
+    if ((m = clause.match(/^an opposing (.+) is in play$/i))) return { who: 'opponent', cards: `a ${m[1]}` };
+    if ((m = clause.match(/^(an? .+|another .+) in play has damage$/i))) return { who: 'anyone', cards: `${m[1]} with damage` };
+    if ((m = clause.match(/^(\d+ or more) characters of yours are exerted$/i))) return { who: 'you', cards: `${m[1]} exerted characters` };
+    if ((m = clause.match(/^there(?:['’]s| is| are) (.+) in play$/i))) return { who: 'anyone', cards: m[1] };
+    return null;
+}
+
+const strengthsOf = (player: any): number[] =>
+    player.play.filter((c: any) => matchesFilter(c, { cardType: 'character' })).map((c: any) => c.strength ?? 0);
+
 const opponentsOf = ({ turnManager, player }: GateContext): any[] =>
     (Object.values(turnManager.game.state.players) as any[]).filter(p => p.id !== player.id);
+
+/** Do these cards contain what the phrase asks for? */
+export function phraseHolds(cards: any[], { terms, eachTerm, min = 0, max = Infinity }: CardPhrase, ctx: GateContext): boolean {
+    if (eachTerm) return terms.every(t => cards.some(c => matchesTerm(c, t, ctx)));
+    const count = cards.filter(c => terms.some(t => matchesTerm(c, t, ctx))).length;
+    return count >= min && count <= max;
+}
 
 export const BOARD_RULES: ConditionRule[] = [
     {
@@ -188,7 +227,11 @@ export const BOARD_RULES: ConditionRule[] = [
             let zone: 'play' | 'discard' = 'play';
             let phrase: CardPhrase | null;
             let m: RegExpMatchArray | null;
-            if ((m = clause.match(/^(?:you have|there(?:['’]s| is| are)) (.+) in your discard$/i))) {
+            const reworded = inPlayInOtherWords(clause);
+            if (reworded) {
+                who = reworded.who;
+                phrase = parseCardPhrase(reworded.cards, zone);
+            } else if ((m = clause.match(/^(?:you have|there(?:['’]s| is| are)) (.+) in your discard$/i))) {
                 who = 'you';
                 zone = 'discard';
                 phrase = parseCardPhrase(m[1], zone);
@@ -204,16 +247,58 @@ export const BOARD_RULES: ConditionRule[] = [
             return phrase && { type: 'gate_card_count', who, zone, ...phrase };
         },
         evaluate: (condition, ctx) => {
-            const { who, zone, terms, eachTerm, min = 0, max = Infinity } = condition;
-            const holds = (cards: any[]) => {
-                if (eachTerm) return terms.every((t: CardTerm) => cards.some(c => matchesTerm(c, t, ctx)));
-                const count = cards.filter(c => terms.some((t: CardTerm) => matchesTerm(c, t, ctx))).length;
-                return count >= min && count <= max;
-            };
+            const { who, zone } = condition;
+            const holds = (cards: any[]) => phraseHolds(cards, condition, ctx);
             if (who === 'you') return holds(ctx.player[zone]);
             const opponents = opponentsOf(ctx);
             if (who === 'opponent') return opponents.some(p => holds(p[zone]));
             return holds([ctx.player, ...opponents].flatMap(p => p[zone]));
+        },
+    },
+    {
+        // "you have 5 or more cards in your inkwell", "an opponent has no cards in their hand",
+        // "you have 7 ⬡ or more". Cards in the inkwell count whether they are ready or not.
+        type: 'gate_zone_total',
+        parse: clause => {
+            const ink = clause.match(/^you have (\d+) ⬡ or (more|less)$/i);
+            if (ink) return { type: 'gate_zone_total', who: 'you', zone: 'inkwell', [/more/i.test(ink[2]) ? 'min' : 'max']: Number(ink[1]) };
+            const m = clause.match(
+                /^(?:(you) have|an opponent has|one or more opponents have) (?:(no)|(\d+) or (more|fewer|less)) cards in (your|their) (hand|inkwell)s?$/i);
+            if (!m || Boolean(m[1]) !== /your/i.test(m[5])) return null;
+            const [, you, none, count, direction, , zone] = m;
+            const bound = none ? { max: 0 } : /more/i.test(direction) ? { min: Number(count) } : { max: Number(count) };
+            return { type: 'gate_zone_total', who: you ? 'you' : 'opponent', zone: zone.toLowerCase(), ...bound };
+        },
+        evaluate: ({ who, zone, min = 0, max = Infinity }, ctx) =>
+            (who === 'you' ? [ctx.player] : opponentsOf(ctx)).some(p => p[zone].length >= min && p[zone].length <= max),
+    },
+    {
+        // "you have more items in play than each opponent", "an opponent has more characters in play than you"
+        type: 'gate_compare_in_play',
+        parse: clause => {
+            const m = clause.match(/^(?:(you) have|an opponent has) more (character|item|location)s in play than (you|each opponent|an opponent)$/i);
+            if (!m || Boolean(m[1]) === /^you$/i.test(m[3])) return null;
+            return {
+                type: 'gate_compare_in_play', subject: m[1] ? 'you' : 'opponent',
+                cardType: m[2].toLowerCase(), every: /^each/i.test(m[3]),
+            };
+        },
+        evaluate: ({ subject, cardType, every }, ctx) => {
+            const count = (p: any) => p.play.filter((c: any) => matchesFilter(c, { cardType })).length;
+            const mine = count(ctx.player);
+            const holds = (opponent: any) => subject === 'you' ? mine > count(opponent) : count(opponent) > mine;
+            return every ? opponentsOf(ctx).every(holds) : opponentsOf(ctx).some(holds);
+        },
+    },
+    {
+        // "you have a character in play with more ¤ than each opposing character". True when the
+        // opponents have no characters. Limit: a character's ¤ is as of the last recalculation.
+        type: 'gate_strongest_character',
+        parse: clause => /^you have a character in play with more ¤ than each opposing character(?: in play)?$/i.test(clause)
+            ? { type: 'gate_strongest_character' } : null,
+        evaluate: (_condition, ctx) => {
+            const mine = strengthsOf(ctx.player);
+            return mine.length > 0 && Math.max(...mine) > Math.max(-Infinity, ...opponentsOf(ctx).flatMap(strengthsOf));
         },
     },
     {
@@ -222,7 +307,7 @@ export const BOARD_RULES: ConditionRule[] = [
         type: 'gate_compare_card_totals',
         parse: clause => {
             const m = clause.match(
-                /^(?:(you) have|(?:an|chosen) opponent has) (more|fewer) cards in (your|their) (hand|inkwell) than (you|each opponent|an opponent)$/i);
+                /^(?:(you) have|(?:an|chosen) opponent has) (more|fewer) cards in (your|their) (hand|inkwell) than (you|each opponent|each opposing player|an opponent)$/i);
             if (!m) return null;
             const [, you, direction, possessive, zone, than] = m;
             if (Boolean(you) !== /your/i.test(possessive) || Boolean(you) === /^you$/i.test(than)) return null;
@@ -247,6 +332,9 @@ export const BOARD_RULES: ConditionRule[] = [
         // "an opponent has 0 lore"
         type: 'gate_lore_total',
         parse: clause => {
+            if (/^an opponent has more lore than you$/i.test(clause)) {
+                return { type: 'gate_lore_total', who: 'opponent', moreThanYou: true };
+            }
             const m = clause.match(/^(?:(you) have|an opponent has) (\d+)(?: or (more|less))? lore$/i);
             if (!m) return null;
             const amount = Number(m[2]);
@@ -258,8 +346,9 @@ export const BOARD_RULES: ConditionRule[] = [
                 ...(bound !== 'more' && { max: amount }),
             };
         },
-        evaluate: ({ who, min = 0, max = Infinity }, ctx) =>
-            (who === 'you' ? [ctx.player] : opponentsOf(ctx)).some(p => p.lore >= min && p.lore <= max),
+        evaluate: ({ who, moreThanYou, min = 0, max = Infinity }, ctx) =>
+            (who === 'you' ? [ctx.player] : opponentsOf(ctx)).some(p =>
+                p.lore >= min && p.lore <= max && (!moreThanYou || p.lore > ctx.player.lore)),
     },
     {
         // "this character has 3 or more damage", "he has no damage". "they" and "it" are left out:
@@ -281,6 +370,11 @@ export const BOARD_RULES: ConditionRule[] = [
         parse: clause => /^there(?:['’]s| is) a card under (?:this (?:character|location)|him|her)$/i.test(clause)
             ? { type: 'gate_self_card_under' } : null,
         evaluate: (_condition, { card }) => hasCardUnder(card),
+    },
+    {
+        type: 'gate_self_exerted',
+        parse: clause => /^this character is exerted$/i.test(clause) ? { type: 'gate_self_exerted' } : null,
+        evaluate: (_condition, { card }) => card?.ready === false,
     },
     {
         // An empty inkwell satisfies "all cards in your inkwell are exerted".

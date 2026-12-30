@@ -1,11 +1,25 @@
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { BOARD_RULES } from './board';
+import { LOCATION_RULES } from './location';
 import { TURN_HISTORY_RULES } from './turn-history';
 
 export type { ConditionRule, GateCondition, GateContext } from './types';
-export { recordDamage, recordTurnEvent, turnEntries } from './turn-log';
+export { recordDamage, recordSingers, recordTurnEvent, singersOf, turnEntries } from './turn-log';
 
-export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...TURN_HISTORY_RULES];
+/** "unless you have a character named Chip in play": holds while the clause inside does not. */
+const UNLESS_RULE: ConditionRule = {
+    type: 'gate_unless',
+    parse: clause => {
+        const inner = clause.match(/^unless (.+)$/i);
+        const conditions = inner && parseClause(inner[1]);
+        return conditions && { type: 'gate_unless', conditions };
+    },
+    // An unknown condition inside must not turn into "holds".
+    evaluate: ({ conditions }, ctx) =>
+        conditions.every((c: GateCondition) => RULES_BY_TYPE.has(c.type)) && !gateOpen(conditions, ctx),
+};
+
+export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, UNLESS_RULE];
 
 const RULES_BY_TYPE = new Map(CONDITION_RULES.map(r => [r.type, r]));
 
@@ -26,14 +40,22 @@ export function parseClause(clause: string): GateCondition[] | null {
 }
 
 /**
- * Lift a leading "if …" clause out of ability text.
+ * Lift a leading "if …" or "while …" clause, or a trailing "while …" or "unless …", out of ability text.
  *
  * Only a clause that governs the WHOLE ability qualifies. One in a later sentence, or one with an
  * alternative ("Otherwise", "instead"), governs part of it: see partial.ts.
  */
 export function extractGate(text: string): { conditions: GateCondition[]; strippedText: string } | null {
     if (/\b(?:otherwise|instead)\b/i.test(text)) return null;
-    const m = text.match(/^((?:[^.]*?(?:, |[—–] ?|: ))?)if ([^,.]+), (.+)$/i);
+    // Casa Madrigal - Casita's first printing lacks the comma: "if you have a character here gain 1 lore".
+    text = text.replace(/ here (?=gain \d)/i, ' here, ');
+    const trailing = text.match(/^([^.“]+?) (while|unless) ([^,.“]+)\.?$/i);
+    if (trailing) {
+        const [, effect, word, clause] = trailing;
+        const conditions = parseClause(/unless/i.test(word) ? `unless ${clause}` : clause);
+        if (conditions) return { conditions, strippedText: `${effect}.` };
+    }
+    const m = text.match(/^((?:[^.]*?(?:, |[—–] ?|: ))?)(?:if|while) ([^,.]+), (.+)$/i);
     if (!m) return null;
     const conditions = parseClause(m[2]);
     if (!conditions) return null;

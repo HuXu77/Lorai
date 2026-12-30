@@ -1,5 +1,6 @@
-import { AbilityDefinition } from './parser-utils';
+import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { Card } from '../models';
+import { GateCondition, parseClause } from '../conditions';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
 
 /**
@@ -11,10 +12,11 @@ import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions
  */
 
 type Effect = any;
+type Condition = OutcomeCondition | { type: 'gate'; gate: GateCondition[] };
 
 const outcome = (step: OutcomeStep, rest: Partial<OutcomeCondition> = {}): OutcomeCondition =>
     ({ type: 'outcome', step, ...rest });
-const when = (condition: OutcomeCondition, ...effects: Effect[]): Effect =>
+const when = (condition: Condition, ...effects: Effect[]): Effect =>
     ({ type: 'conditional', condition, effect: effects.length === 1 ? effects[0] : { type: 'sequence', effects } });
 const strength = (amount: number, target: any): Effect =>
     ({ type: 'modify_stats', stat: 'strength', amount, target, duration: 'this_turn' });
@@ -25,6 +27,49 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
         pattern: /^chosen character gets \+(\d+) ¤ this turn$/i,
         build: m => [strength(Number(m[1]), { type: 'chosen_character' })],
     },
+    {
+        pattern: /^chosen character gains Resist \+(\d+) until the start of your next turn$/i,
+        build: m => [{
+            type: 'grant_keyword', keyword: 'Resist', amount: Number(m[1]),
+            target: { type: 'chosen_character' }, duration: 'next_turn_start',
+        }],
+    },
+    {
+        pattern: /^ready chosen character of yours\. They can't quest for the rest of this turn$/i,
+        build: () => [
+            { type: 'ready', target: { type: 'chosen_character', filter: { mine: true } } },
+            { type: 'restriction', restriction: 'cant_quest', target: { type: 'same_target' }, duration: 'turn' },
+        ],
+    },
+    {
+        pattern: /^return chosen character of yours to your hand$/i,
+        last: 'returned',
+        build: () => [{ type: 'return_to_hand', target: { type: 'chosen_character', filter: { mine: true } } }],
+    },
+    {
+        pattern: /^banish chosen character of yours to draw (\d+) cards$/i,
+        last: 'banished',
+        build: m => [
+            { type: 'banish', target: { type: 'chosen_character', filter: { mine: true } } },
+            when(outcome('banished'), { type: 'draw', amount: Number(m[1]) }),
+        ],
+    },
+    {
+        pattern: /^play a location with cost (\d+) or less from your discard for free$/i,
+        last: 'played',
+        build: m => [{
+            type: 'play_from_discard', free: true,
+            target: { type: 'chosen_card_in_discard', filter: { cardType: 'location', maxCost: Number(m[1]) } },
+        }],
+    },
+    {
+        pattern: /^each player draws (\d+) cards and gains (\d+) lore$/i,
+        build: m => [
+            { type: 'draw', amount: Number(m[1]), target: { type: 'all_players' } },
+            { type: 'gain_lore', amount: Number(m[2]), target: { type: 'all_players' } },
+        ],
+    },
+    { pattern: /^draw a card$/i, build: () => [{ type: 'draw', amount: 1 }] },
     {
         pattern: /^(you may )?remove up to (\d+) damage from chosen character( of yours)?$/i,
         build: m => [{
@@ -72,7 +117,29 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
 ];
 
 /** What a met clause adds. */
-const REWARDS: { pattern: RegExp; build: (m: RegExpMatchArray, step: OutcomeStep) => Effect }[] = [
+const REWARDS: { pattern: RegExp; build: (m: RegExpMatchArray, step?: OutcomeStep) => Effect }[] = [
+    { pattern: /^draw (a|\d+) cards?$/i, build: m => ({ type: 'draw', amount: m[1] === 'a' ? 1 : Number(m[1]) }) },
+    {
+        pattern: /^they (?:may also|can also) challenge ready characters this turn$/i,
+        build: () => ({ type: 'grant_ability', ability: 'can_challenge_ready', target: { type: 'same_target' }, duration: 'turn' }),
+    },
+    {
+        pattern: /^you may play an? ([A-Z][\w' -]*?) character for free$/,
+        build: m => ({
+            type: 'play_for_free', optional: true,
+            target: { type: 'card_from_hand', filter: { cardType: 'character', subtype: m[1] } },
+        }),
+    },
+    {
+        pattern: /^ready them\. They can't quest for the rest of this turn$/i,
+        build: () => ({
+            type: 'sequence',
+            effects: [
+                { type: 'ready', target: { type: 'singing_characters' } },
+                { type: 'restriction', restriction: 'cant_quest', target: { type: 'same_target' }, duration: 'turn' },
+            ],
+        }),
+    },
     { pattern: /^gain (\d+) lore$/i, build: m => ({ type: 'gain_lore', amount: Number(m[1]) }) },
     { pattern: /^you may draw a card$/i, build: () => ({ type: 'draw', amount: 1, optional: true }) },
     {
@@ -104,9 +171,10 @@ const REPLACEMENTS: [RegExp, string][] = [
     [/^remove up to (\d+) damage instead$/i, 'heal'],
     [/^deal (\d+) damage instead$/i, 'damage'],
     [/^gain (\d+) lore instead$/i, 'gain_lore'],
+    [/^draw (\d+) cards instead$/i, 'draw'],
 ];
 
-function applyReplacement(effects: Effect[], condition: OutcomeCondition, text: string): Effect[] | null {
+function applyReplacement(effects: Effect[], condition: Condition, text: string): Effect[] | null {
     for (const [pattern, type] of REPLACEMENTS) {
         const m = text.match(pattern);
         if (!m) continue;
@@ -122,18 +190,19 @@ function applyReplacement(effects: Effect[], condition: OutcomeCondition, text: 
 }
 
 function parseStepThenClause(body: string): Effect[] | null {
-    const m = body.match(/^([^.]+)\. If ([^,.]+), ([^.]+)\.?$/);
+    const m = body.match(/^([^.]+(?:\. They can't [^.]+)?)\. (?:If|Then, if) ([^,.]+), ([^.]+(?:\. They can't [^.]+)?)\.?$/);
     if (!m) return null;
     for (const { pattern, last, build } of STEPS) {
         const step = m[1].match(pattern);
         if (!step) continue;
-        const condition = parseOutcomeClause(m[2], last);
+        const gate = parseClause(m[2]);
+        const condition: Condition | null = parseOutcomeClause(m[2], last) ?? (gate && { type: 'gate', gate });
         if (!condition) return null;
         const effects = build(step);
         if (/ instead$/i.test(m[3])) return applyReplacement(effects, condition, m[3]);
         for (const reward of REWARDS) {
             const r = m[3].match(reward.pattern);
-            if (r) return [...effects, when(condition, reward.build(r, condition.step))];
+            if (r) return [...effects, when(condition, reward.build(r, condition.type === 'outcome' ? condition.step : undefined))];
         }
         return null;
     }
@@ -195,6 +264,54 @@ const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] 
         },
     },
 ];
+
+/** Whole texts of actions, which have no trigger or cost in front. */
+const ACTION_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
+    {
+        // What Else Can I Do? Known gap: `one_to_hand_rest_bottom` puts the other card on the bottom
+        // of the deck, not into the inkwell.
+        pattern: /^look at the top (\d+) cards of your deck\. Put one into your hand and the other into your inkwell facedown and exerted\. If ([^,.]+), your characters gain Ward until the start of your next turn\.?$/i,
+        build: m => {
+            const gate = parseClause(m[2]);
+            return gate && [
+                { type: 'one_to_hand_rest_bottom', amount: Number(m[1]) },
+                when({ type: 'gate', gate }, {
+                    type: 'grant_keyword', keyword: 'Ward', target: { type: 'your_characters' }, duration: 'next_turn_start',
+                }),
+            ];
+        },
+    },
+    {
+        // Prophetic Vision. Declining to play the action counts as "Otherwise", as for Fairy Godmother.
+        pattern: /^shuffle your deck, then reveal the top card\. If ([^,.]+), you may play it for free\. Otherwise, put it on the bottom of your deck, then each opponent loses (\d+) lore and you gain (\d+) lore\.?$/i,
+        build: m => {
+            const condition = parseOutcomeClause(m[1], 'revealed');
+            return condition && [
+                { type: 'shuffle_own_deck' },
+                { type: 'reveal_top_card' },
+                when(condition, { type: 'play_that_card', step: 'revealed', optional: true }),
+                when(outcome('played', { none: true }),
+                    { type: 'put_that_card', step: 'revealed', destination: 'bottom' },
+                    { type: 'lore_loss', amount: Number(m[2]), target: { type: 'each_opponent' } },
+                    { type: 'gain_lore', amount: Number(m[3]) }),
+            ];
+        },
+    },
+];
+
+/** The same kind of text on an action card. */
+export function parseOutcomeAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
+    let effects = parseStepThenClause(text);
+    for (const { pattern, build } of ACTION_BODIES) {
+        const whole = !effects && text.match(pattern);
+        if (whole) effects = build(whole);
+    }
+    if (!effects) return false;
+    abilities.push({
+        id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [], effects, rawText: text,
+    } as any);
+    return true;
+}
 
 /**
  * @param parseShell the ordinary parsers. They read the trigger or the cost, so those stay in one

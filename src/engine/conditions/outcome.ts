@@ -17,6 +17,8 @@ export interface Outcome {
     cards: any[];
     /** How much it did: damage removed for 'healed', otherwise the number of cards. */
     amount: number;
+    /** Which of the cards had a card under them at that moment: a banish scatters them. */
+    hadCardUnder: Set<string>;
 }
 
 export type Outcomes = Partial<Record<OutcomeStep, Outcome>>;
@@ -34,15 +36,20 @@ export interface OutcomeCondition {
     filter?: OutcomeFilter;
     /** At least one of the step's cards has a card under it. */
     cardUnder?: boolean;
+    /** At least one of the step's cards had a card under it when the step happened. */
+    hadCardUnder?: boolean;
     /** The step did at least this much (default 1). */
     min?: number;
     /** The step did not happen. */
     none?: boolean;
 }
 
+const hasCardUnder = (card: any): boolean => (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length > 0;
+
 /** Remember what a step did. Doing the same kind of step again replaces its outcome. */
 export function recordOutcome(context: any, step: OutcomeStep, cards: any[], amount = cards.length): void {
-    (context.outcomes ??= {})[step] = { cards: [...cards], amount };
+    const hadCardUnder = new Set(cards.filter(hasCardUnder).map(card => card.instanceId));
+    (context.outcomes ??= {})[step] = { cards: [...cards], amount, hadCardUnder };
 }
 
 export function outcomeCards(context: any, step: OutcomeStep): any[] {
@@ -55,11 +62,12 @@ export function evaluateOutcome(condition: OutcomeCondition, context: any): bool
     if (condition.none) return amount === 0;
     if (!outcome || amount < (condition.min ?? 1)) return false;
 
+    if (condition.hadCardUnder && outcome.hadCardUnder.size === 0) return false;
     const { filter, cardUnder } = condition;
     if (!filter && !cardUnder) return true;
     if (describeUnknownKeys(filter).length > 0) return false;
     return outcome.cards.some(card => matchesFilter(card, filter)
-        && (!cardUnder || (card.meta?.cardsUnder ?? card.cardsUnder ?? []).length > 0));
+        && (!cardUnder || hasCardUnder(card)));
 }
 
 /** "Princess character card", "character or item card", "character named Tod", "Princess cards". */
@@ -96,6 +104,10 @@ export function parseOutcomeClause(clause: string, last?: OutcomeStep): OutcomeC
     if (/^there(?:['’]s| is) a card under that character$/i.test(clause)) {
         return { type: 'outcome', step: 'chosen', cardUnder: true };
     }
+    if (/^that character had a card under (?:them|him|her|it)$/i.test(clause)) {
+        return { type: 'outcome', step: 'chosen', hadCardUnder: true };
+    }
+    if ((m = clause.match(/^you returned an? (.+) this way$/i))) return about('returned', m[1]);
     if (/^you removed damage this way$/i.test(clause)) return { type: 'outcome', step: 'healed' };
     if ((m = clause.match(/^you discarded an? (.+)$/i))) return about('discarded', m[1]);
     if ((m = clause.match(/^an? (.+) is discarded this way$/i))) return about('discarded', m[1]);

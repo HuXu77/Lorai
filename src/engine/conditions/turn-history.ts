@@ -1,5 +1,5 @@
 import { ConditionRule, GateCondition, GateContext } from './types';
-import { CARD_MOVED, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
+import { CARD_MOVED, singersOf, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
 import { GameEvent } from '../abilities/events';
 import { ZoneType } from '../models';
 
@@ -129,11 +129,12 @@ const RULES: ConditionRule[] = [
         // action asking the question must not count itself.
         type: 'gate_put_into_discard',
         parse: clause => {
-            const m = clause.match(/^(?:a card was|(\d+) or more cards were) put into your discard this turn$/);
-            return m ? { type: 'gate_put_into_discard', min: Number(m[1] ?? 1) } : null;
+            const m = clause.match(/^(?:a card was|(\d+) or more( other)? cards were) put into your discard this turn$/);
+            return m ? { type: 'gate_put_into_discard', min: Number(m[1] ?? 1), ...(m[2] && { other: true }) } : null;
         },
-        evaluate: ({ min }, ctx) => entriesOf(ctx, CARD_MOVED).filter(e =>
+        evaluate: ({ min, other }, ctx) => entriesOf(ctx, CARD_MOVED).filter(e =>
             e.to === ZoneType.Discard && e.playerId === ctx.player.id
+            && !(other && e.card?.instanceId === ctx.card?.instanceId)
             && !(e.reason === 'played' && e.card?.instanceId === ctx.card?.instanceId)).length >= min,
     },
     {
@@ -188,6 +189,14 @@ const RULES: ConditionRule[] = [
             }
             return [...removed.values()].some(total => total >= amount);
         },
+    },
+    {
+        type: 'gate_song_sung',
+        parse: clause => {
+            const m = clause.match(/^(?:a character|(\d+) or more characters) sang this song$/);
+            return m ? { type: 'gate_song_sung', min: Number(m[1] ?? 1) } : null;
+        },
+        evaluate: ({ min }, { turnManager, card }) => singersOf(turnManager, card).length >= min,
     },
     {
         type: 'gate_nth_challenge',

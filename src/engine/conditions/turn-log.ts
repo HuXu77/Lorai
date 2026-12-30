@@ -48,6 +48,7 @@ export interface TurnLogEntry {
     reason?: MoveReason;
     wasShifted?: boolean;
     inChallenge?: boolean;
+    singerIds?: string[];
 }
 
 export interface TurnLog {
@@ -112,6 +113,23 @@ export function recordMove(player: any, card: any, from: ZoneType, to: ZoneType,
     currentLog(gameOfPlayer.get(player))?.entries.push({
         event: CARD_MOVED, playerId: player.id, card: snapshot(card), from, to, reason,
     });
+}
+
+/** Log-only entry: a song is about to resolve, sung by `singerIds`. */
+export const SONG_SUNG = 'song_sung';
+
+/** CARD_SINGS_SONG is emitted after the song resolves, too late for the song's own "if a character sang this song". */
+export function recordSingers(turnManager: any, song: any, singers: any[]): void {
+    currentLog(turnManager?.game?.state)?.entries.push({
+        event: SONG_SUNG, playerId: song.ownerId, card: snapshot(song), singerIds: singers.map(s => s.instanceId),
+    });
+}
+
+/** Who sang this song, the last time it was played this turn. Empty when it was paid for or played for free. */
+export function singersOf(turnManager: any, song: any): string[] {
+    const last = turnEntries(turnManager).filter(e => e.card?.instanceId === song?.instanceId
+        && (e.event === SONG_SUNG || (e.event === CARD_MOVED && e.reason === 'played'))).pop();
+    return last?.singerIds ?? [];
 }
 
 /** Damage put on a card without going through TurnManager.applyDamage, which emits the event. */

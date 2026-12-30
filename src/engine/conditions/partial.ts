@@ -10,6 +10,7 @@ import { parseClause } from './index';
  *   "X. If C, Y instead."     → C ? Y : X
  *   "If C, X. Otherwise, Y."  → C ? X : Y
  *   "X. [Then,] if C, Y."     → X, then C ? Y : nothing
+ *   "X. [Then,] Y unless C."  → X, then C ? nothing : Y
  */
 export interface PartialGate {
     conditions: GateCondition[];
@@ -62,6 +63,13 @@ export function extractPartialGate(text: string): PartialGate | null {
         }
         // Any other "it" would be parsed without knowing what it refers to.
         return /\b(?:it|them)\b/i.test(unmet) ? null : { conditions, whenMet: lead + met, otherwise: lead + unmet };
+    }
+
+    // "Draw a card. Then, choose and discard a card unless you have a character named X in play."
+    const unless = body.match(/^([^.]+)\. (?:Then, )?([^.]+) unless ([^,.]+)$/i);
+    if (unless) {
+        const conditions = parseClause(`unless ${unless[3]}`);
+        return conditions && { conditions, whenMet: lead + unless[2], otherwise: lead + unless[1], also: true };
     }
 
     const later = body.match(/^(.+)\. (?:Then, )?if ([^,.]+), ([^.]+)$/i);

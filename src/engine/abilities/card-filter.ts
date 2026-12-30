@@ -49,7 +49,7 @@ const KNOWN_KEYS = new Set([
     // ownership / exclusion
     'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds',
     // state
-    'damaged',
+    'damaged', 'at_location',
     // numeric
     'cost', 'costComparison', 'strength', 'maxCost', 'minCost',
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
@@ -194,6 +194,11 @@ export function matchesFilter(
     if (filter.damaged !== undefined) {
         if (((card.damage ?? 0) > 0) !== Boolean(filter.damaged)) return false;
     }
+
+    // "one of your Knight characters is at a location" (any location)
+    if (filter.at_location === 'self') { // "chosen character here": at the location that asks
+        if (!card.locationId || card.locationId !== context?.card?.instanceId) return false;
+    } else if (filter.at_location !== undefined && Boolean(card.locationId) !== Boolean(filter.at_location)) return false;
 
     // ---- numeric bounds --------------------------------------------------------
     if (!withinBounds(card.cost, filter.minCost, filter.maxCost)) return false;

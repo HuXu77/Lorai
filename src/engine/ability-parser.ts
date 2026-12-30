@@ -8,6 +8,7 @@ import { AbilityDefinition, TriggeredAbility, StaticAbility, ActivatedAbility } 
 import { parseTriggered } from './parsers/triggered-parser';
 import { parseActivated } from './parsers/activated-parser';
 import { parseStatic } from './parsers/static-parser';
+import { parseOutcomeAction } from './parsers/outcome-parser';
 import { parseKeywords } from './parsers/keyword-parser';
 import { stripAbilityName } from './parsers/ability-cleaner';
 import { ManualOverrides } from './parsers/manual-overrides';
@@ -247,6 +248,9 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         if (usingFullText || typeof item === 'string') {
             const beforeStrip = text;
             text = stripAbilityName(text);
+            // An action has no ability names, but its first words can be mistaken for one ("Shuffle your deck").
+            const whole = beforeStrip.replace(/\s+/g, ' ').trim();
+            if (card.type === 'Action' && parseOutcomeAction(whole, card, [])) text = whole;
             if (beforeStrip !== text) {
                 log(`  After name strip: "${text.substring(0, 100)}..."`);
             }
@@ -287,6 +291,8 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         }
     }
 
+    for (const ability of abilities) gateModes(ability.effects);
+
     // POST-PROCESSING: Add duration to all abilities based on text patterns
     // Apply to ALL ability types (triggered, activated, static) since effects can be temporary
     for (const ability of abilities) {
@@ -307,6 +313,18 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
  * own parser already represents the condition are left exactly as they were.
  */
 function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinition[]): void {
+    // Before the other parsers, which match the first or last sentence and drop the rest.
+    if (card.type === 'Action' && parseOutcomeAction(text, card, abilities)) return;
+
+    // "While C, she gets +1 ◊ and gains “Whenever …”": two abilities under one clause.
+    const quoted = text.match(/^(While [^,.]+), (?:this character|she|he|it) (gets [^“]+?) and gains “((?:When|Whenever) [^”]+)”\.?$/);
+    if (quoted) {
+        const [, clause, buff, granted] = quoted;
+        parseGatedAbility(`${clause}, this character ${buff}.`, card, abilities);
+        parseGatedAbility(`${clause}, ${granted.charAt(0).toLowerCase()}${granted.slice(1)}`, card, abilities);
+        return;
+    }
+
     const extracted = extractGate(text);
     if (!extracted) {
         const asWritten: AbilityDefinition[] = [];
@@ -331,6 +349,23 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
         ability.rawText = text;
         abilities.push(ability);
     }
+}
+
+/** "Choose one: • X. • If C, Y.": a mode with its own clause does nothing when the clause fails. */
+function gateModes(node: any): void {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'choose_one' && Array.isArray(node.options)) {
+        for (const option of node.options) {
+            const extracted = extractGate(option.text ?? '');
+            if (!extracted || !option.effects?.length || hasLegacyCondition(option.effects)) continue;
+            option.effects = [{
+                type: 'conditional',
+                condition: { type: 'gate', gate: extracted.conditions },
+                effect: option.effects.length === 1 ? option.effects[0] : { type: 'sequence', effects: option.effects },
+            }];
+        }
+    }
+    Object.values(node).forEach(gateModes);
 }
 
 /**
