@@ -33,8 +33,9 @@ export async function executeResolveEffect(
     targetCard?: CardInstance,
     payload?: any
 ) {
-    // Handle AbilityDefinition (container of effects)
-    if (effect.effects && Array.isArray(effect.effects)) {
+    // Handle AbilityDefinition (container of effects). A `sequence` is one effect: splitting it up here
+    // would give each step a context of its own, and later steps could not see what earlier ones did.
+    if (effect.effects && Array.isArray(effect.effects) && effect.type !== 'sequence') {
         // Costs are already paid: an activated ability whose "if" is unmet resolves to nothing.
         if (!gateOpen(effect.gate, { turnManager, player, card: sourceCard })) {
             turnManager.logger.effect(sourceCard?.name || 'Ability', 'had no effect: condition not met');

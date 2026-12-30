@@ -1,0 +1,101 @@
+import { BaseFamilyHandler } from './base-family-handler';
+import type { GameContext } from '../executor';
+import { ZoneType } from '../../models';
+import { moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop } from '../../state';
+import { outcomeCards, recordOutcome } from '../../conditions/outcome';
+
+/**
+ * Effects that act on what an earlier step of the same ability did ("play THAT card for free"),
+ * and steps that exist only so a later clause can ask about them. See conditions/outcome.ts.
+ */
+export class OutcomeFamilyHandler extends BaseFamilyHandler {
+    async execute(effect: any, context: GameContext): Promise<void> {
+        switch (effect.type) {
+            case 'look_at_top_card':
+                // Looking is private, so the card is not named in the log.
+                recordOutcome(context, 'revealed', context.player.deck.length > 0 ? [peekDeckTop(context.player)] : []);
+                break;
+            case 'play_that_card':
+                await this.playThatCard(effect, context);
+                return;
+            case 'put_that_card':
+                await this.putThatCard(effect, context);
+                break;
+            case 'for_owner_of':
+                await this.forOwnerOf(effect, context);
+                break;
+            case 'opponent_discard_to_deck_bottom':
+                await this.opponentDiscardToDeckBottom(effect, context);
+                break;
+        }
+    }
+
+    private mayI(effect: any, context: GameContext, question: string): Promise<boolean> {
+        return this.executor.checkOptional(effect, context, question);
+    }
+
+    /** "You may play that character for free." Records 'played' if it was. */
+    private async playThatCard(effect: any, context: GameContext): Promise<void> {
+        const { player } = context;
+        const card = outcomeCards(context, effect.step)[0];
+        recordOutcome(context, 'played', []);
+        if (!card || card.ownerId !== player.id || card.zone === ZoneType.Play) return;
+        if (!await this.mayI(effect, context, `Play ${card.fullName || card.name} for free?`)) return;
+
+        const from = card.zone;
+        // playCard only plays cards from hand.
+        if (from !== ZoneType.Hand) moveCardToZone(player, card, ZoneType.Hand);
+        const played = await this.turnManager.playCard(
+            player, card.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
+        if (played) {
+            recordOutcome(context, 'played', [card]);
+        } else if (from === ZoneType.Deck) {
+            putCardsOnTop(player, card);
+        } else if (from !== ZoneType.Hand) {
+            moveCardToZone(player, card, from, 'undo');
+        }
+    }
+
+    /** "Put it into your hand", "put it on the bottom of your deck". Records 'moved' if it was. */
+    private async putThatCard(effect: any, context: GameContext): Promise<void> {
+        const { player } = context;
+        const card = outcomeCards(context, effect.step)[0];
+        recordOutcome(context, 'moved', []);
+        if (!card) return;
+        const hand = effect.destination === 'hand';
+        const place = hand ? 'into your hand' : 'on the bottom of your deck';
+        if (!await this.mayI(effect, context, `Put ${card.fullName || card.name} ${place}?`)) return;
+
+        if (hand) moveCardToZone(player, card, ZoneType.Hand);
+        else putCardsOnBottom(player, card);
+        recordOutcome(context, 'moved', [card]);
+    }
+
+    /** "Their player may …": resolve an effect as the player who owns the card. */
+    private async forOwnerOf(effect: any, context: GameContext): Promise<void> {
+        const card = outcomeCards(context, effect.step)[0];
+        const player = card && this.turnManager.game.getPlayer(card.ownerId);
+        if (player) await this.executor.execute(effect.effect, { ...context, player });
+    }
+
+    /** "Choose 3 cards from chosen opponent's discard and put them on the bottom of their deck." */
+    private async opponentDiscardToDeckBottom(effect: any, context: GameContext): Promise<void> {
+        const opponent = this.getOpponent(context.player.id);
+        const count = Math.min(effect.amount, opponent?.discard.length ?? 0);
+        recordOutcome(context, 'moved', []);
+        if (count === 0) return;
+
+        const cards = await this.executor.requestTargetChoice({
+            type: 'card_in_discard',
+            prompt: `Choose ${count} card(s) to put on the bottom of ${opponent.name}'s deck`,
+            options: opponent.discard.map((card: any) => ({
+                id: card.instanceId, display: card.fullName || card.name, card, valid: true,
+            })),
+            min: count,
+            max: count,
+        }, context).then((options: any[]) => options.map(option => option.card));
+
+        putCardsOnBottom(opponent, ...cards);
+        recordOutcome(context, 'moved', cards);
+    }
+}

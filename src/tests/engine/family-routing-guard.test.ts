@@ -104,7 +104,7 @@ describe('EFFECT_FAMILY routing table integrity', () => {
         const registered = new Set([
             'cost', 'damage', 'zone', 'prevention', 'choice', 'ready_exert', 'deck_manipulation',
             'opponent_interaction', 'location', 'challenge', 'draw_lore', 'static_effect',
-            'utility', 'specialized', 'stat',
+            'utility', 'specialized', 'stat', 'outcome',
         ]);
         const unknown = [...new Set(Object.values(EFFECT_FAMILY))].filter(f => !registered.has(f));
         expect(unknown, `EFFECT_FAMILY routes to unregistered families: ${unknown.join(', ')}`).toEqual([]);
@@ -114,7 +114,7 @@ describe('EFFECT_FAMILY routing table integrity', () => {
         // Keeps the `registered` set above honest against executor.ts.
         const registered = ['cost', 'damage', 'zone', 'prevention', 'choice', 'ready_exert',
             'deck_manipulation', 'opponent_interaction', 'location', 'challenge', 'draw_lore',
-            'static_effect', 'utility', 'specialized', 'stat'];
+            'static_effect', 'utility', 'specialized', 'stat', 'outcome'];
         const missing = registered.filter(f => !src.includes(`familyHandlers.set('${f}'`));
         expect(missing, `Guard's family list names families not set in executor.ts: ${missing.join(', ')}`).toEqual([]);
     });

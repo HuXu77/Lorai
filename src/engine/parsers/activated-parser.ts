@@ -5,6 +5,8 @@ import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
 import { log } from '../ability-parser';
+import { parseOutcomeAbility } from './outcome-parser';
+import { parseTriggered } from './triggered-parser';
 
 /**
  * Parse activated abilities from text
@@ -34,6 +36,12 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
     // Use normalizedText for all pattern matching below
     text = normalizedText;
+
+    // "<do something>. If <what happened>, <reward>": before the patterns below, which match the
+    // first sentence and drop the condition. Triggered abilities included, as some match here too.
+    if (parseOutcomeAbility(text, card, abilities, (t, c, found) => parseActivated(t, c, found) || parseTriggered(t, c, found))) {
+        return true;
+    }
 
     // PRIORITY: Hypnotic Deduction (Draw then put on deck)
     // Needs to be checked before partial matches
