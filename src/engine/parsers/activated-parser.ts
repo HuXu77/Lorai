@@ -236,8 +236,9 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             type: 'activated',
             cost: { exert: true },
             condition: {
-                type: 'hand_size_less_than',
-                count: threshold
+                type: 'while_hand_size',
+                operator: 'lt',
+                amount: threshold
             },
             effects: [{
                 type: 'draw_until',
