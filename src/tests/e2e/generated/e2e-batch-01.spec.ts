@@ -15,7 +15,7 @@ test.describe('Generated E2E Tests Batch 1 - Damage/Banish', () => {
                 play: []
             },
             player2: {
-                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 0 }]
+                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 1 }] // the card needs a damaged target
             },
             turnPlayer: 'player1'
         });
@@ -34,14 +34,14 @@ test.describe('Generated E2E Tests Batch 1 - Damage/Banish', () => {
         await gamePage.page.waitForTimeout(1000);
         
         // Verify: Check damage counter on target
-        // Locator strategy: Find card by name, then look for text"1" inside it
+        // Locator strategy: Find card by name, then look for text"2" inside it
         const targetCard = gamePage.page.locator('[data-card-name="Mickey Mouse - Brave Little Tailor"]');
         
         // If damage >= 5 (Mickey's HP), he gets banished, so check discard instead
-        if (1 >= 5) {
+        if (2 >= 5) {
              await expect(gamePage.page.locator('text=Opponent Discard').locator('..').locator('img[alt*="Mickey Mouse - Brave Little Tailor"]')).toBeVisible();
         } else {
-             await expect(targetCard.locator('text="1"')).toBeVisible();
+             await expect(targetCard.locator('text="2"')).toBeVisible();
         }
     });
 
@@ -55,7 +55,7 @@ test.describe('Generated E2E Tests Batch 1 - Damage/Banish', () => {
                 play: []
             },
             player2: {
-                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 0 }]
+                play: [{ name: 'Mickey Mouse - Brave Little Tailor', ready: true, damage: 1 }] // the card needs a damaged target
             },
             turnPlayer: 'player1'
         });
@@ -74,14 +74,14 @@ test.describe('Generated E2E Tests Batch 1 - Damage/Banish', () => {
         await gamePage.page.waitForTimeout(1000);
         
         // Verify: Check damage counter on target
-        // Locator strategy: Find card by name, then look for text"3" inside it
+        // Locator strategy: Find card by name, then look for text"4" inside it
         const targetCard = gamePage.page.locator('[data-card-name="Mickey Mouse - Brave Little Tailor"]');
         
         // If damage >= 5 (Mickey's HP), he gets banished, so check discard instead
-        if (3 >= 5) {
+        if (4 >= 5) {
              await expect(gamePage.page.locator('text=Opponent Discard').locator('..').locator('img[alt*="Mickey Mouse - Brave Little Tailor"]')).toBeVisible();
         } else {
-             await expect(targetCard.locator('text="3"')).toBeVisible();
+             await expect(targetCard.locator('text="4"')).toBeVisible();
         }
     });
 });
