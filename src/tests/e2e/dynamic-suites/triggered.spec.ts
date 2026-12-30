@@ -147,6 +147,8 @@ if (grouped.get("draw")!.length > 0) {
                     player1: {
                         hand: [card.fullName || card.name],
                         deck: ["Card A", "Card B", "Card C"],
+                        // Pleakley draws only "if you have another Alien character in play"
+                        play: [{ name: "Stitch - New Dog", ready: true, turnPlayed: 0 }],
                         inkwell: withInk(enoughFor(card.fullName || card.name))
                     },
                     turnPlayer: "player1"

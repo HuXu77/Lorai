@@ -235,6 +235,9 @@ describe('Generated Execution Tests Batch 1', () => {
             
             // Setup
             test.setHand('Player 1', ['Genie - Towering Phantasm']);
+            // Each opponent needs an exerted character in play
+            test.setPlay('Player 2', ['Ariel - On Human Legs']);
+            test.getPlayer('Player 2').play[0].ready = false;
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;

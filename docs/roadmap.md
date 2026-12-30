@@ -10,7 +10,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Check | Value (2026-12-30) |
 |---|---|
-| Unit tests | 5,048 passing before Phase 2 began |
+| Unit tests | 5,240 passing (5,048 before Phase 2) |
 | `npm run test:e2e:fast` | 136 passing, 9 skipped |
 | `npm run test:e2e:cards` | not re-run since August |
 | Typecheck | clean |
@@ -57,13 +57,21 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.1 | Foundation: registry, turn log, engine wiring, guard | `conditions/*` | ✅ 2026-12-30 (119 → 106) |
 | 2.2 | Board conditions: cards in play, hand, discard, inkwell; damage; lore | `conditions/board.ts` | ✅ 2026-12-30 (106 → 60) |
 | 2.3 | Turn-history conditions: played, discarded, banished, damaged, challenged, first turn, Shift | `conditions/turn-history.ts`, `turn-log.ts` | ✅ 2026-12-30 (60 → 27) |
-| 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `ability-system.ts`, `condition-evaluator.ts`, `event-bus.ts` | ◐ |
+| 2.4 | Audit the old evaluators: conditions that parse but are never really checked | `conditions/legacy.ts`, `ability-system.ts`, `event-bus.ts` | ✅ 2026-12-30 (178 → 93 cards; the rest are 2.11–2.16) |
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (~20) | per-effect; after 2.2–2.4 | ☐ |
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (Maximus - Team Champion, Darkwing's Gas Device, Woody - Helping a Friend, Buzz Lightyear - Providing Cover, Pluto - Clever Cluefinder, Luisa Madrigal - Confident Climber, Helga Sinclair - Prepared for Anything) | after 2.3; needs `conditions/index.ts` | ☐ |
 | 2.7 | "While …" conditions, and reprints whose wording differs: the guard checks only "if" and only the first printing (Anna - Braving the Storm's set 9 printing always gets +1 ◊) | guard, static parser | ☐ |
 | 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
 | 2.9 | Gates ignored in `getModifiedKeywords`: Powerline's Rush and Maximus - Relentless Stallion's Challenger are always on | `ability-system.ts`; after 2.4 | ☐ |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
+| 2.11 | Static conditions still ignored: restrictions ("can't be challenged while …") and effects other than stat buffs | `ability-system.ts`, restriction checks; do with 2.9 | ☐ |
+| 2.12 | Location buffs "while here": evaluators see the location, not the character being buffed | `effects/recalculate.ts`; after 2.11 | ☐ |
+| 2.13 | Activated abilities ignore every condition (The Lamp, Mystical Rose, Peg, Sleepy's Flute, Yzma - Conniving Chemist); each effect also gets a fresh context, so "reveal, then if …" always takes "otherwise" | `use-ability.ts`, `executor.ts`; after 2.5 | ☐ |
+| 2.14 | Effects with no handler: `on_reveal`, `conditional_draw`, `conditional_put_in_hand`, `conditional_play`, `conditional_else` | `executor.ts`; after 2.13 | ☐ |
+| 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
+| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up | one agent per item | ☐ |
+
+The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
 **2.8 list** (reported by the 2.2 and 2.3 agents; confirm each before fixing): Club Door (no
 effects), Miracle Candle (no lore, heals the wrong thing), Elinor - Renowned Diplomat (no lore or draw), Beast - Aggressive
@@ -75,12 +83,19 @@ parsed as static), Maximus - Relentless Stallion (can't challenge ready characte
 without inking), Kashekim - Wise King (inks exerted, "may" lost), Maleficent - Imperious Traveler (triggers on play, not
 quest), Queen of Hearts - Impatient Traveler (quest trigger parsed as activated).
 
+From the 2.4 agent: Ursula's Lair (wrong banish event), Snuggly Duckling (gives both lore amounts), Pete - Born to Cheat
+(returns two characters), Kenai - Protective Brother and Meeko (half the effect lost), Noi (keyword parsed as "Ward."),
+"X or Y" names and subtypes read as one name (Lumiere or Cogsworth, Woody or Jessie, Super or Hero), about a dozen "During
+your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phillips).
+
 **2.10 list** (reported by the 2.3 agent; confirm each before fixing):
 - Bestow a Gift and Making Magic do nothing: parser writes `source`/`destination`, handler reads `from`/`to`.
 - Triton's Decree, Unfortunate Situation, Dinky: `opponent_choice_damage` picks from your characters, not the opponent's.
 - Damage from an effect wrongly fires "banished in a challenge" triggers.
 - Some "play from discard / revealed card" paths never emit `CARD_PLAYED`, so "when you play" triggers don't fire.
-- `passTurn` does not wait for end-of-turn triggers.
+- `passTurn` does not wait for end-of-turn triggers. Conditions are now decided up front, but the effects still overlap the next turn.
+- These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
+- Putting a card into the inkwell by an effect emits no `card_inked`, so "this turn" ink counts can miss cards.
 
 **Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
 an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
@@ -125,3 +140,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   without them a fresh clone could not run 7 test files.
 - **2026-12-30** — 2.3 merged (60 → 27). Every card move is now logged in `state.ts`. Fixed a blind spot where "if you do"
   was mistaken for a condition (Daisy Duck - Trendy Traveler).
+- **2026-12-30** — 2.4 merged. One evaluator now serves the older condition formats and fails closed (cost discounts still
+  fail open, for Owl Island and Raksha). "At the start/end of your turn" no longer fires on the opponent's turn (35 cards).
