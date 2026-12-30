@@ -10,6 +10,7 @@
 
 import { costReductionCovers } from '../cost-reductions';
 import { recordSingers } from '../conditions';
+import { keepLocationOnShift } from './move-to-location';
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
@@ -228,7 +229,7 @@ async function handleShift(
     card.ready = shiftTarget.ready;
     card.damage = shiftTarget.damage;
     card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
-    card.locationId = shiftTarget.locationId;
+    keepLocationOnShift(card, shiftTarget);
     card.meta = { ...shiftTarget.meta, shiftedUnder: shiftTarget };
 
     // CRITICAL FIX: Update ability system

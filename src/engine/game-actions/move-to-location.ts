@@ -45,3 +45,8 @@ export async function moveCharacterToLocation(
         });
     }
 }
+
+/** A shifted character is where the character under it was. That is not a move, so nothing is emitted. */
+export function keepLocationOnShift(card: CardInstance, shiftedOnto: CardInstance): void {
+    card.locationId = shiftedOnto.locationId;
+}
