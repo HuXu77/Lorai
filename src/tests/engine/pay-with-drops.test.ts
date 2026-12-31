@@ -6,6 +6,9 @@ import { getValidActions } from '../../engine/ai/valid-actions';
 import { moveProblem } from '../../engine/game-actions/move-action';
 import { GameEvent } from '../../engine/abilities/events';
 import { moveCardToZone } from '../../engine/state';
+import { HeuristicBot } from '../../ai/heuristic-bot';
+import { RandomBot } from '../../ai/random-bot';
+import { playBotTurn } from '../../ai/bot-turn';
 import { Game, VANILLA } from './conditions/turn-history-game';
 
 /** "You may remove an ink drop to pay 1 ⬡": for playing, shifting and moving. */
@@ -268,5 +271,48 @@ describe('what the card remembers', () => {
         const copy = (g.h.game as any).clone();
         const copied = copy.getPlayer(g.me.id).play.find((c: any) => c.instanceId === card.instanceId);
         expect(dropsRemovedToPlay({ game: copy }, copied)).toBe(1);
+    });
+});
+
+describe('the bots', () => {
+    const start = (Bot: typeof HeuristicBot | typeof RandomBot) => {
+        const bot = new Bot(g.h.turnManager);
+        bot.onGameStart(g.me.id, g.h.game.state);
+        if (bot instanceof HeuristicBot) g.answer = choice => bot.respondToChoiceRequest(choice).selectedIds;
+        g.me.inkedThisTurn = true;
+        return bot;
+    };
+
+    it('HeuristicBot plays a card it needs its drops for, and ends its turn', async () => {
+        const bot = start(HeuristicBot);
+        await has(1, 2);
+        const card = g.hand(BELLE);
+        await playBotTurn(g.h.turnManager, bot);
+        expect([card.zone, inkDrops(g.me)]).toEqual([ZoneType.Play, 0]);
+        expect(g.h.game.state.turnPlayerId).toBe(g.opp.id);
+    });
+
+    it('HeuristicBot keeps the drops it doesn\'t need, except for "if you removed an ink drop to play this"', async () => {
+        start(HeuristicBot);
+        await has(9, 3);
+        await g.play(BELLE);
+        expect(left()).toEqual([6, 3]);
+        await has(1, 3);
+        await g.play(BELLE);
+        expect(left()).toEqual([0, 1]);
+        await has(9, 3);
+        for (const name of ['Intense Research', 'Wasabi - Future Thinker']) await g.play(name); // cost 2 and 5
+        expect(left()).toEqual([4, 1]);
+    });
+
+    it.each([['HeuristicBot', HeuristicBot], ['RandomBot', RandomBot]])('%s ends its turn with many drops', async (_name, Bot) => {
+        const bot = start(Bot);
+        await has(3, 40);
+        [g.board(WALL), g.board(WALL), g.board(VANILLA), g.board('Source of the Vine')].forEach(card => { card.ready = true; });
+        for (let i = 0; i < 4; i++) g.hand(CHEAP);
+        await playBotTurn(g.h.turnManager, bot);
+        const { turnPlayerId, winnerId } = g.h.game.state;
+        expect(winnerId ?? turnPlayerId).toBe(g.opp.id); // the random one may concede
+        expect(inkDrops(g.me)).toBeGreaterThanOrEqual(0);
     });
 });
