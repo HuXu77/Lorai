@@ -108,6 +108,8 @@ export function getShiftCost(card: CardInstance): number | null {
         if (effect.action === 'keyword_shift' && typeof effect.shiftCost === 'number') {
             return effect.shiftCost;
         }
+        // "Shift: Discard 2 cards" costs no ink
+        if (effect.discard && typeof effect.keyword === 'string' && effect.keyword.endsWith('shift')) return 0;
         // Check for shift in effects array
         if (effect.effects && Array.isArray(effect.effects)) {
             for (const eff of effect.effects) {

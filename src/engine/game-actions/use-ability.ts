@@ -4,6 +4,7 @@ import { CardInstance, ChoiceType, ZoneType, ActivationCost } from '../models';
 import { executeResolveEffect } from '../effects/resolve';
 import { chooseAndDiscard, discardCards } from '../effects/discard';
 import { banishCard } from '../combat/banishment';
+import { dealDamage } from '../combat/deal-damage';
 import { GameEvent, EventContext } from '../abilities';
 
 const isType = (card: CardInstance, type: string) => (card.type || '').toLowerCase() === type;
@@ -17,6 +18,41 @@ export function discardable(player: PlayerState, cost: ActivationCost): CardInst
 export function banishable(player: PlayerState, source: CardInstance, cost: ActivationCost): CardInstance[] {
     const type = cost.banishTarget === 'other_character' ? 'character' : 'item';
     return player.play.filter(c => isType(c, type) && (cost.banishTarget === 'item' || c.instanceId !== source.instanceId));
+}
+
+/** What an ability costs. The parsers write a `costs` array, which counts if there is one, or a `cost` object. */
+export function activationCost(ability: any): ActivationCost {
+    if (!Array.isArray(ability.costs) || ability.costs.length === 0) return { ...ability.cost };
+    const cost: ActivationCost = {};
+    for (const c of ability.costs) {
+        if (c.type === 'exert') cost.exert = true;
+        if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
+        if (c.type === 'damage_self') cost.damageSelf = c.amount;
+        if (c.type === 'discard') {
+            cost.discard = (cost.discard || 0) + (c.amount || 0);
+            if (c.cardType) cost.discardType = c.cardType;
+        }
+        if (c.type === 'banish') {
+            cost.banish = true;
+            if (c.target && c.target !== 'self') cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
+        }
+    }
+    return cost;
+}
+
+/** Why the player can't pay this cost now, or null if they can. Also asked for the bot's valid actions. */
+export function whyUnpayable(turnManager: TurnManager, player: PlayerState, card: CardInstance, cost: ActivationCost): string | null {
+    // "Banish one of your other characters" (Hades), "… of your items": it cannot be used without one.
+    if (cost.banishTarget && banishable(player, card, cost).length === 0) return 'no card to banish';
+    if (cost.exert) {
+        if (!card.ready) return 'it is exerted';
+        // Only characters have to be dry
+        if (card.type === 'Character' && card.turnPlayed === turnManager.game.state.turnCount) return 'it is drying';
+    }
+    const readyInk = player.inkwell.filter(i => i.ready).length;
+    if (cost.ink && readyInk < cost.ink) return `not enough ink (need ${cost.ink}, have ${readyInk})`;
+    if (cost.discard && discardable(player, cost).length < cost.discard) return `not enough cards to discard (need ${cost.discard})`;
+    return null;
 }
 
 /**
@@ -68,64 +104,11 @@ export async function executeUseAbility(
         return false;
     }
 
-    // Validate Costs
-    let cost: ActivationCost = effect.cost ? { ...effect.cost } : {};
-
-    // BACKWARD COMPATIBILITY: Map 'costs' array (from new parser) to ActivationCost object
-    // CRITICAL FIX: If 'costs' array exists, it is the source of truth. 
-    // We must reset 'cost' to avoid double-counting if the parser populated both.
-    if ((effect as any).costs && Array.isArray((effect as any).costs) && (effect as any).costs.length > 0) {
-        cost = {}; // Reset to build from costs array
-        (effect as any).costs.forEach((c: any) => {
-            if (c.type === 'exert') cost.exert = true;
-            if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
-            if (c.type === 'discard') {
-                cost.discard = (cost.discard || 0) + (c.amount || 0);
-                if (c.cardType) cost.discardType = c.cardType;
-            }
-            if (c.type === 'banish') {
-                cost.banish = true;
-                if (c.target && c.target !== 'self') cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
-            }
-        });
-    }
-
-    // "Banish one of your other characters" (Hades), "… of your items": it cannot be used without one.
-    if (cost.banish && cost.banishTarget && banishable(player, card, cost).length === 0) {
-        turnManager.logger.debug(`[${player.name}] ${card.name} needs a card to banish; cannot activate.`);
+    const cost = activationCost(effect);
+    const unpayable = whyUnpayable(turnManager, player, card, cost);
+    if (unpayable) {
+        turnManager.logger.debug(`[${player.name}] ${card.name}'s ability can't be used: ${unpayable}`);
         return false;
-    }
-
-    // 1. Exert Cost
-    if (cost.exert) {
-        if (!card.ready) {
-            turnManager.logger.debug(`[${player.name}] ${card.name} is exerted and cannot use this ability.`);
-            return false;
-        }
-        // Check drying (activated abilities requiring exert usually require drying)
-        // Only Characters have drying sickness (summoning sickness)
-        if (card.type === 'Character' && card.turnPlayed === turnManager.game.state.turnCount) {
-            // Exception: Rush (if ability is an attack? No, Rush is for challenging)
-            turnManager.logger.debug(`[${player.name}] ${card.name} is drying and cannot use exert ability.`);
-            return false;
-        }
-    }
-
-    // 2. Ink Cost
-    if (cost.ink) {
-        const readyInk = player.inkwell.filter(i => i.ready).length;
-        if (readyInk < cost.ink) {
-            turnManager.logger.debug(`[${player.name}] Not enough ink (Need ${cost.ink}, Have ${readyInk}).`);
-            return false;
-        }
-    }
-
-    // 3. Discard Cost
-    if (cost.discard) {
-        if (discardable(player, cost).length < cost.discard) {
-            turnManager.logger.debug(`[${player.name}] Not enough cards to discard (Need ${cost.discard}, Have ${player.hand.length}).`);
-            return false;
-        }
     }
 
     // Pay Costs
@@ -155,6 +138,8 @@ export async function executeUseAbility(
         }
         payload = { ...payload, outcomes: context.outcomes }; // "… equal to the discarded character's ◊"
     }
+    // Resist can reduce it to nothing: the cost is paid all the same.
+    if (cost.damageSelf) await dealDamage(turnManager, [card], cost.damageSelf, card);
 
     if (cost.banish) {
         if (cost.banishTarget === 'other_character') {

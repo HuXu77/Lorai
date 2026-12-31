@@ -10,7 +10,7 @@ import InkPile from '../../components/InkPile'
 import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
-import { canShift } from '../../engine/turn-manager/card-play-helpers';
+import { canShift, shiftDiscard } from '../../engine/turn-manager/card-play-helpers';
     import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
 import DeckImportModal from '../../components/DeckImportModal'
@@ -1464,6 +1464,7 @@ function GamePageInner() {
                         c.instanceId !== actionMenuCard.instanceId &&
                         canShift(actionMenuCard, c).valid
                     )}
+                    shiftDiscard={shiftDiscard(yourPlayer, actionMenuCard)}
                     eligibleSingers={
                         // Songs can be sung by characters with cost >= song cost
                         (actionMenuCard.subtypes || []).some((s: string) => s.toLowerCase() === 'song')

@@ -404,6 +404,8 @@ export class AbilitySystemManager {
 
     /** Cards leave play and the discard along many paths, so these events come from the one place they all move through. */
     private cardMoved(player: any, card: any, from: ZoneType): void {
+        // "If this card is in your discard" (Stitch - Experiment 626) also counts if it never was in play.
+        if (card.zone === ZoneType.Discard && card.parsedEffects?.some((ability: any) => ability.condition?.type === 'in_discard')) this.registerCard(card);
         const context: any = { card, player, fromZone: from, toZone: card.zone, timestamp: Date.now() };
         // Moves are synchronous, so nobody can await these.
         const failed = (error: any) => this.turnManager.logger.error(`[AbilitySystem] Error after ${card.name} left ${from}`, error);

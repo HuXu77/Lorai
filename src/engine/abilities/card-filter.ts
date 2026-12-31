@@ -49,13 +49,13 @@ const KNOWN_KEYS = new Set([
     // ownership / exclusion
     'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds',
     // state
-    'damaged', 'at_location',
+    'damaged', 'at_location', 'inkable',
     // numeric
     'cost', 'costComparison', 'strength', 'maxCost', 'minCost',
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
     'stats', 'stat_min',
     // zone (consumed by target resolution, not by this predicate)
-    'zone',
+    'zone', 'notChosenBefore',
 ]);
 
 function lower(v: unknown): string {
@@ -198,6 +198,9 @@ export function matchesFilter(
     if (filter.damaged !== undefined) {
         if (((card.damage ?? 0) > 0) !== Boolean(filter.damaged)) return false;
     }
+
+    // "a card with ◉"
+    if (filter.inkable !== undefined && Boolean(card.inkwell) !== Boolean(filter.inkable)) return false;
 
     // "one of your Knight characters is at a location" (any location)
     if (filter.at_location === 'self') { // "chosen character here": at the location that asks

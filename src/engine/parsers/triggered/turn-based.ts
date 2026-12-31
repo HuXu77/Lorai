@@ -1,6 +1,7 @@
 import { TriggerPattern } from './types';
 import { AbilityDefinition, Card, generateAbilityId, GameEvent } from '../parser-utils';
 import { parseStaticEffects } from '../static-effect-parser';
+import { parseDiscardText } from '../discard-parser';
 
 export const TURN_BASED_PATTERNS: TriggerPattern[] = [
     // Transport Pod: At the start of your turn, you may move a character of yours to a location for free
@@ -262,7 +263,7 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                     optional: true
                 });
             } else {
-                effects.push(...parseStaticEffects(effectText));
+                effects.push(...(parseDiscardText(effectText) ?? parseStaticEffects(effectText)));
             }
 
             if (effects.length > 0) {
@@ -366,43 +367,6 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Scar - Finally King: Complex conditional draw with follow-up effects
-    {
-        pattern: /^at the end of your turn, if this character is exerted, you may draw cards equal to the ¤ of chosen (.+?) character(?: of yours)?\. if you do, (.+)/i,
-        handler: (match, card, text) => {
-            const characterType = match[1]; // e.g., "Ally"
-            const followUpText = match[2]; // e.g., "choose and discard 2 cards and banish that character"
-
-            const effects: any[] = [{
-                type: 'draw',
-                amount: 'variable',
-                source: {
-                    type: 'chosen_character',
-                    stat: 'strength',
-                    filter: { mine: true, subtype: characterType }
-                },
-                optional: true
-            }];
-
-            // Parse follow-up effects (what happens "if you do")
-            const followUpEffects = parseStaticEffects(followUpText);
-            followUpEffects.forEach(effect => {
-                effects.push({ ...effect, conditional_on_previous: true });
-            });
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.END_OF_TURN,
-                trigger: { type: 'end_of_turn' },
-                condition: { type: 'self_exerted' },
-                effects,
-                rawText: text
-            } as any;
-        }
-    },
-
     // Generic "At the end of your turn" handler
     {
         pattern: /^at the end of your turn, (.+)/i,
@@ -450,7 +414,7 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                     target: { type: 'self' }
                 });
             } else {
-                effects.push(...parseStaticEffects(effectText));
+                effects.push(...(parseDiscardText(effectText) ?? parseStaticEffects(effectText)));
                 // Clarabelle: "you may draw cards until you have the same number"
                 if (/^you may /i.test(effectText) && effects[0]?.type === 'draw_until_equal_hand_size') {
                     effects[0].optional = true;

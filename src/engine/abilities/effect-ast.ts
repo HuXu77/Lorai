@@ -323,7 +323,7 @@ export type EffectAST =
     | { type: 'set_strength', target: TargetAST, value: number | Expression }
     | { type: 'set_willpower', target: TargetAST, value: number | Expression }
     | { type: 'add_counter', target: TargetAST, counterType?: string, amount?: number }
-    | { type: 'choose_and_discard', amount?: number | 'any', asCost?: boolean, optional?: boolean }
+    | { type: 'choose_and_discard', amount?: number | 'any', asCost?: boolean, filter?: any, optional?: boolean }
     | { type: 'draw_and_discard_by_count', countSource?: { type: string, filter?: any }, optional?: boolean }
 
     // Tier 2: Simple State Effects
@@ -376,7 +376,7 @@ export type EffectAST =
     | { type: 'opponent_reveal_top', target?: TargetAST, amount?: number }
 
     // Complex gameplay effects
-    | { type: 'opponent_discard_choice', choices: any[] }
+    | { type: 'opponent_discard_choice', choices?: any[], amount?: number | Expression, target?: TargetAST }
     | { type: 'opponent_choice_banish', amount: number }
     | { type: 'opponent_discard_from_hand', amount?: number }
     | { type: 'opponent_loses_lore', amount: number }
@@ -589,7 +589,8 @@ export type EffectAST =
     | { type: 'put_damage_counter', amount: number, target: TargetAST, optional?: boolean }
     | { type: 'remove_keyword', keyword: string, target: TargetAST, duration?: string }
     | { type: 'opponent_discard_to_deck_bottom', amount: number }
-    | { type: 'discard_to_deck_bottom', filter?: any }
+    | { type: 'discard_to_deck_bottom', filter?: any, amount?: number }
+    | { type: 'choose_target', target: TargetAST }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }
     | { type: 'area_effect', target: TargetAST }
     | { type: 'put_top_card_under', target: TargetAST }

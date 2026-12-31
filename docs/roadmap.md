@@ -86,8 +86,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
 | 2.26 | Triggers read as activated abilities, "choose one" on play, "whenever … this turn" from an action, name a card, discard costs | `activated-parser.ts`, `parsers/{this-turn-trigger,name-and-reveal}.ts`, `event-clause.ts` | ✅ 2026-12-30 (21 → 1 card; Look What You've Done waits for a way to play itself from the discard) |
 | 2.27 | Swapped stat symbols, "loses <keyword>", all "for each" amounts counted in one place, temporary keywords read whole, durations | `parsers/{character-changes,for-each-parser}.ts`, `conditions/for-each.ts` | ✅ 2026-12-30 |
-| 2.28 | Discards still parsed wrongly: nobody discards (Ransack, Undermine, Search for Clues), wrong player (Sign the Scroll, Ursula's Trickery, Flynn Rider, Honey Lemon, Basil - Disguised Detective), free "Shift: Discard" (Diablo, Ursula - Eric's Bride, Flotsam & Jetsam, Li Shang, Olaf, Aladdin) and the rest of the 2.18 list below | parsers | 🔄 |
-| 2.29 | "Must quest if able" is enforced nowhere (This Growing Pressure, Cobra Bubbles, Gaston - Frightful Bully, Ariel - Curious Traveler) | `actions.ts`, `valid-actions.ts`, UI | 🔄 |
+| 2.28 | Discards read whole or not at all: who discards, what, "may", "or banish", "if they don't"; "Shift: Discard …" is paid; one cost check for the engine and the bot | `parsers/discard-parser.ts`, `use-ability.ts` | ✅ 2026-12-30 (Containment Unit's first ability needs a restriction that lasts while the item is in play) |
+| 2.29 | "Must quest" and "must challenge" (Reckless) are enforced before a turn can end, in the engine, bot and UI; "can't quest during their next turn" works | `game-actions/must-act.ts`, `static-restrictions.ts` | ✅ 2026-12-30 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -126,21 +126,22 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Parr's reveal is not parsed.
 - Confirmed by play: "exert chosen opposing character" on play does nothing for Elsa - The Fifth Spirit (~13 cards share the parse); And Then Along
   Came Zeus can't target a location; Heal What Has Been Hurt never draws.
-- From the 2.26 agent, by reading: Ransack never discards; RLS Legacy's Cannon can't target locations; Reckless has a wrong or missing duration on
-  John Silver - Alien Pirate, Don Karnage, Chaca, Basil - Secret Informer, The Beast is Mine! and Night Howler Rage; Vitalisphere, Obscurosphere and
-  Detective's Badge grant nonsense keywords; "is challenged" on Joshua Sweet and Peter Pan - Created by the Vine listens to the attacker's event;
-  the bot reads `effect.cost`, not the `costs` array. Its parser changes to Lyle Tiberius Rourke, Jaq, Louis, Bellwether, Zipper, Fidget, Goofy -
-  Expert Shipwright, Emerald Coil and Fairy Godmother's Wand were not played.
+- From the 2.26 agent, by reading: RLS Legacy's Cannon can't target locations; Vitalisphere, Obscurosphere and Detective's Badge grant nonsense
+  keywords. Its parser changes to Lyle Tiberius Rourke, Jaq, Louis, Bellwether, Zipper, Fidget, Goofy - Expert Shipwright, Emerald Coil and Fairy
+  Godmother's Wand were not played (Lyle, Jaq, Louis and Bellwether have been since).
 - From the 2.25 agent, by reading: older move-damage
   code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
 - From the 2.23a agent, by reading: `matchesFilter` ignores unknown keys (I'm Stuck! can probably hit ready characters); Yzma - Above It All listens
   to the wrong side of the banish; We Could Be Immortals does nothing; Nothing We Won't Do lacks "take no damage from challenges".
-- From the 2.18 agent. Confirmed by play: Lose the Way's discard is forced; Shere Khan - Fierce and Furious's 1 damage is not paid; Jasmine - Fearless
-  Princess's discard ability can't be used; Geppetto - Skilled Craftsman gains lore without discarding. From parses: discard dropped on Scar - Finally
-  King, The Queen - Conceited Ruler, Stitch - Experiment 626, Angel, Sprout, Syndrome's Remote; "or banish" lost on Megara - Captivating Cynic, Meeko,
-  Containment Unit; "may" lost on Rapunzel - Tower Defender; nothing parsed on Dr. Bushroot, Violet Parr, Taran; Maleficent - Vexed Partygoer
-  returns only characters; Goofy - Jacob Marley ignores the count; Deepwell Labyrinth's `mass_discard` has no handler; `optional` on a
-  triggered ability (not on its effect) is only asked when it has an ink cost.
+- From the 2.18 agent, by reading: Deepwell Labyrinth's `mass_discard` has no handler; `optional` on a triggered ability (not on its effect) is only
+  asked when it has an ink cost.
+- From the 2.28 agent, by reading: the card menu reads `cost`, not `costs`, so ~191 cards show no ability cost and their button looks usable (the engine
+  refuses); the bot is not offered Combo, Duo and similar Shifts; Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread; The Sultan
+  uses `all_players`. Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
+  Created by the Vine, Lilo - Escape Artist.
+- From the 2.29 agent, by reading: the filter key `status` is unknown to `card-filter.ts` and so matches everything (Sand Wave, Genie - Towering
+  Phantasm, `on-quest.ts`, `on-play/control.ts`); Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
+  abilities with wrong field names; the bot stops after 50 actions without ending its turn; `hexproof` and `unexertable` never end.
 - From the 2.27 agent. Seen in play: Tuk Tuk moves nobody; an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort).
   From reading: Louie - One Cool Duck, The Game's Afoot! (location Resist), Donald Duck - Coin Collector (garbage keyword); "for each" still wrong on Moana -
   Kakamora Leader, Royal Tantrum, I'm Never Not by Your Side, Dash & Violet, Yokai; stats lost on Beast - Gracious Prince, Prince Eric - Ursula's Groom,
@@ -179,6 +180,8 @@ Declining to play or take a revealed card counts as "Otherwise" (Oswald, Simba -
 "Put a damage counter" is not dealing damage (no Resist) but can be lethal. On Jafar cards, whoever plays the card is Jafar.
 Lethal damage from lost willpower is checked after the whole action. Bodyguard doesn't protect locations, and doesn't count if the attacker can't
 challenge that Bodyguard. Mulan - Elite Archer splashes what she dealt after Resist.
+"Must quest if able" works like Adventurous (rule 8.16): it holds up the end of the turn while the character is ready and could quest. A character that
+exerts another way, or can't, is free. Reckless counts locations too (rule 8.7.3).
 A discard that pays a cost ("discard … to …", "Discard … —") is not an effect, so Kronk and Magica do not stop it; after a prevented discard, "then" still
 happens but "if you do" does not. A lost keyword overrides every grant while the loss lasts.
 Naming a card means its full name with the version; the choices are the names of all cards the player owns.
@@ -259,3 +262,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.26 merged. Also fixed: any restriction on a card, like "can't challenge during their next turn", stopped it from readying (live since `86ad0e6` or earlier).
 - **2026-12-30** — 2.18 and 2.27 merged. Deployed `f1f4e22` (2.18, 2.26, 2.27 and the readying fix): 6,019 unit tests, 521 browser tests, clean build and 1,200 random games passed.
 - **2026-12-30** — Next wave started: 2.28, 2.29 and 2.23b.
+- **2026-12-30** — 2.28 and 2.29 merged. Not yet deployed.

@@ -118,6 +118,11 @@ describe('ability-helpers', () => {
             expect(getShiftCost(card)).toBe(4);
         });
 
+        it('returns 0 for "Shift: Discard …"', () => {
+            const card = createTestCard({ parsedEffects: [{ type: 'static', keyword: 'shift', discard: { amount: 2 } }] });
+            expect(getShiftCost(card)).toBe(0);
+        });
+
         it('returns null for cards without shift', () => {
             const card = createTestCard({ parsedEffects: [] });
             expect(getShiftCost(card)).toBeNull();

@@ -277,7 +277,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
-    for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat',
+    for_owner_of: 'outcome', opponent_does: 'outcome', choose_target: 'outcome', remove_keyword: 'stat',
     cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
 
     // cost
@@ -699,11 +699,12 @@ export class EffectExecutor {
         }
 
         // 1. Cost Validation: Check if player can pay the cost (if defined)
-        if (effect.cost && effect.cost.ink) {
+        const inkCost = typeof effect.cost === 'number' ? effect.cost : effect.cost?.ink;
+        if (inkCost) {
             const player = context.player;
-            const readyInk = player.inkwell.filter((c: any) => !c.exerted).length;
-            if (readyInk < effect.cost.ink) {
-                this.turnManager.logger.info(`[EffectExecutor] Auto-declining optional ability for ${context.card.name}: Insufficient ink (${readyInk}/${effect.cost.ink})`);
+            const readyInk = player.inkwell.filter((c: any) => c.ready !== false && !c.exerted).length;
+            if (readyInk < inkCost) {
+                this.turnManager.logger.info(`[EffectExecutor] Auto-declining optional ability for ${context.card.name}: Insufficient ink (${readyInk}/${inkCost})`);
                 return false;
             }
         }
@@ -1924,6 +1925,13 @@ export class EffectExecutor {
         if (target.type === 'same_target') {
             const lastTargets = (context as any).lastResolvedTargets || [];
             return lastTargets;
+        }
+
+        // "another chosen character", after one was chosen
+        const chosenBefore = (target as any).filter?.notChosenBefore && (context as any).lastResolvedTargets;
+        if (chosenBefore) {
+            const excludeIds = chosenBefore.map((card: any) => card.instanceId);
+            target = { ...target, filter: { ...(target as any).filter, excludeIds } } as TargetAST;
         }
 
         // Resolve new targets

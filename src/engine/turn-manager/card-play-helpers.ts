@@ -5,6 +5,8 @@
  * Uses loose typing for runtime card state compatibility.
  */
 
+import { matchesFilter } from '../abilities/card-filter';
+
 export interface PlayValidation {
     valid: boolean;
     reason?: string;
@@ -84,6 +86,11 @@ export function canPlayCard(
             return { valid: false, reason: `${card.name} does not have a Shift variant keyword` };
         }
 
+        const discard = shiftDiscard(player, card);
+        if (discard && discard.payable.length < discard.amount) {
+            return { valid: false, reason: `Not enough cards to discard (need ${discard.amount}, have ${discard.payable.length})` };
+        }
+
         return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
     }
 
@@ -155,6 +162,23 @@ export function canAffordCard(
 }
 
 /**
+ * "Shift: Discard a song card": how many cards it takes, and which cards in hand can pay it. Never
+ * the card that is being played. Null when Shift costs ink.
+ */
+export function shiftDiscard(player: any, card: any): { amount: number; payable: any[] } | null {
+    const discard = card.parsedEffects?.find((effect: any) => effect.discard && /shift$/.test(effect.keyword ?? ''))?.discard;
+    if (!discard) return null;
+    return {
+        amount: discard.amount,
+        payable: player.hand.filter((other: any) =>
+            other.instanceId !== card.instanceId && matchesFilter(other, discard.filter)),
+    };
+}
+
+/** "Flotsam & Jetsam" counts as being named both Flotsam and Jetsam. */
+const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0].split(' & ');
+
+/**
  * Check if a character can be shifted onto a target
  */
 export function canShift(
@@ -223,10 +247,8 @@ export function canShift(
     }
 
     // Default shift
-    const shiftingName = shiftingCard.name?.split(' - ')[0];
-    const targetName = targetCard.name?.split(' - ')[0];
-
-    if (shiftingName !== targetName) {
+    const targetNames = characterNames(targetCard);
+    if (!characterNames(shiftingCard).some(name => targetNames.includes(name))) {
         return { valid: false, reason: 'Cards must share the same character name to Shift' };
     }
 

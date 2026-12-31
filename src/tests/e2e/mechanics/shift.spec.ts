@@ -79,4 +79,40 @@ test.describe('Shift Mechanic', () => {
         const exertedInk = p1.inkwell.filter((c: any) => c.ready === false).length;
         expect(exertedInk, 'Shift 4 should exert exactly 4 ink').toBe(4);
     });
+
+    test('Shift: Discard 2 cards, chosen by the player, and no ink', async ({ gamePage }) => {
+        const shiftCard = 'Flotsam & Jetsam - Entangling Eels';
+        const targetCard = 'Flotsam - Riffraff';
+        const [first, second, kept] = ['Goofy - Musketeer', 'Dinglehopper', 'Pumbaa - Friendly Warthog'];
+
+        await gamePage.loadTestGame();
+        await gamePage.injectState({
+            player1: {
+                hand: [shiftCard, first, second, kept],
+                play: [{ name: targetCard, ready: true, turnPlayed: 0 }],
+                deck: Array(10).fill('Generic Ink')
+            },
+            player2: { play: [], deck: Array(10).fill('Generic Ink') },
+            turnPlayer: 'player1'
+        });
+        await gamePage.page.waitForTimeout(1000);
+
+        await gamePage.clickCardInHand(shiftCard);
+        const shiftBtn = gamePage.page.locator('button').filter({ hasText: /Shift \(discard 2\)/i });
+        await expect(shiftBtn).toBeVisible();
+        await shiftBtn.click();
+        await gamePage.selectTarget(targetCard);
+
+        const dialog = gamePage.page.getByText('Choose 2 cards to discard');
+        await expect(dialog).toBeVisible();
+        await gamePage.selectTarget(first, { confirm: false });
+        await gamePage.selectTarget(second);
+        await expect(dialog).toBeHidden();
+
+        const { player1 } = (await gamePage.getEngineState()).players;
+        const names = (cards: any[]) => cards.map(c => c.fullName || c.name).sort();
+        expect(names(player1.play)).toEqual([shiftCard]);
+        expect(names(player1.discard)).toEqual([first, second].sort());
+        expect(names(player1.hand)).toEqual([kept]);
+    });
 });

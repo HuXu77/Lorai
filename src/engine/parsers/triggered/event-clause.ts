@@ -60,6 +60,7 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/ (?:exerts|becomes exerted|is exerted)$/, GameEvent.CARD_EXERTED],
     [/ enters play exerted$/, GameEvent.CARD_ENTERS_PLAY, { exerted: true }],
     [/ challenges another character$/, GameEvent.CARD_CHALLENGES],
+    [/ is challenged$/, GameEvent.CARD_CHALLENGED],
     [/^you ready this character$/, GameEvent.CARD_READIED],
     [/ quests$/, GameEvent.CARD_QUESTED],
     [/ moves here$/, GameEvent.CARD_MOVED_TO_LOCATION, { destination: 'self' }],
@@ -81,6 +82,11 @@ export function parseTrigger(clause: string): Trigger | null {
     }
     if (/^you play this (?:character|item)$/i.test(clause)) {
         return { event: GameEvent.CARD_PLAYED, triggerFilter: { target: 'self' } };
+    }
+    // Only for a card that is an X character itself, so that "this" adds nothing.
+    const played = clause.match(/^you play this or another ([A-Z]\w+) character$/);
+    if (played) {
+        return { event: GameEvent.CARD_PLAYED, triggerFilter: { cardType: 'character', owner: 'self', subtype: played[1] } };
     }
     // One event per singer, but one trigger however many of them there are.
     const sung = clause.match(/^(one or more of your .+) sings? a song$/);
@@ -160,6 +166,12 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     [/^each opponent chooses and banishes one of their characters$/i, () => [{ type: 'opponent_choice_banish', amount: 1 }]],
     [/^you may return chosen character to their player's hand$/i, () => [
         { type: 'return_to_hand', target: { type: 'chosen_character' }, optional: true },
+    ]],
+    [/^return chosen character, item, or location with cost (\d+) or less to their player's hand$/i, m => [
+        { type: 'return_to_hand', target: { type: 'chosen_character_item_or_location', filter: { maxCost: Number(m[1]) } } },
+    ]],
+    [/^put up to (\d+) cards from chosen player['’]s discard on the bottom of their deck in any order$/i, m => [
+        { type: 'discard_to_deck_bottom', amount: Number(m[1]) },
     ]],
     [/^you may return chosen character, item, or location with cost (\d+) or less to their player's hand, then that player draws a card$/i, m => [
         { type: 'return_to_hand', target: { type: 'chosen_character_item_or_location', filter: { maxCost: Number(m[1]) } }, optional: true },

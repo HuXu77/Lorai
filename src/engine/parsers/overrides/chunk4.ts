@@ -137,20 +137,6 @@ export const chunk4Overrides: Record<string, any[]> = {
       ]
     }
   ],
-  "Peter Pan - Created by the Vine": [
-    {
-      type: "triggered",
-      abilityName: "CLEVER TRICK",
-      event: GameEvent.CARD_CHALLENGES,
-      triggerFilter: { targetFilter: { owner: "self", subtype: "Floodborn" } },
-      effects: [
-        {
-          type: "opponent_choose_and_discard",
-          amount: 1
-        } as any
-      ]
-    }
-  ],
   "Mother Gothel - Evil as Ever": [
     {
       type: "triggered",

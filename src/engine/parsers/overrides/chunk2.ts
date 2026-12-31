@@ -295,21 +295,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 14. Joshua Sweet - Field Surgeon
-  "Joshua Sweet - Field Surgeon": [
-    {
-      type: "triggered",
-      abilityName: "NO PATIENCE",
-      event: GameEvent.CARD_CHALLENGES, // Using challenges instead of challenged just as a generic trigger for now
-      effects: [
-        {
-          type: "opponent_choose_and_discard",
-          amount: 1
-        } as any
-      ]
-    }
-  ],
-
   // 15. The Family Scattered
   "The Family Scattered": [
     {

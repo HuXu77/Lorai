@@ -53,6 +53,7 @@ export interface ActivationCost {
     banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades), 'item' / 'other_item' = one of your (other) items
     discard?: number;     // Requires discarding N cards
     discardType?: string; // … of this card type (The Wardrobe: 'item')
+    damageSelf?: number;  // "Deal 1 damage to this character —" (Shere Khan - Fierce and Furious)
 }
 
 /**
