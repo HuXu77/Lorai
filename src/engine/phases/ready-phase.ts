@@ -4,6 +4,7 @@
  * Executes the Ready Phase of a player's turn:
  * - Resets ability usage tracking
  * - Readies all cards in play and inkwell (unless prevented)
+ * - Ends the effects that last "until the start of your next turn" (rule 3.2.1.3: after readying)
  * - Emits CARD_READIED events
  */
 
@@ -13,6 +14,18 @@ import { GameEvent } from '../abilities/events';
 import { forbiddenActions } from '../abilities/static-restrictions';
 import { gateOpen } from '../conditions';
 import type { TurnManager } from '../actions';
+
+const UNTIL_NEXT_TURN = ['until_source_next_start', 'next_turn_start', 'until_next_turn', 'until_next_turn_start', 'until_start_of_next_turn'];
+
+function endEffectsUntilTurnOf(turnManager: TurnManager, player: PlayerState): void {
+    const { state } = turnManager.game;
+    const isOver = (effect: any) => UNTIL_NEXT_TURN.includes(effect.duration) && effect.sourcePlayerId === player.id;
+    state.activeEffects = state.activeEffects.filter(effect => !isOver(effect));
+    for (const card of Object.values(state.players).flatMap(p => p.play)) {
+        card.damageShields = card.damageShields?.filter(shield => !isOver(shield));
+    }
+    turnManager.recalculateEffects();
+}
 
 /**
  * Execute the Ready Phase for a player
@@ -74,6 +87,7 @@ export async function executeReadyPhase(turnManager: TurnManager, player: Player
         }
     });
     logger.debug(`[${player.name}] Ready Phase: Cards readied.`);
+    endEffectsUntilTurnOf(turnManager, player);
 
     for (const card of readied) {
         await abilitySystem.emitEvent(GameEvent.CARD_READIED, {

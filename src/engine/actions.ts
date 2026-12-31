@@ -353,35 +353,6 @@ export class TurnManager {
         // Reset turn flags
         player.inkedThisTurn = false;
 
-        // Cleanup expired effects (until_source_next_start AND aliases)
-        this.game.state.activeEffects = this.game.state.activeEffects.filter(e => {
-            const isNextTurnEffect = e.duration === 'until_source_next_start' ||
-                e.duration === 'next_turn_start' ||
-                e.duration === 'until_next_turn' ||
-                e.duration === 'until_next_turn_start' ||
-                (e.duration as string) === 'until_start_of_next_turn';
-
-            if (isNextTurnEffect && e.sourcePlayerId === playerId) {
-                return false; // Expire
-            }
-            return true;
-        });
-
-        // Cleanup expired Damage Shields (until_source_next_start)
-        Object.values(this.game.state.players).forEach(p => {
-            p.play.forEach(card => {
-                if (card.damageShields) {
-                    card.damageShields = card.damageShields.filter(shield => {
-                        if (shield.duration === 'until_source_next_start') {
-                            // If source owner is current player, expire
-                            if (shield.sourcePlayerId === playerId) return false;
-                        }
-                        return true;
-                    });
-                }
-            });
-        });
-
         await this.settle();
 
         for (const step of [executeReadyPhase, executeSetPhase, executeDrawPhase]) {
