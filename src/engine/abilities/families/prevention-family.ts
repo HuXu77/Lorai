@@ -180,42 +180,6 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'unexertable':
-                {
-                    const targets = await this.resolveTargets(effect.target, context);
-
-                    targets.forEach((target: any) => {
-                        if (!target.keywords) {
-                            target.keywords = [];
-                        }
-
-                        if (!target.keywords.includes('Unexertable')) {
-                            target.keywords.push('Unexertable');
-                        }
-
-                        this.turnManager.logger.info(`[Prevention] 🛡️ ${target.name} gains Unexertable`);
-                    });
-                }
-                break;
-
-            case 'hexproof':
-                {
-                    const targets = await this.resolveTargets(effect.target, context);
-
-                    targets.forEach((target: any) => {
-                        if (!target.keywords) {
-                            target.keywords = [];
-                        }
-
-                        if (!target.keywords.includes('Hexproof')) {
-                            target.keywords.push('Hexproof');
-                        }
-
-                        this.turnManager.logger.info(`[Prevention] 🛡️ ${target.name} gains Hexproof`);
-                    });
-                }
-                break;
-
             case 'prevent_damage_from_source':
                 {
                     const card = context.card;

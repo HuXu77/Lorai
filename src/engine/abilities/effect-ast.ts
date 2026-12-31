@@ -324,8 +324,6 @@ export type EffectAST =
     | { type: 'cant_ready', target: TargetAST, duration?: string }
     | { type: 'must_challenge', target: TargetAST, duration?: string }
     | { type: 'force_quest', target: TargetAST, duration?: string }
-    | { type: 'unexertable', target: TargetAST, duration?: string }
-    | { type: 'hexproof', target: TargetAST }
     | { type: 'lose_all_abilities', target: TargetAST }
     | { type: 'double_lore', target: TargetAST }
     | { type: 'copy_stats', target: TargetAST, source: TargetAST }

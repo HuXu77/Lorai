@@ -226,7 +226,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // prevention
     prevent_damage: 'prevention', restriction: 'prevention', cant_quest: 'prevention', cant_challenge: 'prevention',
-    must_challenge: 'prevention', force_quest: 'prevention', unexertable: 'prevention', hexproof: 'prevention',
+    must_challenge: 'prevention', force_quest: 'prevention',
     prevent_damage_from_source: 'prevention', prevent_ability_use: 'prevention', prevent_discard: 'prevention',
     prevent_discard_effects: 'prevention', prevent_lore_at_location: 'prevention', prevent_play: 'prevention',
     prevent_selection: 'prevention', play_trigger_draw_opponent: 'prevention',
