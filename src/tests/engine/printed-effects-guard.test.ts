@@ -54,6 +54,8 @@ describe('Every effect a card prints is in what it parses to', () => {
         ['keyword Rush', 'Banish chosen character. This character gains Rush this turn.', { type: 'grant_keyword', keyword: 'Rush' }],
         ['shuffle', 'Banish chosen character. Shuffle your deck.', { type: 'shuffle_own_deck' }],
         ['into deck', 'Banish chosen character. Put a card from your discard on the bottom of your deck.', { type: 'put_on_bottom' }],
+        ['pay for it', 'You may pay 2 ⬡ to banish chosen character.', { type: 'pay_to_resolve' }],
+        ['pay', 'Banish chosen character. You pay that amount of ⬡ less for the next character you play this turn.', { type: 'cost_reduction' }],
         ['more ink', 'Banish chosen character. This turn, you may ink an additional card.', { type: 'additional_ink' }],
         ['challenge ready', 'Banish chosen character. This character can challenge ready characters.', { type: 'grant_ability', ability: 'can_challenge_ready' }],
         ['no damage', 'Banish chosen character. This character takes no damage from the challenge.', { type: 'restriction', restriction: 'no_damage_from_challenges' }],

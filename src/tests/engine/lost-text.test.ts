@@ -1105,3 +1105,57 @@ describe('texts of which nothing was read', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
     };
 });
+
+describe('prices and "if you do"', () => {
+    const readyInk = () => g.me.inkwell.filter((c: any) => c.ready).length;
+    const paidFor = async (name: string) => {
+        const before = readyInk();
+        const card = await g.play(name);
+        return before - readyInk() - card.cost;
+    };
+
+    it.each([['yes', 2], ['no', 0]])('Finnick returns a weak character for 2 ink (%s)', async (answer, paid) => {
+        const [weak, strong] = [g.board(RAYA, g.opp), g.board(VANILLA, g.opp)];
+        if (answer === 'no') no();
+        expect(await paidFor('Finnick - Tiny Terror')).toBe(paid);
+        expect([weak.zone, strong.zone]).toEqual([paid ? ZoneType.Hand : ZoneType.Play, ZoneType.Play]);
+    });
+
+    it.each([['yes', 2, 3], ['no', 0, 0]])('Go Go Tomago gains lore for 2 ink (%s)', async (answer, paid, lore) => {
+        g.board(VANILLA, g.opp, { damage: 3 });
+        if (answer === 'no') no();
+        expect(await paidFor('Go Go Tomago - Darting Dynamo')).toBe(paid);
+        expect(g.me.lore).toBe(lore);
+    });
+
+    it('Zero to Hero makes the next character cheaper by the characters in play', async () => {
+        g.board(RAYA);
+        g.board(RAYA);
+        const next = g.hand(VANILLA);
+        await g.play('Zero to Hero');
+        expect(g.cost(next)).toBe(next.cost - 2);
+        await g.play(VANILLA);
+        expect(g.cost(next)).toBe(next.cost);
+    });
+
+    it.each([true, false])('Minnie draws only when a card was put under (%s)', async put => {
+        const host = g.board('Alice - Well-Read Whisper');
+        if (put) choose(host); else no();
+        await g.play('Minnie Mouse - Mrs. Cratchit');
+        expect([host.meta?.cardsUnder?.length ?? 0, g.me.hand.length]).toEqual(put ? [1, 1] : [0, 0]);
+    });
+
+    it('Minnie draws nothing without a card with Boost', async () => {
+        await g.play('Minnie Mouse - Mrs. Cratchit');
+        expect(g.me.hand).toHaveLength(0);
+    });
+
+    it('Raya is unhurt by challenging a damaged character', async () => {
+        const raya = g.board('Raya - Leader of Heart');
+        await g.challenge(raya, g.board(RAYA, g.opp, { exerted: true, damage: 1 }));
+        expect(raya.damage).toBe(0);
+        await nextTurn();
+        await g.challenge(raya, g.board(RAYA, g.opp, { exerted: true }));
+        expect(raya.damage).toBeGreaterThan(0);
+    });
+});

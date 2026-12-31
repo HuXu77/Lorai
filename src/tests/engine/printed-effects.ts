@@ -38,7 +38,8 @@ const PRINTED: [RegExp, (m: RegExpMatchArray) => string][] = [
     [/\binto (?:their|your|its|his|her)(?: \w+'s?)? discard\b/gi, () => 'discard'],
     [/\binto (?:their|your|its|his|her|that|an?)(?: \w+)?(?:'s?)? inkwells?\b/gi, () => 'inkwell'],
     [/\bfor free\b/gi, () => 'free'],
-    [/\bpays? (\d+) ⬡ (less|more)\b/gi, m => `pay ${m[1]}`],
+    [/\bpays? (\d+|that amount of) ⬡ (?:less|more)\b/gi, m => `pay${number(m[1])}`],
+    [/\bmay pay (\d+) ⬡ to\b/gi, () => 'pay for it'],
     [/([+-])(\d*) ?([¤⛉◊])/g, m => `${STATS[m[3]]}${m[2] ? ` ${m[1] === '-' ? '-' : ''}${m[2]}` : ''}`],
     [new RegExp(`\\b(?:gains?|have|has|and|,|gets?) (${KEYWORDS})\\b(?: \\+(\\d+))?`, 'g'), m => `keyword ${m[1]}${number(m[2])}`],
     [new RegExp(`\\bloses? (${KEYWORDS})\\b`, 'g'), m => `lose ${m[1]}`],
@@ -91,6 +92,7 @@ const PARSED: [RegExp, string[]][] = [
     [/shuffle/, ['shuffle']],
     [/we_know_the_way/, ['shuffle', 'top cards', 'free', 'play', 'return']], // one card's text as one effect
     [/deck|on_top|on_bottom/, ['into deck']],
+    [/^pay_to_resolve|^ink$/, ['pay for it']],
     [/^cost_(?:reduction|increase)|move_cost|sing_cost|shift_cost|ability_cost/, ['pay']],
 ];
 
@@ -165,8 +167,10 @@ export function findLostEffects(cards: any[], parse: (card: any) => any[]): stri
             try { abilities = parse(only) || []; } catch { /* parser-coverage-guard owns parse failures */ }
             const parsed = parsedEffects(abilities);
             // "You may discard a card to …", where the parse made that the ability's cost
-            if (!/ [—–] /.test(text)) for (const { costs, cost } of abilities) {
-                for (const paid of costs ?? Object.keys(cost ?? {}).map(type => ({ type }))) parsedEffects(paid, parsed);
+            if (!/ [—–] /.test(text)) for (const { type, costs, cost } of abilities) {
+                // Nothing pays a `cost` on a triggered ability.
+                const priced = type === 'activated' ? Object.keys(cost ?? {}) : [];
+                for (const paid of costs ?? priced.map(type => ({ type }))) parsedEffects(paid, parsed);
             }
             for (const effect of printed) if (!traced(effect, parsed)) lost.add(`${card.fullName}: ${effect}`);
         }
