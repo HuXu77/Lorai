@@ -14,6 +14,15 @@ const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
     [/^this character can't sing songs without Sing Together$/i, () => [ // Meilin Lee - Lead Vocalist
         { type: 'restriction', restriction: 'cant_sing_alone', target: { type: 'self' } },
     ]],
+    [/^each (player|opponent) plays with the top card of their deck face ?up$/i, m => [ // Merlin's Cottage, Roz - Always Watching
+        { type: 'reveal_top_deck_always', target: { type: m[1] === 'player' ? 'all_players' : 'all_opponents' } },
+    ]],
+    [/^you can have other ([A-Z]\w+) characters in your deck regardless of ink type$/i, m => [ // Christopher Robin - Hunny Sage; see inkTypesOf
+        { type: 'deck_building_ignore_ink_restriction', filter: { subtype: m[1], cardType: 'character' } },
+    ]],
+    [/^this character can't gain ([A-Z]\w+)$/i, m => [ // Buzz Lightyear - Grounded
+        { type: 'ability_loss', ability: m[1].toLowerCase(), target: { type: 'self' }, prevention: true },
+    ]],
     [/^if this character would be banished, put them into your inkwell facedown and exerted instead$/i, () => [ // Mickey & Minnie
         { type: 'inkwell_instead_of_banish' },
     ]],

@@ -415,20 +415,3 @@ export function canSingSong(
 
     return { valid: true };
 }
-
-/**
- * Check if a card is inkable
- */
-export function isInkable(card: any): boolean {
-    // Check inkwell property (explicitly set)
-    if (card.inkwell === true) {
-        return true;
-    }
-    if (card.inkwell === false) {
-        return false;
-    }
-
-    // Default: non-character cards are generally inkable
-    const cardType = (card.type || '').toLowerCase();
-    return cardType !== 'character';
-}

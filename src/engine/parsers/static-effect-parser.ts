@@ -4357,16 +4357,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Merlin's Cottage: "Each player plays with the top card of their deck face up."
-    if (text.match(/each player plays with the top card of their deck face up/i)) {
-        effects.push({
-            type: 'rule_modification',
-            rule: 'top_deck_face_up',
-            target: { type: 'all_players' }
-        });
-        return effects;
-    }
-
     // Grumpy / Happy: "During your turn, this character gains Evasive."
     if (text.match(/during your turn, this character gains (\w+)/i)) {
         const keywordMatch = text.match(/gains (\w+)/i);

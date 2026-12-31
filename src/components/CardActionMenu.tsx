@@ -15,6 +15,8 @@ interface CardActionMenuProps {
     hasInkedThisTurn: boolean;
     /** The ink and the ink drops the player can pay with (payableNow) */
     payable: Payment;
+    /** Whether it can go into the inkwell; it may count as having ◉ (isInkable). Defaults to the printed ◉ */
+    inkable?: boolean;
     /** Whether it's the player's turn */
     isYourTurn: boolean;
     /** Modified cost after applying cost reductions (defaults to card.cost) */
@@ -39,6 +41,7 @@ export default function CardActionMenu({
     card,
     hasInkedThisTurn,
     payable,
+    inkable: hasInk = card.inkwell,
     isYourTurn,
     modifiedCost,
     originalCost,
@@ -65,7 +68,7 @@ export default function CardActionMenu({
         : shiftDrops ? `remove ${describeInkDrops(shiftDrops)}` : `${shiftCost}◆`;
     const canDiscardToShift = !shiftDiscard || shiftDiscard.payable.length >= shiftDiscard.amount;
     const canShift = shiftTargets.some(target => canPayShift(shift!, payable, target)) && isYourTurn && !isBlocked;
-    const inkable = card.inkwell && card.zone !== 'Discard'; // some cards can be played from there, none inked
+    const inkable = hasInk && card.zone !== 'Discard'; // some cards can be played from there, none inked
     const canInk = inkable && !hasInkedThisTurn && isYourTurn;
     const canPlay = budget >= effectiveCost && isYourTurn && !isBlocked;
     const inkNeeded = Math.max(0, effectiveCost - budget);
@@ -218,7 +221,7 @@ export default function CardActionMenu({
                                     <>{card.cost}◆</>
                                 )}
                             </span>
-                            {card.inkwell && (
+                            {hasInk && (
                                 <span className="ml-2 text-purple-400">• Inkable</span>
                             )}
                             {shiftCost !== null && (

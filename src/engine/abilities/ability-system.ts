@@ -271,6 +271,19 @@ export class AbilitySystemManager {
         return [...this.activeStaticEffects(e => e.type === 'additional_ink')].filter(([source]) => source.ownerId === player.id).length;
     }
 
+    /** Can this card go from the hand into the inkwell? It has ◉, or counts as having it (Hidden Inkcaster, Madam Mim). */
+    isInkable(card: any): boolean {
+        return !!card.inkwell
+            || [...this.activeStaticEffects(e => e.type === 'grant_inkwell')].some(([source]) => source.ownerId === card.ownerId);
+    }
+
+    /** The top card of this player's deck, if they play with it faceup (Roz - Always Watching, Merlin's Cottage). */
+    faceupTopCard(player: any): any | undefined {
+        const faceup = [...this.activeStaticEffects(e => e.type === 'reveal_top_deck_always')]
+            .some(([source, { target }]) => target.type === 'all_players' || source.ownerId !== player.id);
+        return faceup ? player.deck[player.deck.length - 1] : undefined;
+    }
+
     /**
      * Give every card in play the abilities others grant it now ("Your characters with Reckless gain
      * “⟳ — Gain 1 lore.”"), and take away those no longer granted. They come after its own, so that the

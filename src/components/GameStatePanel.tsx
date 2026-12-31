@@ -8,6 +8,8 @@ interface GameStatePanelProps {
     lore: number;
     loreGoal: number;
     deckSize: number;
+    /** The top card of the deck, where it is faceup */
+    topCard?: CardInstance;
     handSize: number;
     isActive: boolean;
     hasPriority: boolean;
@@ -25,6 +27,7 @@ export const GameStatePanel: React.FC<GameStatePanelProps> = ({
     lore,
     loreGoal,
     deckSize,
+    topCard,
     handSize,
     isActive,
     hasPriority,
@@ -84,6 +87,11 @@ export const GameStatePanel: React.FC<GameStatePanelProps> = ({
                     <div className="font-mono font-bold text-sm">{deckSize}</div>
                 </div>
             </div>
+            {topCard && (
+                <div data-testid="top-card" title={topCard.fullText} className="text-right text-xs text-gray-300">
+                    Top card: {topCard.fullName}
+                </div>
+            )}
 
             {/* Optional: Inkwell & Discard (For Opponent View) */}
             {(inkwellCards || discardCards) && (

@@ -36,7 +36,8 @@ describe('Ink Action Logging', () => {
             logger: logger as any,
             abilitySystem: {
                 emitEvent: vi.fn().mockResolvedValue(undefined),
-                isRestricted: () => false
+                isRestricted: () => false,
+                isInkable: (card: any) => card.inkwell
             }
         } as any;
 
