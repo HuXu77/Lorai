@@ -1294,45 +1294,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Zeus - King of the Gods: Banish trigger -> Put card under
-    // "During your turn, when this character is banished, you may put the top card of your deck facedown under one of your characters or locations with Boost."
-    {
-        pattern: /^during your turn, when this character is banished, you may put the top card of your deck facedown under one of your (characters|locations|characters or locations)(?: with (.+))?/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const targetTypeRaw = match[1];
-            const keywordFilter = match[2];
-            let typeFilter: string[] | string = 'character';
-
-            if (targetTypeRaw.includes('characters') && targetTypeRaw.includes('locations')) {
-                typeFilter = ['character', 'location'];
-            } else if (targetTypeRaw.includes('locations')) {
-                typeFilter = 'location';
-            }
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_BANISHED,
-                condition: { type: 'my_turn' },
-                effects: [{
-                    type: 'put_card_under',
-                    source: 'top_of_deck',
-                    target: {
-                        type: 'chosen_permanent',
-                        filter: {
-                            mine: true,
-                            type: typeFilter,
-                            keyword: keywordFilter
-                        }
-                    },
-                    facedown: true,
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
 
     // Fairy Godmother's Wand: Inkwell Trigger (Only Till Midnight)
     // "During your turn, whenever you put a card into your inkwell, chosen Princess character of yours gains Ward until the start of your next turn."

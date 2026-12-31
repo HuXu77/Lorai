@@ -63,6 +63,27 @@ const playFromDiscard = (filter: any, may: unknown): Effect => ({
 /** Texts that say which cards they are about, with any description. On an ability or an action. */
 export const CARD_BODIES: Body[] = [
     {
+        pattern: /^you may put the top card of your deck facedown under one of your characters or locations with Boost\.(?: If you do, draw (a|\d+) cards?\.)?$/i,
+        build: m => [
+            { type: 'put_card_under', source: 'top_of_deck', facedown: true, target: mineUpTo('chosen_permanent', { type: ['character', 'location'], keyword: 'Boost' }) },
+            ...(m[1] ? [when(outcome('chosen'), { type: 'draw', amount: Number(m[1]) || 1 })] : []),
+        ],
+    },
+    {
+        pattern: /^(?:you may pay (\d+) ⬡ to )?gain lore equal to the damage on chosen opposing character\.?$/i, // Go Go Tomago
+        build: m => {
+            const effect = { type: 'gain_lore', amount: { type: 'stat_of_target', stat: 'damage', of: { type: 'chosen_opposing_character' } } };
+            return [m[1] ? { type: 'pay_to_resolve', cost: Number(m[1]), effect, optional: true } : effect];
+        },
+    },
+    {
+        pattern: /^count the number of characters you have in play\. You pay that amount of ⬡ less for the next character you play this turn\.?$/i, // Zero to Hero
+        build: () => [{
+            type: 'cost_reduction', amount: { type: 'per', each: 1, count: parseCount('character you have in play') },
+            target: { type: 'next_card_played', filter: { cardType: 'character' } },
+        }],
+    },
+    {
         pattern: /^chosen opposing character can't ready at the start of their next turn\.?$/i, // Hamish, Hubert & Harris
         build: () => [{ type: 'restriction', restriction: 'cant_ready', target: { type: 'chosen_opposing_character' }, duration: 'next_turn' }],
     },
