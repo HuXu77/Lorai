@@ -101,14 +101,14 @@ async function main() {
                
                // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                // "Confirm Order" is used by OrderCardsChoice.tsx, "Confirm (1)" for multi-select
-               const dismissBtn = gamePage.page.locator('button').filter({ hasText: /Pass|Done|Confirm|Cancel|Select|Decline|Yes|No|Skip/i }).first();
+               const dismissBtn = gamePage.page.locator('button:enabled').filter({ hasText: /Pass|Done|Confirm|Cancel|Select|Decline|Yes|No|Skip/i }).first();
                
                // Also look for the blocking overlay to know if we SHOULD be acting
                // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -118,7 +118,7 @@ async function main() {
                    let interacted = false;
 
                    // 1. Try to select an option (if required, inside a dialog)
-                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer, [data-testid="choice-option"]').first();
+                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer:not([disabled]), [data-testid="choice-option"]:not([disabled])').first();
                    if (await option.isVisible()) {
                        const optText = await option.textContent().catch(() => 'unknown');
                        console.log(\`Selecting an option: "\${optText.substring(0, 20)}..."\`);

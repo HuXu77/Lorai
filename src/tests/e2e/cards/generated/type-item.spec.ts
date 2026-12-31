@@ -49,7 +49,7 @@ test.describe('Batch: Type: Item', () => {
                
                // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                // "Confirm Order" is used by OrderCardsChoice.tsx
-               const dismissBtn = gamePage.page.locator('button').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
+               const dismissBtn = gamePage.page.locator('button:enabled').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
                
                // Also look for the blocking overlay to know if we SHOULD be acting
                // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
@@ -61,7 +61,7 @@ test.describe('Batch: Type: Item', () => {
                    
                    // 1. Try to select an option (if required)
                    // Look for "Option" divs or cards in a dialog
-                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer, [data-testid="choice-option"]').first();
+                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer:not([disabled]), [data-testid="choice-option"]:not([disabled])').first();
                    if (await option.isVisible()) {
                        console.log('Selecting an option...');
                        await option.click({ force: true }); 
@@ -144,7 +144,7 @@ test.describe('Batch: Type: Item', () => {
                
                // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                // "Confirm Order" is used by OrderCardsChoice.tsx
-               const dismissBtn = gamePage.page.locator('button').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
+               const dismissBtn = gamePage.page.locator('button:enabled').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
                
                // Also look for the blocking overlay to know if we SHOULD be acting
                // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
@@ -156,7 +156,7 @@ test.describe('Batch: Type: Item', () => {
                    
                    // 1. Try to select an option (if required)
                    // Look for "Option" divs or cards in a dialog
-                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer, [data-testid="choice-option"]').first();
+                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer:not([disabled]), [data-testid="choice-option"]:not([disabled])').first();
                    if (await option.isVisible()) {
                        console.log('Selecting an option...');
                        await option.click({ force: true }); 
@@ -239,7 +239,7 @@ test.describe('Batch: Type: Item', () => {
                
                // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                // "Confirm Order" is used by OrderCardsChoice.tsx
-               const dismissBtn = gamePage.page.locator('button').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
+               const dismissBtn = gamePage.page.locator('button:enabled').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
                
                // Also look for the blocking overlay to know if we SHOULD be acting
                // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
@@ -251,7 +251,7 @@ test.describe('Batch: Type: Item', () => {
                    
                    // 1. Try to select an option (if required)
                    // Look for "Option" divs or cards in a dialog
-                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer, [data-testid="choice-option"]').first();
+                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer:not([disabled]), [data-testid="choice-option"]:not([disabled])').first();
                    if (await option.isVisible()) {
                        console.log('Selecting an option...');
                        await option.click({ force: true }); 
@@ -334,7 +334,7 @@ test.describe('Batch: Type: Item', () => {
                
                // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                // "Confirm Order" is used by OrderCardsChoice.tsx
-               const dismissBtn = gamePage.page.locator('button').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
+               const dismissBtn = gamePage.page.locator('button:enabled').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
                
                // Also look for the blocking overlay to know if we SHOULD be acting
                // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
@@ -346,7 +346,7 @@ test.describe('Batch: Type: Item', () => {
                    
                    // 1. Try to select an option (if required)
                    // Look for "Option" divs or cards in a dialog
-                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer, [data-testid="choice-option"]').first();
+                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer:not([disabled]), [data-testid="choice-option"]:not([disabled])').first();
                    if (await option.isVisible()) {
                        console.log('Selecting an option...');
                        await option.click({ force: true }); 
@@ -429,7 +429,7 @@ test.describe('Batch: Type: Item', () => {
                
                // Strategy: Look for specific buttons anywhere on screen (high z-index usually)
                // "Confirm Order" is used by OrderCardsChoice.tsx
-               const dismissBtn = gamePage.page.locator('button').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
+               const dismissBtn = gamePage.page.locator('button:enabled').filter({ hasText: /^Pass$|^Done$|^Confirm$|^Confirm Order$|^Cancel$|^Select$|^Decline$/i }).first();
                
                // Also look for the blocking overlay to know if we SHOULD be acting
                // Use attribute selector to avoid escaping issues with Tailwind arbitrary values
@@ -441,7 +441,7 @@ test.describe('Batch: Type: Item', () => {
                    
                    // 1. Try to select an option (if required)
                    // Look for "Option" divs or cards in a dialog
-                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer, [data-testid="choice-option"]').first();
+                   const option = gamePage.page.locator('[role="dialog"] div[role="button"], [role="dialog"] .cursor-pointer:not([disabled]), [data-testid="choice-option"]:not([disabled])').first();
                    if (await option.isVisible()) {
                        console.log('Selecting an option...');
                        await option.click({ force: true }); 
