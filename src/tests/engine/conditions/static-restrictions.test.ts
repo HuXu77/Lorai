@@ -25,7 +25,7 @@ async function canQuest(card: any) {
 async function canChallenge(attacker: any, target: any) {
     const allowed = g.h.turnManager.canChallenge(attacker, target);
     const did = await succeeds(g.challenge(attacker, target));
-    if (target.type === 'Character') expect(allowed).toBe(did); // canChallenge refuses every ready location
+    expect(allowed).toBe(did);
     return did;
 }
 

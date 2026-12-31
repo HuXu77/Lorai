@@ -5,7 +5,7 @@
  * Handles character combat, damage application, and banishment.
  */
 
-export { executeChallenge, canChallenge, isChallengeForbidden } from './challenge';
+export { executeChallenge, challengeProblem } from './challenge';
 export {
     checkBanishment, checkMovedDamage, holdBanishmentChecks, releaseBanishmentChecks, banishCard, triggerBanishEffects,
 } from './banishment';

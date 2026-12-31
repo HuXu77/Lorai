@@ -246,6 +246,7 @@ export interface ContinuousEffect {
     target: 'opponent' | 'self' | 'all' | 'custom';
     sourceCardId: string; // instanceId
     sourcePlayerId?: string; // For duration tracking
+    addedOnTurn?: number; // turnCount, for "during their next turn"
     duration: 'while_active' | 'until_next_turn' | 'until_next_turn_start' | 'until_source_next_start' | 'until_end_of_turn' | 'while_condition' | 'next_turn_start';
 
     // For modifications

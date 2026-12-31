@@ -166,13 +166,10 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
                 c.parsedEffects?.some((e: any) => e.keyword === 'rush' || e.type === 'rush');
             return isDry || hasRush;
         });
-        // CRITICAL: Characters must be exerted to be challenged. Locations can be challenged regardless of state.
         const targets = opponent.play.filter(c => c.type === 'Character' || c.type === CardType.Location);
 
         readyAttackers.forEach(attacker => {
             targets.forEach(target => {
-                if (target.ready && target.type === 'Character'
-                    && !manager.abilitySystem?.canChallengeReady(attacker, target)) return;
                 if (!manager.canChallenge(attacker, target)) return;
 
                 actions.push({
