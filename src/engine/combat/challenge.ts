@@ -279,27 +279,27 @@ export async function executeChallenge(
     );
 
     // Apply Damage
-    turnManager.applyDamage(player, attacker, targetDmg, target.instanceId);
-    turnManager.applyDamage(opponent, target, attackerDmg, attacker.instanceId);
+    const dealtToAttacker = turnManager.applyDamage(player, attacker, targetDmg, target.instanceId);
+    const dealtToTarget = turnManager.applyDamage(opponent, target, attackerDmg, attacker.instanceId);
 
-    // Emit CARD_DEALS_DAMAGE events (for triggers like Mulan)
-    if (attackerDmg > 0) {
+    // Emit CARD_DEALS_DAMAGE events (for triggers like Mulan), with what was left after Resist
+    if (dealtToTarget > 0) {
         // Attacker deals damage to target
         await abilitySystem.emitEvent(GameEvent.CARD_DEALS_DAMAGE, {
             card: attacker,
             target: target,
-            amount: attackerDmg,
+            amount: dealtToTarget,
             source: 'challenge',
             player: player
         });
     }
 
-    if (targetDmg > 0) {
+    if (dealtToAttacker > 0) {
         // Defender deals damage to attacker
         await abilitySystem.emitEvent(GameEvent.CARD_DEALS_DAMAGE, {
             card: target,
             target: attacker,
-            amount: targetDmg,
+            amount: dealtToAttacker,
             source: 'challenge',
             player: opponent
         });

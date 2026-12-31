@@ -1,3 +1,4 @@
+import { dealDamage } from '../../combat';
 import { BaseFamilyHandler } from './base-family-handler';
 import { GameContext } from '../executor';
 import { EffectAST } from '../effect-ast';
@@ -98,7 +99,7 @@ export class ChallengeFamilyHandler extends BaseFamilyHandler {
 
         if (challenger && damageAmount > 0) {
             this.turnManager.logger.info(`[ChallengeFamily] Dealing ${damageAmount} damage to challenger ${challenger.name}`);
-            challenger.damage += damageAmount;
+            await dealDamage(this.turnManager, [challenger], damageAmount, context.card);
         }
     }
 

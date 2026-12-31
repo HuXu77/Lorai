@@ -3945,8 +3945,13 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
 
     */
-    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string) {
-        if (amount <= 0 || this.abilitySystem.isRestricted('be_dealt_damage', card)) return;
+    /**
+     * Deal damage to one card, after Resist and prevention. It does not banish: effects use
+     * `dealDamage` (combat/deal-damage.ts), which does.
+     * @returns the damage actually dealt.
+     */
+    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string): number {
+        if (!(amount > 0) || this.abilitySystem.isRestricted('be_dealt_damage', card)) return 0;
 
         let finalAmount = amount;
 
@@ -4012,6 +4017,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 });
             }
         }
+        return finalAmount;
     }
 
     /**

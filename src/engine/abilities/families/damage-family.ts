@@ -2,7 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { matchesFilter } from '../card-filter';
 import type { GameContext } from '../executor';
 import { ChoiceType } from '../../models';
-import { checkMovedDamage, healCharacter } from '../../combat';
+import { checkMovedDamage, dealDamage, healCharacter } from '../../combat';
 import { recordDamage } from '../../conditions';
 
 /**
@@ -118,11 +118,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 const targets = await this.resolveTargets(effect.target, context);
                 const count = this.evaluateCountExpression(effect.count, context);
 
-                targets.forEach((target: any) => {
-                    if (target.willpower !== undefined) {
-                        target.damage = (target.damage || 0) + count;
-                    }
-                });
+                await dealDamage(this.turnManager, targets, count, context.card);
 
                 this.turnManager.logger.effect(context.player.name, 'Damage', `Dealt ${count} damage to items`, {
                     type: 'damage_equal_to_count',
@@ -205,16 +201,11 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
 
             case 'multi_target_damage':
                 // Deal same damage to multiple targets
-                const multiTargets = effect.targets?.map((t: any) =>
-                    this.resolveTargets(t, context)
-                ).flat() || [];
+                const multiTargets: any[] = [];
+                for (const t of effect.targets ?? []) multiTargets.push(...await this.resolveTargets(t, context));
                 const damageAmount = effect.damage || 1;
 
-                multiTargets.forEach((target: any) => {
-                    if (target.willpower !== undefined) {
-                        target.damage = (target.damage || 0) + damageAmount;
-                    }
-                });
+                await dealDamage(this.turnManager, multiTargets, damageAmount, context.card);
 
                 this.turnManager.logger.info(`[DamageFamily] 💥 Dealt ${damageAmount} damage to ${multiTargets.length} targets`, {
                     effectType: 'multi_target_damage',
@@ -227,7 +218,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 // Deal damage to self when played
                 if (context.card) {
                     const selfDamage = effect.amount || 1;
-                    context.card.damage = (context.card.damage || 0) + selfDamage;
+                    await dealDamage(this.turnManager, [context.card], selfDamage, context.card);
 
                     this.turnManager.logger.info(`[DamageFamily] 💥 Self-damage on play`, {
                         effectType: 'play_trigger_damage_self',
@@ -244,11 +235,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 ).length;
 
                 const exertedTargets = await this.resolveTargets(effect.target, context);
-                exertedTargets.forEach((target: any) => {
-                    if (target.willpower !== undefined) {
-                        target.damage = (target.damage || 0) + exertedCount;
-                    }
-                });
+                await dealDamage(this.turnManager, exertedTargets, exertedCount, context.card);
 
                 this.turnManager.logger.info(`[DamageFamily] 💥 Dealt ${exertedCount} damage (exerted count)`, {
                     effectType: 'deal_damage_each_exerted',
@@ -257,7 +244,6 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
-            case 'damage_reflection':
             case 'redirect_damage':
             case 'prevent_damage':
             case 'prevent_damage_removal':
@@ -280,6 +266,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
+            case 'damage_reflection': // Namaari - Heir of Fang
             case 'damage_from_trigger':
                 // Deal damage equal to the amount in the trigger event (e.g. Mulan)
                 const triggerAmount = context.eventContext?.amount || 0;
@@ -290,6 +277,9 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                     this.turnManager.logger.debug(`[DamageFamily] Trigger amount was 0, skipping damage.`);
                     return;
                 }
+
+                // "deals damage to another CHARACTER in a challenge", so not to a location
+                if (triggerVictim && triggerVictim.type === 'Location') return;
 
                 // Clone target definition to avoid mutating AST
                 const modifiedTarget = { ...effect.target };
@@ -307,12 +297,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
 
                 const triggerTargets = await this.resolveTargets(modifiedTarget, context);
 
-                triggerTargets.forEach((target: any) => {
-                    if (target.willpower !== undefined) {
-                        target.damage = (target.damage || 0) + triggerAmount;
-                        recordDamage(this.turnManager, target, triggerAmount);
-                    }
-                });
+                await dealDamage(this.turnManager, triggerTargets, triggerAmount, context.card);
 
                 this.turnManager.logger.effect(context.player.name, 'Damage', `Dealt ${triggerAmount} splash damage to ${triggerTargets.length} targets`, {
                     type: 'damage_from_trigger',

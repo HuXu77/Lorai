@@ -12,3 +12,4 @@ export {
 export { healCharacter } from './healing';
 export { returnCardToHand } from './return-to-hand';
 export { banishLethallyDamaged, whileResolving } from './lethal-damage';
+export { dealDamage } from './deal-damage';

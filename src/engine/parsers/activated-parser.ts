@@ -4,6 +4,7 @@ import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, pa
 import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
+import { GameEvent } from '../abilities/events';
 import { log } from '../ability-parser';
 import { parseOutcomeAbility } from './outcome-parser';
 import { parseTriggered } from './triggered-parser';
@@ -587,7 +588,10 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         abilities.push({
             id: generateAbilityId(),
             cardId: card.id.toString(),
-            type: 'activated',
+            // Dinky - Has the Brains says it "When you play this character"
+            ...(/^when you play this character/i.test(text)
+                ? { type: 'triggered', event: GameEvent.CARD_PLAYED, triggerFilter: { target: 'self' } }
+                : { type: 'activated' }),
             effects: [{
                 type: 'opponent_choice_damage',
                 amount: parseInt(oppChoiceDamageMatch[1])

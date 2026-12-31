@@ -1,6 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone } from '../../state';
-import { returnCardToHand } from '../../combat';
+import { dealDamage, returnCardToHand } from '../../combat';
 import { matchesCardFilter } from '../filters';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
@@ -493,8 +493,8 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
         if (targets.length === 0) return;
 
         if (targets.length === 1) {
-            targets[0].damage = (targets[0].damage || 0) + effect.totalDamage;
             if (this.turnManager) {
+                await dealDamage(this.turnManager, targets, effect.totalDamage, context.card);
                 this.turnManager.logger.effect(context.card.name, 'dealt damage', `${targets[0].name} (${effect.totalDamage})`, {
                     ability: context.abilityName,
                     amount: effect.totalDamage
@@ -539,10 +539,10 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             distribution[id] = (distribution[id] || 0) + 1;
         });
 
+        await dealDamage(this.turnManager, targets, (target: any) => distribution[target.instanceId] || 0, context.card);
         targets.forEach((target: any) => {
             const amount = distribution[target.instanceId] || 0;
             if (amount > 0) {
-                target.damage = (target.damage || 0) + amount;
                 this.turnManager.logger.effect(context.card.name, 'dealt damage', `${target.name} (${amount})`, {
                     ability: context.abilityName,
                     amount: amount
