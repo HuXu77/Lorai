@@ -35,6 +35,7 @@ import { GameStateManager } from '../../engine/state'
 import { HumanController } from '../../controllers/HumanController'
 import { SimpleBot } from '../../controllers/SimpleBot'
 import { HeuristicBot } from '../../ai/heuristic-bot'
+import { playBotTurn } from '../../ai/bot-turn'
 import { starterDeck1 as deck1Data, starterDeck2 as deck2Data } from '../../decks/starter-decks'
 
 // Import card definitions
@@ -988,53 +989,19 @@ function GamePageInner() {
         botIsActingRef.current = true;
 
         const performBotTurn = async () => {
-            try {
-                console.log('[Bot] Starting bot turn...');
+            await playBotTurn(gameEngine.turnManager, gameEngine.botController, async action => {
+                setEngineState(gameEngine.stateManager.clone().state);
 
-                // Bot takes actions until it passes
-                let actionCount = 0;
-                const maxActions = 50; // Safety limit
-
-                while (gameEngine.stateManager.state.turnPlayerId !== gameEngine.humanController.id && actionCount < maxActions) {
-                    // Get the current state
-                    const currentState = gameEngine.stateManager.state;
-
-                    // Determine action
-                    const action = await gameEngine.botController.decideAction(currentState);
-                    console.log(`[Bot] Action #${actionCount + 1}: ${action.type}`, action);
-
-                    // Execute action
-                    await gameEngine.turnManager.resolveAction(action);
-                    actionCount++;
-
-                    // Update UI state
-                    setEngineState(gameEngine.stateManager.clone().state);
-
-                    // Add log entry for bot pass turn only
-                    // (Other actions are logged by engine via browserLogger.action)
-                    if (action.type === ActionType.PassTurn) {
-                        addLogEntry({
-                            category: LogCategory.TURN,
-                            message: 'Bot ended their turn',
-                            details: {}
-                        });
-                        break;
-                    }
-
+                // The engine logs every other action (browserLogger.action)
+                if (action.type === ActionType.PassTurn) {
+                    addLogEntry({ category: LogCategory.TURN, message: 'Bot ended their turn', details: {} });
+                } else {
                     // Small delay between actions for visual clarity
                     await new Promise(resolve => setTimeout(resolve, 800));
                 }
-
-                console.log(`[Bot] Turn complete after ${actionCount} actions`);
-                botIsActingRef.current = false;
-
-                // Final state update
-                setEngineState(gameEngine.stateManager.clone().state);
-
-            } catch (error) {
-                console.error('[Bot] Error during turn:', error);
-                botIsActingRef.current = false;
-            }
+            });
+            botIsActingRef.current = false;
+            setEngineState(gameEngine.stateManager.clone().state);
         };
 
         // Start bot turn after a short delay for visual feedback
