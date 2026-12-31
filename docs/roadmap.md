@@ -259,6 +259,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — Deployed `0a74c5a`; 9 browser tests of the new cards passed on the live site. Next wave: the bug list (2.10) with 4.1, and 4.3 for set 13.
 - **2026-12-31** — 4.3 for set 13 merged: 26 of its new tests fail on the old engine. Pictures of set 14 added (only `full`, the one kind the app shows; 70 MB). Sets 11, 12 and 13
   still miss 229, 197 and 233 pictures. New shared tools: `CLAUDE.md`, `scripts/check.sh`, `scripts/parse-diff.sh`, `E2E_PORT`/`E2E_URL`. Not deployed yet.
+- **2026-12-31** — Deployed `c24caef`; 14 browser tests passed on the live site. Items 1 to 4 of the bug list started.
 - **2026-12-31** — The bug list (2.10) rechecked and shortened to what is open; about 25 fixes merged, `KNOWN_LOST` is empty. An optional effect on a chosen card is one question now.
   Checked for the deploy: 7,275 unit tests, 300 random games, a clean build, and the full browser suite against that build (four tests that expected the old behaviour updated, two that
   need a development build run there). Next: items 1 to 4 of the bug list, one agent at a time.
