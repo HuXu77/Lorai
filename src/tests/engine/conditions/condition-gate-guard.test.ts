@@ -11,7 +11,7 @@ const MAX_DROPPED = 1;
  * has no owner yet. See dropped-conditions.ts for what each group means.
  */
 const MAX_CLAUSES: Record<ClauseGroup, Record<string, number>> = {
-    while: { open: 2, '2.12 location buffs': 1, '2.13 activated abilities': 2, '2.16 combat-time': 6 },
+    while: { open: 2, '2.12 location buffs': 0, '2.13 activated abilities': 2, '2.16 combat-time': 6 },
     reprint: {},
     action: {},
     later: {},
