@@ -120,7 +120,7 @@ export class EventBus {
                     if (filter.exerted && (context.card?.ready ?? true)) return false;
 
                     // "When you play a Floodborn character on this card" (Hiro Hamada - Future Champion)
-                    if (filter.playedOn === 'self' && context.shiftedOnto !== this.card) return false;
+                    if (filter.playedOn === 'self' && !context.shiftedOnto?.includes(this.card)) return false;
 
                     // "Whenever you play a second action in a turn"
                     if (filter.nthThisTurn && turnEntries({ game: context.gameState }, context.event, context)

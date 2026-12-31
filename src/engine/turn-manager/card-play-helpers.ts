@@ -194,15 +194,41 @@ export const shiftAbility = (card: any): any => card.parsedEffects?.find((abilit
     ability.action === 'keyword_shift'
     || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')));
 
-/** What it takes to shift this card and what it can go on, for the bots and the UI; null if it has no Shift. */
-export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
+/** The ink it takes to shift this card onto that one; Belle - Always Reading makes only the shift onto her cheaper. */
+export function shiftCost(turnManager: TurnManager, player: any, card: any, onto?: any): number {
     const ability = shiftAbility(card);
-    if (!ability) return null;
+    return turnManager.abilitySystem.getModifiedShiftCost(card, player, ability?.amount ?? ability?.value ?? 0, onto);
+}
+
+/**
+ * What it takes to shift this card and what it can go on, for the bots and the UI; null if it has no
+ * Shift. `cost` is the lowest there is, `costOnto` that of one target.
+ */
+export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
+    if (!shiftAbility(card)) return null;
+    const costOnto = (target?: any) => shiftCost(turnManager, player, card, target);
+    const targets: CardInstance[] = player.play.filter((target: any) => canShift(card, target, player.play).valid);
     return {
-        cost: turnManager.abilitySystem.getModifiedShiftCost(card, player, ability.amount ?? ability.value ?? 0),
+        cost: targets.length ? Math.min(...targets.map(costOnto)) : costOnto(),
+        costOnto,
         discard: shiftDiscard(player, card),
-        targets: player.play.filter((target: any) => canShift(card, target, player.play).valid) as CardInstance[],
+        targets,
     };
+}
+
+const hasShiftVariant = (card: any, variant: string) =>
+    !!card.parsedEffects?.some((ability: any) => ability.keyword === variant);
+export const isDuoShift = (card: any) => hasShiftVariant(card, 'duo_shift');
+
+/**
+ * Duo and Combo Shift go on top of two characters, one with each name on the card: those that can go
+ * along with `target`. Empty for every other Shift.
+ */
+export function shiftPartners(card: any, target: any, inPlay: any[]): CardInstance[] {
+    if (!isDuoShift(card) && !hasShiftVariant(card, 'combo_shift')) return [];
+    const names = characterNames(card);
+    return inPlay.filter(other => other !== target && names.some(name =>
+        isNamed(target, [name]) && isNamed(other, names.filter(n => n !== name))));
 }
 
 /**
@@ -265,9 +291,7 @@ export function canShift(
         if (!isNamed(targetCard, names)) {
             return { valid: false, reason: `Target must be named ${names.join(' or ')}` };
         }
-        const hasPartner = () => names.some(name => isNamed(targetCard, [name])
-            && inPlay.some(other => other !== targetCard && isNamed(other, names.filter(n => n !== name))));
-        if (hasKeyword('duo shift') && !hasPartner()) {
+        if (hasKeyword('duo shift') && !shiftPartners(shiftingCard, targetCard, inPlay).length) {
             return { valid: false, reason: `You need characters named ${names.join(' and ')} in play` };
         }
         return { valid: true };

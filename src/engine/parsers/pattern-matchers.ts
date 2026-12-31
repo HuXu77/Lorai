@@ -193,7 +193,9 @@ export function describeDiscount(text: string): any {
     if (shift) return { type: 'shift_cost_reduction', filter: describeCards(shift[1]) }; // Yokai
     if (/^this /i.test(cards)) return { filter: { ...describeCards(cards.slice(5)), self: true } };
     const next = cards.match(/^(?:the|your) next (.+)$/i);
-    return next ? { target: { type: 'next_card_played', filter: describeCards(next[1]) } } : { filter: describeCards(cards) };
+    if (!next) return { filter: describeCards(cards) };
+    const shiftOnly = / you shift\b/i.test(text) && { shiftOnly: true }; // Mrs. Incredible - Created by the Vine
+    return { target: { type: 'next_card_played', filter: describeCards(next[1]), ...shiftOnly } };
 }
 
 /** What follows "with": "cost 2 or less", "4 ¤ or more", "a card under them", "Evasive". */

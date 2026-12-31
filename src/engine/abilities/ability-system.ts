@@ -692,11 +692,13 @@ export class AbilitySystemManager {
 
     /**
      * Evaluate cost modifications from static abilities
-     * Used when calculating actual cost to play a card
+     * Used when calculating actual cost to play a card. "You pay N less" also covers a Shift cost
+     * (rule 4.3.2.3), which is then given as `shiftCost`.
      */
-    getModifiedCost(card: any, player: any): number {
+    getModifiedCost(card: any, player: any, shiftCost?: number): number {
+        const shifting = shiftCost !== undefined;
         // PRIORITIZE baseCost if available (SSoT), fallback to cost (legacy/uninitialized)
-        let baseCost = (card.baseCost !== undefined) ? card.baseCost : (card.cost || 0);
+        const baseCost = shiftCost ?? card.baseCost ?? (card.cost || 0);
         let modification = 0;
 
         // CRITICAL FIX: On-demand parsing for cards that haven't been parsed yet
@@ -765,7 +767,7 @@ export class AbilitySystemManager {
 
                 for (const effect of ability.effects || []) {
                     // "If C, you may play this card for free" (Club Door)
-                    if (effect.type === 'play_for_free' && !effect.filter && !effect.target
+                    if (!shifting && effect.type === 'play_for_free' && !effect.filter && !effect.target
                         && (!effect.condition || this.evaluateCostCondition(effect.condition, player, card))) return 0;
 
                     // Handle cost_reduction with presence condition (Tramp - Enterprising Dog)
@@ -790,7 +792,7 @@ export class AbilitySystemManager {
                     }
 
                     // Handle cost_reduction_per_card (e.g. Kristoff - Reindeer Keeper: "For each song card in your discard")
-                    if (effect.type === 'cost_reduction_per_card' && effect.appliesTo === 'self') {
+                    if (effect.type === 'cost_reduction_per_card' && effect.appliesTo === 'self' && (shifting || !effect.shiftOnly)) {
                         const reductionPerCard = effect.reductionPerCard || 1;
                         const location = effect.location || 'play'; // Default to play if not specified, though 'per_character' covers play usually
                         const zones: Record<string, any[]> = { discard: player.discard, hand: player.hand };
@@ -805,7 +807,7 @@ export class AbilitySystemManager {
 
         // Apply Temporary/Global Cost Reductions (e.g. Lantern, "Your characters cost 1 less")
         if (player.costReductions && player.costReductions.length > 0) {
-            const applicableReductions = player.costReductions.filter((r: any) => costReductionCovers(r, card));
+            const applicableReductions = player.costReductions.filter((r: any) => costReductionCovers(r, card, shifting));
 
             const totalReduction = applicableReductions.reduce((sum: number, r: any) => sum + r.amount, 0);
             modification -= totalReduction;
@@ -868,7 +870,7 @@ export class AbilitySystemManager {
             }
         }
 
-        return Math.max(0, baseShiftCost + modification);
+        return this.getModifiedCost(card, player, baseShiftCost + modification);
     }
 
     /**

@@ -9,7 +9,7 @@
  */
 
 import { matchesFilter } from '../abilities/card-filter';
-import { costReductionCovers } from '../cost-reductions';
+import { spendCostReductions } from '../cost-reductions';
 import { recordSingers } from '../conditions';
 import { keepLocationOnShift } from './move-to-location';
 import { moveCardToZone, PlayerState } from '../state';
@@ -17,7 +17,7 @@ import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 import { chooseAndDiscard } from '../effects/discard';
-import { canPlayCard, shiftAbility, shiftDiscard } from '../turn-manager/card-play-helpers';
+import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -179,17 +179,12 @@ function preparePlay(
     if (shiftTargetId) {
         const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
         const shiftEffect = shiftAbility(card);
-        const baseShiftCost = shiftEffect
-            ? (shiftEffect.amount !== undefined ? shiftEffect.amount : (shiftEffect.value || 0))
-            : 0;
 
         return {
             mode: 'shift',
             shiftTarget,
             shiftEffect,
-            effectiveCost: shiftEffect
-                ? abilitySystem.getModifiedShiftCost(card, player, baseShiftCost, shiftTarget)
-                : baseShiftCost,
+            effectiveCost: shiftEffect ? shiftCost(turnManager, player, card, shiftTarget) : 0,
         };
     }
 
@@ -248,6 +243,37 @@ function applyNextCardModifiers(turnManager: TurnManager, player: PlayerState, c
     }
 }
 
+/** The second character a Duo or Combo Shift goes on top of. Duo needs both, Combo may go on one of them alone. */
+async function chooseShiftPartner(turnManager: TurnManager, player: PlayerState, card: CardInstance, target: CardInstance): Promise<CardInstance | undefined> {
+    const partners = shiftPartners(card, target, player.play);
+    const needed = isDuoShift(card);
+    if (partners.length === 0 || (needed && partners.length === 1)) return partners[0];
+    const response = await turnManager.requestChoice({
+        id: `shift_partner_${card.instanceId}_${Date.now()}`,
+        type: ChoiceType.TARGET_CHARACTER,
+        playerId: player.id,
+        prompt: needed
+            ? `Choose the other character to put ${card.name} on top of`
+            : `You may also put ${card.name} on top of a second character`,
+        options: partners.map(partner => ({
+            id: partner.instanceId, display: partner.fullName || partner.name, card: partner, valid: true,
+        })),
+        min: needed ? 1 : 0,
+        max: 1,
+        optional: !needed,
+        source: { card, player, abilityName: 'Shift' },
+        timestamp: Date.now(),
+    } as ChoiceRequest);
+    return partners.find(partner => partner.instanceId === response?.selectedIds?.[0]) ?? (needed ? partners[0] : undefined);
+}
+
+/** `top` with `below` at the bottom of its stack. */
+function stackOnto(top: CardInstance, below: CardInstance): void {
+    let last = top;
+    while (last.meta?.shiftedUnder) last = last.meta.shiftedUnder;
+    last.meta = { ...last.meta, shiftedUnder: below };
+}
+
 /**
  * Handle Shift: Play card onto existing character with reduced cost
  */
@@ -256,11 +282,14 @@ async function handleShift(
     player: PlayerState,
     card: CardInstance,
     shiftTarget: CardInstance,
-    shiftCost: number,
+    inkCost: number,
     payload?: any
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
+
+    const partner = await chooseShiftPartner(turnManager, player, card, shiftTarget);
+    const covered = partner ? [shiftTarget, partner] : [shiftTarget];
 
     // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
     const discard = shiftDiscard(player, card);
@@ -275,10 +304,12 @@ async function handleShift(
         }
     }
 
+    spendCostReductions(player, card, true);
+
     // Pay ink
     let paid = 0;
     for (const ink of player.inkwell) {
-        if (ink.ready && paid < shiftCost) {
+        if (ink.ready && paid < inkCost) {
             ink.ready = false;
             paid++;
         }
@@ -289,18 +320,26 @@ async function handleShift(
     player.play[targetIndex] = card;
     moveCardToZone(player, card, ZoneType.Play, 'played');
 
-    // Inherit state
-    card.ready = shiftTarget.ready;
-    card.damage = shiftTarget.damage;
-    card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
+    // Inherit state: of two characters, exerted and drying win (rule 8.10.4.2)
+    card.ready = covered.every(c => c.ready);
+    card.damage = covered.reduce((sum, c) => sum + c.damage, 0);
+    card.turnPlayed = Math.max(...covered.map(c => c.turnPlayed));
     keepLocationOnShift(card, shiftTarget);
-    card.meta = { ...shiftTarget.meta, shiftedUnder: shiftTarget };
+    // What the covered character did with its own abilities says nothing about the new card's
+    const { usedAbilities, triggeredThisTurn, lastBanishedForCost, ...kept } = (shiftTarget.meta ?? {}) as any;
+    card.meta = { ...kept, shiftedUnder: shiftTarget };
+    if (partner) {
+        player.play = player.play.filter(c => c !== partner);
+        const under = covered.flatMap(c => c.meta?.cardsUnder ?? []);
+        if (under.length) card.meta!.cardsUnder = under;
+        stackOnto(shiftTarget, partner);
+    }
     applyNextCardModifiers(turnManager, player, card);
 
     // CRITICAL FIX: Update ability system
     // 1. Unregister the old card (remove its listeners)
     if (abilitySystem) {
-        abilitySystem.unregisterCard(shiftTarget);
+        covered.forEach(c => abilitySystem.unregisterCard(c));
     }
 
     // 2. Register the new card (add its listeners)
@@ -308,7 +347,7 @@ async function handleShift(
         abilitySystem.registerCard(card);
     }
 
-    logger.action(player.name, `Shifted ${card.name} onto ${shiftTarget.name}`, {
+    logger.action(player.name, `Shifted ${card.name} onto ${covered.map(c => c.name).join(' and ')}`, {
         card,
         cost: paid,
         shiftTarget: shiftTarget,
@@ -316,17 +355,17 @@ async function handleShift(
     });
 
     // "When you play a Floodborn character on this card": all the covered card still listens for
-    shiftTarget.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
-        .forEach((ability: any) => abilitySystem.registerAbility(shiftTarget, ability));
+    covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
+        .forEach((ability: any) => abilitySystem.registerAbility(c, ability)));
 
     // Emit CARD_PLAYED event (triggers abilities registered via event system)
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
         card,
         player,
         wasShifted: true,
-        shiftedOnto: shiftTarget
+        shiftedOnto: covered
     });
-    abilitySystem.unregisterCard(shiftTarget);
+    covered.forEach(c => abilitySystem.unregisterCard(c));
 
     // A shifted character also enters play (self-gated in the bus).
     await abilitySystem.emitEvent(GameEvent.CARD_ENTERS_PLAY, {
@@ -351,6 +390,8 @@ async function handleSing(
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
+
+    spendCostReductions(player, card);
 
     // Exert all singers
     singers.forEach(s => {
@@ -420,20 +461,7 @@ async function handleNormalPlay(
         logger.debug(`Playing ${card.name} for free.`);
     }
 
-    // Consume one-use cost reductions
-    if (player.costReductions && player.costReductions.length > 0) {
-        const applicableReductions = player.costReductions.filter(r => costReductionCovers(r, card));
-
-        if (applicableReductions.length > 0) {
-            player.costReductions = player.costReductions.filter(r => {
-                if (applicableReductions.includes(r) && r.duration === 'one_use') {
-                    return false;
-                }
-                return true;
-            });
-            logger.debug(`[${player.name}] Consumed ${applicableReductions.length} cost reductions.`);
-        }
-    }
+    spendCostReductions(player, card);
 
     // Pay cost
     let paid = 0;

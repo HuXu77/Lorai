@@ -257,7 +257,7 @@ describe('play preflight mutation boundary', () => {
         expect(verdict).toBeGreaterThan(-1);
         expect(source.match(/canPlayCard\(/g)).toHaveLength(1);
         for (const mutation of [
-            'player.costReductions =',
+            'spendCostReductions(player',
             'ink.ready = false',
             's.ready = false',
             'moveCardToZone(',

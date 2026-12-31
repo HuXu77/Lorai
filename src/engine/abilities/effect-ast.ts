@@ -126,7 +126,7 @@ export type TargetAST =
     // Rides on a cost_reduction effect ("the next character you play this turn costs 1 less",
     // Lantern). The reduction is registered against the player in cost-family; resolving this
     // target yields no cards by design. filter.cardType names the affected card type.
-    | { type: 'next_card_played', filter?: { cardType?: string } }
+    | { type: 'next_card_played', filter?: { cardType?: string }, shiftOnly?: boolean }
     // APP-612 batch 14 (2026-08-15) — static play-cost MARKER ("pay N less to play <cardType>",
     // Belle's House / Map of Treasure Planet). cardType names the affected type; consumed by
     // getModifiedCost, resolves to no cards by design.

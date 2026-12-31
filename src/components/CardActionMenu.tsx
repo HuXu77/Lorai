@@ -92,7 +92,8 @@ export default function CardActionMenu({
                 label: target.fullName || target.name,
                 value: target.instanceId,
                 card: target,
-                valid: true
+                valid: shift!.costOnto(target) <= availableInk,
+                invalidReason: `Costs ${shift!.costOnto(target)}◆`
             })),
             min: 1,
             max: 1,
