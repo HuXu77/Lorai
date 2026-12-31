@@ -14,13 +14,13 @@ Status: ☐ not started · ◐ in progress · ✅ done
 | `npm run test:e2e:fast` | 136 passing, 9 skipped |
 | `npm run test:e2e:cards` | 379 passing |
 | Typecheck | clean |
-| Card data | sets 1–13, Q1, Q2 (downloaded July 2026) |
+| Card data | sets 1–14, Q1–Q3 (downloaded 2026-12-31) |
 | Branch | everything is on `main`, pushed and deployed on 2026-12-30 (third deploy, `cb043bc`: 2.12, 2.14, 2.20, 2.22) |
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | 204 new cards; at least 92 need engine work |
-| Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 32 need work |
+| 14 Hyperia City | 2026-10-23 | imported; 93 of 204 cards work, 111 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
 ## Working rules
@@ -190,16 +190,25 @@ resolve before the ability's effect.
 
 ## Phase 3 — Hyperia City
 
-Counts are from running the current parser on the new set. Start after Phase 2.
+Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with the reason. The list may only shrink: a fixed card must be removed.
+**Don't push `main` until the cards in it work or can't be put in a deck:** several are stronger than printed (Baymax - Amped Up shifts for free).
 
 | # | Task | Notes | Status |
 |---|---|---|---|
-| 3.1 | Import card data and images | `update:cards`; also brings promo printings and 3 text changes. The guards will go red until 3.2–3.5 land | 🔄 |
-| 3.2 | Ink drops: per-player pool, "get N ink drops", spend to pay any ⬡ cost, UI, bot | 45 cards. Largest item; split into engine / parser / UI | ☐ |
-| 3.3 | "If you removed an ink drop to play this" | needs 3.2 | ☐ |
-| 3.4 | Adventurous keyword: can't challenge, must quest if able | 2 cards | ☐ |
-| 3.5 | Remaining new wording | ~40 cards; split by trigger/effect once 3.1 lands | ☐ |
-| 3.6 | Re-check conditions on the new cards | the Phase 2 guard covers this automatically | ☐ |
+| 3.1 | Import card data | 330 cards: set 14, Q3 and 35 promos; no old id changed. The gallery works again. Pictures are not downloaded (about 115 MB for set 14): to decide | ✅ |
+| 3.2a | Ink drops, core: a pool per player, get and remove with events, paying with a mix of ink and drops, the simple "get N ink drops" texts, the counter on screen | new files, `pay-ink.ts` | 🔄 |
+| 3.2b | Ink drops, wiring: the player chooses how to pay for playing, Shift, moving, singing alternatives; the bot; "removed to play" remembered on the card | `play-card-action.ts`, `ways-to-play.ts`, `move-action.ts`, `ai/`; needs 3.2a and 2.36 | ☐ |
+| 3.2c | Ink drops, remaining "get" texts: with a condition, "may … if you do", each player, another chosen player, for each opponent who doesn't, given abilities | `parsers/`; needs 3.2a and 2.35 | ☐ |
+| 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | ☐ |
+| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | ☐ |
+| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | ☐ |
+| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | ☐ |
+| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | ☐ |
+| 3.6 | Re-check conditions on the new cards | the guards do this since 3.1 | ✅ |
+| 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | ☐ |
+
+Rules read on a secondary page, to confirm in the official text: drops don't expire, have no limit, can be mixed with ink and pay any ⬡ cost. Open: does Baymax's
+Shift count as "removed an ink drop to play him", and does removing 2 at once trigger "whenever you remove an ink drop" once or twice?
 
 ## Phase 4 — Backlog
 
@@ -280,3 +289,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-31** — Deployed `9b21f53` (2.15, 2.16, 2.21, 2.32–2.34): 6,550 unit tests, 530 browser tests, clean build, 1,200 random games. The debug page
   `/debug/ui` is not in git, so `complex-scenarios.spec.ts` fails in a fresh worktree until it is copied there.
 - **2026-12-31** — Next wave started: 3.1, 2.35 and 2.36.
+- **2026-12-31** — 3.1 merged: 6,625 unit tests, 300 random games and a clean build passed. Not deployed: 111 new cards don't work yet. 3.2 and 3.5 split.
