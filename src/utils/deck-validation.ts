@@ -71,6 +71,12 @@ export function validateDeck(cardNames: string[]): ValidationResult {
         return { isValid: false, errors, warnings };
     }
 
+    // The Great Hunny Rescue is a co-op quest; most of its cards need rules the game doesn't have
+    const questCards = [...new Set(deckCards.filter(card => card.setCode === 'Q3').map(card => card.fullName))];
+    if (questCards.length > 0) {
+        errors.push(`Cards from the quest The Great Hunny Rescue can't be used in a deck: ${questCards.slice(0, 3).join(', ')}${questCards.length > 3 ? ` and ${questCards.length - 3} others` : ''}`);
+    }
+
     // 3. Validate Ink Colors (Max 2)
     const inkColors = new Set<string>();
     deckCards.forEach(card => {

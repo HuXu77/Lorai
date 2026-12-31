@@ -612,7 +612,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // 2. Generic target support
                 const inkTargets = effect.target === 'top_of_deck' // "the top 3 cards of your deck" (Capsize)
                     ? peekCardsFromTop(player, effect.amount ?? 1).reverse()
-                    : await this.executor.resolveTargets(effect.target, context);
+                    : await this.executor.resolveTargets(effect.target?.type === 'chosen_card'
+                        ? { ...effect.target, prompt: 'Choose a card to put into your inkwell' } : effect.target, context);
 
                 if (inkTargets.length > 0) {
                     inkTargets.forEach((card: any) => {
