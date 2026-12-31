@@ -369,7 +369,7 @@ async function handleShift(
 
     // Paid now that the card has left the hand, and before it listens itself (a card that was in play before still does).
     // What this triggers can wait for a player
-    abilitySystem.unregisterCard(card);
+    if (drops > 0) abilitySystem.unregisterCard(card);
     const paying = payWith(turnManager, player, inkCost + toRemove, drops, card);
     abilitySystem.registerCard(card);
     covered.forEach(c => {
@@ -502,7 +502,7 @@ async function handleNormalPlay(
     moveCardToZone(player, card, destination, 'played');
     recordDropsToPlay(turnManager, card, drops);
     // Paid now that the card has left the hand, and before its own abilities listen (a card that was in play before still does)
-    turnManager.abilitySystem.unregisterCard(card);
+    if (drops > 0) turnManager.abilitySystem.unregisterCard(card);
     await payWith(turnManager, player, effectiveCost, drops, card);
 
     // Resolve target
