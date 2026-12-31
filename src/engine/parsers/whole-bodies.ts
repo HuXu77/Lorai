@@ -273,6 +273,23 @@ export const CARD_BODIES: Body[] = [
         })],
     },
     {
+        // Most Everyone's Mad Here
+        pattern: /^gain lore equal to the damage on chosen character, then banish them\.?$/i,
+        build: () => [
+            { type: 'choose', target: { type: 'chosen_character' } },
+            { type: 'gain_lore', amount: { type: 'outcome_stat', step: 'chosen', stat: 'damage' } },
+            { type: 'banish', target: { type: 'same_target' } },
+        ],
+    },
+    {
+        // Pocahontas - Following the Wind
+        pattern: /^gain lore equal to another chosen exerted character's ◊\.?$/i,
+        build: () => [
+            { type: 'choose', target: { type: 'chosen_character', filter: { exerted: true, excludeSelf: true } } },
+            { type: 'gain_lore', amount: { type: 'outcome_stat', step: 'chosen', stat: 'lore' } },
+        ],
+    },
+    {
         pattern: /^each player may draw a card\.?$/i, // Amethyst Chromicon, Donald Duck - Perfect Gentleman
         build: () => [{ type: 'draw', amount: 1, target: { type: 'all_players' }, optional: true }],
     },

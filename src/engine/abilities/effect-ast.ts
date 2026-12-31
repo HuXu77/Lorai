@@ -15,14 +15,13 @@ import type { OutcomeCondition, OutcomeFilter, OutcomeStep } from '../conditions
 export type Expression =
     | PerAmount // "1 lore for each …"
     // "2 damage for each action card discarded this way"
-    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore', of?: 'location' }
+    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore' | 'damage', of?: 'location' }
     | { type: 'outcome_count', step: OutcomeStep, filter: OutcomeFilter, multiplier?: number }
     | { type: 'constant', value: number }
     | { type: 'variable', name: string } // e.g., "damage_removed"
     | { type: 'count', what?: string, filter?: any, source?: string, owner?: string, count?: string } // e.g., "cards in hand" or "damaged_opponent_characters"
     | { type: 'attribute_of_self', attribute: string }
     | { type: 'outcome_amount', step: OutcomeStep } // how much an earlier step did: "that many cards"
-    | { type: 'attribute_of_target', attribute: string, target: TargetAST };
 
 /**
  * Target specification
@@ -457,7 +456,6 @@ export type EffectAST =
     // Batch 16: Utility & Miscellaneous Effects
     | { type: 'cards_in_hand' }
     | { type: 'cards_in_opponent_hand' }
-    | { type: 'attribute_of_target', target: TargetAST, attribute: string }
     | { type: 'deck_copy_limit', cardName: string, limit: number }
     | { type: 'deck_limit_increase', amount: number, cardName?: string }
     | { type: 'deck_limit_override', cardName: string, limit?: number }

@@ -240,7 +240,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     prevent_next_damage: 'prevention',
 
     // utility
-    cards_in_hand: 'utility', cards_in_opponent_hand: 'utility', attribute_of_target: 'utility',
+    cards_in_hand: 'utility', cards_in_opponent_hand: 'utility',
     deck_copy_limit: 'utility', deck_limit_increase: 'utility', deck_limit_override: 'utility',
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'stat',
     additional_ink: 'utility', play_from_discard_permission: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch

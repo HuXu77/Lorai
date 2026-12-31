@@ -92,7 +92,8 @@ describe('Known bugs of the roadmap (2.10)', () => {
         if (declined) decline(g); else g.prefer.add('yes');
         const genie = g.board('Genie - Supportive Friend');
         await g.quest(genie);
-        expect([genie.zone, g.me.hand.length]).toEqual(declined ? [ZoneType.Play, 0] : [ZoneType.Deck, 3]);
+        // He may be among the cards he draws
+        expect([genie.zone === ZoneType.Play, g.me.hand.length]).toEqual(declined ? [true, 0] : [false, 3]);
     });
 
     it('Preston Whitmore, Roller Bob and Dormouse can be declined', async () => {

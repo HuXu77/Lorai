@@ -33,6 +33,25 @@ const does: [string, () => Promise<unknown>, unknown][] = [
         await g.quest(carl);
         return g.me.hand.length - before;
     }, 1],
+    ["Most Everyone's Mad Here gains the damage, then banishes", async () => {
+        const target = g.board(PLAIN, g.opp); target.damage = 2;
+        accept(target);
+        await g.play("Most Everyone's Mad Here");
+        return [target.zone, g.me.lore];
+    }, ['Discard', 2]],
+    ['Pocahontas gains the lore of the other exerted character', async () => {
+        const other = g.board('Stitch - Rock Star'); other.ready = false;
+        const pocahontas = g.board('Pocahontas - Following the Wind');
+        accept(other);
+        await g.quest(pocahontas);
+        return g.me.lore - pocahontas.lore - other.lore;
+    }, 0],
+    ['Anna gains the lore of a character in the discard, who goes under the deck', async () => {
+        const old = discard('Stitch - Rock Star'), anna = g.board('Anna - Soothing Sister');
+        accept(old);
+        await g.quest(anna);
+        return [g.me.lore - anna.lore - old.lore, g.me.deck.indexOf(old)];
+    }, [0, 0]],
     ['Red Alert takes a lore if you have a Monster', async () => {
         g.board('Roz - Always Watching');
         const target = g.board(SMALL, g.opp);

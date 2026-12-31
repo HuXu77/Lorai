@@ -85,24 +85,6 @@ export const chunk1Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Pocahontas - Following the Wind": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_QUESTED,
-      effects: [
-        {
-          type: "gain_lore",
-          amount: {
-            type: "attribute_of_target",
-            attribute: "lore",
-            target: { type: "chosen_character", filter: { exerted: true, excludeSelf: true } }
-          }
-        }
-      ],
-      rawText: "Whenever this character quests, gain lore equal to another chosen exerted character's ◊."
-    }
-  ],
-
   "Anna - Soothing Sister": [
     {
       type: "static",
@@ -115,28 +97,10 @@ export const chunk1Overrides: Record<string, any[]> = {
     {
       type: "triggered",
       event: GameEvent.CARD_QUESTED,
-      optional: true,
       effects: [
-        {
-          type: "optional_trigger",
-          effect: {
-            type: "sequence",
-            effects: [
-              {
-                type: "gain_lore",
-                amount: {
-                  type: "attribute_of_target",
-                  attribute: "lore",
-                  target: { type: "chosen_card_in_discard", filter: { cardType: "character", owner: "self" } }
-                }
-              },
-              {
-                type: "put_on_bottom",
-                target: { type: "same_target" }
-              }
-            ]
-          }
-        }
+        { type: "choose", target: { type: "chosen_card_in_discard", filter: { cardType: "character", mine: true }, upTo: true } },
+        { type: "gain_lore", amount: { type: "outcome_stat", step: "chosen", stat: "lore" } },
+        { type: "put_on_bottom", target: { type: "same_target" } }
       ],
       rawText: "Whenever this character quests, you may gain lore equal to the ◊ of a character card in your discard. If you do, put that card on the bottom of your deck."
     }

@@ -90,32 +90,6 @@ describe('Executor: Utility & Miscellaneous Effects', () => {
         });
     });
 
-    describe('attribute_of_target', () => {
-        it('should query attribute from target', async () => {
-            const card = createCard('c1', 'Querier', 5);
-            const target = createCard('c2', 'Target', 7);
-            p1.play = [card, target];
-
-            const contextWithVars = {
-                player: p1,
-                card: card,
-                gameState: game,
-                eventContext: { event: GameEvent.CARD_PLAYED, timestamp: Date.now() },
-                variables: {}
-            };
-
-            const effect = {
-                type: 'attribute_of_target',
-                target: { type: 'self' },
-                attribute: 'cost'
-            } as any;
-
-            await executor.execute(effect, contextWithVars);
-
-            expect((contextWithVars.variables as any).attribute_value).toBe(5);
-        });
-    });
-
     describe('deck_limit_increase', () => {
         it('should increase deck size limit', async () => {
             const card = createCard('c1', 'Limit Increaser');

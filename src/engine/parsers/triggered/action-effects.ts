@@ -61,34 +61,6 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Most Everyone's Mad Here: "Gain lore equal to the damage on chosen character, then banish them."
-    {
-        pattern: /^gain lore equal to the damage on chosen character, then banish them/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [
-                    {
-                        type: 'gain_lore',
-                        amount: {
-                            type: 'attribute_of_target',
-                            attribute: 'damage',
-                            target: { type: 'chosen_character' }
-                        }
-                    },
-                    {
-                        type: 'banish',
-                        target: { type: 'chosen_character' }
-                    }
-                ],
-                rawText: text
-            } as any;
-        }
-    },
-
     // Lash Out: Conditional Damage
     // "Deal 2 damage to chosen character. If they have damage, deal 4 damage instead."
     {

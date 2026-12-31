@@ -42,19 +42,6 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'attribute_of_target':
-                // Query: get attribute value from target
-                const targets = await this.resolveTargets(effect.target, context);
-                if (targets.length > 0) {
-                    const target = targets[0];
-                    const attrValue = target[effect.attribute];
-                    this.turnManager.logger.info(`[Utility] 📊 Attribute ${effect.attribute} of ${target.name}: ${attrValue}`);
-                    if (context.variables) {
-                        context.variables.attribute_value = attrValue;
-                    }
-                }
-                break;
-
             case 'deck_copy_limit':
                 // Set deck construction limit for specific card
                 if (!this.turnManager.game.state.deckLimits) {
