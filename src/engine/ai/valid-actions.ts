@@ -2,6 +2,7 @@ import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, ZoneType, ActivationCost, GameAction, ActionType, CardType } from '../models';
 import { canShift } from '../turn-manager/card-play-helpers';
+import { hasAbilityKeyword } from '../../utils/ability-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
     // CRITICAL: If game is already over, no actions are valid
@@ -129,9 +130,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         if (!card.ready || !isDry) return;
 
         // Reckless keyword: Cannot quest if there's a valid challenge target
-        const hasReckless = card.meta?.hasReckless ||
-            card.keywords?.includes('Reckless') ||
-            card.parsedEffects?.some((e: any) => e.keyword === 'reckless' || e.type === 'reckless');
+        const hasReckless = card.meta?.hasReckless || hasAbilityKeyword(card, 'reckless');
 
         if (hasReckless && opponentHasExertedTargets) {
             // Reckless characters must challenge if able, skip quest action

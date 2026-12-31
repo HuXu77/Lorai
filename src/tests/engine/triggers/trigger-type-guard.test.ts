@@ -10,8 +10,8 @@ import { parseToAbilityDefinition } from '../../../engine/ability-parser';
 const KNOWN_STATIC = [
     // Applies at the wrong moment: the trigger stands at the end, "… when he enters play".
     'Basil - Great Mouse Detective',
-    // They grant a quoted trigger to other cards, which needs a way to grant an ability.
-    'Flotsam - Ursula\'s "Baby"', 'Forest Duel', 'Magical Aid',
+    // Grants a quoted trigger to other cards for as long as it is in play, which nothing can do yet.
+    'Flotsam - Ursula\'s "Baby"',
 ];
 
 const KNOWN_ACTIVATED = [
@@ -25,7 +25,9 @@ const KNOWN_ACTIVATED = [
 ];
 
 const plain = (text = '') => text.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ');
-const isTrigger = (ability: any) => /\bwhen(?:ever)?\b/i.test(plain(ability.rawText));
+/** Not one whose "when" is the quoted ability it grants: that is for the card that gets it. */
+const isTrigger = (ability: any) => /\bwhen(?:ever)?\b/i.test(plain(ability.rawText))
+    && !ability.effects?.some((e: any) => e.type === 'grant_triggered_ability');
 
 /** Cards with a trigger read as `type`. An override may repeat a whole card's text on each of its abilities. */
 function misread(cards: any[], type: string, parse: (card: any) => any[]): Set<string> {

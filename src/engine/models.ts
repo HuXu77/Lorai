@@ -190,6 +190,7 @@ export interface CardInstance extends Card {
     // Keyword tracking
     keywords?: string[];  // Current active keywords (e.g., ['Evasive', 'Ward', 'Rush'])
     baseKeywords?: string[];  // Permanent keywords from card text
+    lostKeywords?: string[];  // Lower case; those it currently has lost, printed or not (set by recalculateEffects)
 
     // Additional tracking properties
     classifications?: string[];  // Card classifications (e.g., ['Hero', 'Villain', 'Ally'])

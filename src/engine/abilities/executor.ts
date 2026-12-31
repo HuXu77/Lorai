@@ -1752,10 +1752,7 @@ export class EffectExecutor {
 
     /** An opponent cannot *choose* a character with Ward. (Ward never blocks group effects.) */
     private opponentCannotChoose(card: any, context: GameContext): boolean {
-        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward')
-            // "Jafar's locations lose Ward" (Destructive Misstep)
-            && !this.turnManager?.game?.state?.activeEffects?.some((e: any) => e.modificationType === 'lose_keyword'
-                && /^ward$/i.test(e.params?.keyword) && e.targetCardIds?.includes(card.instanceId));
+        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward');
     }
 
     /**

@@ -449,6 +449,12 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
         });
     });
 
+    // Once every grant is in: "lose Evasive and can't gain Evasive"
+    players.forEach(player => player.play.forEach(card => {
+        card.lostKeywords = turnManager.abilitySystem.getLostKeywords(card);
+        card.keywords = card.keywords?.filter(k => !card.lostKeywords!.includes(k.toLowerCase()));
+    }));
+
     afterKeywords.forEach(apply => apply());
 
     // Apply Global/Active Effects (Modifications)

@@ -168,6 +168,7 @@ function hasKeyword(card: any, keyword: string, turnManager: any): boolean {
             && (e.targetCardId === card.instanceId || e.targetCardIds?.includes(card.instanceId)))
         .map((e: any) => e.keyword ?? e.params?.keyword);
     const wanted = keyword.toLowerCase();
+    if (card.lostKeywords?.includes(wanted)) return false;
     return [...(card.keywords ?? []), ...(card.baseKeywords ?? []), ...(card.keywordAbilities ?? []), ...granted]
         // Numeric keywords carry their value: "Challenger +2", "Singer 5".
         .some(k => String(k ?? '').toLowerCase().replace(/ \+?\d+$/, '') === wanted);

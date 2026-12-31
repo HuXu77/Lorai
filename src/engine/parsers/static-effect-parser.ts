@@ -3,50 +3,12 @@ import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
+import { parseCharacterChanges } from './character-changes';
 
-/**
- * "[Another] chosen [opposing] [Hero] character [of yours] [with no damage] gains Resist +2 and Support
- * this turn / until the start of your next turn". Empty unless every word is understood.
- */
+/** Only "chosen character gains … this turn / until the start of your next turn"; empty for anything else. */
 export function parseTemporaryKeywords(text: string): any[] {
-    const m = text.match(/^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character( of yours)?( with no damage)? gains (.+?) (this turn|until the start of your next turn)\.?$/i);
-    if (!m) return [];
-    const returning = /^[“"]When this character is banished in a challenge, you may return this card to your hand[”"]$/i.test(m[6]);
-    if (returning) {
-        // Bruno Madrigal - Out of the Shadows
-        return [{
-            type: 'grant_triggered_ability',
-            target: { type: 'chosen_character' },
-            ability: {
-                event: 'character_banished_in_challenge',
-                triggerFilter: { target: 'self' },
-                effects: [{ type: 'return_to_hand', target: { type: 'self' }, optional: true }],
-                rawText: 'When this character is banished in a challenge, you may return this card to your hand',
-            },
-            duration: 'turn',
-        }];
-    }
-    const readyToo = / and can challenge ready characters$/i; // Arthur - King Victorious
-    const grants = m[6].replace(readyToo, '').split(' and ').map(k =>
-        k.match(/^(Rush|Evasive|Alert|Ward|Bodyguard|Support|Reckless|(?:Resist|Challenger)(?= \+))(?: \+(\d+))?$/i));
-    if (grants.some(g => !g)) return [];
-    const filter = {
-        ...(m[1] && { excludeSelf: true }), ...(m[2] && { opposing: true }), ...(m[3] && { subtype: m[3] }),
-        ...(m[4] && { mine: true }), ...(m[5] && { damaged: false }),
-    };
-    const duration = m[7].toLowerCase() === 'this turn' ? 'turn' : 'until_next_turn_start';
-    const effects: any[] = grants.map((g, i) => ({
-        type: 'grant_keyword',
-        keyword: g![1][0].toUpperCase() + g![1].slice(1).toLowerCase(),
-        ...(g![2] && { amount: parseInt(g![2]) }),
-        target: i > 0 ? { type: 'same_target' }
-            : { type: 'chosen_character', ...(Object.keys(filter).length > 0 && { filter }) },
-        duration,
-    }));
-    if (readyToo.test(m[6])) {
-        effects.push({ type: 'grant_ability', ability: 'can_challenge_ready', target: { type: 'same_target' }, duration });
-    }
-    return effects;
+    const effects = parseCharacterChanges(text);
+    return effects?.[0]?.target.type === 'chosen_character' ? effects : [];
 }
 
 export function parseStaticEffects(text: string): any[] {
@@ -88,6 +50,10 @@ export function parseStaticEffects(text: string): any[] {
 
     const whileHere = parseWhileHere(text);
     if (whileHere) return whileHere;
+
+    // Plain stat changes are read further down
+    const changes = parseCharacterChanges(text);
+    if (changes?.some(e => e.type !== 'modify_stats')) return changes;
 
     // Generic "If X, Y instead" Replacement Effect (Pongo - Old Rascal)
     // "deal 2 damage to chosen character. If you have a character named Perdita in play, you may deal 4 damage instead."
@@ -524,6 +490,10 @@ export function parseStaticEffects(text: string): any[] {
         // Multiple sentences - parse each recursively
         for (const sentence of sentences) {
             const sentenceEffects = parseStaticEffects(sentence.trim());
+            // "Deal 1 damage to chosen character of yours. They gain Rush …": the one just chosen
+            if (/^they\b/i.test(sentence) && effects.some(e => e.target?.type?.startsWith('chosen'))) {
+                sentenceEffects.filter(e => e.target?.type === 'trigger_source').forEach(e => { e.target = { type: 'same_target' }; });
+            }
             effects.push(...sentenceEffects);
         }
         if (effects.length > 0) {

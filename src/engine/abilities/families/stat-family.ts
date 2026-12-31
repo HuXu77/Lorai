@@ -75,7 +75,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                     sourceCardId: context.card?.instanceId || 'unknown',
                     targetCardIds: losing.map((card: any) => card.instanceId),
                     type: 'modification',
-                    modificationType: 'lose_keyword', // read by EffectExecutor.opponentCannotChoose
+                    modificationType: 'lose_keyword', // read by AbilitySystemManager.getLostKeywords
                     params: { keyword: effect.keyword },
                     duration: expiry(effect.duration),
                     sourcePlayerId: context.player.id,

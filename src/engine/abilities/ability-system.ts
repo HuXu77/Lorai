@@ -250,11 +250,34 @@ export class AbilitySystemManager {
         }
         for (const [card, abilities] of sources) {
             for (const ability of abilities) {
+                if (this.hasLostAbility(card, ability)) continue;
                 for (const effect of ability.effects ?? []) {
                     if (wanted(effect) && this.staticApplies(ability, effect, card, subject)) yield [card, effect];
                 }
             }
         }
+    }
+
+    /** "Your Gargoyle characters lose the Stone by Day ability." (Angela - Night Warrior) */
+    private hasLostAbility(card: any, ability: any): boolean {
+        const name = ability.abilityName?.toLowerCase();
+        return !!name && [...this.staticAbilities].some(([source, abilities]) => source.zone === ZoneType.Play
+            && abilities.some(a => a.effects?.some((e: any) => e.type === 'lose_ability'
+                && e.abilityName?.toLowerCase() === name && this.staticEffectTargets(card, e.target, source))));
+    }
+
+    /**
+     * Keywords this card has lost, in lower case: "loses Reckless this turn", "lose Evasive and can't
+     * gain Evasive". Everything that asks whether a card has a keyword goes by it.
+     */
+    getLostKeywords(card: any): string[] {
+        const lost = ((this.turnManager.game?.state?.activeEffects ?? []) as any[])
+            .filter(e => e.modificationType === 'lose_keyword' && e.targetCardIds?.includes(card.instanceId))
+            .map(e => e.params.keyword);
+        for (const [source, effect] of this.activeStaticEffects(e => e.type === 'ability_loss')) {
+            if (this.staticEffectTargets(card, effect.target, source)) lost.push(effect.ability);
+        }
+        return lost.map(keyword => keyword.toLowerCase());
     }
 
     /**
@@ -1317,7 +1340,8 @@ export class AbilitySystemManager {
             }
         }
 
-        return Array.from(keywords);
+        const lost = this.getLostKeywords(card);
+        return Array.from(keywords).filter(k => !lost.includes(k.toLowerCase()));
     }
 
     /**
@@ -1432,16 +1456,6 @@ export class AbilitySystemManager {
         // Ownership filters carried on the filter rather than the target type.
         if (filter.mine === true && !sameOwner) return false;
         if ((filter.opponent === true || filter.opposing === true) && sameOwner) return false;
-
-        // Subtype list ("Prince, Princess, King, and Queen"). cardMatchesFilter only
-        // understands the singular `subtype`, so the array form is handled here.
-        if (Array.isArray(filter.subtypes) && filter.subtypes.length > 0) {
-            const cardSubtypes = (card.subtypes || []).map((s: string) => s.toLowerCase());
-            const matches = filter.subtypes.some(
-                (s: string) => cardSubtypes.includes(String(s).toLowerCase())
-            );
-            if (!matches) return false;
-        }
 
         return this.cardMatchesFilter(card, filter, ctxOf(sourceCard));
     }
