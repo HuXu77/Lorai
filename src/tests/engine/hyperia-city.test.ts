@@ -532,4 +532,28 @@ describe('Actions and items', () => {
         expect(mover.locationId).toBe(place.instanceId);
         expect(g.me.inkwell.every((c: any) => c.ready)).toBe(true);
     });
+
+    it('Héctor Rivera - Street Musician: the top card goes to the discard, if you like', async () => {
+        const deck = g.me.deck.length;
+        g.answer = () => ['no'];
+        await g.play('Héctor Rivera - Street Musician');
+        expect(g.me.deck.length).toBe(deck);
+        g.answer = () => ['yes'];
+        const top = g.add(g.me, PLAIN, ZoneType.Deck);
+        await g.play('Héctor Rivera - Street Musician');
+        expect(top.zone).toBe(ZoneType.Discard);
+    });
+
+    it.each([[true, 'stops'], [false, 'does not stop']])('Mr. Big, all ink exerted: %s, %s a challenge in the next turn', async exerted => {
+        g.board('Mr. Big - Distribution Magnate');
+        const [target, challenger] = [g.board(PLAIN), g.board(BIG, g.opp)];
+        target.ready = false;
+        g.me.inkwell.forEach((ink: any) => { ink.ready = !exerted; });
+        await g.pass();
+        if (exerted) await expect(g.challenge(challenger, target)).rejects.toThrow();
+        else {
+            await g.challenge(challenger, target);
+            expect(target.zone).toBe(ZoneType.Discard);
+        }
+    });
 });

@@ -119,6 +119,9 @@ export async function banishCard(
     await announceBanish(turnManager, player, card, banisher);
 }
 
+const goesToInkwell = (card: CardInstance): boolean =>
+    !!card.parsedEffects?.some((ability: any) => ability.effects?.some((effect: any) => effect.type === 'inkwell_instead_of_banish'));
+
 /** The first half of a banish: the card leaves play. Nothing has triggered yet. */
 export function putBanishedCard(turnManager: TurnManager, player: PlayerState, card: CardInstance): void {
     const logger = turnManager.logger;
@@ -133,6 +136,15 @@ export function putBanishedCard(turnManager: TurnManager, player: PlayerState, c
     // Gating solely on the array would hide the opposite problem, so do both: act on array
     // membership, and report the disagreement loudly rather than quietly papering over it.
     const isOnBoard = player.play.some(c => c.instanceId === card.instanceId);
+
+    // "If this character would be banished, put them into your inkwell facedown and exerted instead."
+    if (isOnBoard && goesToInkwell(card)) {
+        card.ready = false;
+        card.damage = 0;
+        moveCardToZone(player, card, ZoneType.Inkwell);
+        turnManager.trackZoneChange(card, ZoneType.Play, ZoneType.Inkwell);
+        return;
+    }
 
     if (isOnBoard) {
         if (card.zone !== ZoneType.Play) {
@@ -172,6 +184,7 @@ export async function announceBanish(
     card: CardInstance,
     banisher?: CardInstance
 ): Promise<void> {
+    if (goesToInkwell(card) && card.zone === ZoneType.Inkwell) return; // not banished after all
     turnManager.logger.effect(player.name, 'Banish', card.name, {
         card,
         type: 'banish',

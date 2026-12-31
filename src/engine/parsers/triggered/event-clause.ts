@@ -2,6 +2,8 @@ import { AbilityDefinition, Card, GameEvent, generateAbilityId } from '../parser
 import { parseStaticEffects, parseTemporaryKeywords } from '../static-effect-parser';
 import { parseNameAndReveal } from '../name-and-reveal';
 import { parseChosenCards } from '../chosen-cards';
+import { parseCardBody } from '../whole-bodies';
+import { parseSteps } from '../steps';
 import { parseClause } from '../../conditions';
 import { describeExactly } from '../pattern-matchers';
 
@@ -94,6 +96,16 @@ export function parseTrigger(clause: string): Trigger | null {
     if (/^you play this (?:character|item)$/i.test(clause)) {
         return { event: GameEvent.CARD_PLAYED, triggerFilter: { target: 'self' } };
     }
+    if (/^you shift a character on top of this character$/i.test(clause)) {
+        return { event: GameEvent.CARD_PLAYED, triggerFilter: { playedOn: 'self' } };
+    }
+    if (/^one of your actions deals damage to an opposing character$/i.test(clause)) {
+        return { event: GameEvent.CHARACTER_DAMAGED, triggerFilter: { cardType: 'character', owner: 'opponent', dealtBy: 'action' } };
+    }
+    // Before the damage of the challenge. The event's card is the one that is challenged.
+    if (/^an opposing character challenges$/i.test(clause)) {
+        return { event: GameEvent.CARD_CHALLENGED, triggerFilter: { owner: 'self' } };
+    }
     // Only for a card that is an X character itself, so that "this" adds nothing.
     const played = clause.match(/^you play this or another ([A-Z]\w+) character$/);
     if (played) {
@@ -142,25 +154,23 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     [/^[Dd]eal (\d+) damage to chosen ([A-Z]\w+) character$/, m => [
         { type: 'damage', amount: Number(m[1]), target: { type: 'chosen_character', filter: { subtype: m[2] } } },
     ]],
+    [/^(you may )?deal (\d+) damage to (?:that|the (challenging)) character$/i, m => [{
+        type: 'damage', amount: Number(m[2]), target: { type: m[3] ? 'challenging_character' : 'trigger_card' }, ...(m[1] && { optional: true }),
+    }]],
+    [/^deal (\d+) damage to each of your other characters$/i, m => [
+        { type: 'damage', amount: Number(m[1]), target: { type: 'all_characters', filter: { mine: true, other: true } } },
+    ]],
     [/^put (\d+) damage counters? on (?:all opposing characters|each opposing character)$/i, m => [
         { type: 'put_damage_counter', amount: Number(m[1]), target: { type: 'all_opposing_characters' } },
     ]],
     [/^banish all opposing (item|location)s$/i, m => [
         { type: 'banish', target: { type: `all_${m[1].toLowerCase()}s`, filter: { opposing: true } } },
     ]],
-    [/^(you may )?draw (\d+) cards, then choose and discard (\d+) cards$/i, m => [
-        { type: 'draw', amount: Number(m[2]), ...(m[1] && { optional: true }) },
-        { type: 'choose_and_discard', amount: Number(m[3]) },
-    ]],
     [/^(you may )?return that card to your hand$/i, m => [
         { type: 'return_to_hand', target: { type: 'trigger_card' }, ...(m[1] && { optional: true }) },
     ]],
     [/^(you may )?remove up to (\d+) damage from them$/i, m => [
         { type: 'heal', amount: Number(m[2]), target: { type: 'trigger_card' }, ...(m[1] && { optional: true }) },
-    ]],
-    [/^you may remove up to (\d+) damage from them\. Then, you may remove up to (\d+) damage from this location$/i, m => [
-        { type: 'heal', amount: Number(m[1]), target: { type: 'trigger_card' }, optional: true },
-        { type: 'heal', amount: Number(m[2]), target: { type: 'self' }, optional: true },
     ]],
     [/^you may exert chosen opposing character\. That character can't ready at the start of their next turn unless they're at a location$/i, () => [
         { type: 'exert', target: { type: 'chosen_opposing_character', upTo: true } },
@@ -172,10 +182,6 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     [/^play a character with the same name as this character for free$/i, () => [
         { type: 'play_for_free', target: { type: 'card_from_hand', filter: { name: 'same_name_as_self' } } },
     ]],
-    [/^(you may )?draw a card and gain (\d+) lore$/i, m => {
-        const both = [{ type: 'draw', amount: 1 }, { type: 'gain_lore', amount: Number(m[2]) }];
-        return m[1] ? [{ type: 'sequence', effects: both, optional: true }] : both;
-    }],
     [/^each opponent loses (\d+) lore and you gain (\d+) lore$/i, m => [
         { type: 'lore_loss', amount: Number(m[1]), target: { type: 'all_opponents' } },
         { type: 'gain_lore', amount: Number(m[2]) },
@@ -216,10 +222,6 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     [/^put up to (\d+) cards from chosen player['’]s discard on the bottom of their deck in any order$/i, m => [
         { type: 'discard_to_deck_bottom', amount: Number(m[1]) },
     ]],
-    [/^you may return chosen character, item, or location with cost (\d+) or less to their player's hand, then that player draws a card$/i, m => [
-        { type: 'return_to_hand', target: { type: 'chosen_character_item_or_location', filter: { maxCost: Number(m[1]) } }, optional: true },
-        { type: 'for_owner_of', step: 'returned', effect: { type: 'draw', amount: 1 } },
-    ]],
     [/^gain (\d+) lore for each other (un)?damaged character you have in play$/i, m => [{
         type: 'for_each',
         variable: 'character',
@@ -231,10 +233,6 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     ]],
     [/^you may draw a card for each card that was under them$/i, () => [
         { type: 'draw', amount: { type: 'variable', name: 'cards_under' }, optional: true },
-    ]],
-    [/^you may put the top card of your deck into your inkwell facedown\. Then, put this card into your inkwell facedown$/i, () => [
-        { type: 'put_into_inkwell', target: { type: 'top_card_of_deck' }, exerted: false, optional: true },
-        { type: 'put_into_inkwell', target: { type: 'self' } },
     ]],
     [/^you may exert chosen character\. If you do and you have a character named (\w+) in play, the chosen character can't ready at the start of their next turn$/i, m => [
         { type: 'exert', target: { type: 'chosen_character' }, optional: true },
@@ -254,7 +252,7 @@ function parseModes(text: string): any[] | null {
     const m = text.match(/^(you may )?(?:pay (\d+) ⬡ to )?choose one: •(.+)$/i);
     if (!m) return null;
     const options = m[3].split('•').map(mode => mode.trim())
-        .map(mode => ({ text: mode, effects: parseChosenCards(mode) ?? knownEffects(mode) ?? parseStaticEffects(mode) }));
+        .map(mode => ({ text: mode, effects: parseChosenCards(mode) ?? parseCardBody(mode) ?? parseSteps(mode) ?? knownEffects(mode) ?? parseStaticEffects(mode) }));
     if (options.length < 2 || options.some(option => option.effects.length === 0)) return null;
     const optional = m[1] && { optional: true };
     const modes = { type: 'choose_one', options };

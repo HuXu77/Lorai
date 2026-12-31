@@ -75,49 +75,6 @@ export const chunk3Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Lord Macintosh - Wiry and High-Strung": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_ENTERS_PLAY, // Using CARD_ENTERS_PLAY generic event
-      abilityName: "TOUGH IT OUT",
-      optional: true,
-      // "This character MAY enter play exerted to give…" — the choice lives on exert_self so the
-      // executor prompts (ability-level `optional` alone is not read by the executor). Declining
-      // returns false and the loop skips the grant. See docs/e2e-bug-log.md APP-614.
-      effects: [
-        { type: "exert_self", optional: true } as any,
-        {
-          type: "grant_keyword",
-          keyword: "Resist",
-          amount: 2,
-          target: { type: "chosen_character" },
-          duration: "next_turn_start"
-        }
-      ]
-    }
-  ],
-
-
-  "Lord Dingwall - Bullheaded": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_ENTERS_PLAY,
-      abilityName: "FIGHTIN' TALK",
-      optional: true,
-      // See TOUGH IT OUT above: the choice lives on exert_self so the executor prompts.
-      effects: [
-        { type: "exert_self", optional: true } as any,
-        {
-          type: "grant_keyword",
-          keyword: "Challenger",
-          amount: 3,
-          target: { type: "chosen_character" },
-          duration: "until_end_of_turn"
-        }
-      ]
-    }
-  ],
-
   "Fat Cat - Criminal Businessman": [
     {
       type: "static",

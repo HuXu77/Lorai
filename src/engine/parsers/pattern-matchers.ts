@@ -205,6 +205,8 @@ export function describeQuality(words: string): any {
         const stat = m[1] ? 'Cost' : { '¤': 'Strength', '◊': 'Lore', '⛉': 'Willpower' }[m[3]];
         return { [(/more/i.test(m[4]) ? 'min' : 'max') + stat]: Number(m[1] ?? m[2]) };
     }
+    const exact = words.trim().match(/^cost (\d+)$/i);
+    if (exact) return { minCost: Number(exact[1]), maxCost: Number(exact[1]) };
     return /^a card under /i.test(words) ? { cardUnder: true } : { keyword: words.trim() };
 }
 

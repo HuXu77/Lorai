@@ -10,7 +10,7 @@ import { parseStat } from './pattern-matchers';
 import { parseGrantedAbility } from './granted-ability';
 
 const CHOSEN = /^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character(?: named ([A-Z][\w' -]*?))?( of yours)?( with no damage)?$/i;
-const YOURS = /^your (other )?(?:([A-Z]\w+) )?characters(?: (with|named) ([A-Z]\w+))?$/i;
+const YOURS = /^your (other )?(?:([A-Z]\w+) )?characters(?: (with|named) ([A-Z]\w+)| (at locations))?$/i;
 /** On a location, of an ability its characters have "while here" (while-here.ts reads the plain buffs). */
 const HERE = /^(?:([A-Z]\w+) )?[Cc]haracters$/;
 const PRONOUN = /^(?:they|it|he|she)$/i;
@@ -43,8 +43,9 @@ function parseWho(who: string): any | null {
     if ((m = who.match(YOURS))) {
         if (m[2] && NOT_A_SUBTYPE.test(m[2])) return null;
         return { type: 'all_characters', filter: { mine: true, ...(m[1] && { other: true }), ...(m[2] && { subtypes: [m[2]] }),
-            ...(m[3] && { [m[3].toLowerCase() === 'with' ? 'keyword' : 'name']: m[4] }) } };
+            ...(m[3] && { [m[3].toLowerCase() === 'with' ? 'keyword' : 'name']: m[4] }), ...(m[5] && { at_location: true }) } };
     }
+    if (/^all characters at that location$/i.test(who)) return { type: 'all_characters', filter: { at_location: 'same' } };
     if (/^this (?:character|location)$/i.test(who)) return { type: 'self' };
     if ((m = who.match(/^opposing (damaged )?characters$/i))) return { type: 'all_opposing_characters', ...(m[1] && { filter: { damaged: true } }) };
     // The character the trigger is about: "Whenever you play a character, they gain …"
@@ -128,12 +129,12 @@ export function parseCharacterChanges(text: string): any[] | null {
  * character can't challenge and must quest during their next turn if able".
  */
 export function parseTemporaryRestrictions(text: string): any[] | null {
-    const m = text.trim().match(/^chosen (opposing )?(character|location)( of yours)? can't (?:(be challenged) until the start of your next turn|challenge and must quest during their next turn if able)\.?$/i);
+    const m = text.trim().match(/^chosen (opposing )?(character|location)( of yours)? can't (?:(be challenged|challenge) until the start of your next turn|challenge and must quest during their next turn if able)\.?$/i);
     if (!m) return null;
-    const [, opposing, kind, mine, beChallenged] = m;
+    const [, opposing, kind, mine, restricted] = m;
     const filter = { ...(opposing && { opposing: true }), ...(mine && { mine: true }) };
     const target = { type: `chosen_${kind.toLowerCase()}`, ...(Object.keys(filter).length > 0 && { filter }) };
-    if (beChallenged) return [{ type: 'restriction', restriction: 'cant_be_challenged', target, duration: 'until_next_turn_start' }];
+    if (restricted) return [{ type: 'restriction', restriction: `cant_${restricted.toLowerCase().replace(' ', '_')}`, target, duration: 'until_next_turn_start' }];
     return [
         { type: 'restriction', restriction: 'cant_challenge', target, duration: 'next_turn' },
         { type: 'force_quest', target: { type: 'same_target' }, duration: 'next_turn' },

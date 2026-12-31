@@ -355,6 +355,8 @@ export class TurnManager {
 
         // Reset turn flags
         player.inkedThisTurn = false;
+        player.additionalInks = 0;
+        player.additionalInksUsed = 0;
 
         await this.settle();
 

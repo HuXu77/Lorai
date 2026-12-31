@@ -7,8 +7,14 @@
  */
 
 import { moveCardToZone, PlayerState } from '../state';
-import { ZoneType } from '../models';
+import { Player, ZoneType } from '../models';
 import type { TurnManager } from '../actions';
+
+/** One card a turn, and one more for each "you may ink an additional card". */
+export function inkLimitReached({ abilitySystem }: TurnManager, player: Player): boolean {
+    return player.inkedThisTurn
+        && (player.additionalInksUsed ?? 0) >= (player.additionalInks ?? 0) + (abilitySystem?.additionalInks?.(player) ?? 0);
+}
 
 /**
  * Execute ink action - move a card from hand to inkwell
@@ -21,7 +27,7 @@ import type { TurnManager } from '../actions';
 export function executeInkCard(turnManager: TurnManager, player: PlayerState, cardId: string): boolean {
     const logger = turnManager.logger;
 
-    if (player.inkedThisTurn) {
+    if (inkLimitReached(turnManager, player)) {
         logger.debug('Already inked this turn.');
         return false;
     }
@@ -40,6 +46,7 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
     card.ready = !turnManager.abilitySystem.isRestricted('enter_inkwell_ready', player);
     moveCardToZone(player, card, ZoneType.Inkwell);
 
+    if (player.inkedThisTurn) player.additionalInksUsed++;
     player.inkedThisTurn = true;
 
     logger.action(player.name, 'inked', {

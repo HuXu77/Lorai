@@ -112,7 +112,7 @@ export default function CardActionMenu({
         };
 
         return (
-            <div className="fixed inset-0 z-[40] flex items-center justify-center bg-black/60"
+            <div className="fixed inset-0 z-[50] flex items-center justify-center bg-black/60"
                 onClick={() => setShowShiftTargets(false)}
             >
                 {/* Use the shared CardSelectionChoice component */}

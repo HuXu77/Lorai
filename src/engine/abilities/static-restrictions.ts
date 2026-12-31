@@ -11,7 +11,7 @@ import type { AbilitySystemManager } from './ability-system';
 import { matchesFilter } from './card-filter';
 
 export type RestrictedAction =
-    | 'quest' | 'challenge' | 'be_challenged' | 'sing' | 'play' | 'be_dealt_damage'
+    | 'quest' | 'challenge' | 'be_challenged' | 'sing' | 'sing_alone' | 'play' | 'be_dealt_damage'
     /** Asked only for the damage of a challenge; effects still damage it. */
     | 'be_dealt_challenge_damage'
     /** By anything, during a challenge it started. */
@@ -36,6 +36,7 @@ const FORBIDS: Record<string, RestrictedAction[]> = {
     cant_challenge_yours: ['be_challenged'],
     jafars_locations_cant_be_challenged: ['be_challenged'],
     cant_sing: ['sing'],
+    cant_sing_alone: ['sing_alone'],
     cant_exert_to_sing: ['sing'],
     cant_ready: ['ready'],
     conditional_cant_ready: ['ready'],
@@ -131,6 +132,8 @@ export function restrictsChallenger(effect: any, challenger: any): boolean {
 /** Does an effect let a character challenge ready characters, and this one in particular? */
 export function allowsChallengingReady(effect: any, target?: any): boolean {
     if (!isContinuous(effect) || !['grant_ability', 'ability_grant'].includes(effect?.type)) return false;
-    if (['can_challenge_ready', 'challenge_ready_characters'].includes(effect.ability)) return true;
+    if (['can_challenge_ready', 'challenge_ready_characters'].includes(effect.ability)) {
+        return !effect.defenderFilter || !target || matchesFilter(target, effect.defenderFilter);
+    }
     return effect.ability === 'can_challenge_ready_damaged' && (!target || (target.damage ?? 0) > 0);
 }

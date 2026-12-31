@@ -12,8 +12,9 @@ import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
 import { payableInk, payableNow } from '../../engine/game-actions/pay-ink';
 import { alternativeCost } from '../../engine/game-actions/alternative-cost';
-import { eligibleSingers as singersInPlay, isSingTogether, shiftOptions, singingRequirement } from '../../engine/turn-manager/card-play-helpers';
+import { eligibleSingers as singersInPlay, isSingTogether, shiftOptions, soloSingers } from '../../engine/turn-manager/card-play-helpers';
 import { abilityProblem } from '../../engine/game-actions/use-ability';
+import { inkLimitReached } from '../../engine/game-actions/ink-action';
     import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
 import DeckImportModal from '../../components/DeckImportModal'
@@ -1426,7 +1427,7 @@ function GamePageInner() {
             {actionMenuCard && yourPlayer && (
                 <CardActionMenu
                     card={actionMenuCard}
-                    hasInkedThisTurn={yourPlayer.inkedThisTurn || false}
+                    hasInkedThisTurn={!!gameEngine && inkLimitReached(gameEngine.turnManager, yourPlayer)}
                     payable={payableNow(yourPlayer)}
                     isYourTurn={isYourTurn}
                     modifiedCost={!gameEngine ? actionMenuCard.cost
@@ -1436,8 +1437,8 @@ function GamePageInner() {
                     shift={gameEngine ? shiftOptions(gameEngine.turnManager, yourPlayer, actionMenuCard) : null}
                     eligibleSingers={
                         !gameEngine || !actionMenuCard.subtypes?.includes('Song') ? []
-                            : singersInPlay(gameEngine.turnManager, yourPlayer).filter(c => isSingTogether(actionMenuCard)
-                                || gameEngine.turnManager.getSingingValue(c) >= singingRequirement(actionMenuCard))
+                            : isSingTogether(actionMenuCard) ? singersInPlay(gameEngine.turnManager, yourPlayer)
+                                : soloSingers(gameEngine.turnManager, yourPlayer, actionMenuCard)
                     }
                     onInk={handleInkCardAction}
                     onPlay={handlePlayCardAction}

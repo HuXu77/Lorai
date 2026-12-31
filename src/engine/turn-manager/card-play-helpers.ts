@@ -79,7 +79,7 @@ export function canPlayCard(
         return { valid: false, reason: 'Card not found in hand' };
     }
 
-    if (isActionPlayRestricted(player, card, options.activeEffects || [])) {
+    if (isPlayRestricted(player, card, options.activeEffects || [])) {
         return { valid: false, reason: 'Cannot play actions due to restriction' };
     }
 
@@ -142,12 +142,15 @@ export function canPlayCard(
     return { valid: true };
 }
 
-function isActionPlayRestricted(player: any, card: any, activeEffects: any[]): boolean {
-    if (String(card.type).toLowerCase() !== 'action') return false;
+const CANT_PLAY: Record<string, string> = { action: 'cant_play_actions', item: 'cant_play_items' };
+
+function isPlayRestricted(player: any, card: any, activeEffects: any[]): boolean {
+    const restriction = CANT_PLAY[String(card.type).toLowerCase()];
+    if (!restriction) return false;
 
     const restrictions = [...activeEffects, ...(player.restrictions || [])];
     return restrictions.some(effect => {
-        if (effect.restrictionType !== 'cant_play_actions') return false;
+        if (effect.restrictionType !== restriction) return false;
         if (effect.targetPlayerIds?.includes(player.id)) return true;
         if (effect.target === 'opponent' && effect.sourcePlayerId) {
             return effect.sourcePlayerId !== player.id;
@@ -373,6 +376,10 @@ export function singingRequirement(song: any): number {
 /** The characters that could sing something now: ready, dry and allowed to. */
 export const eligibleSingers = (turnManager: TurnManager, player: any): CardInstance[] => player.play.filter((c: CardInstance) =>
     c.type === 'Character' && c.ready && c.turnPlayed < turnManager.game.state.turnCount && !turnManager.abilitySystem.isRestricted('sing', c));
+
+/** Those who can sing this song by themselves. */
+export const soloSingers = (turnManager: TurnManager, player: any, song: any): CardInstance[] => eligibleSingers(turnManager, player).filter(singer =>
+    turnManager.getSingingValue(singer) >= singingRequirement(song) && !turnManager.abilitySystem.isRestricted('sing_alone', singer));
 
 /**
  * Check if a song can be sung by a character

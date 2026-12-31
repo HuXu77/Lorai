@@ -74,7 +74,7 @@ test('Baymax - Amped Up shifts by removing 2 ink drops', async ({ gamePage }) =>
     const { page } = gamePage;
     const shot = async (name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }); };
     const deck = Array(10).fill('Generic Ink');
-    await page.setViewportSize({ width: 1920, height: 1080 }); // in a low window the hand covers the button that confirms
+    await page.setViewportSize({ width: 1280, height: 720 }); // the hand must not cover the button that confirms
     await gamePage.loadTestGame();
     await gamePage.injectState({
         player1: { hand: [delivery, delivery, baymax], play: [{ name: below, ready: true, turnPlayed: 0 }], inkwell: Array(4).fill('Ink'), deck },

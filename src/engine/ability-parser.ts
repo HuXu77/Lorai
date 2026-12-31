@@ -13,6 +13,8 @@ import { parseOutcomeAction } from './parsers/outcome-parser';
 import { parseWithInkDrops } from './parsers/ink-drops';
 import { parseKeywords } from './parsers/keyword-parser';
 import { printedCost } from './parsers/ability-cost';
+import { generateAbilityId } from './parsers/parser-utils';
+import { GameEvent } from './abilities/events';
 import { stripAbilityName } from './parsers/ability-cleaner';
 import { ManualOverrides } from './parsers/manual-overrides';
 import { extractGate, hasLegacyCondition, parseClause } from './conditions';
@@ -358,7 +360,10 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
     const firstTime = text.replace(/^During your turn, the first time /i, 'Once during your turn, whenever ')
         .replace(/^The first time ([^,.]+) each turn,/i, 'Once per turn, whenever $1,');
     // Flotsam: the same as that ability on each Jetsam, for as long as Flotsam is in play
-    const eachOf = firstTime.replace(/^Your characters named (\w+) gain “When this character ([^,“”]+), return this card to your hand\.”$/,
+    // "During an opponent's turn, while this character is exerted, …": the clause first
+    const clauseFirst = firstTime.replace(/^(During (?:an opponent's turn|opponents' turns)), (while [^,.]+), /i,
+        (_all, turn, clause) => `${clause[0].toUpperCase()}${clause.slice(1)}, ${turn[0].toLowerCase()}${turn.slice(1)}, `);
+    const eachOf = clauseFirst.replace(/^Your characters named (\w+) gain “When this character ([^,“”]+), return this card to your hand\.”$/,
         'Whenever one of your characters named $1 $2, return that card to your hand.');
     // "While you have 3 or more characters here, you may banish this location to …" (Pride Lands): the
     // clause is about using it, and no longer holds once the location is banished to pay for it.
@@ -369,8 +374,20 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
         const reworded = usableWhile ? `Banish this location — ${usable![3].charAt(0).toUpperCase()}${usable![3].slice(1)}` : eachOf;
         parseGatedAbility(reworded, card, parsed);
         // "When this character …" in the printed text would make the event bus take it for Flotsam's own
-        const rawText = eachOf === firstTime ? text : eachOf;
+        const rawText = eachOf === clauseFirst ? text : eachOf;
         abilities.push(...parsed.map(ability => ({ ...ability, rawText, ...(usableWhile && { usableWhile }) } as AbilityDefinition)));
+        return;
+    }
+
+    // Look What You've Done, Mother Gothel - Evil as Ever: about the card itself, on its way from the hand
+    const onDiscard = text.match(/^(?:(.+?\.) )?During your turn, when you discard this card, you may play (?:it|this character) from your discard\.?$/i);
+    if (onDiscard) {
+        if (onDiscard[1]) parseGatedAbility(onDiscard[1], card, abilities);
+        abilities.push({
+            id: generateAbilityId(), cardId: card.id?.toString(), type: 'triggered', event: GameEvent.CARD_DISCARDED,
+            eventConditions: [{ type: 'during_your_turn' }, { type: 'is_self' }],
+            effects: [{ type: 'play_from_discard', target: { type: 'self' }, free: false, optional: true }], rawText: text,
+        } as any);
         return;
     }
 
@@ -514,6 +531,13 @@ export function parseAbilityPart(text: string, card: Card, abilities: AbilityDef
         return;
     }
 
+
+    // Dash Parr & Violet Parr - Super Siblings
+    const either = text.match(/^Whenever this character quests or challenges, (.+)$/i);
+    if (either) {
+        for (const verb of ['quests', 'challenges another character']) parseAbilityPart(`Whenever this character ${verb}, ${either[1]}`, card, abilities);
+        return;
+    }
 
     // USE NEW STRUCTURED PARSER ONLY
     parseAbilityStructured(text, card, abilities);

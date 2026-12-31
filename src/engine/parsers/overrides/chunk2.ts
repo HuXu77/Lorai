@@ -170,35 +170,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 11. Hamish, Hubert & Harris - Making Mischief
-  "Hamish, Hubert & Harris - Making Mischief": [
-    {
-      type: "static",
-      abilityName: "STAY QUIET",
-      effects: [
-        {
-          type: "enters_play_exerted",
-          optional: true
-        } as any
-      ]
-    },
-    {
-      type: "triggered",
-      abilityName: "CLEVER TRAP",
-      event: GameEvent.TURN_END,
-      eventConditions: [
-        { type: "self_exerted" } as any
-      ],
-      effects: [
-        {
-          type: "cant_ready",
-          target: { type: "chosen_opposing_character" },
-          duration: "next_turn_start"
-        } as any
-      ]
-    }
-  ],
-
   // 12. Mor'du - Savage Cursed Prince
   "Mor'du - Savage Cursed Prince": [
     {

@@ -61,11 +61,11 @@ describe('Batch 8: Complex Targeting & Edge Cases', () => {
         // Effect 1: Exert
         expect(effects[0].type).toBe('exert');
         expect(effects[0].target.type).toBe('chosen_opposing_character');
-        expect(effects[0].amount).toBe(2); // up to 2
+        expect(effects[0].target).toMatchObject({ count: 2, upTo: true });
 
         // Effect 2: Can't ready
         expect(effects[1].type).toBe('cant_ready');
-        expect(effects[1].target.type).toBe('chosen_opposing_character'); // Should target the same characters
+        expect(effects[1].target.type).toBe('same_target');
         expect(effects[1].duration).toBe('next_turn_start');
     });
 

@@ -51,9 +51,10 @@ describe('Batch 13: Conditional Effects & Special Triggers', () => {
 
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
-            expect((abilities[0] as any).effects.length).toBe(2);
-            expect((abilities[0] as any).effects[0].type).toBe('ready');
-            expect((abilities[0] as any).effects[1].restriction).toBe('cant_quest');
+            const [{ effects }] = (abilities[0] as any).effects; // one sequence
+            expect(effects.length).toBe(2);
+            expect(effects[0].type).toBe('ready');
+            expect(effects[1].restriction).toBe('cant_quest');
         });
     });
 

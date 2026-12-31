@@ -1,7 +1,7 @@
 import type { TurnManager } from '../actions';
 import type { PlayerState } from '../state';
 import { CardInstance, ChoiceRequest, ChoiceType } from '../models';
-import { canPayShift, eligibleSingers, isSingTogether, shiftOptions, singingRequirement } from '../turn-manager/card-play-helpers';
+import { canPayShift, eligibleSingers, isSingTogether, shiftOptions, singingRequirement, soloSingers } from '../turn-manager/card-play-helpers';
 import { alternativeCost } from './alternative-cost';
 import { payableInk, payableNow } from './pay-ink';
 import { describeInkDrops } from '../effects/ink-drops';
@@ -50,7 +50,7 @@ export function waysToPlay(turnManager: TurnManager, player: PlayerState, card: 
                 ways.push({ id: 'sing', display: 'Sing it together', singers });
             }
         } else {
-            singers.filter(c => turnManager.getSingingValue(c) >= needed).forEach(c => ways.push({
+            soloSingers(turnManager, player, card).forEach(c => ways.push({
                 id: c.instanceId, display: `Sing it with ${c.fullName || c.name}`, singerIds: [c.instanceId],
             }));
         }

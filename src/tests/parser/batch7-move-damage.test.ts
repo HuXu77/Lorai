@@ -49,14 +49,12 @@ describe('Batch 7: Move Damage & Prevention', () => {
 
         const abilities = parseToAbilityDefinition(card);
         expect(abilities.length).toBe(1);
-        expect(abilities[0].type).toBe('triggered');
-        expect(abilities[0].event).toBe('card_challenges');
-        expect((abilities[0] as any).triggerFilter.target.damaged).toBe(true);
+        expect(abilities[0].type).toBe('static');
+        expect((abilities[0] as any).gate[0].type).toBe('gate_challenging');
 
         const effects = (abilities[0] as any).effects;
         expect(effects.length).toBe(1);
-        expect(effects[0].type).toBe('prevent_damage');
-        expect(effects[0].source).toBe('challenge');
+        expect(effects[0].restriction).toBe('no_damage_from_challenges');
     });
 
     // "Prevent the next X damage that would be dealt to chosen character this turn"

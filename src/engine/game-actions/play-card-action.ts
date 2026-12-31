@@ -162,7 +162,8 @@ export async function executePlayCard(
         return false;
     }
     const silenced = prepared.mode === 'sing'
-        && prepared.singers.find(singer => turnManager.abilitySystem.isRestricted('sing', singer));
+        && prepared.singers.find(singer => turnManager.abilitySystem.isRestricted('sing', singer)
+            || (prepared.singers.length === 1 && turnManager.abilitySystem.isRestricted('sing_alone', singer)));
     if (silenced) {
         logger.debug(`${silenced.name} can't sing`);
         return false;

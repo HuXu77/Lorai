@@ -125,22 +125,6 @@ export const chunk4Overrides: Record<string, any[]> = {
       ]
     }
   ],
-  "Mother Gothel - Evil as Ever": [
-    {
-      type: "triggered",
-      abilityName: "MUMMY'S BACK",
-      event: GameEvent.CARD_DISCARDED,
-      eventConditions: [{ type: "during_your_turn" } as any, { type: "is_self" }],
-      optional: true,
-      effects: [
-        {
-          type: "play_from_discard",
-          target: { type: "self" },
-          free: false
-        }
-      ]
-    }
-  ],
   "Rapunzel - Escaping the Tower": [
     {
       type: "activated",

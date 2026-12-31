@@ -27,6 +27,8 @@ type Count =
     | { of: 'banished_in_challenge' }
     | { of: 'cards_under' }
     | { of: 'ink_types' }
+    /** "Each different ink type of cards revealed this way." */
+    | { of: 'outcome_ink_types', step: OutcomeStep }
     | { of: 'outcome', step: OutcomeStep }
     /** The cards an earlier step was about: "each item card put into your discard this way". */
     | { of: 'outcome_cards', step: OutcomeStep, cardType: string };
@@ -35,6 +37,7 @@ const WHAT_HAPPENED: [RegExp, OutcomeStep][] = [
     [/^(?:1 )?damage removed this way$/i, 'healed'],
     [/^damage counter moved this way$/i, 'damage_moved'],
     [/^1 lore lost this way$/i, 'lore_lost'],
+    [/^(?:item )?card moved this way$/i, 'chosen'],
 ];
 
 /** The words after "for each". Null when they are not fully understood. */
@@ -54,6 +57,7 @@ export function parseCount(text: string): Count | null {
     if ((m = text.match(/^card in your (hand|discard|inkwell)$/i))) return { of: 'zone', who: 'you', zone: m[1].toLowerCase() as 'hand' };
     if (/^card in (?:your )?opponents['’] hands$/i.test(text)) return { of: 'zone', who: 'opponent', zone: 'hand' };
     if (/^different ink type of characters you have in play$/i.test(text)) return { of: 'ink_types' };
+    if (/^different ink (?:type of|symbol on) cards revealed this way$/i.test(text)) return { of: 'outcome_ink_types', step: 'revealed' };
 
     m = text.match(/^(other |opposing )?(.+?)(?: (you have in play|opponents have in play|in play|you have here|here))?$/i)!;
     const [, prefix, cards, where] = m;
@@ -73,6 +77,8 @@ export interface CountContext extends GateContext {
     target?: any;
     outcomes?: Outcomes;
 }
+
+const inkTypes = (cards: any[]) => new Set(cards.flatMap(c => String(c.color ?? '').split('-')).filter(Boolean)).size;
 
 function countOf(count: Count, ctx: CountContext): number {
     const { player, card } = ctx;
@@ -95,10 +101,8 @@ function countOf(count: Count, ctx: CountContext): number {
         case 'banished_in_challenge': return new Set(turnEntries(ctx.turnManager, GameEvent.CHARACTER_BANISHED_IN_CHALLENGE)
             .filter(e => e.inChallenge && e.card?.ownerId !== player.id).map(e => e.card?.instanceId)).size;
         case 'cards_under': return cardsUnder(card).length;
-        case 'ink_types': {
-            const inks = player.play.filter((c: any) => c.type === 'Character').flatMap((c: any) => String(c.color ?? '').split('-'));
-            return new Set(inks.filter(Boolean)).size;
-        }
+        case 'ink_types': return inkTypes(player.play.filter((c: any) => c.type === 'Character'));
+        case 'outcome_ink_types': return inkTypes(ctx.outcomes?.[count.step]?.cards ?? []);
         case 'outcome': return ctx.outcomes?.[count.step]?.amount ?? 0;
         case 'outcome_cards':
             return (ctx.outcomes?.[count.step]?.cards ?? []).filter(c => matchesFilter(c, { cardType: count.cardType })).length;

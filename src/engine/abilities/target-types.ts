@@ -23,6 +23,10 @@
 export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // resolved by resolveTargets() before the internal switch is reached
     'same_target',
+    // the cards of an earlier step of the same ability, by `step`
+    'outcome',
+    // "whenever this character sings a song, … that song": the event's card is the singer
+    'sung_song',
 
     // single chosen permanents
     'chosen',

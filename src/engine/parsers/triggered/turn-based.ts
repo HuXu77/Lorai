@@ -53,30 +53,6 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Ursula's Contract: "At the start of your turn, banish this item to gain 3 lore."
-    {
-        pattern: /^at the start of your turn, banish this item to gain (\d+) lore/i,
-        handler: (match, card, text) => {
-            const loreAmount = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.TURN_START,
-                effects: [
-                    {
-                        type: 'banish',
-                        target: { type: 'self' }
-                    },
-                    {
-                        type: 'gain_lore',
-                        amount: loreAmount
-                    }
-                ],
-                rawText: text
-            } as any;
-        }
-    },
 
     // Queen's Sensor Core: "At the start of your turn, if you have a Princess or Queen character in play, gain 1 lore."
     {

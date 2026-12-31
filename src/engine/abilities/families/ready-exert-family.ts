@@ -252,6 +252,11 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                     if (this.turnManager) {
                         this.turnManager.logger.info(`⤵️ ${context.card.name} exerted`);
                     }
+                    // Only "this character may enter play exerted" does this: those who wait for a card that
+                    // enters exerted were asked before the choice was made.
+                    await this.turnManager?.abilitySystem?.emitEvent?.(GameEvent.CARD_ENTERS_PLAY, {
+                        card: context.card, sourceCard: context.card, player: context.player, choseExerted: true,
+                    });
                 }
                 break;
 

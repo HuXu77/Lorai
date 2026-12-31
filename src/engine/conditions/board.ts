@@ -372,7 +372,7 @@ export const BOARD_RULES: ConditionRule[] = [
     {
         // "there's a card under this character"
         type: 'gate_self_card_under',
-        parse: clause => /^there(?:['’]s| is) a card under (?:this (?:character|location)|him|her)$/i.test(clause)
+        parse: clause => /^(?:there(?:['’]s| is)|this character has) a card under (?:this (?:character|location)|him|her|them)$/i.test(clause)
             ? { type: 'gate_self_card_under' } : null,
         evaluate: (_condition, { card }) => hasCardUnder(card),
     },

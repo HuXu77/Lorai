@@ -301,42 +301,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // "Chosen character gets -X strength this turn. Draw a card." (Mosquito Bite)
-    // "Chosen character gets -X strength this turn. Draw a card." (Mosquito Bite)
-    // "Chosen character gets +2 ¤ this turn. Draw a card."
-    const statDrawMatch = text.match(/^chosen character gets ([+-]?\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) this turn\. draw a card/i);
-    if (statDrawMatch) {
-        const amount = parseInt(statDrawMatch[1]);
-        const statSymbol = statDrawMatch[2].toLowerCase();
-        let stat = 'strength';
-        if (['willpower', '🛡️', '⛉'].includes(statSymbol)) stat = 'willpower';
-        if (['lore', '◊'].includes(statSymbol)) stat = 'lore';
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [
-                {
-                    type: 'modify_stats',
-                    stat,
-                    amount,
-                    target: { type: 'chosen_character' },
-                    duration: 'turn'
-                },
-                {
-                    type: 'draw',
-                    amount: 1,
-                    target: { type: 'self' }
-                }
-            ],
-            rawText: text
-        } as any);
-        return true;
-    }
-
-
     // BATCH 14: Each player effects (Action cards)
     // "Each player draws 3 cards" (Show Me More!)
     // "Each player may draw a card" (Amethyst Chromicon)
@@ -694,20 +658,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             type: 'look_and_move_to_top_or_bottom',
             amount: 1,
             source: 'deck'
-        });
-    }
-
-    // CAMPAIGN: Kida - "Look at the top 2 cards of your deck. Put one into your inkwell facedown and exerted and the other on the top of your deck."
-    // Uses effectText because cost is stripped
-    if (effectText.match(/^look at the top (\d+) cards of your deck.*put one into your inkwell facedown and exerted and the other on the top of your deck/i)) {
-        const match = effectText.match(/^look at the top (\d+) cards of your deck/i);
-        effects.push({
-            type: 'look_and_distribute',
-            amount: parseInt(match![1]),
-            distribution: {
-                inkwell: { count: 1, facedown: true, exerted: true },
-                top_deck: { count: 1 }
-            }
         });
     }
 

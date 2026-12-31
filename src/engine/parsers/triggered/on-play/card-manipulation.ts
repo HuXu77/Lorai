@@ -84,37 +84,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Max Goof - Rebellious Teen: Pay to return song
-    {
-        pattern: /^when you play this character, you may pay (\d+) (?:⬡|ink) to return a (.+?) card with cost (\d+) or less from your discard to your hand/i,
-        handler: (match, card, text) => {
-            const cost = parseInt(match[1]);
-            const cardSubtype = match[2].toLowerCase();
-            const maxCost = parseInt(match[3]);
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                cost: { ink: cost },
-                effects: [{
-                    type: 'return_from_discard',
-                    amount: 1,
-                    target: {
-                        zone: 'discard',
-                        destination: 'hand',
-                        filter: {
-                            subtype: cardSubtype,
-                            maxCost
-                        }
-                    },
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Put into Inkwell (Kuzco)
     {
         pattern: /when you play this character, you may put chosen (item or location|item|location|character) into its player's inkwell/i,
@@ -416,27 +385,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                     type: 'cost_to_effect',
                     cost: { type: 'exert_trigger_card' },
                     effect: match[2] ? { type: 'gain_lore', amount: Number(match[2]) } : { type: 'draw', amount: 1 }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Yzma - Scary Beyond All Reason: Shuffle char into deck, draw 2
-    {
-        pattern: /when you play this character, shuffle another chosen character card into their player's deck\. that player draws (\d+) cards/i,
-        handler: (match, card, text) => {
-            const drawAmount = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'shuffle_into_deck',
-                    target: {
-                        type: 'chosen_other_character'
-                    },
-                    draw: drawAmount
                 }],
                 rawText: text
             } as any;
