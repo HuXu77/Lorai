@@ -12,7 +12,25 @@
 import { PlayerState } from '../state';
 import { CardInstance, ChoiceRequest, ChoiceType } from '../models';
 import { GameEvent } from '../abilities/events';
+import { isForbiddenByActiveEffect, KEYWORD_RULES, keywordRules } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
+
+/**
+ * Why this character can't quest right now, or undefined if it can. The one check: executeQuest
+ * enforces it, and the UI, the bots and "must quest if able" ask it.
+ */
+export function questProblem(turnManager: TurnManager, card: CardInstance): string | undefined {
+    const { abilitySystem, game } = turnManager;
+    if (card.type !== 'Character') return `${card.name} is not a character and cannot quest.`;
+    if (!card.ready) return `${card.name} is exerted and cannot quest.`;
+    if (card.turnPlayed === game.state.turnCount) return `${card.name} is drying and cannot quest.`;
+    const keyword = keywordRules(abilitySystem, card).find(k => KEYWORD_RULES[k].cant === 'quest');
+    if (keyword) return `${card.name} has ${keyword} and cannot quest.`;
+    if (isForbiddenByActiveEffect(game.state, 'quest', card) || abilitySystem.isRestricted('quest', card)) {
+        return `${card.name} cannot quest due to an effect.`;
+    }
+    return undefined;
+}
 
 /**
  * Execute quest action with a character
@@ -38,32 +56,9 @@ export async function executeQuest(
         return false;
     }
 
-    // Rule: Character must be ready
-    if (!card.ready) {
-        logger.debug(`${card.name} is exerted and cannot quest.`);
-        return false;
-    }
-
-    // Rule: Character cannot be Reckless
-    if (card.meta?.hasReckless || card.keywords?.includes('Reckless')) {
-        logger.debug(`${card.name} is Reckless and cannot quest.`);
-        return false;
-    }
-
-    // Rule: Check for "Can't Quest" restrictions
-    const cantQuest = game.state.activeEffects.some(e =>
-        e.restrictionType === 'cant_quest' &&
-        e.targetCardIds?.includes(card.instanceId)
-    ) || abilitySystem.isRestricted('quest', card);
-
-    if (cantQuest) {
-        logger.debug(`${card.name} cannot quest due to an effect.`);
-        return false;
-    }
-
-    // Rule: Character must be dry (played in a previous turn)
-    if (card.turnPlayed === game.state.turnCount) {
-        logger.debug(`${card.name} is drying and cannot quest.`);
+    const problem = questProblem(turnManager, card);
+    if (problem) {
+        logger.debug(problem);
         return false;
     }
 

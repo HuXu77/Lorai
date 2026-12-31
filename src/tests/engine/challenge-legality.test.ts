@@ -103,6 +103,7 @@ describe('"chosen character can\'t challenge" for a while', () => {
         await g.pass();
         expect(await canChallenge(chosen, target)).toBe(false);
         expect(await canChallenge(other, target)).toBe(true);
+        if (name === 'Woody - Town Sheriff') await g.quest(chosen); // "… and must quest if able"
         await g.pass();
         await g.pass();
         expect(await canChallenge(chosen, target)).toBe(true);

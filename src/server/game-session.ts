@@ -83,6 +83,11 @@ export class GameSession {
             // Map action to engine action format
             const engineAction = this.mapToEngineAction(action);
 
+            if (engineAction.type === ActionType.PassTurn) {
+                const problem = this.turnManager.passProblem(action.playerId);
+                if (problem) return { success: false, error: problem };
+            }
+
             // Execute action through turn manager (validates automatically)
             this.turnManager.resolveAction(engineAction);
 
@@ -147,8 +152,8 @@ export class GameSession {
                 return {
                     ...baseAction,
                     type: ActionType.Challenge,
-                    attackerId: action.cardId,
-                    defenderId: action.defenderId
+                    cardId: action.cardId,
+                    targetId: action.defenderId
                 };
 
             case 'INK_CARD':

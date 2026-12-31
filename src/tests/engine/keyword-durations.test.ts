@@ -57,6 +57,7 @@ it('This Growing Pressure: the character can\'t challenge during its next turn, 
     await g.play('This Growing Pressure', chosen);
     await g.pass();
     expect([mayChallenge(chosen, target), mayChallenge(other, target)]).toEqual([false, true]);
+    await g.quest(chosen); // it must
     await g.pass();
     await g.pass();
     target.ready = false;
@@ -76,9 +77,11 @@ it('Reckless during their next turn lasts through your own next turn on your own
 
 it('Reckless during their next turn ends with the opponent\'s turn on theirs', async () => {
     const theirs = g.board(PLAIN, g.opp);
-    await g.use(g.board('Iago - Loud-Mouthed Parrot'), theirs);
+    const iago = g.board('Iago - Loud-Mouthed Parrot');
+    await g.use(iago, theirs);
     await g.pass();
     expect(keywords(theirs)).toEqual(['Reckless']);
+    await g.challenge(theirs, iago); // it must
     await g.pass();
     expect(keywords(theirs)).toEqual([]);
 });

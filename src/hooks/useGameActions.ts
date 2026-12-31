@@ -270,6 +270,7 @@ export function useGameActions(options: GameActionsOptions): UseGameActionsRetur
         if (!engine) return;
 
         try {
+            const problem = engine.turnManager.passProblem(engine.humanController.id);
             await engine.turnManager.resolveAction({
                 type: ActionType.PassTurn,
                 playerId: engine.humanController.id
@@ -277,7 +278,7 @@ export function useGameActions(options: GameActionsOptions): UseGameActionsRetur
 
             addLog({
                 category: LogCategory.TURN,
-                message: 'You ended your turn',
+                message: problem ?? 'You ended your turn',
                 details: {}
             });
             updateState();

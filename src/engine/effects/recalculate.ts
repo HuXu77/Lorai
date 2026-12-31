@@ -11,6 +11,7 @@
 
 import { gateOpen } from '../conditions';
 import { evaluateLegacyCondition } from '../conditions/legacy';
+import { isInForce } from '../abilities/static-restrictions';
 import { PlayerState } from '../state';
 import { CardInstance, CardType, ZoneType } from '../models';
 import type { TurnManager } from '../actions';
@@ -89,7 +90,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                     if (effectAny.modificationType === 'grant_keyword') {
                         const keyword = effectAny.params?.keyword;
 
-                        if (effect.targetCardIds?.includes(card.instanceId)) {
+                        if (effect.targetCardIds?.includes(card.instanceId) && isInForce(turnManager.game.state, effect, card)) {
                             if (keyword) {
                                 if (!card.keywords) card.keywords = [];
                                 if (!card.keywords.includes(keyword)) {

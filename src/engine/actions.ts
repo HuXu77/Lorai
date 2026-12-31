@@ -9,6 +9,8 @@ import type { ILogger } from './logger';
 import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as drawCardsHelper } from './phases';
 import { executeRecalculateEffects, evaluateCondition, executeResolveEffect } from './effects';
 import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
+import { questProblem } from './game-actions/quest-action';
+import { passProblem } from './game-actions/must-act';
 import { getValidActions as getValidActionsHelper } from './ai/valid-actions';
 import { executeChallenge, challengeProblem, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, banishLethallyDamaged, whileResolving, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
 
@@ -871,6 +873,16 @@ export class TurnManager {
     /** Can this character challenge that card right now? The same check the challenge itself makes. */
     public canChallenge(attacker: CardInstance, target: CardInstance): boolean {
         return !challengeProblem(this, attacker, target);
+    }
+
+    /** Why this character can't quest right now, or undefined if it can. */
+    public questProblem(card: CardInstance): string | undefined {
+        return questProblem(this, card);
+    }
+
+    /** Why this player can't end their turn yet ("must challenge if able"), or undefined if they can. */
+    public passProblem(playerId: string): string | undefined {
+        return passProblem(this, playerId);
     }
 
     /**
@@ -3949,11 +3961,16 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
      * 
      * @param playerId - ID of the player passing their turn
      * @param payload - Optional: Additional data for end-of-turn effects
-     * @returns True if turn was successfully passed, false otherwise
+     * @returns True if turn was successfully passed, false if it can't end yet (passProblem says why)
      */
     public passTurn(playerId: string, payload?: any): boolean {
         const player = this.game.getPlayer(playerId);
         if (!player) return false;
+        const problem = this.passProblem(playerId);
+        if (problem) {
+            this.logger.warn(`[${player.name}] ${problem}`);
+            return false;
+        }
 
         // Emit TURN_END event for triggered abilities (fire-and-forget to preserve sync behavior)
         this.abilitySystem.emitEvent(GameEvent.TURN_END, {

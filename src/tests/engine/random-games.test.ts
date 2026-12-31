@@ -2,7 +2,7 @@
 /**
  * Plays full games with random decks and random choices, and checks after every action that no
  * card was duplicated, lost or left in the wrong place, that no character or location stayed in play
- * with damage at or above its willpower, that nothing threw, and that no action set off an endless chain of triggers.
+ * with damage at or above its willpower, that no turn got stuck, that nothing threw, and that no action set off an endless chain of triggers.
  *
  * Everything is seeded, Math.random included, so a failure names the game that reproduces it:
  *   RANDOM_GAMES_SEED=1234 RANDOM_GAMES=1 npx vitest run src/tests/engine/random-games.test.ts
@@ -151,7 +151,9 @@ async function playGame(seed: number) {
         while (actions < MAX_ACTIONS && problems.length === 0) {
             if (state.winnerId || players.some(player => player.lore >= 20)) { finished = true; break; }
             const playerId = state.turnPlayerId;
-            const options = getValidActions(harness.turnManager, playerId)
+            const valid = getValidActions(harness.turnManager, playerId);
+            const mayPass = valid.some(action => action.type === ActionType.PassTurn);
+            const options = valid
                 .filter(action => action.type !== ActionType.PassTurn && action.type !== ActionType.Concede);
             const action: any = options.length && random() < 0.85 ? pick(options) : { type: ActionType.PassTurn, playerId };
             trail.push(`${action.type} ${cards.get(action.cardId)?.fullName ?? ''}`
@@ -159,11 +161,20 @@ async function playGame(seed: number) {
             actions++;
             executed = 0;
             let settled = false;
-            harness.turnManager.resolveAction(action).catch(onError).finally(() => { settled = true; });
+            let done: boolean | void = false;
+            harness.turnManager.resolveAction(action).then(ok => { done = ok; }).catch(onError).finally(() => { settled = true; });
             // The engine uses no timers, so everything an action sets off, awaited or not, is over
             // once the microtasks have run.
             for (let i = 0; i < 3 || (!settled && i < 100); i++) await new Promise(resolve => setImmediate(resolve));
             if (!settled) problems.push(`action never finished: ${trail[trail.length - 1]}`);
+            // Nobody may get stuck: a turn that can't end yet offers something to quest or challenge with, and it works.
+            const accepted = action.type === ActionType.PassTurn ? mayPass : true;
+            if ([ActionType.PassTurn, ActionType.Quest, ActionType.Challenge].includes(action.type) && settled && done !== accepted) {
+                problems.push(`${trail[trail.length - 1]} was ${done ? 'accepted' : 'refused'}`);
+            }
+            if (!mayPass && !options.some(option => [ActionType.Quest, ActionType.Challenge].includes(option.type))) {
+                problems.push(`stuck: the turn can't end and there is nothing to do about it`);
+            }
             problems.push(...findProblems(players, cards));
         }
     } catch (error) {

@@ -307,7 +307,9 @@ export class GameController {
     async endTurn(): Promise<void> {
         if (!this.isMyTurn()) return;
 
-        this.log('turn', 'You ended your turn');
+        const problem = this.turnManager.passProblem(this.player1Id);
+        this.log('turn', problem ?? 'You ended your turn');
+        if (problem) return;
         await this.turnManager.passTurn(this.player1Id);
         this.notifyStateChange();
 

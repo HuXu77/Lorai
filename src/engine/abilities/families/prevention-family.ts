@@ -160,81 +160,21 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
+            // Kept on the game, by card, so that they end; static-restrictions.ts says what each means
             case 'cant_quest':
-                {
-                    const targets = await this.resolveTargets(effect.target, context);
-
-                    targets.forEach((target: any) => {
-                        if (!target.restrictions) {
-                            target.restrictions = [];
-                        }
-
-                        target.restrictions.push({
-                            type: 'cant_quest',
-                            duration: effect.duration || 'until_end_of_turn',
-                            sourceId: context.card?.instanceId
-                        });
-
-                        this.turnManager.logger.info(`[Prevention] 🚫 ${target.name} cannot quest`);
-                    });
-                }
-                break;
-
             case 'cant_challenge':
-                {
-                    const targets = await this.resolveTargets(effect.target, context);
-                    const duration = effect.duration || 'turn';
-
-                    targets.forEach((target: any) => {
-                        this.turnManager.addActiveEffect({
-                            type: 'cant_challenge',
-                            targetCardIds: [target.instanceId],
-                            duration,
-                            sourceCardId: context.card?.instanceId
-                        });
-                    });
-
-                    this.turnManager.logger.info(`[Prevention] 🚫 Applied cant_challenge to ${targets.length} card(s)`);
-                }
-                break;
-
             case 'must_challenge':
-                {
-                    const targets = await this.resolveTargets(effect.target, context);
-
-                    targets.forEach((target: any) => {
-                        if (!target.restrictions) {
-                            target.restrictions = [];
-                        }
-
-                        target.restrictions.push({
-                            type: 'must_challenge',
-                            duration: 'until_end_of_turn',
-                            sourceId: context.card?.instanceId
-                        });
-
-                        this.turnManager.logger.info(`[Prevention] ⚔️ ${target.name} must challenge if able`);
-                    });
-                }
-                break;
-
             case 'force_quest':
-                {
-                    const targets = await this.resolveTargets(effect.target, context);
-
-                    targets.forEach((target: any) => {
-                        if (!target.restrictions) {
-                            target.restrictions = [];
-                        }
-
-                        target.restrictions.push({
-                            type: 'force_quest',
-                            duration: effect.duration || 'next_turn', // Default to next_turn for forced actions typically? Or just let effect dictate.
-                            sourceId: context.card?.instanceId
-                        });
-
-                        this.turnManager.logger.info(`[Prevention] ⚔️ ${target.name} must quest if able`);
-                    });
+                for (const target of await this.resolveTargets(effect.target, context)) {
+                    this.turnManager.addActiveEffect({
+                        type: effect.type,
+                        restrictionType: effect.type,
+                        targetCardIds: [target.instanceId],
+                        duration: effect.duration || (effect.type === 'force_quest' ? 'next_turn' : 'turn'),
+                        sourceCardId: card.instanceId,
+                        sourcePlayerId: player.id,
+                    } as any);
+                    this.turnManager.logger.info(`[Prevention] ${target.name}: ${effect.type}`);
                 }
                 break;
 
