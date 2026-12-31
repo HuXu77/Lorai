@@ -196,10 +196,10 @@ Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with 
 | 3.2b | Ink drops, wiring: the player chooses how to pay for playing, Shift, moving, singing alternatives; the bot; "removed to play" remembered on the card | `play-card-action.ts`, `ways-to-play.ts`, `move-action.ts`, `ai/`; needs 3.2a and 2.36 | ✅ |
 | 3.2c | Ink drops, remaining "get" texts: each player, another chosen player, given abilities, "may get. If you do", Yama, This Is Business, Pushing Boundaries | `parsers/`; needs 3.2a and 2.35 | 🔄 |
 | 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | 🔄 |
-| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | ☐ |
-| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | ☐ |
-| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | ☐ |
-| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | ☐ |
+| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | 🔄 |
+| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | 🔄 |
+| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | 🔄 |
+| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | 🔄 |
 | 3.6 | Re-check conditions on the new cards | the guards do this since 3.1 | ✅ |
 | 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | 🔄 |
 
@@ -294,3 +294,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   returns the card at the end of the turn. 3.2c and 3.3 started together. Not deployed.
 - **2026-12-31** — 2.35 merged: 6,904 unit tests, 300 random games and a clean build passed on the combination with everything above. 207 card names
   changed in parsing, 122 of them played. The new guard found no other lost text on old cards. Not deployed.
+- **2026-12-31** — 3.5a started; 3.4, 3.5b and 3.5c started together, with moving to a location as an effect. The bugs of 3.7 are split over them.
