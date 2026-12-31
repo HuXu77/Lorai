@@ -10,6 +10,7 @@ import InkPile from '../../components/InkPile'
 import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
+import { payableInk, payableNow } from '../../engine/game-actions/pay-ink';
 import { alternativeCost } from '../../engine/game-actions/alternative-cost';
 import { eligibleSingers as singersInPlay, isSingTogether, shiftOptions, singingRequirement } from '../../engine/turn-manager/card-play-helpers';
 import { abilityProblem } from '../../engine/game-actions/use-ability';
@@ -133,7 +134,6 @@ function GamePageInner() {
     const [currentTurn, setCurrentTurn] = useState(1)
     const [currentPhase, setCurrentPhase] = useState<TurnPhase>(TurnPhase.MAIN)
     const [activePlayer, setActivePlayer] = useState<'player' | 'opponent'>('player')
-    const [availableInk, setAvailableInk] = useState(isTestMode ? 50 : 0)
 
     // Engine state
     const [gameEngine, setGameEngine] = useState<{
@@ -210,13 +210,8 @@ function GamePageInner() {
             ? gameEngine.turnManager.abilitySystem.getModifiedCost(card, yourPlayer)
             : card.cost;
 
-        // Use derived available ink from engine state
-        const derivedAvailableInk = yourPlayer.inkwell.filter((c: CardInstance) => c.ready).length;
-
-        console.log(`[UI-DEBUG] Checking ${card.name}: Cost=${modifiedCost}, Ink=${derivedAvailableInk}`);
-
         // An item to banish, say, can take the place of the ink
-        if (modifiedCost > derivedAvailableInk && !alternativeCost(gameEngine.turnManager, yourPlayer, card)) {
+        if (modifiedCost > payableInk(yourPlayer) && !alternativeCost(gameEngine.turnManager, yourPlayer, card)) {
             return { canPlay: false, reason: `Need ${modifiedCost}◆` };
         }
 
@@ -939,7 +934,6 @@ function GamePageInner() {
         setLogEntries([]);
         setVictoryDismissed(false);
         setMulliganOpen(false);
-        setAvailableInk(0);
         setCurrentTurn(1);
 
         // 2. Reset Refs
@@ -1260,7 +1254,6 @@ function GamePageInner() {
                     currentTurn={engineState?.turnCount || 1}
                     currentPhase={uiPhase}
                     activePlayer={isYourTurn ? 'player' : 'opponent'}
-                    availableInk={yourPlayer?.inkwell.filter(c => c.ready).length || 0}
                     onEndTurn={handleEndTurn}
                     endTurnProblem={endTurnRefused && gameEngine
                         ? gameEngine.turnManager.passProblem(gameEngine.humanController.id)
@@ -1434,7 +1427,7 @@ function GamePageInner() {
                 <CardActionMenu
                     card={actionMenuCard}
                     hasInkedThisTurn={yourPlayer.inkedThisTurn || false}
-                    availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
+                    payable={payableNow(yourPlayer)}
                     isYourTurn={isYourTurn}
                     modifiedCost={!gameEngine ? actionMenuCard.cost
                         : alternativeCost(gameEngine.turnManager, yourPlayer, actionMenuCard) ? 0
@@ -1668,7 +1661,7 @@ function GamePageInner() {
                             setPlayAreaMenuCard(null);
                         }
                     }}
-                    availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
+                    payable={payableNow(yourPlayer)}
                     abilityProblem={abilityIndex => {
                         const player = gameEngine?.stateManager.getPlayer(gameEngine.humanController.id);
                         return gameEngine && player ? abilityProblem(gameEngine.turnManager, player, engineCard(playAreaMenuCard), abilityIndex) : null;

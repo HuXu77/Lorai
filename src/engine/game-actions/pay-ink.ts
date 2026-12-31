@@ -11,6 +11,9 @@ export interface PaidFor { card?: CardInstance; abilityName?: string; abilityTex
 
 export const readyInk = (player: Pick<PlayerState, 'inkwell'>): number => player.inkwell.filter(card => card.ready).length;
 
+/** What the player can pay with now. */
+export const payableNow = (player: Pick<PlayerState, 'inkwell' | 'inkDrops'>): Payment => ({ ink: readyInk(player), drops: inkDrops(player) });
+
 /** The most ⬡ the player can pay now: with their ready ink, and 1 with each ink drop. */
 export const payableInk = (player: Pick<PlayerState, 'inkwell' | 'inkDrops'>): number => readyInk(player) + inkDrops(player);
 
@@ -47,7 +50,7 @@ export async function askDrops(turnManager: TurnManager, player: PlayerState, am
         type: ChoiceType.MODAL_CHOICE,
         playerId: player.id,
         prompt: `How do you want to pay ${amount} ⬡?`,
-        options: ways.map(way => ({ id: `drops_${way}`, display: describe({ ink: amount - way, drops: way }), valid: true })),
+        options: ways.map(way => ({ id: `drops_${way}`, display: describePayment({ ink: amount - way, drops: way }), valid: true })),
         min: 1,
         max: 1,
         source: { card, abilityName, abilityText, player },
@@ -62,5 +65,5 @@ export async function payInk(turnManager: TurnManager, player: PlayerState, amou
     return payWith(turnManager, player, amount, drops, paidFor.card);
 }
 
-const describe = ({ ink, drops }: Payment): string =>
+export const describePayment = ({ ink, drops }: Payment): string =>
     [ink && `${ink} ink`, drops && describeInkDrops(drops)].filter(Boolean).join(' and ');

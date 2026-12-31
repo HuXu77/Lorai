@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CardInstance } from '../engine/models';
+import { describePayment, type Payment } from '../engine/game-actions/pay-ink';
 import ZoomableCard from './ZoomableCard';
 import { getBoostCost, getActivatedAbilities, hasAbilityKeyword } from '../utils/ability-helpers';
 
@@ -17,8 +18,8 @@ interface PlayAreaActionMenuProps {
     priceOf?: (action: 'quest' | 'challenge') => number;
     /** Opponent's exerted characters that can be challenged */
     challengeTargets: CardInstance[];
-    /** Available ink (ready inkwell cards) */
-    availableInk?: number;
+    /** The ink and the ink drops the player can pay with (payableNow) */
+    payable?: Payment;
     /** Why this ability (an index into parsedEffects) can't be used right now (use-ability.ts). */
     abilityProblem?: (abilityIndex: number) => string | null;
     /** All locations in play (for showing current location info) */
@@ -40,7 +41,7 @@ export default function PlayAreaActionMenu({
     questProblem,
     priceOf = () => 0,
     challengeTargets,
-    availableInk = 0,
+    payable = { ink: 0, drops: 0 },
     abilityProblem = () => null,
     allLocations = [],
     onQuest,
@@ -86,10 +87,13 @@ export default function PlayAreaActionMenu({
                     <h3 className="text-xl font-bold text-white mb-4">
                         Move {card.name} to...
                     </h3>
+                    {payable.drops > 0 && (
+                        <p data-testid="payable" className="mb-4 text-sm text-gray-300">You can pay with {describePayment(payable)}</p>
+                    )}
 
                     <div className="flex flex-wrap gap-8 justify-center mb-4">
                         {moveTargets.map(({ card: location, cost }) => {
-                            const canAfford = availableInk >= cost;
+                            const canAfford = payable.ink + payable.drops >= cost;
                             return (
                                 <button
                                     key={location.instanceId}

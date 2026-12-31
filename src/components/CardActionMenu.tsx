@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { CardInstance } from '../engine/models';
+import { describePayment, type Payment } from '../engine/game-actions/pay-ink';
 import ZoomableCard from './ZoomableCard';
 import CardSelectionChoice from './CardSelectionChoice';
 
@@ -11,8 +12,8 @@ interface CardActionMenuProps {
     card: CardInstance;
     /** Whether the player has already inked this turn */
     hasInkedThisTurn: boolean;
-    /** Available ink (ready inkwell cards) */
-    availableInk: number;
+    /** The ink and the ink drops the player can pay with (payableNow) */
+    payable: Payment;
     /** Whether it's the player's turn */
     isYourTurn: boolean;
     /** Modified cost after applying cost reductions (defaults to card.cost) */
@@ -36,7 +37,7 @@ interface CardActionMenuProps {
 export default function CardActionMenu({
     card,
     hasInkedThisTurn,
-    availableInk,
+    payable,
     isYourTurn,
     modifiedCost,
     originalCost,
@@ -49,6 +50,7 @@ export default function CardActionMenu({
     onCancel,
     isBlocked,
 }: CardActionMenuProps) {
+    const budget = payable.ink + payable.drops;
     // Use modifiedCost if provided, otherwise fall back to card.cost
     const effectiveCost = modifiedCost ?? card.cost;
     // Use originalCost if provided, otherwise fall back to card.cost
@@ -60,11 +62,11 @@ export default function CardActionMenu({
     const { cost: shiftCost = null, targets: shiftTargets = [], discard: shiftDiscard = null } = shift ?? {};
     const shiftPrice = shiftDiscard ? `discard ${shiftDiscard.amount}` : `${shiftCost}◆`;
     const canDiscardToShift = !shiftDiscard || shiftDiscard.payable.length >= shiftDiscard.amount;
-    const canShift = shiftCost !== null && shiftTargets.length > 0 && availableInk >= shiftCost && canDiscardToShift && isYourTurn && !isBlocked;
+    const canShift = shiftCost !== null && shiftTargets.length > 0 && budget >= shiftCost && canDiscardToShift && isYourTurn && !isBlocked;
     const inkable = card.inkwell && card.zone !== 'Discard'; // some cards can be played from there, none inked
     const canInk = inkable && !hasInkedThisTurn && isYourTurn;
-    const canPlay = availableInk >= effectiveCost && isYourTurn && !isBlocked;
-    const inkNeeded = Math.max(0, effectiveCost - availableInk);
+    const canPlay = budget >= effectiveCost && isYourTurn && !isBlocked;
+    const inkNeeded = Math.max(0, effectiveCost - budget);
 
     // Song-specific checks
     const isSongCard = isSong(card);
@@ -93,7 +95,7 @@ export default function CardActionMenu({
                 label: target.fullName || target.name,
                 value: target.instanceId,
                 card: target,
-                valid: shift!.costOnto(target) <= availableInk,
+                valid: shift!.costOnto(target) <= budget,
                 invalidReason: `Costs ${shift!.costOnto(target)}◆`
             })),
             min: 1,
@@ -220,6 +222,9 @@ export default function CardActionMenu({
                             {shiftCost !== null && (
                                 <span className="ml-2 text-cyan-400">• Shift {shiftPrice}</span>
                             )}
+                            {payable.drops > 0 && (
+                                <div data-testid="payable">You can pay with {describePayment(payable)}</div>
+                            )}
                         </div>
 
                         {/* Action Buttons */}
@@ -246,7 +251,7 @@ export default function CardActionMenu({
                                                 ? 'Nothing in play to shift onto'
                                                 : !canDiscardToShift
                                                     ? `Not enough matching cards to discard`
-                                                    : `Need ${shiftCost - availableInk} more ◆ to shift`
+                                                    : `Need ${shiftCost - budget} more ◆ to shift`
                                         }
                                     </button>
                                 )
