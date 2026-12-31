@@ -1,4 +1,4 @@
-import { hasCardUnder } from '../cards-under';
+import { cardsUnder, hasCardUnder } from '../cards-under';
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { CARD_MOVED, PAID_TO_MOVE, singersOf, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
 import { GameEvent } from '../abilities/events';
@@ -264,6 +264,13 @@ const RULES: ConditionRule[] = [
         parse: clause => /^s?he had a card under (?:him|her)$/.test(clause)
             ? { type: 'gate_had_card_under' } : null,
         evaluate: (_condition, { card }) => hasCardUnder(card),
+    },
+    {
+        // Sulley & Boo - Scare Buddies
+        type: 'gate_had_character_under',
+        parse: clause => /^any of the cards that were under (?:them|him|her|it) are character cards$/.test(clause)
+            ? { type: 'gate_had_character_under' } : null,
+        evaluate: (_condition, { card }) => cardsUnder(card).some(c => c.type === 'Character'),
     },
 ];
 

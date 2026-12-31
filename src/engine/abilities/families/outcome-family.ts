@@ -156,6 +156,14 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
                 type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, onlyIds }, upTo: !effect.later,
             } as any, context);
         } while (card && await this.executor.playCard(card, context, {}) && !effect.later);
+        if (effect.later) return;
+        await this.executor.execute({
+            type: 'grant_activated_ability', target: { type: 'self' }, duration: 'turn',
+            ability: {
+                type: 'activated', costs: [], effects: [{ ...effect, later: true }],
+                rawText: `Play a ${effect.filter.cardType} from under this ${host.type.toLowerCase()}.`,
+            },
+        } as any, context);
     }
 
     /** "Put it into your hand", "put it on the bottom of your deck". Records 'moved' if it was. */

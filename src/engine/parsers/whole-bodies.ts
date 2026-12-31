@@ -174,7 +174,7 @@ export const CARD_BODIES: Body[] = [
     },
     {
         // Sulley & Boo - Scare Buddies
-        pattern: /^if any of the cards that were under (?:them|him|her|it) are character cards, you may play those characters from your discard for free\.?$/i,
+        pattern: /^you may play those characters from your discard for free\.?$/i,
         build: () => [{
             type: 'play_that_card', target: { type: 'card_put_under_this_turn', filter: { cardType: 'character' } }, from: 'discard', optional: true,
         }],
