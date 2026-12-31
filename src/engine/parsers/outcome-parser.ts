@@ -1,7 +1,8 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { Card } from '../models';
-import { GateCondition, parseClause } from '../conditions';
-import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
+import { parseClause } from '../conditions';
+import { OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
+import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, Condition, Effect, outcome, when } from './whole-bodies';
 
 /**
  * Abilities with a clause about their own outcome: "<do something>. If <what happened>, <reward>."
@@ -11,13 +12,6 @@ import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions
  * an ability that pays out unconditionally.
  */
 
-type Effect = any;
-type Condition = OutcomeCondition | { type: 'gate'; gate: GateCondition[] };
-
-const outcome = (step: OutcomeStep, rest: Partial<OutcomeCondition> = {}): OutcomeCondition =>
-    ({ type: 'outcome', step, ...rest });
-const when = (condition: Condition, ...effects: Effect[]): Effect =>
-    ({ type: 'conditional', condition, effect: effects.length === 1 ? effects[0] : { type: 'sequence', effects } });
 const strength = (amount: number, target: any): Effect =>
     ({ type: 'modify_stats', stat: 'strength', amount, target, duration: 'this_turn' });
 
@@ -210,7 +204,8 @@ function parseStepThenClause(body: string): Effect[] | null {
 }
 
 /** Abilities with more than one clause, or an "Otherwise". */
-const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
+const WHOLE_BODIES: Body[] = [
+    ...ABILITY_BODIES,
     {
         // Doc - Bold Knight
         pattern: /^you may discard your hand to draw (\d+) cards\.?$/i,
@@ -317,7 +312,8 @@ const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] 
 ];
 
 /** Whole texts of actions, which have no trigger or cost in front. */
-const ACTION_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
+const ACTION_BODIES: Body[] = [
+    ...WHOLE_ACTIONS,
     {
         // You Broke My Smolder
         pattern: /^discard your hand\. Draw (\d+) cards\.?$/i,
@@ -406,6 +402,8 @@ export function parseOutcomeAbility(
         /^((?:During (?:your|an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
     if (!m) return false;
     const [, head, body] = m;
+    // The shell would lose whose exertion this is (The Glass Slipper): its own parser knows the cost.
+    if (/⟳ one of your /.test(head)) return false;
 
     let effects = parseStepThenClause(body);
     for (const { pattern, build } of WHOLE_BODIES) {

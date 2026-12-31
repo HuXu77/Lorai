@@ -289,12 +289,10 @@ export type EffectAST =
 
     // Batch 5 Search types
     | { type: 'reveal_top_deck', amount?: number }
-    | { type: 'look_at_top_of_deck', amount?: number }
     | { type: 'tutor_specific', filter: any }
     | { type: 'look_at_top_and_choose_placement', target: TargetAST }
 
     // Batch 7 Recursion types
-    | { type: 'play_action_from_discard_then_bottom_deck', target: TargetAST }
     | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number } // Ensure play_from_discard has properties
 
     // Batch 4: Remaining trigger variations

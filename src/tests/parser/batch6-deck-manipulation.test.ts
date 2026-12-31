@@ -53,8 +53,8 @@ describe('Batch 6: Deck Manipulation & Information', () => {
 
         const effects = (abilities[0] as any).effects;
         expect(effects.length).toBe(1);
-        expect(effects[0].type).toBe('shuffle_from_discard_to_deck');
-        expect(effects[0].optional).toBe(true);
+        expect(effects[0].type).toBe('shuffle_from_discard');
+        expect(effects[0].target).toEqual({ type: 'card_in_discard', upTo: true }); // choosing none declines
     });
 
     // "Look at the top 2 cards of your deck. Put one into your hand and the rest on the bottom of your deck."

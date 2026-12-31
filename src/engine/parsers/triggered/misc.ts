@@ -1566,8 +1566,9 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 event: GameEvent.CARD_PLAYED,
                 triggerFilter: { type: 'song', mine: true },
                 effects: [{
-                    type: 'rule_modification',
-                    modification: 'can_challenge_ready_characters',
+                    type: 'grant_ability',
+                    ability: 'can_challenge_ready',
+                    target: { type: 'self' },
                     duration: 'turn'
                 }],
                 rawText: text

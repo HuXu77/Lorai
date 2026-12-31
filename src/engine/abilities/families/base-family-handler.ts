@@ -52,6 +52,17 @@ export abstract class BaseFamilyHandler {
     }
 
     /**
+     * The same resolution as another player resolves it: "each player chooses …", "each opponent
+     * chooses …". The target the event or the active player supplied was not their choice.
+     */
+    protected asPlayer(context: GameContext, player: any): GameContext {
+        return {
+            ...context, player, targets: undefined, payload: undefined,
+            eventContext: { ...context.eventContext, targetCard: undefined },
+        };
+    }
+
+    /**
      * Register a passive effect to the game state
      */
     protected registerPassiveEffect(effect: any, context: GameContext): void {

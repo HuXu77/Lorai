@@ -16,7 +16,7 @@ describe('Batch 28: Search & Location Damage', () => {
             expect((abilities[0] as any).type).toBe('triggered');
             expect((abilities[0] as any).event).toBe('card_played');
             expect((abilities[0] as any).effects[0].type).toBe('search_deck');
-            expect((abilities[0] as any).effects[0].filter.subtype).toBe('madrigal');
+            expect((abilities[0] as any).effects[0].filter).toEqual({ subtype: 'Madrigal', type: ['character'] });
             expect((abilities[0] as any).effects[0].destination).toBe('top_of_deck');
             expect((abilities[0] as any).effects[0].shuffle).toBe(true);
             expect((abilities[0] as any).effects[0].reveal).toBe(true);

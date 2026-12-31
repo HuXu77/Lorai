@@ -377,40 +377,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // "Each player may reveal a character card from their hand and play it for free" (The Return of Hercules)
-    if (text.match(/^each player may reveal a character card from their hand and play it for free\.?$/i)) {
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'each_player_reveal_and_play',
-                cardType: 'character',
-                free: true
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-
-    // "Each player exerts all the cards in their inkwell. Then..." (Ink Geyser)
-    // This is a complex compound effect with conditional return
-    if (text.match(/^each player exerts all the cards? in their inkwells?/i)) {
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'each_player_exert_inkwell_with_return',
-                threshold: 3  // From text: "more than 3 cards"
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-
     // BATCH 44: Simple action cards without cost separator
     // These are "play card → effect" patterns (no exert/ink cost)
 
@@ -844,39 +810,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         }
     }
 
-    // The Queen - Diviner: Look top 4, reveal item, hand OR play free (cond), rest bottom
-    // "Look at the top 4 cards of your deck. You may reveal an item card and put it into your hand. If that item costs 3 or less, you may play it for free instead and it enters play exerted. Put the rest on the bottom of your deck in any order."
-    const queenMatch = effectText.match(/^look at the top (\d+) cards of your deck\. you may reveal an item card and put it into your hand\. if that item costs (\d+) or less, you may play it for free instead and it enters play exerted/i);
-    if (queenMatch) {
-        const lookAmount = parseInt(queenMatch[1]);
-        const costLimit = parseInt(queenMatch[2]);
-
-        effects.push({
-            type: 'look_reveal_put_hand_or_play',
-            amount: lookAmount,
-            filter: { cardType: 'item' },
-            play_condition: { costLimit },
-            play_exerted: true,
-            rest_destination: 'bottom'
-        });
-    }
-
-    // Hiro Hamada: Search for X or Y, reveal, shuffle, put on top
-    // "Search your deck for an item card or a Robot character card and reveal it to all players. Shuffle your deck and put that card on top of it."
-    const hiroMatch = effectText.match(/^search your deck for (?:an? (.+?)(?: card)?) or (?:an? (.+?)(?: card)?) and reveal it to all players\. shuffle your deck and put that card on top of it/i);
-    if (hiroMatch) {
-        const typeA = hiroMatch[1].trim().toLowerCase();
-        const typeB = hiroMatch[2].trim().toLowerCase();
-
-        effects.push({
-            type: 'tutor_reveal_shuffle_on_top',
-            filter: { types: [typeA, typeB] },
-            reveal: true,
-            shuffle: true,
-            destination: 'top_of_deck'
-        });
-    }
-
     // Pete - Wrestling Champ: "Reveal the top card of your deck. If it's a character card named Pete, you may play it for free."
     if (effectText.match(/^reveal the top card of your deck\. if it[''']s a character card named (.+?), you may play it for free/i)) {
         const nameMatch = effectText.match(/named (.+?), you may/i);
@@ -908,22 +841,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             amount,
             target: { type: 'all_my_characters', other: true },
             duration: 'next_turn_start'
-        });
-    }
-
-    // Lucky - The 15th Puppy: "Reveal the top 3 cards of your deck. You may put each character card with cost 2 or less into your hand. Put the rest on the bottom of your deck in any order."
-    if (effectText.match(/^reveal the top (\d+) cards of your deck\. you may put each character card with cost (\d+) or less into your hand\. put the rest on the bottom of your deck in any order/i)) {
-        const numMatch = effectText.match(/top (\d+) cards/i);
-        const costMatch = effectText.match(/cost (\d+) or less/i);
-        const numCards = parseInt(numMatch![1]);
-        const maxCost = parseInt(costMatch![1]);
-
-        effects.push({
-            type: 'reveal_and_put_filtered',
-            amount: numCards,
-            filter: { cardType: 'character', maxCost },
-            destination: 'hand',
-            rest_destination: 'bottom_of_deck'
         });
     }
 

@@ -46,7 +46,8 @@ export function parseClause(clause: string): GateCondition[] | null {
  * alternative ("Otherwise", "instead"), governs part of it: see partial.ts.
  */
 export function extractGate(text: string): { conditions: GateCondition[]; strippedText: string } | null {
-    if (/\b(?:otherwise|instead)\b/i.test(text)) return null;
+    // "instead of into your discard" says where a card goes, not what else happens.
+    if (/\b(?:otherwise|instead(?! of into))\b/i.test(text)) return null;
     // Casa Madrigal - Casita's first printing lacks the comma: "if you have a character here gain 1 lore".
     text = text.replace(/ here (?=gain \d)/i, ' here, ');
     const trailing = text.match(/^([^.“]+?) (while|unless) ([^,.“]+)\.?$/i);

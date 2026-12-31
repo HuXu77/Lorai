@@ -501,6 +501,7 @@ async function handlePermanentCard(
 
     card.ready = !entersExerted && !bodyguardExerted;
     card.turnPlayed = game.state.turnCount;
+    card.damage = 0; // it may have left play damaged, by way of a deck or an inkwell
 
     // Register abilities
     if (abilitySystem) {

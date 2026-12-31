@@ -164,7 +164,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // deck_manipulation
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
-    look_at_cards: 'deck_manipulation', look_at_top_of_deck: 'deck_manipulation',
+    look_at_cards: 'deck_manipulation',
     discard_hand_draw: 'deck_manipulation', shuffle_into_deck: 'deck_manipulation',
     shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation', discard_random: 'deck_manipulation',
     play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
@@ -172,7 +172,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
     look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation', look_and_play: 'deck_manipulation',
     look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
-    play_from_discard: 'deck_manipulation', play_action_from_discard_then_bottom_deck: 'deck_manipulation',
+    play_from_discard: 'deck_manipulation',
     play_card: 'deck_manipulation', // APP-612 b25: play a specific hand card (Hades) — delegates to executor.executePlayCard
     look_and_distribute: 'deck_manipulation', look_and_rearrange: 'deck_manipulation',
     play_with_top_card_revealed: 'deck_manipulation', reveal_hand_opponent_choice_discard: 'deck_manipulation',
@@ -181,7 +181,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     put_into_inkwell: 'deck_manipulation', grant_inkable: 'deck_manipulation', add_name: 'deck_manipulation',
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
-    mill_until: 'deck_manipulation', look_at_top: 'deck_manipulation',
+    mill_until: 'deck_manipulation', reveal_until: 'deck_manipulation', return_from_inkwell: 'deck_manipulation', look_at_top: 'deck_manipulation',
     we_know_the_way: 'deck_manipulation',
     tutor_specific: 'deck_manipulation', reveal_and_draw: 'deck_manipulation',
     discard_to_hand_size: 'deck_manipulation',
@@ -1910,8 +1910,8 @@ export class EffectExecutor {
                     return players.filter(p => picked.some((option: any) => option.id === p.id));
                 }
                 const chosenPlayers = await this._resolveTargetsInternal(target, context);
-                // The resolved targets are mock cards with instanceId = player.id
-                return chosenPlayers.map(pMock => this.turnManager.game.state.players[pMock.instanceId]).filter(p => p);
+                // The resolved targets are mock cards with instanceId = player.id, or the player the action was aimed at
+                return chosenPlayers.map(p => this.turnManager.game.state.players[p.instanceId ?? p.id]).filter(p => p);
         }
 
         return [context.player];

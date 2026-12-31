@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, takeCardFromTop } from '../../state';
+import { inTurnOrder } from '../../effects/discard';
 
 /**
  * Utility Family Handler
@@ -227,16 +228,10 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
         effect: { type: 'each_player_chooses_action', action: any },
         context: GameContext
     ): Promise<void> {
-        // Execute action for each player
-        const allPlayers = Object.values(this.turnManager.game.state.players);
-
-        for (const player of allPlayers) {
-            const playerContext = {
-                ...context,
-                player: player as any
-            };
-
-            await this.executor.execute(effect.action, playerContext);
+        const players = inTurnOrder(this.turnManager, Object.values(this.turnManager.game.state.players) as any[]);
+        for (const player of players) {
+            // What one player's steps did says nothing about the next player's.
+            await this.executor.execute(effect.action, { ...this.asPlayer(context, player), outcomes: {} });
         }
 
         if (this.turnManager) {

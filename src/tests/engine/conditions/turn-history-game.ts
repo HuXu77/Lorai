@@ -8,6 +8,9 @@ export class Game {
     h = new TestHarness();
     /** Pick the option whose id is listed here when a choice offers it, else the first valid one. */
     prefer = new Set<string>();
+    /** Every choice that was offered, and a way to answer one with other ids ([] declines). */
+    asked: any[] = [];
+    answer?: (choice: any) => string[] | undefined;
 
     static async start(): Promise<Game> {
         const g = new Game();
@@ -26,6 +29,9 @@ export class Game {
     get active(): any { return this.h.getPlayer(this.h.game.state.turnPlayerId); }
 
     private choose = async (choice: any) => {
+        this.asked.push(choice);
+        const answer = this.answer?.(choice);
+        if (answer) return { requestId: choice.id, playerId: choice.playerId, selectedIds: answer, timestamp: Date.now() } as any;
         const options = (choice.options ?? []).filter((o: any) => o.valid !== false);
         const picked = options.filter((o: any) => this.prefer.has(o.id));
         const wanted = picked.length ? picked : options;

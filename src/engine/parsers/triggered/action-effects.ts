@@ -42,28 +42,6 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Water Has Memory: "Look at the top 4 cards of chosen player's deck. Put one on the top of their deck and the rest on the bottom of their deck in any order."
-    {
-        pattern: /^look at the top (\d+) cards of chosen player[''']s deck\. put one on the top of their deck and the rest on the bottom of their deck in any order/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'look_at_top_and_arrange',
-                    amount,
-                    target: { type: 'chosen_player' },
-                    keepOnTop: 1,
-                    restToBottom: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
     // Strength of a Raging Fire: "Deal damage to chosen character equal to the number of characters you have in play."
     {
         pattern: /^deal damage to chosen character equal to the number of characters you have in play/i,
@@ -208,27 +186,6 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
                     type: 'opponent_choice_damage',
                     amount,
                     target: { type: 'opponent_character' }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
-    // Falling Down the Rabbit Hole: Each player puts character into inkwell
-    // "Each player chooses one of their characters and puts them into their inkwell facedown and exerted."
-    {
-        pattern: /^each player chooses one of their characters and puts them into their inkwell facedown and exerted/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'each_player_puts_into_inkwell',
-                    target: { type: 'chosen_own_character', count: 1 },
-                    facedown: true,
-                    exerted: true
                 }],
                 rawText: text
             } as any;

@@ -79,7 +79,7 @@ export function evaluateOutcome(condition: OutcomeCondition, context: any): bool
  * "Princess or Queen character card", "character or item card", "character card with cost 5 or less",
  * "song card", "character named Tod", "Princess cards".
  */
-function parseCardFilter(text: string): OutcomeFilter | null {
+export function parseCardFilter(text: string): OutcomeFilter | null {
     const m = text.match(
         /^(?:([A-Z][\w'’-]*(?: or [A-Z][\w'’-]*)*) ?)?(song|(?:character|item|action|location)(?: or (?:character|item|action|location))*)?(?: ?cards?)?(?: with cost (\d+) or (less|more))?(?: ?named (.+))?$/);
     if (!m) return null;

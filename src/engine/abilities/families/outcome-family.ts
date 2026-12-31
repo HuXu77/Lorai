@@ -30,7 +30,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'opponent_does': {
                 // "The Illumineers may choose and banish …": the opponent makes the choices.
                 const opponent = this.getOpponent(context.player.id);
-                if (opponent) await this.executor.execute(effect.effect, { ...context, player: opponent });
+                if (opponent) await this.executor.execute(effect.effect, this.asPlayer(context, opponent));
                 break;
             }
             case 'repeat_while':
@@ -89,7 +89,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         const { player } = context;
         const card = outcomeCards(context, effect.step)[0];
         recordOutcome(context, 'moved', []);
-        if (!card) return;
+        if (!card || (effect.from && String(card.zone).toLowerCase() !== effect.from)) return;
         const hand = effect.destination === 'hand';
         const place = hand ? 'into your hand' : 'on the bottom of your deck';
         if (!await this.mayI(effect, context, `Put ${card.fullName || card.name} ${place}?`)) return;
@@ -113,7 +113,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
     private async forOwnerOf(effect: any, context: GameContext): Promise<void> {
         const card = outcomeCards(context, effect.step)[0];
         const player = card && this.turnManager.game.getPlayer(card.ownerId);
-        if (player) await this.executor.execute(effect.effect, { ...context, player });
+        if (player) await this.executor.execute(effect.effect, this.asPlayer(context, player));
     }
 
     /** "You may put a location card from chosen player's discard on the bottom of their deck": picking none declines. */

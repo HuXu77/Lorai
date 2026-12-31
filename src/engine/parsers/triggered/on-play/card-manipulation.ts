@@ -114,49 +114,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Tutor Card (Played via Shift - Merlin)
-    {
-        pattern: /^when you play this character, you may search your deck for any card, put that card into your hand, then shuffle your deck/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'tutor_card',
-                    filters: [{ type: 'card' }], // any card
-                    amount: 1,
-                    destination: 'hand',
-                    shuffle: true,
-                    reveal: false,
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Search Deck (Generic)
-    {
-        pattern: /^when you play this character, (?:you may )?search your deck for a (.+?) (character|item|card) (?:card )?and reveal that card/i,
-        handler: (match, card, text) => {
-            const subtype = match[1];
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'search_deck',
-                    filter: { subtype: subtype.toLowerCase() },
-                    destination: 'top_of_deck',
-                    shuffle: true,
-                    reveal: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Put into Inkwell (Kuzco)
     {
         pattern: /when you play this character, you may put chosen (item or location|item|location|character) into its player's inkwell/i,
@@ -180,59 +137,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                 effects: [{
                     type: 'put_into_inkwell',
                     target,
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Mufasa - Ruler of Pride Rock: Exert all cards in inkwell
-    {
-        pattern: /when you play this character, exert all cards in your inkwell/i,
-        handler: (match, card, text) => {
-            const effects: any[] = [{
-                type: 'exert',
-                target: { type: 'all_ink' }
-            }];
-
-            if (text.includes('then return')) {
-                const returnMatch = text.match(/return (\d+) cards at random from your inkwell to your hand/i);
-                if (returnMatch) {
-                    effects.push({
-                        type: 'return_from_inkwell',
-                        amount: parseInt(returnMatch[1]),
-                        random: true,
-                        destination: 'hand'
-                    });
-                }
-            }
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects,
-                rawText: text
-            } as any;
-        }
-    },
-    // HeiHei - Bumbling Rooster: Ramp if opponent has more ink
-    {
-        pattern: /^when you play this character, if an opponent has more cards in their inkwell than you, you may put the top card of your deck into your inkwell facedown and exerted/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                conditions: [{ type: 'opponent_has_more_ink' }],
-                effects: [{
-                    type: 'ramp',
-                    amount: 1,
-                    source: 'deck_top',
-                    facedown: true,
-                    exerted: true,
+                    exerted: /inkwell facedown and exerted/i.test(text),
                     optional: true
                 }],
                 rawText: text
@@ -649,60 +554,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                     filter: { type: 'character', maxCost: cost },
                     optional: true
                 }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Tutor to Top of Deck (Minnie Mouse - Drum Major)
-    {
-        pattern: /^when you play this character, you may search your deck for a (.+?) and reveal that card to all players\. Shuffle your deck and put that card on top of it/i,
-        handler: (match, card, text) => {
-            const filterText = match[1];
-            const filters: any[] = [];
-            if (filterText.includes('character')) filters.push({ type: 'character' });
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'tutor_card',
-                    filters,
-                    destination: 'deck_top',
-                    reveal: true,
-                    shuffle: true,
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Yzma - On Edge (Pull the Lever)
-    {
-        pattern: /when you play this character, if you have a card named (.+) in your discard, (.+)/i,
-        handler: (match, card, text) => {
-            const cardName = match[1];
-            // Hardcoded effect for Yzma - On Edge
-            const effects = [{
-                type: 'tutor_card',
-                filters: [{ name: 'Wrong Lever!' }],
-                destination: 'hand',
-                reveal: true,
-                shuffle: true,
-                optional: true
-            }];
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                condition: {
-                    type: 'card_in_discard',
-                    name: cardName
-                },
-                effects,
                 rawText: text
             } as any;
         }
