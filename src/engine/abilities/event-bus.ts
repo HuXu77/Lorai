@@ -48,6 +48,9 @@ export class EventBus {
                 if (context.event === GameEvent.CARD_CHALLENGES && (context as any).target?.type === 'Location'
                     && /\bchallenges? an?(?:other)? [^.,]*character/i.test(triggeredAbility.rawText ?? '')) return false;
 
+                // "Whenever a card is put into YOUR inkwell": every such card says so.
+                if (context.event === GameEvent.CARD_INKED && context.player && context.player.id !== this.card.ownerId) return false;
+
                 // Check trigger filter
                 if (triggeredAbility.triggerFilter) {
                     const filter = triggeredAbility.triggerFilter;

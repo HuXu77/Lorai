@@ -405,7 +405,10 @@ export class AbilitySystemManager {
         while (this.resolving.size) await Promise.allSettled([...this.resolving]);
     }
 
-    /** Cards leave play and the discard along many paths, so these events come from the one place they all move through. */
+    /**
+     * Cards leave play and the discard, and enter an inkwell, along many paths, so these events come from
+     * the one place they all move through.
+     */
     private cardMoved(player: any, card: any, from: ZoneType): void {
         // "If this card is in your discard" (Stitch - Experiment 626) also counts if it never was in play.
         if (card.zone === ZoneType.Discard && card.parsedEffects?.some((ability: any) => ability.condition?.type === 'in_discard')) this.registerCard(card);
@@ -414,6 +417,10 @@ export class AbilitySystemManager {
         const failed = (error: any) => this.turnManager.logger.error(`[AbilitySystem] Error after ${card.name} left ${from}`, error);
         if (from === ZoneType.Discard) this.emitEvent(GameEvent.CARD_LEFT_DISCARD, { ...context, event: GameEvent.CARD_LEFT_DISCARD }).catch(failed);
         if (from === ZoneType.Play) this.emitEvent(GameEvent.CARD_LEAVES_PLAY, { ...context, event: GameEvent.CARD_LEAVES_PLAY }).catch(failed);
+        // Whether inked or put there by an effect: no card asks which of the two it was.
+        if (card.zone === ZoneType.Inkwell && from !== ZoneType.Inkwell) {
+            this.emitEvent(GameEvent.CARD_INKED, { ...context, sourceCard: card, event: GameEvent.CARD_INKED }).catch(failed);
+        }
     }
 
     /**
