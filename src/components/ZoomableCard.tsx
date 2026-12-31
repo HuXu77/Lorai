@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CardInstance } from '../engine/models';
 import Card from './Card';
-import AbilityBadge, { extractKeywords } from './AbilityBadge';
+import AbilityBadge, { currentKeywords } from './AbilityBadge';
 
 // Standard card sizes used throughout the app
 // Cards have a 5:7 aspect ratio (width:height)
@@ -73,7 +73,7 @@ function ZoomableCard({
     const hasModifications = hasBuffs || hasDebuffs;
 
     // Extract keywords (always extract for visuals, but badges depend on prop)
-    const keywords = card.parsedEffects ? extractKeywords(card.parsedEffects as any[]) : [];
+    const keywords = currentKeywords(card);
 
     // Check for specific visual keywords
     const hasWard = keywords.some(k => k.keyword.toLowerCase() === 'ward');

@@ -1,6 +1,6 @@
 import { parseClause } from '../conditions';
 import { GameEvent } from '../abilities/events';
-import { parseCharacterChanges } from './character-changes';
+import { asChange, parseCharacterChanges } from './character-changes';
 import { parseDiscardedCards } from './discard-parser';
 import { parseForEach, splitForEach } from './for-each-parser';
 import { describeDiscount, describeExactly } from './pattern-matchers';
@@ -143,11 +143,6 @@ function putFromDiscard(sentence: string, may: boolean): Step | null {
         happened: outcome('chosen', { min: m[1] ? 1 : count }),
     };
 }
-
-/** "give chosen character +2 ¤ this turn" is "chosen character gets +2 ¤ this turn". */
-const asChange = (sentence: string) => sentence.replace(
-    /^give ((?:another )?chosen .*?character(?: of yours)?|them|him|her|(?:this|that) character) (?=(\+|-)?)/i,
-    (_all, who, plus) => `${who} ${plus ? 'gets' : 'gains'} `);
 
 function parseChange(sentence: string, may: boolean, told: Told): Step | null {
     const worded = asChange(sentence);

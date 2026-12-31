@@ -8,7 +8,7 @@ import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
-import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
+import { parseCharacterChanges, parseGift, parseTemporaryRestrictions } from './character-changes';
 import { parseForEach, splitForEach } from './for-each-parser';
 import { parseInkDrops } from './ink-drops';
 
@@ -55,6 +55,9 @@ export function parseStaticEffects(text: string): any[] {
 
     const whileHere = parseWhileHere(text);
     if (whileHere) return whileHere;
+
+    const gift = parseGift(text);
+    if (gift) return gift;
 
     // Plain stat changes are read further down, except for the parts nothing there understands
     const changes = parseCharacterChanges(text);
@@ -4353,7 +4356,8 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'restriction', // or rule_modification
             restriction: 'cant_exert_to_sing',
-            target: { type: 'all_characters', other: text.includes('Other') }
+            target: { type: 'all_characters', other: text.includes('Other') },
+            ...(/ until /.test(text) && { includesLater: true }),
         });
         return effects;
     }

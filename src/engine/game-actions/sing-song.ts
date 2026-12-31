@@ -4,7 +4,8 @@ import { CardInstance } from '../models';
 import { executePlayCard } from './play-card-action';
 
 /**
- * Get the effective singing value of a character (Cost or Singer value).
+ * A character's cost, or its printed Singer value if that is higher. What it has gained is added by
+ * TurnManager.getSingingValue, which everything else asks.
  */
 export function getSingingValue(character: CardInstance): number {
     // 1. Check parsedEffects for Singer ability
@@ -45,25 +46,7 @@ export function getSingingValue(character: CardInstance): number {
         return character.cost || 0;
     }
 
-    // 3. Fallback: Parse Singer from abilities array text
-    const abilities = (character as any).abilities || [];
-    for (const ability of abilities) {
-        const abilityText = ability.fullText || ability.effect || '';
-        const singerMatch = abilityText.match(/Singer\s+(\d+)/i);
-        if (singerMatch) {
-            const singerValue = parseInt(singerMatch[1]);
-            return Math.max(character.cost || 0, singerValue);
-        }
-    }
-
     return character.cost || 0;
-}
-
-/**
- * Check if a character can sing a song with the given cost requirement
- */
-export function canCharacterSingSong(character: CardInstance, requiredCost: number): boolean {
-    return getSingingValue(character) >= requiredCost;
 }
 
 /**

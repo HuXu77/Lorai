@@ -1,5 +1,6 @@
 import { AbilityDefinition, Card, GameEvent, generateAbilityId } from '../parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from '../static-effect-parser';
+import { parseGift } from '../character-changes';
 import { parseNameAndReveal } from '../name-and-reveal';
 import { parseChosenCards } from '../chosen-cards';
 import { parseCardBody } from '../whole-bodies';
@@ -261,6 +262,8 @@ function parseModes(text: string): any[] | null {
 export function knownEffects(text: string): any[] | null {
     const whole = parseModes(text) ?? parseNameAndReveal(text);
     if (whole) return whole;
+    const gift = parseGift(text);
+    if (gift) return gift;
     const keywords = parseTemporaryKeywords(text);
     if (keywords.length > 0) return keywords;
     for (const [pattern, build] of EFFECTS) {

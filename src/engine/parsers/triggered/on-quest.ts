@@ -569,34 +569,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // 24. Quest Trigger Debuff (Cogsworth - Majordomo)
-        // "Whenever this character quests, you may give chosen character -2 ¤ until the start of your next turn."
-        {
-            pattern: /whenever this character quests, you may give chosen character ([+-])(\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) until the start of your next turn/i,
-            handler: (match, card, text) => {
-                let stat = 'strength';
-                const symbol = match[3].toLowerCase();
-                if (['willpower', '🛡️', '⛉'].includes(symbol)) stat = 'willpower';
-                if (['lore', '◊', '⬡'].includes(symbol)) stat = 'lore';
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'modify_stats',
-                        stat,
-                        amount: parseInt(match[2]) * (match[1] === '-' ? -1 : 1),
-                        target: { type: 'chosen_character' },
-                        duration: 'next_turn_start'
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
-
         // Hen Wen - Prophetic Pig: Quest to Scry
         // "Whenever this character quests, look at the top card of your deck. Put it on either the top or the bottom of your deck."
         {
@@ -818,36 +790,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Flash - Records Specialist: Give subtype character stats
-        // "Whenever this character quests, you may give chosen Detective character +2 ¤ this turn."
-        {
-            pattern: /whenever this character quests, you may give chosen (.+) character ([+-]\d+) ([◊¤🛡️⛉]) this turn/i,
-            handler: (match, card, text) => {
-                const subtype = match[1];
-                const amount = parseInt(match[2]);
-                const statSymbol = match[3];
-                const stat = statSymbol === '◊' ? 'lore' : (statSymbol === '¤' ? 'strength' : 'willpower');
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'modify_stats',
-                        stat,
-                        amount,
-                        target: {
-                            type: 'chosen_character',
-                            filter: { subtypes: [subtype] }
-                        },
-                        duration: 'turn',
-                        optional: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
 
         // Item: Whenever a character quests -> Look at top 2 (Hen Wen's Visions)
         // "Whenever a character quests, you may look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of your deck."

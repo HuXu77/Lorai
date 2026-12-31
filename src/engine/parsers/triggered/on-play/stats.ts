@@ -133,34 +133,6 @@ export const STATS_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Give chosen [subtype] character [keyword] +[value] until [duration]
-    {
-        pattern: /give chosen (.+?) character (resist|ward) (\+\d+) until (?:the start of your next turn|end of turn)/i,
-        handler: (match, card, text) => {
-            const subtype = match[1];
-            const keyword = match[2].charAt(0).toUpperCase() + match[2].slice(1).toLowerCase();
-            const value = parseInt(match[3].substring(1)); // Remove '+'
-            const duration = text.match(/until the start of your next turn/i) ? 'until_next_turn' : 'until_end_of_turn';
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'grant_keyword',
-                    keyword,
-                    value,
-                    target: {
-                        type: 'chosen_character',
-                        filter: { subtype }
-                    },
-                    duration
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Fergus McDuck: Grant keyword to chosen character (Generic with subtype optional)
     {
         pattern: /when you play this character, chosen (?:(?:([a-z]+) )?character(?: of yours)?)? gains (ward|evasive|support|rush|challenger \+\d+|resist \+\d+) (?:(this turn)|(until the start of your next turn))/i,
@@ -187,34 +159,6 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                     keyword,
                     target,
                     duration
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Give another chosen character [keyword] +[value] until [duration]
-    {
-        pattern: /give another chosen character (resist|ward) (\+\d+) until (?:the start of your next turn|end of turn)/i,
-        handler: (match, card, text) => {
-            const keyword = match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
-            const value = parseInt(match[2].substring(1));
-            const duration = text.match(/until the start of your next turn/i) ? 'until_next_turn' : 'until_end_of_turn';
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'grant_keyword',
-                    keyword,
-                    value,
-                    target: {
-                        type: 'chosen_character',
-                        filter: { other: true }
-                    },
-                    duration,
-                    optional: text.includes('you may')
                 }],
                 rawText: text
             } as any;

@@ -8,7 +8,7 @@ import type { ILogger } from './logger';
 import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as drawCardsHelper } from './phases';
 import { executeRecalculateEffects, executeResolveEffect } from './effects';
 import type { PlayOptions } from './game-actions/play-card-action';
-import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
+import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper } from './game-actions';
 import { returnTemporaryShifts } from './game-actions/temporary-shift';
 import { questProblem } from './game-actions/quest-action';
 import { passProblem } from './game-actions/must-act';
@@ -664,16 +664,9 @@ export class TurnManager {
         const extra = (this.game.state.activeEffects as any[])
             .filter(e => e.modificationType === 'modify_sing_cost' && e.targetCardIds?.includes(character.instanceId))
             .reduce((sum, e) => sum + (e.params?.amount ?? 0), 0);
-        return getSingingValueHelper(character) + extra + this.abilitySystem.getSingingBonus(character);
+        return Math.max(getSingingValueHelper(character), this.abilitySystem.getGrantedSinger(character))
+            + extra + this.abilitySystem.getSingingBonus(character);
     }
-
-    /**
-     * Check if a character can sing a song with the given cost requirement
-     */
-    private canCharacterSingSong(character: CardInstance, requiredCost: number): boolean {
-        return canCharacterSingSongHelper(character, requiredCost);
-    }
-
 
     public trackZoneChange(card: CardInstance, fromZone: ZoneType, toZone: ZoneType) {
         if (!this.game.state.turnHistory) {

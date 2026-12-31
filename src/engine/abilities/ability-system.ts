@@ -7,7 +7,7 @@
 
 import { cardsUnder } from '../cards-under';
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
-import { allowsChallengingReady, forbiddenActions, isInForce, pricedActions, RequiredAction, RestrictedAction, restrictsChallenger } from './static-restrictions';
+import { allowsChallengingReady, forbiddenActions, isForbiddenByActiveEffect, isInForce, pricedActions, RequiredAction, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
@@ -344,6 +344,8 @@ export class AbilitySystemManager {
                 return true;
             }
         }
+        // "Characters can't exert to sing songs until the start of your next turn." (Gantu)
+        if (action === 'sing') return isForbiddenByActiveEffect(this.turnManager.game.state, action, subject);
         // "Chosen character of yours can't be challenged until the start of your next turn."
         return action === 'be_challenged' && ((this.turnManager.game?.state?.activeEffects ?? []) as any[]).some(e =>
             e.type === 'restriction' && e.restrictionType === 'cant_be_challenged' && e.targetCardIds?.includes(subject.instanceId));
@@ -406,6 +408,13 @@ export class AbilitySystemManager {
     dealsDamageWithWillpower(card: any): boolean {
         return [...this.activeStaticEffects(e => e.type === 'deal_damage_with_willpower', card)]
             .some(([source, effect]) => this.staticEffectTargets(card, effect.target, source));
+    }
+
+    /** "While you have a song card in your discard, this character gains Singer 3": the N it has gained now, or 0. */
+    getGrantedSinger(card: any): number {
+        const grants = (e: any) => e.type === 'grant_keyword' && e.keyword === 'Singer' && e.amount;
+        return Math.max(0, ...[...this.activeStaticEffects(grants, card)]
+            .filter(([source, effect]) => this.staticEffectTargets(card, effect.target, source)).map(([, effect]) => effect.amount));
     }
 
     /** "Your characters named Stitch count as having +1 cost to sing songs." */

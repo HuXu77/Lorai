@@ -17,7 +17,7 @@ const PRONOUN = /^(?:they|it|he|she)$/i;
 /** Read as a subtype by the patterns above, but it is a state. */
 const NOT_A_SUBTYPE = /^(?:damaged|undamaged|exerted|ready|other|opposing)$/i;
 
-const KEYWORD = /^(Rush|Evasive|Alert|Ward|Bodyguard|Support|Reckless|(?:Resist|Challenger)(?= \+))(?: \+(\d+))?$/i;
+const KEYWORD = /^(Rush|Evasive|Alert|Ward|Bodyguard|Support|Reckless|Adventurous|Singer|(?:Resist|Challenger)(?= \+))(?: \+?(\d+))?$/i;
 const STAT = /^([+-]\d+) (¤|⛉|◊)$/;
 const RETURNS_TO_HAND = /^When this character is banished in a challenge, (you may )?return this card to your hand$/i;
 
@@ -60,6 +60,8 @@ function parseChange(verb: string, change: string): any | null {
     if ((m = change.match(KEYWORD))) {
         return { type: 'grant_keyword', keyword: capitalized(m[1]), ...(m[2] && { amount: parseInt(m[2]) }) };
     }
+    if ((m = change.match(/^counts as having ([+-]\d+) cost to sing songs$/i))) return { type: 'modify_sing_cost', amount: parseInt(m[1]) };
+    if (/^can't (?:⟳|exert) to sing songs$/i.test(change)) return { type: 'restriction', restriction: 'cant_exert_to_sing' };
     // Arthur - King Victorious; Mulan - Imperial General
     if (/^(?:can|This character can) challenge ready characters$/i.test(change)) {
         return { type: 'grant_ability', ability: 'can_challenge_ready' };
@@ -121,6 +123,20 @@ export function parseCharacterChanges(text: string): any[] | null {
             ...(duration && { duration }),
         });
     }
+    return effects;
+}
+
+/** "give chosen character +2 ¤ this turn" is "chosen character gets +2 ¤ this turn". */
+export const asChange = (sentence: string) => sentence.replace(
+    /^give ((?:another )?chosen .*?character(?: of yours)?|them|him|her|(?:this|that) character) (?=(\+|-)?)/i,
+    (_all, who, plus) => `${who} ${plus ? 'gets' : 'gains'} `);
+
+/** "You may give chosen character -2 ¤ until the start of your next turn": choosing nobody declines. */
+export function parseGift(text: string): any[] | null {
+    const m = text.trim().match(/^you may (give .+)$/i);
+    const effects = m && parseCharacterChanges(asChange(m[1]));
+    if (effects?.[0].target.type !== 'chosen_character') return null;
+    effects[0].target.upTo = true;
     return effects;
 }
 

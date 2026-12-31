@@ -45,6 +45,14 @@ function detectAbilityDuration(text: string): 'permanent' | 'until_end_of_turn' 
     return 'permanent';
 }
 
+const LASTING = ['modify_stats', 'grant_keyword', 'remove_keyword', 'restriction', 'grant_ability'];
+
+/** An effect whose own parser missed the "until the start of your next turn" would end with this turn. */
+function lastUntilNextTurn(effect: any): void {
+    if (LASTING.includes(effect.type) && [undefined, 'permanent'].includes(effect.duration)) effect.duration = 'until_next_turn_start';
+    effect.effects?.forEach(lastUntilNextTurn);
+}
+
 // Debug logging: Enable with PARSER_LOG=true
 export const PARSER_LOG = process.env.PARSER_LOG === 'true';
 export function log(...args: any[]) {
@@ -322,6 +330,7 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
         if (!ability.duration) {
             ability.duration = detectAbilityDuration(ability.rawText);
         }
+        if (ability.type !== 'static' && ability.duration === 'next_turn_start') ability.effects?.forEach(lastUntilNextTurn);
     }
 
     console.log(`[PARSE COMPLETE] ${card.name}: returning ${abilities.length} abilities`, abilities.map((a: any) => ({ type: a.type, keyword: a.keyword, trigger: a.trigger })));

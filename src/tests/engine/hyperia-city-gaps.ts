@@ -34,20 +34,16 @@ export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
     'Sir Kay - Determined to Win': { why: '"while you have an ink drop" is ignored: always Challenger +3', guards: ['ink drop', 'clause'] },
     'Baloo - Delivery Pilot': { why: '"unless you got an ink drop this turn"', guards: ['ink drop', 'unread ability', 'effect'] },
     'Jousting Match': { why: 'always 2 damage, ink drop removed or not', guards: ['ink drop', 'clause', 'effect'] },
-    // Adventurous
-    'Nick Wilde - Inquisitive Harbormaster': { why: 'giving Adventurous to a character is unread (as a printed keyword it works)', guards: ['adventurous', 'unread ability'] },
     // wording that is new, or read wrongly
     'Clawhauser - Safety Officer': { why: 'can be played without another character played this turn', guards: ['unread ability', 'effect'] },
     'Lionheart - Incumbent Mayor': { why: 'one character gets the lore instead of up to 2', guards: [] },
     'Aurora - Delightful Musician': { why: 'the song played this turn is not returned', guards: ['limit', 'unread ability', 'effect'] },
     'Russell - Finding Adventure': { why: 'reveal 2, take the characters', guards: ['unparseable', 'cost', 'unread ability', 'effect'] },
-    'Miguel Rivera - Street Musician': { why: 'sings as Singer 3 even without a song in the discard', guards: [] },
     'Shed Your Weary Load': { why: 'discard every non-character card revealed', guards: ['inert action', 'unread ability', 'effect'] },
     'Never Too Far Apart': { why: 'look at 9, take up to 3 Singers', guards: ['inert action', 'unread ability', 'effect'] },
     'Remember Me': { why: 'play characters from the discard this turn', guards: ['inert action', 'unread ability', 'effect'] },
     'Ancestral Guitar': { why: '"counts as having +2 cost to sing" is read as a keyword without meaning', guards: [] },
     'Speaker Stack': { why: '+1 ⛉ is lost', guards: [] },
-    'Mamá Imelda\'s Blessing': { why: '"can\'t ⟳ to sing songs" is lost, and -1 ¤ ends with the turn', guards: ['effect'] },
     'Mamá Coco - Visiting the Park': { why: 'cards put from the deck into the discard', guards: ['unparseable', 'unread ability', 'effect'] },
     'Mamá Imelda - No-Nonsense Ancestor': { why: 'put 3 cards on the bottom or banish her', guards: ['unparseable', 'unread ability', 'effect'] },
     'Goliath - Transformed Warrior': { why: 'the once-a-turn discard cannot be used', guards: [] },
@@ -98,7 +94,6 @@ export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
     'People Gonna Come Here': { why: 'the singer does not move there', guards: ['clause'] },
     'Hyperia City Express': { why: 'Hyperia City locations get no ⛉', guards: ['unread ability', 'effect'] },
     // bugs that old cards have too
-    'Priya Mangal - Immovable Fan': { why: '"until the start of your next turn" on a stat change ends with this turn', guards: [] },
     'Everyone Knows Juanita': { why: 'the song is already in the discard when it counts to 10', guards: [] },
     'Daisy Duck - Savvy Investor': { why: 'the card from the hand enters the inkwell ready', guards: [] },
 };
