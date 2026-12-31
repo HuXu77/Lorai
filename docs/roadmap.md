@@ -93,6 +93,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.32 | Printed limits and ability costs are never dropped: limits 25 → 1 card, costs 18 → 7, with a guard for each. The player picks what to pay with | `ability-cost.ts`, `chosen-cards.ts`, `use-ability.ts`, `printed-{limits,costs}-guard.test.ts` | ✅ 2026-12-31 |
 | 2.33 | Order of play: each turn step finishes before the next, no second action meanwhile; every card is played through `playCard`; every card put into an inkwell is announced; one Shift price for engine, bot and menu; Combo and Duo Shift cover both characters | `phases/`, `actions.ts`, `play-card-action.ts`, `card-play-helpers.ts` | ✅ 2026-12-31 |
 | 2.34 | Activated abilities given to other characters (7 cards) | `parsers/granted-ability.ts`, `ability-system.ts` | ✅ 2026-12-31 (done with 2.21) |
+| 2.35 | Cards that lose part or all of their text (the lists below: "half the text lost", "nothing parsed", 2.32 and 2.33 notes), with a guard that finds unread sentences | `parsers/*`, new guard | 🔄 |
+| 2.36 | Characters covered by Shift: "cards under" counts them, effects on them carry over; effects that say "shift" really shift; "until the start of your next turn" ends at the right moment; the bot moves to locations | `play-card-action.ts`, `phases/`, `ai/` | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -192,7 +194,7 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 
 | # | Task | Notes | Status |
 |---|---|---|---|
-| 3.1 | Import card data and images | `update:cards`; also brings promo printings and 3 text changes. The guards will go red until 3.2–3.5 land | ☐ |
+| 3.1 | Import card data and images | `update:cards`; also brings promo printings and 3 text changes. The guards will go red until 3.2–3.5 land | 🔄 |
 | 3.2 | Ink drops: per-player pool, "get N ink drops", spend to pay any ⬡ cost, UI, bot | 45 cards. Largest item; split into engine / parser / UI | ☐ |
 | 3.3 | "If you removed an ink drop to play this" | needs 3.2 | ☐ |
 | 3.4 | Adventurous keyword: can't challenge, must quest if able | 2 cards | ☐ |
@@ -275,3 +277,6 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-31** — 2.32 merged: 6,439 unit tests and 36 related browser tests passed. Not yet deployed. 2.34 split off.
 - **2026-12-31** — 2.15, 2.16, 2.21, 2.33 and 2.34 merged. The guards for conditions, limits and costs are all at zero. The browser tests found what the engine
   tests could not: the menu compared card copies, so Belle - Always Reading's Shift discount never showed.
+- **2026-12-31** — Deployed `9b21f53` (2.15, 2.16, 2.21, 2.32–2.34): 6,550 unit tests, 530 browser tests, clean build, 1,200 random games. The debug page
+  `/debug/ui` is not in git, so `complex-scenarios.spec.ts` fails in a fresh worktree until it is copied there.
+- **2026-12-31** — Next wave started: 3.1, 2.35 and 2.36.
