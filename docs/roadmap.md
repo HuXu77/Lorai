@@ -66,7 +66,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.7 | "While …" and "unless …" clauses, reworded reprints | `conditions/*`, guard | ✅ 2026-12-30 (89 → 30 clauses; 25 of the rest are 2.12, 2.13 leftovers and 2.16) |
 | 2.8 | Cards whose effects were parsed wrongly (about 30, and others with the same wording); "takes no damage from challenges"; "X or Y" names; triggers and halves of cards that were lost | `parsers/{chosen-cards,whole-bodies}.ts`, `triggered/event-clause.ts`, `combat/challenge.ts` | ✅ 2026-12-31 |
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
-| 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
+| 2.10 | Engine bugs found along the way (list below) | one agent per item | ◐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
 | 2.12 | Location buffs "while here" | `parsers/while-here.ts`, `effects/recalculate.ts` | ✅ 2026-12-30 (51 → 35 cards; 18 locations. Hundred Acre Island - Pooh's Home is 2.24) |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
@@ -214,9 +214,9 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Static effects on "opposing characters" (old C1). May be small now: `targetsOf` in `recalculate.ts` only looks at the controller's cards | ☐ |
+| 4.1 | Static effects on "opposing characters" (old C1). May be small now: `targetsOf` in `recalculate.ts` only looks at the controller's cards | ◐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
-| 4.3 | Execution tests for sets 11–13 (~547 cards referenced by no test as of August) | ☐ |
+| 4.3 | Execution tests for sets 11–13 (~547 cards referenced by no test as of August) | ◐ |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
@@ -305,3 +305,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   games, 44 browser tests of the mechanics (3 new) and a clean build passed. Not deployed. Left in Phase 3: 3.4, 3.5b, 3.5c and the rest of 3.7, all in one branch.
 - **2026-12-31** — 3.4, 3.5b, 3.5c and 3.7 merged: Phase 3 is done, all of Hyperia City works. Decks can't contain cards of The Great Hunny Rescue. Checked for the
   deploy: unit tests, 300 random games, a clean build and the full browser suite on the final code, and 1,200 random games just before the last wording fix. Pushed.
+- **2026-12-31** — Deployed `0a74c5a`; 9 browser tests of the new cards passed on the live site. Next wave: the bug list (2.10) with 4.1, and 4.3 for set 13.
