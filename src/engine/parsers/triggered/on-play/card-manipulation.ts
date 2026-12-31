@@ -324,7 +324,8 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                 effects: [{
                     type: 'shuffle_from_discard',
                     destination: 'deck',
-                    filter
+                    filter,
+                    ...(/you may shuffle/i.test(text) && { optional: true })
                 }],
                 rawText: text
             } as any;

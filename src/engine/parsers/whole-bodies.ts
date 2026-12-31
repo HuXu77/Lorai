@@ -273,6 +273,24 @@ export const CARD_BODIES: Body[] = [
         })],
     },
     {
+        pattern: /^each player may draw a card\.?$/i, // Amethyst Chromicon, Donald Duck - Perfect Gentleman
+        build: () => [{ type: 'draw', amount: 1, target: { type: 'all_players' }, optional: true }],
+    },
+    {
+        pattern: /^you may put that card into your inkwell facedown and exerted\.?$/i, // Motunui - Island Paradise
+        build: () => [{ type: 'put_into_inkwell', target: { type: 'trigger_card' }, exerted: true, optional: true }],
+    },
+    {
+        pattern: /^you may reveal an? (.+? card) in your hand to gain (\d+) lore\.?$/i, // Mirabel Madrigal - Curious Child
+        build: m => {
+            const filter = parseCardFilter(m[1]);
+            return filter && [
+                { type: 'choose', as: 'revealed', target: mineUpTo('chosen_card', { zone: 'hand', ...filter }) },
+                when(outcome('revealed'), { type: 'gain_lore', amount: Number(m[2]) }),
+            ];
+        },
+    },
+    {
         // If I Didn't Have You. There is one other player.
         pattern: /^you and another chosen player each draw (\d+) cards\.?$/i,
         build: m => [{ type: 'draw', amount: Number(m[1]) }, opponentDoes({ type: 'draw', amount: Number(m[1]) })],
