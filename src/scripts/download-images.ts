@@ -156,10 +156,10 @@ async function main() {
                 break;
             case '--help':
                 console.log(`
-Usage: npx ts-node src/scripts/download-images.ts [options]
+Usage: npx ts-node -T src/scripts/download-images.ts [options]
 
 Options:
-  --variant <full|thumbnail|foilMask>  Download only specific variant (default: all)
+  --variant <full|thumbnail|foilMask>  Download only specific variant (default: all; the app shows only full)
   --force                              Re-download existing images
   --concurrency <number>               Number of parallel downloads (default: 10)
   --set <setCode>                      Download only specific set

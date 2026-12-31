@@ -32,3 +32,6 @@ test-results/
 /tag-tests.js
 /uncovered-*.json
 *.log
+
+# output of scripts/check.sh and parse-diff.sh
+.checks/
