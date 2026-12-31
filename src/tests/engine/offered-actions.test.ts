@@ -6,6 +6,7 @@ import { activationCost } from '../../engine/game-actions/use-ability';
 import { shiftOptions } from '../../engine/turn-manager/card-play-helpers';
 import { describeCost, getActivatedAbilities } from '../../utils/ability-helpers';
 import { playBotTurn } from '../../ai/bot-turn';
+import { HeuristicBot } from '../../ai/heuristic-bot';
 
 /** What the bots and the card menu are offered is what the engine allows, and the other way round. */
 
@@ -238,5 +239,46 @@ describe("the bot's turn ends", () => {
         expect(taken).toEqual([ActionType.Challenge, ActionType.PassTurn]);
         expect(target.damage > 0 || g.opp.discard.includes(target)).toBe(true);
         expect(g.active).toBe(g.opp);
+    });
+});
+
+describe('moving to a location', () => {
+    const TOWER = "The Sorcerer's Tower - Wondrous Workspace"; // move 2, +1 ◊ while here
+    const PLAIN = 'Agrabah - Marketplace'; // move 1, no text
+    const setReadyInk = (n: number) => g.me.inkwell.forEach((c: any, i: number) => { c.ready = i < n; });
+    const botTurn = async () => {
+        const bot = new HeuristicBot(g.h.turnManager);
+        bot.onGameStart(g.me.id, g.h.turnManager.game.state);
+        await playBotTurn(g.h.turnManager, bot);
+        expect(g.active).toBe(g.opp);
+    };
+
+    it('offers what can be paid for, but not the location the character is at', async () => {
+        const character = g.board('Stitch - New Dog');
+        const [tower, plain] = [g.board(TOWER), g.board(PLAIN)];
+        const targets = () => offered(ActionType.Move, character).map(a => a.destinationId);
+        expect(targets()).toEqual([tower.instanceId, plain.instanceId]);
+        await g.move(character, plain);
+        expect(targets()).toEqual([tower.instanceId]);
+        setReadyInk(1);
+        expect(targets()).toEqual([]);
+        expect(offered(ActionType.Move, tower)).toEqual([]);
+        await expect(g.move(character, plain)).rejects.toThrow();
+    });
+
+    it('the bot goes where it gains something before it quests, and stays away otherwise', async () => {
+        const character = g.board('Stitch - New Dog');
+        const [tower] = [g.board(TOWER), g.board(PLAIN)];
+        await botTurn();
+        expect(character.locationId).toBe(tower.instanceId);
+        expect(g.me.lore).toBe(2); // 1 of its own
+    });
+
+    it('the bot doesn\'t pay for a location that gives the character nothing', async () => {
+        const character = g.board('Stitch - New Dog');
+        g.board(PLAIN);
+        g.board("Bad-Anon - Villain Support Center"); // Villains only
+        await botTurn();
+        expect(character.locationId).toBeUndefined();
     });
 });

@@ -23,9 +23,9 @@ import { matchesCardFilter } from '../../engine/abilities/filters';
  */
 describe('play_from_discard — self-target fallback', () => {
 
-    async function playFromHand(opts: { discard: string[] }) {
+    async function playFromHand(opts: { discard: string[]; play?: string[] }) {
         const { game, turnManager, p1Id } = await createDebugGameState({
-            player1: { hand: ['Metamorphosis'], discard: opts.discard, ink: 15 },
+            player1: { hand: ['Metamorphosis'], discard: opts.discard, play: opts.play, ink: 15 },
             player2: { play: ['Stitch - Rock Star'], ink: 5 }
         });
 
@@ -55,14 +55,15 @@ describe('play_from_discard — self-target fallback', () => {
         ).toHaveLength(1);
     }, 30000);
 
-    it('plays the chosen character out of the discard (APP-610)', async () => {
+    it('shifts the chosen character out of the discard (APP-610)', async () => {
         const { player, metamorphosisId } = await playFromHand({
-            discard: ['Mickey Mouse - True Friend']
+            discard: ['Stitch - Rock Star'],
+            play: ['Stitch - New Dog'],
         });
 
         // The card actually works: the character leaves the discard and enters play.
-        expect(player.play.some((c: any) => c.name?.includes('Mickey Mouse'))).toBe(true);
-        expect(player.discard.some((c: any) => c.name?.includes('Mickey Mouse'))).toBe(false);
+        expect(player.play.map((c: any) => c.fullName)).toEqual(['Stitch - Rock Star']);
+        expect(player.discard.some((c: any) => c.name === 'Stitch')).toBe(false);
 
         // ...and the Action itself still resolves exactly once and never self-plays.
         expect(player.play.filter((c: any) => c.name === 'Metamorphosis')).toHaveLength(0);

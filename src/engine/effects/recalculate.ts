@@ -9,6 +9,7 @@
  * - Calculates dynamic stats (e.g. "Get +1 lore for each X")
  */
 
+import { hasCardUnder } from '../cards-under';
 import { gateOpen } from '../conditions';
 import { evaluateLegacyCondition } from '../conditions/legacy';
 import { isInForce } from '../abilities/static-restrictions';
@@ -570,9 +571,7 @@ export function evaluateCondition(player: PlayerState, condition: any, sourceCar
             return (stat || 0) >= condition.threshold;
 
         case 'has_card_under':
-            // Check both sourceCard.cardsUnder and sourceCard.meta.cardsUnder
-            const cardsUnder = sourceCard?.meta?.cardsUnder || sourceCard?.cardsUnder;
-            return !!(cardsUnder && cardsUnder.length > 0);
+            return hasCardUnder(sourceCard);
 
         case 'filter':
         case 'has_character':

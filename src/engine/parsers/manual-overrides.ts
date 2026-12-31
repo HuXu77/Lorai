@@ -31,7 +31,7 @@ export const ManualOverrides: Record<string, any[]> = {
     }],
     "Metamorphosis": [{
         type: "activated",
-        effects: [{ type: "play_from_discard", target: { type: "chosen_card_in_discard", filter: { cardType: "character" } }, free: true }]
+        effects: [{ type: "play_from_discard", target: { type: "chosen_card_in_discard", filter: { cardType: "character" } }, free: true, shift: "must" }]
     }],
 
     // APP-701 (inert songs): "Search your deck for a location card, reveal that card to all

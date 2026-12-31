@@ -3,6 +3,7 @@ import { GameState } from '../engine/models';
 import { GameAction } from '../engine/models';
 import { TurnManager, ActionType } from '../engine/actions';
 import { ActionGenerator } from './action-generator';
+import { worthOfBeingAt } from './location-worth';
 import { GameLogger } from '../engine/logger';
 
 export class HeuristicBot implements Bot {
@@ -189,6 +190,16 @@ export class HeuristicBot implements Bot {
         return value;
     }
 
+    /** After the good cards and before questing, which a location can add to; below passing if it isn't worth the ink. */
+    private evaluateMove(action: GameAction, player: any): number {
+        const find = (id?: string) => player.play.find((c: any) => c.instanceId === id);
+        const [character, location] = [find(action.cardId), find(action.destinationId)];
+        const from = find(character?.locationId);
+        const gain = worthOfBeingAt(character, location, player.play) - (from ? worthOfBeingAt(character, from, player.play) : 0)
+            - this.turnManager.abilitySystem.getModifiedMoveCost(character, location);
+        return gain > 0 ? 110 + gain : -1000;
+    }
+
     async decideAction(gameState: GameState): Promise<GameAction> {
         const validActions = this.actionGenerator.getPossibleActions(gameState, this.playerId);
 
@@ -372,6 +383,10 @@ export class HeuristicBot implements Bot {
 
                 case ActionType.SingSong:
                     score += 40;
+                    break;
+
+                case ActionType.Move:
+                    score += this.evaluateMove(action, player);
                     break;
 
                 case ActionType.PassTurn:

@@ -1,4 +1,5 @@
-import { isResolving } from '../../game-actions/play-card-action';
+import { isResolving, PlayOptions } from '../../game-actions/play-card-action';
+import { waysToPlay } from '../../game-actions/ways-to-play';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
@@ -452,9 +453,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Play card from discard (paying cost or free). Always YOUR discard, which most
                 // parsers leave out of the target.
                 const playTarget = effect.target ?? (effect.filter && { type: 'chosen_card_in_discard', filter: effect.filter });
+                const options: PlayOptions = { free: effect.free, exerted: effect.enters_exerted || effect.exerted, shift: effect.shift };
+                // What can't be paid for, or has nothing to be shifted onto, can't be chosen
+                const unplayable = effect.free && !effect.shift ? [] : player.discard
+                    .filter((card: any) => waysToPlay(this.turnManager, player, card, options).length === 0).map((card: any) => card.instanceId);
                 let playTargets = await this.executor.resolveTargets(
                     playTarget && typeof playTarget === 'object'
-                        ? { ...playTarget, filter: { ...playTarget.filter, mine: true } }
+                        ? { ...playTarget, filter: { ...playTarget.filter, mine: true, ...(unplayable.length && { excludeIds: unplayable }) } }
                         : playTarget,
                     context
                 );
@@ -484,7 +489,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                 const playedCards: any[] = [];
                 for (const card of playTargets.filter((c: any) => !isResolving(c))) {
-                    const options = { free: effect.free, exerted: effect.enters_exerted || effect.exerted };
                     if (!await this.executor.playCard(card, context, options)) continue;
                     playedCards.push(card);
                     // "… then put it on the bottom of your deck instead of into your discard."

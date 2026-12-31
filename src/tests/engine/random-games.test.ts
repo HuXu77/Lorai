@@ -2,7 +2,8 @@
 /**
  * Plays full games with random decks and random choices, and checks after every action that no
  * card was duplicated, lost or left in the wrong place, that no character or location stayed in play
- * with damage at or above its willpower, that no turn got stuck, that nothing threw, and that no action set off an endless chain of triggers.
+ * with damage at or above its willpower, that no effect was
+ * left on a covered character, that no turn got stuck, that nothing threw, and that no action set off an endless chain of triggers.
  *
  * Everything is seeded, Math.random included, so a failure names the game that reproduces it:
  *   RANDOM_GAMES_SEED=1234 RANDOM_GAMES=1 npx vitest run src/tests/engine/random-games.test.ts
@@ -13,6 +14,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { TestHarness } from '../engine-test-utils';
 import { ActionType, ZoneType } from '../../engine/models';
+import { shiftedUnder } from '../../engine/cards-under';
 import { getValidActions } from '../../engine/ai/valid-actions';
 import { GameEvent } from '../../engine/abilities/events';
 
@@ -74,6 +76,14 @@ function findProblems(players: any[], cards: Map<string, any>): string[] {
         }
     }
     return problems;
+}
+
+/** An effect with a duration goes along to the character shifted onto the one it was on. */
+function findLeftBehind(players: any[], activeEffects: any[]): string[] {
+    const covered = new Map(players.flatMap(player => player.play.flatMap(shiftedUnder)).map((card: any) => [card.instanceId, card.fullName]));
+    return activeEffects.filter(effect => !['while_active', 'while_condition'].includes(effect.duration))
+        .flatMap(effect => [effect.targetCardId, ...(effect.targetCardIds ?? [])].filter(id => covered.has(id))
+            .map(id => `${effect.type} (${effect.duration}) is still on ${covered.get(id)}, which is covered`));
 }
 
 /** Remember the stack of every write to a zone array, by card. */
@@ -191,7 +201,7 @@ async function playGame(seed: number) {
             for (const card of players.flatMap(player => [...player.inkwell])) {
                 if (!inkwells.has(card) && !inked.has(card)) problems.push(`${card.fullName} was put into an inkwell unannounced`);
             }
-            problems.push(...findProblems(players, cards));
+            problems.push(...findProblems(players, cards), ...findLeftBehind(players, state.activeEffects));
         }
     } catch (error) {
         onError(error);

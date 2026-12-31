@@ -1,3 +1,4 @@
+import { cardsUnder } from '../cards-under';
 import { matchesFilter } from '../abilities/card-filter';
 import { CardPhrase, countPhrase, parseCardPhrase } from './board';
 import { GameEvent } from '../abilities/events';
@@ -93,7 +94,7 @@ function countOf(count: Count, ctx: CountContext): number {
             return (count.on === 'self' ? card : ctx.target)?.damage ?? 0;
         case 'banished_in_challenge': return new Set(turnEntries(ctx.turnManager, GameEvent.CHARACTER_BANISHED_IN_CHALLENGE)
             .filter(e => e.inChallenge && e.card?.ownerId !== player.id).map(e => e.card?.instanceId)).size;
-        case 'cards_under': return (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length;
+        case 'cards_under': return cardsUnder(card).length;
         case 'ink_types': {
             const inks = player.play.filter((c: any) => c.type === 'Character').flatMap((c: any) => String(c.color ?? '').split('-'));
             return new Set(inks.filter(Boolean)).size;

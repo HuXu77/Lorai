@@ -1,3 +1,4 @@
+import { hasCardUnder } from '../cards-under';
 import { describeUnknownKeys, matchesFilter } from '../abilities/card-filter';
 import { ZoneType } from '../models';
 import { turnEntries } from './turn-log';
@@ -200,7 +201,7 @@ const RULES: Record<string, Evaluate> = {
     while_exerted: exertedSelf,
     self_status: (condition, ctx) => isExerted(ctx.card) === (condition.status === 'exerted'),
     has_no_damage: (_c, ctx) => (ctx.card?.damage ?? 0) === 0,
-    has_card_under: (_c, ctx) => (ctx.card?.meta?.cardsUnder ?? ctx.card?.cardsUnder ?? []).length > 0,
+    has_card_under: (_c, ctx) => hasCardUnder(ctx.card),
     self_has_damage: (_c, ctx) => (ctx.card?.damage ?? 0) > 0,
     self_stat_check: (condition, ctx) =>
         compare(ctx.card?.[condition.stat] ?? 0, condition.operator, condition.value),
