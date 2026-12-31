@@ -1760,10 +1760,12 @@ export class EffectExecutor {
 
                 // Better prompts
                 let prompt = `Choose a target for ${context.abilityName || 'ability'}`;
+                if (target.type.includes('card')) prompt = 'Choose a card';
                 if (target.type.includes('character')) prompt = 'Choose a character';
                 if (target.type.includes('item')) prompt = 'Choose an item';
                 if (target.type.includes('location')) prompt = 'Choose a location';
                 if (target.type === 'chosen_opposing_character') prompt = 'Choose an opposing character';
+                prompt = (target as any).prompt ?? prompt;
                 if (context.abilityName) prompt += ` (${context.abilityName})`;
 
                 // Request choice SYNCHRONOUSLY -> NOW ASYNC
