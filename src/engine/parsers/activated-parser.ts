@@ -1,6 +1,6 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parsePutUnderItemAction, parsePlayFromUnderItemAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
@@ -1000,11 +1000,11 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     if (putUnderMatch) {
         const cardType = putUnderMatch[1] || 'card';
         effects.push({
-            type: 'put_under_card',
+            type: 'put_card_under',
             source: 'discard',
-            destination: 'self',
-            filter: { type: cardType },
-            faceup: true
+            filter: { cardType: cardType.toLowerCase() },
+            facedown: false,
+            target: { type: 'self' }
         });
     }
 
@@ -1014,8 +1014,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         const cardType = playFromUnderMatch[1]; // e.g. "character"
         effects.push({
             type: 'play_from_under_card',
-            filter: { type: cardType },
-            duration: 'turn'
+            filter: { cardType: cardType.toLowerCase().replace(/s$/, '') }
         });
     }
 

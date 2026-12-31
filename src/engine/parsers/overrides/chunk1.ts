@@ -317,7 +317,7 @@ export const chunk1Overrides: Record<string, any[]> = {
       effects: [
         {
           type: "put_card_under",
-          source: "top_deck",
+          source: "top_of_deck",
           facedown: true,
           target: { type: "self" }
         }
@@ -433,7 +433,7 @@ export const chunk1Overrides: Record<string, any[]> = {
       effects: [
         {
           type: "put_card_under",
-          source: "top_deck",
+          source: "top_of_deck",
           facedown: true,
           target: { type: "self" }
         }
@@ -442,23 +442,19 @@ export const chunk1Overrides: Record<string, any[]> = {
     },
     {
       type: "triggered",
-      event: GameEvent.CHARACTER_BANISHED_IN_CHALLENGE,
+      event: GameEvent.CHARACTER_BANISHED_IN_CHALLENGE, // he is still in play, with his cards
       eventConditions: [
         { type: "is_self" }
       ],
-      optional: true,
       effects: [
         {
-          type: "optional_trigger",
-          effect: {
-            // Custom effect: move all cards from under self to target
-            type: "move_cards_under",
-            from: { type: "self" },
-            to: {
-              type: "chosen_character_or_location",
-              filter: { owner: "self", excludeSelf: true }
-            }
-          } as any
+          type: "put_card_under",
+          source: "under_self",
+          target: {
+            type: "chosen_character_or_location",
+            filter: { owner: "self", excludeSelf: true },
+            upTo: true // "you may"
+          }
         }
       ],
       rawText: "When this character is banished in a challenge, you may put all cards that were under him under another chosen character or location of yours."

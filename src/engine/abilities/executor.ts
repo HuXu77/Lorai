@@ -278,7 +278,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
     for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat',
-    cost_to_effect: 'outcome', modify_sing_cost: 'stat', modify_next_card: 'stat', add_subtype: 'stat', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', choose: 'outcome', unless: 'outcome', repeat_while: 'outcome',
+    cost_to_effect: 'outcome', modify_sing_cost: 'stat', modify_next_card: 'stat', add_subtype: 'stat', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', play_from_under_card: 'outcome', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', choose: 'outcome', unless: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -2354,6 +2354,21 @@ export class EffectExecutor {
                 const host: any = context.card;
                 const under = host?.meta?.cardsUnder ?? host?.cardsUnder ?? [];
                 return [...under]; // copy — the consumer mutates cardsUnder as it moves each card
+            }
+            // Cards from under this one (`of: 'self'`) or under any of your cards in play: one, or any number.
+            case 'chosen_card_under': {
+                const { of, count, filter, upTo } = target as any;
+                const hosts = of === 'self' ? [context.card] : context.player.play;
+                const cards = hosts.flatMap((host: any) => (host?.meta?.cardsUnder ?? host?.cardsUnder ?? [])
+                    .filter((card: any) => this.checkFilter(card, filter, context))
+                    .map((card: any) => ({ id: card.instanceId, display: `${card.name} (under ${host.name})`, card, valid: true })));
+                if (cards.length === 0) return [];
+                const chosen = await this.requestTargetChoice({
+                    type: 'target_card',
+                    prompt: count === 'any' ? 'Choose any number of cards' : 'Choose a card',
+                    options: cards, min: upTo || count === 'any' ? 0 : 1, max: count === 'any' ? cards.length : 1,
+                }, context);
+                return chosen.map((option: any) => option.card);
             }
             // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
             // "the opposing character with the lowest cost" (Gaston) / "the character with the

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ActionType, CardInstance, ZoneType } from '../../engine/models';
+import { putCardUnder } from '../../engine/effects/put-card-under';
 import { Game, VANILLA } from './conditions/turn-history-game';
 
 /**
@@ -434,5 +435,120 @@ describe('Yokai - Enigmatic Inventor', () => {
         pick();
         await g.quest(g.board('Yokai - Enigmatic Inventor'));
         expect(g.cost(next)).toBe(4);
+    });
+});
+
+const under = (host: any): CardInstance[] => host.meta?.cardsUnder ?? [];
+/** Put a card under `host` with an effect of the game, not by hand. */
+const stash = async (host: CardInstance, ...names: string[]) => {
+    const cards = names.map(name => deck(name));
+    for (const _ of cards) await putCardUnder(g.h.turnManager, host, top());
+    return cards;
+};
+
+describe('Mickey Mouse - Bob Cratchit', () => {
+    const banished = async (...picked: CardInstance[]) => {
+        const bob = g.board('Mickey Mouse - Bob Cratchit');
+        const card = top();
+        await g.quest(bob);
+        expect(under(bob)).toEqual([card]);
+        await g.pass();
+        pick(...picked);
+        await g.challenge(g.board(BIG, g.opp), bob);
+        expect(bob.zone).toBe(ZoneType.Discard);
+        return { bob, card };
+    };
+
+    it('gets a card under him when he quests, which he passes on when banished in a challenge', async () => {
+        const [mine, theirs] = [g.board(PLACE), g.board(SMALL, g.opp)];
+        const { bob, card } = await banished(mine);
+        expect(under(mine)).toEqual([card]);
+        expect(g.me.discard).toEqual([bob]);
+        expect(offered()).not.toContain(theirs.instanceId);
+        expect(offered()).not.toContain(bob.instanceId);
+    });
+
+    it('takes it along to the discard if you choose nobody', async () => {
+        const mine = g.board(SMALL);
+        const { card } = await banished();
+        expect(under(mine)).toEqual([]);
+        expect(card.zone).toBe(ZoneType.Discard);
+    });
+});
+
+describe('Visiting Christmas Past', () => {
+    it('puts the chosen cards from under your characters and locations into your inkwell, exerted', async () => {
+        const [character, place, theirs] = [g.board(BIG), g.board(PLACE), g.board(BIG, g.opp)];
+        const [a, b] = await stash(character, SMALL, SMALL);
+        const [c] = await stash(place, SMALL);
+        const other = top(g.opp);
+        await putCardUnder(g.h.turnManager, theirs, other);
+        const ink = readyInk();
+        pick(a, c, other);
+        await g.play('Visiting Christmas Past');
+        expect(zones(a, c)).toEqual([ZoneType.Inkwell, ZoneType.Inkwell]);
+        expect([a.ready, c.ready, readyInk()]).toEqual([false, false, ink - 3]);
+        expect([under(character), under(place), under(theirs)]).toEqual([[b], [], [other]]);
+    });
+});
+
+describe('The Black Cauldron', () => {
+    const second = async (cauldron: CardInstance) => g.h.turnManager.resolveAction({
+        playerId: g.me.id, type: ActionType.UseAbility, cardId: cauldron.instanceId, abilityIndex: 1,
+    } as any);
+
+    it('puts characters from your discard under it, and plays them from there for their cost', async () => {
+        const cauldron = g.board('The Black Cauldron');
+        const [character, item, theirs] = [
+            g.add(g.me, SMALL, ZoneType.Discard), g.add(g.me, ITEM, ZoneType.Discard), g.add(g.opp, SMALL, ZoneType.Discard)];
+        await g.use(cauldron);
+        expect(offered()).toEqual([character.instanceId]);
+        expect(under(cauldron)).toEqual([character]);
+        expect((character as any).facedown).toBe(false);
+        expect(zones(item, theirs)).toEqual([ZoneType.Discard, ZoneType.Discard]);
+
+        await g.pass(); await g.pass();
+        const ink = readyInk();
+        await second(cauldron);
+        expect(character.zone).toBe(ZoneType.Play);
+        expect(readyInk()).toBe(ink - 1 - character.cost);
+        expect(under(cauldron)).toEqual([]);
+    });
+
+    it('plays only what you want and can pay for', async () => {
+        const cauldron = g.board('The Black Cauldron');
+        const [big] = await stash(cauldron, BIG);
+        const [small] = await stash(cauldron, SMALL);
+        setReadyInk(g.me, 3);
+        g.asked = [];
+        pick();
+        await second(cauldron);
+        expect(offered()).toEqual([small.instanceId]);
+        expect(under(cauldron)).toEqual([big, small]);
+    });
+});
+
+describe('Roo - Little Helper', () => {
+    it('goes facedown under one of your characters with Boost', async () => {
+        const [roo, boost, plain] = [g.board('Roo - Little Helper'), g.board('Flynn Rider - Spectral Scoundrel'), g.board(SMALL)];
+        await g.use(roo);
+        expect(under(boost)).toEqual([roo]);
+        expect(g.me.play).not.toContain(roo);
+        expect(offered()).not.toContain(plain.instanceId);
+        expect([boost.strength, boost.lore]).toEqual([3, 2]);
+    });
+});
+
+describe('Graveyard of Christmas Future - Lonely Resting Place', () => {
+    it('collects a card for each character moved there, and gives them back for itself', async () => {
+        const [place, character] = [g.board('Graveyard of Christmas Future - Lonely Resting Place'), g.board(SMALL)];
+        const card = top();
+        await g.move(character, place);
+        expect(under(place)).toEqual([card]);
+        await g.pass();
+        pick('yes');
+        await g.pass();
+        expect(card.zone).toBe(ZoneType.Hand);
+        expect(place.zone).toBe(ZoneType.Discard);
     });
 });

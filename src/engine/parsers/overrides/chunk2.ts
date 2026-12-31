@@ -8,13 +8,9 @@ export const chunk2Overrides: Record<string, any[]> = {
       type: "resolution",
       effects: [
         {
-          type: "put_cards_under_to_inkwell",
-          source: "under_characters_and_locations",
-          amount: "any",
-          destination: "inkwell",
-          facedown: true,
+          type: "put_into_inkwell",
           exerted: true,
-          target: { type: "player" }
+          target: { type: "chosen_card_under", count: "any" }
         } as any
       ]
     }

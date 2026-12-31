@@ -688,55 +688,6 @@ export function parseMoveCharactersAction(text: string, card: Card, abilities: A
     return false;
 }
 
-export function parsePutUnderItemAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "Put a character card from your discard under this item faceup."
-    const match = text.match(/^put a (?:(\w+) )?card from your discard under this (item|character|location)(?: faceup)?/i);
-    if (match) {
-        const cardType = match[1] || 'card';
-        const targetType = match[2].toLowerCase();
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'put_under_card',
-                source: 'discard',
-                destination: 'self',
-                filter: { type: cardType },
-                faceup: true
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-    return false;
-}
-
-export function parsePlayFromUnderItemAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "This turn, you may play characters from under this item."
-    const match = text.match(/^this turn, you may play (\w+)s? from under this (item|character|location)/i);
-    if (match) {
-        const cardType = match[1]; // e.g. "character"
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'play_from_under_card',
-                filter: { type: cardType },
-                duration: 'turn'
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-    return false;
-}
-
 export function parseMassInkwellAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     // "Put all characters with cost 3 or less into their players' inkwells facedown and exerted."
     const match = text.match(/^put all characters (?:with cost (\d+) or less )?into their players'? inkwells/i);

@@ -135,6 +135,20 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         this.turnManager.recalculateEffects();
     }
 
+    /** Put this card, all the cards from under it, or a chosen card from your discard under another card. */
+    private async putCardsUnder(effect: any, context: GameContext): Promise<void> {
+        const { card, player } = context;
+        const cards: any[] = effect.source === 'self' ? [card]
+            : effect.source === 'under_self' ? [...(card?.meta?.cardsUnder ?? card?.cardsUnder ?? [])]
+                : await this.resolveTargets({ type: 'chosen_card_in_discard', filter: { ...effect.filter, mine: true } } as any, context);
+        if (cards.length === 0) return;
+        const [host] = await this.resolveTargets(effect.target, context);
+        if (!host) return;
+        for (const under of cards) await putCardUnder(this.turnManager, host, under, { facedown: effect.facedown !== false });
+        this.turnManager.logger.action(player.name, `Put ${cards.length} card(s) under ${host.fullName || host.name}`);
+        this.turnManager.recalculateEffects();
+    }
+
     // §5/B1 (2026-08-17): migrated verbatim from executor.ts. "Put a card under a chosen character"
     // (currently source: top_of_deck). Also stamps the boost usage marker so the UI hides the button.
     private async executePutCardUnder(effect: any, context: GameContext): Promise<void> {
@@ -143,6 +157,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         const source = effect.source; // e.g. 'top_of_deck'
         const facedown = effect.facedown !== false;
         const optional = effect.optional || false;
+        if (source !== 'top_of_deck') return this.putCardsUnder(effect, context);
 
         const targets = await this.resolveTargets(effect.target, context);
         if (targets.length === 0) {
@@ -152,15 +167,10 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         const targetCharacter = targets[0];
 
         let cardToPlace: any = null;
-        if (source === 'top_of_deck') {
-            if (player.deck.length > 0) {
-                cardToPlace = peekDeckTop(player);
-            } else if (!optional) {
-                this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
-                return;
-            }
-        } else {
-            this.turnManager.logger.warn(`[executePutCardUnder] Unsupported source: ${source}`);
+        if (player.deck.length > 0) {
+            cardToPlace = peekDeckTop(player);
+        } else if (!optional) {
+            this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
             return;
         }
 

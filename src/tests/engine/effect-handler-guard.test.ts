@@ -24,8 +24,7 @@ const read = (file: string) => fs.readFileSync(path.join(ENGINE, file), 'utf8');
 
 /** ⚠️ Reach the executor, which logs a warning and does nothing. */
 const UNHANDLED: string[] = [
-    'invulnerable', 'move_cards_under', 'play_from_under_card', 'put_cards_under_to_inkwell', 'put_under_card',
-    'steal_card',
+    'invulnerable', 'steal_card',
 ];
 
 /** ⚠️ Have a branch, but it only logs "(stub)". */

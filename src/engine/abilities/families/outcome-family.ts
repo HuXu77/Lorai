@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop } from '../../state';
 import { outcomeCards, recordOutcome } from '../../conditions/outcome';
+import { putCardUnder } from '../../effects/put-card-under';
 
 /**
  * Effects that act on what an earlier step of the same ability did ("play THAT card for free"),
@@ -43,6 +44,9 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             }
             case 'unless':
                 await this.unless(effect, context);
+                break;
+            case 'play_from_under_card':
+                await this.playFromUnderCard(effect, context);
                 break;
             case 'repeat_while':
                 await this.repeatWhile(effect, context);
@@ -112,6 +116,28 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             putCardsOnTop(player, card);
         } else if (from !== ZoneType.Hand) {
             moveCardToZone(player, card, from, 'undo');
+        }
+    }
+
+    /**
+     * "This turn, you may play characters from under this item" (The Black Cauldron), paying for each.
+     * Known gap: they are chosen as the ability resolves, not at any later moment of the turn.
+     */
+    private async playFromUnderCard(effect: any, context: GameContext): Promise<void> {
+        const { player, card: host } = context;
+        const ink = () => player.inkwell.filter((c: any) => c.ready).length;
+        for (;;) {
+            const tooExpensive = (host?.meta?.cardsUnder ?? [])
+                .filter((c: any) => this.turnManager.abilitySystem.getModifiedCost(c, player) > ink())
+                .map((c: any) => c.instanceId);
+            const [card] = await this.resolveTargets({
+                type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, excludeIds: tooExpensive }, upTo: true,
+            } as any, context);
+            if (!card) return;
+            moveCardToZone(player, card, ZoneType.Hand); // playCard only plays cards from hand
+            if (await this.turnManager.playCard(player, card.instanceId)) continue;
+            await putCardUnder(this.turnManager, host, card, { facedown: false });
+            return;
         }
     }
 
