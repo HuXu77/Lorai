@@ -34,6 +34,13 @@ const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
         const defenderFilter = describeExactly(m[1]);
         return defenderFilter && [{ type: 'grant_ability', ability: 'can_challenge_ready', defenderFilter, target: { type: 'self' } }];
     }],
+    [/^(your other|all opposing) characters gain the ([A-Z]\w+) classification$/i, m => [{ // Chief Bogo, The Thunderquack
+        type: 'grant_classification', classification: m[2],
+        target: /opposing/i.test(m[1]) ? { type: 'all_opposing_characters' } : { type: 'all_characters', filter: { mine: true, other: true } },
+    }]],
+    [/^this character can quest the turn (?:he|she|they|it)(?:'s|'re) played$/i, () => [ // Dash Parr - Lava Runner
+        { type: 'grant_ability', ability: 'can_quest_drying', target: { type: 'self' } },
+    ]],
     // "During opponents' turns, your characters gain Resist +1."
     [/^during (?:opponents' turns|(?:an|each) opponent's turn), (?!when|if )(.+)$/i, m => {
         const changes = parseCharacterChanges(m[1]);

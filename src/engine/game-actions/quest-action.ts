@@ -24,7 +24,7 @@ export function questProblem(turnManager: TurnManager, card: CardInstance): stri
     const { abilitySystem, game } = turnManager;
     if (card.type !== 'Character') return `${card.name} is not a character and cannot quest.`;
     if (!card.ready) return `${card.name} is exerted and cannot quest.`;
-    if (card.turnPlayed === game.state.turnCount) return `${card.name} is drying and cannot quest.`;
+    if (card.turnPlayed === game.state.turnCount && !abilitySystem.canQuestDrying(card)) return `${card.name} is drying and cannot quest.`;
     const keyword = keywordRules(abilitySystem, card).find(k => KEYWORD_RULES[k].cant === 'quest');
     if (keyword) return `${card.name} has ${keyword} and cannot quest.`;
     if (isForbiddenByActiveEffect(game.state, 'quest', card) || abilitySystem.isRestricted('quest', card)) {
@@ -180,8 +180,10 @@ async function handleSupport(
 ): Promise<void> {
     const logger = turnManager.logger;
 
-    // Get valid support targets (other characters in play)
-    const supportTargets = player.play.filter(c => c.instanceId !== cardId && c.type === 'Character');
+    // "Another chosen character": anyone's, except an opposing one with Ward. Your own come first.
+    const supportTargets = [player, ...Object.values(turnManager.game.state.players).filter(p => p.id !== player.id)].flatMap(p => p.play)
+        .filter(c => c.instanceId !== cardId && c.type === 'Character'
+            && (c.ownerId === player.id || !turnManager.abilitySystem.hasKeyword(c, 'ward')));
 
     if (supportTargets.length === 0) {
         logger.debug(`[Support] No valid targets for ${card.name}`);
@@ -220,7 +222,7 @@ async function handleSupport(
             }
 
             const targetId = response.selectedIds[0];
-            const target = player.play.find(c => c.instanceId === targetId);
+            const target = supportTargets.find(c => c.instanceId === targetId);
 
             if (target) {
                 await applySupport(turnManager, player, card, target);
@@ -242,8 +244,8 @@ async function handleSupport(
     // Fallback: Auto-select first target ONLY if not explicitly declined via choice system?
     // If we are here, either requestChoice didn't exist, or it threw (e.g. no handler).
     // In these cases (Bot/Test default), we usually auto-apply beneficial effects.
-    const target = supportTargets[0];
-    await applySupport(turnManager, player, card, target);
+    const [target] = supportTargets;
+    if (target.ownerId === player.id) await applySupport(turnManager, player, card, target);
 }
 
 /**

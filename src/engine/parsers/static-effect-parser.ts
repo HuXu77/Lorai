@@ -149,20 +149,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // PHASE 4: Classification Grant (Chief Bogo - Deputize)
-    // "Your other characters gain the Detective classification."
-    // Relaxed regex: specific enough but simple - priority over generic keyword parsing
-    const gainClassificationMatch = text.match(/gain (?:the )?(.+) classification/i);
-    if (gainClassificationMatch) {
-        const subtype = gainClassificationMatch[1].trim();
-        effects.push({
-            type: 'grant_classification',
-            classification: subtype,
-            target: { type: 'all_characters', filter: { mine: true, other: true } }
-        });
-        return effects;
-    }
-
     if (!text) return effects;
 
     // DEBUG: Trace text for Phase 4 debugging

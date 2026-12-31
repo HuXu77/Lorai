@@ -284,6 +284,18 @@ export class AbilitySystemManager {
         return faceup ? player.deck[player.deck.length - 1] : undefined;
     }
 
+    /** "All opposing characters gain the Villain classification." Called by recalculateEffects, before anything asks for a classification. */
+    grantClassifications(): void {
+        const cards = (Object.values(this.turnManager.game.state.players) as any[]).flatMap(player => player.play);
+        for (const [source, { classification, target }] of [...this.activeStaticEffects(e => e.type === 'grant_classification')]) {
+            for (const card of cards) {
+                if (card.subtypes?.includes(classification) || !this.staticEffectTargets(card, target, source)) continue;
+                card.baseSubtypes ??= card.subtypes ?? [];
+                card.subtypes = [...(card.subtypes ?? []), classification];
+            }
+        }
+    }
+
     /**
      * Give every card in play the abilities others grant it now ("Your characters with Reckless gain
      * “⟳ — Gain 1 lore.”"), and take away those no longer granted. They come after its own, so that the
@@ -458,6 +470,12 @@ export class AbilitySystemManager {
     isAbilityFree(card: any, ability: any): boolean {
         return [...this.activeStaticEffects(e => e.type === 'ability_cost_reduction' && e.amount === 'free', card)]
             .some(([source, effect]) => source === card && effect.abilityName.toLowerCase() === ability.abilityName?.toLowerCase());
+    }
+
+    /** "This character can quest the turn he's played." */
+    canQuestDrying(character: any): boolean {
+        return [...this.activeStaticEffects(e => e.type === 'grant_ability' && e.ability === 'can_quest_drying', character)]
+            .some(([source, { target }]) => this.staticEffectTargets(character, target, source));
     }
 
     /** May this character challenge that one even though it is ready? */

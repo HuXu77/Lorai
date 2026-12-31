@@ -507,6 +507,10 @@ export class HeuristicBot implements Bot {
                 break;
         }
 
+        if (!chosenOption && request.optional) {
+            return { requestId: request.id, playerId: request.playerId, selectedIds: [], declined: true, timestamp: Date.now() };
+        }
+
         if (!chosenOption) {
             chosenOption = validOptions[0]; // Fallback
         }
@@ -530,6 +534,11 @@ export class HeuristicBot implements Bot {
     private chooseCharacterTarget(options: any[], request: any): any {
         // Heuristic: If source card text suggests buff/positive effect, choose our weakest
         // Otherwise (removal/damage), choose opponent's strongest
+
+        // Support may be given to anyone's character, but only helps on our own; choosing nobody declines
+        if (request.source?.abilityName === 'Support') {
+            return this.chooseThreatTarget(options.filter(option => option.card?.ownerId === request.playerId));
+        }
 
         // For now, default to threat-based targeting (assume hostile by default)
         return this.chooseThreatTarget(options);
