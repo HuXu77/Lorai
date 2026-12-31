@@ -219,18 +219,6 @@ export const chunk3Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Hera - Created by the Vine": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED,
-      triggerFilter: { cardType: "character", subtype: "Floodborn", owner: "self" },
-      abilityName: "MYSTICAL BOON",
-      effects: [
-        { type: "gain_lore", amount: 1 }
-      ]
-    }
-  ],
-
   "Morph - Little Imitator": [
     {
       type: "static",
@@ -242,33 +230,4 @@ export const chunk3Overrides: Record<string, any[]> = {
       ]
     }
   ],
-
-  "Christopher Robin - Hunny Sage": [
-    {
-      type: "static",
-      abilityName: "GATHER THE PARTY",
-      condition: { type: "deck_building" },
-      effects: [
-        {
-          type: "deck_building_ignore_ink_restriction" as any,
-          filter: { subtype: "Hunny", cardType: "character" }
-        }
-      ]
-    },
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED,
-      abilityName: "MAGICAL SUMMONS",
-      optional: true,
-      effects: [
-        {
-          type: "search_deck",
-          filter: { subtype: "Hunny" },
-          destination: "hand",
-          reveal: true,
-          shuffle: true
-        } as any
-      ]
-    }
-  ]
 };

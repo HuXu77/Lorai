@@ -391,7 +391,7 @@ export class EffectExecutor {
         // Check optional
         // Skip check for effect types that handle optionality internally with specific prompts
         const typesWithInternalCheck = ['draw', 'damage', 'banish', 'exert', 'ready', 'ready_card', 'look_and_move', 'play_for_free', 'discard_chosen', 'return_from_discard', 'draw_until_equal_hand_size', 'play_that_card', 'put_that_card'];
-        if ((effect as any).optional && !typesWithInternalCheck.includes(effect.type) && !(await this.checkOptional(effect, context))) {
+        if ((effect as any).optional && !typesWithInternalCheck.includes(effect.type) && !(await this.checkOptional(effect, context, (effect as any).prompt))) {
             return false;
         }
 

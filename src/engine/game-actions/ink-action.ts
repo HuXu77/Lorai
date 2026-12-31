@@ -36,7 +36,7 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
     if (cardIndex === -1) return false;
 
     const card = player.hand[cardIndex];
-    if (!card.inkwell) {
+    if (!turnManager.abilitySystem.isInkable(card)) {
         logger.debug('Card is not inkable');
         return false;
     }

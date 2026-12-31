@@ -159,11 +159,6 @@ const RULES: Record<string, Evaluate> = {
             ? eventContext.destinationLocation : eventContext?.card;
         return isSame(subject, card);
     },
-    is_self_or_has_subtype: (condition, ctx) => {
-        const played = ctx.eventContext?.card;
-        return isSame(played, ctx.card)
-            || (isCharacter(played) && matches(played, { mine: true, subtype: condition.subtype }, ctx));
-    },
     // Challenger +N: performChallenge adds the bonus itself, so outside it the buff is simply off.
     while_challenging: () => false,
     played_via_shift: (_c, ctx) => ctx.eventContext?.wasShifted === true,
@@ -281,7 +276,7 @@ const isBareFilter = (condition: any) =>
     && describeUnknownKeys(condition).length === 0;
 
 /** Conditions about the triggering event's card, which static abilities and costs don't have. */
-const NEEDS_EVENT = new Set(['is_self', 'is_self_or_has_subtype', 'played_via_shift',
+const NEEDS_EVENT = new Set(['is_self', 'played_via_shift',
     'while_here', 'at_location', 'character_with_keyword_banished', 'target_has_subtype', 'drawn_cards_count_check']);
 
 /** Conditions about the card or player a static effect applies to, for callers that say who that is. */

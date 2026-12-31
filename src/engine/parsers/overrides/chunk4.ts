@@ -79,20 +79,6 @@ export const chunk4Overrides: Record<string, any[]> = {
       ]
     }
   ],
-  "Buzz Lightyear - Grounded": [
-    {
-      type: "static",
-      abilityName: "NOT A FLYING TOY",
-      effects: [
-        {
-          type: "restriction",
-          restriction: "cant_gain_keyword",
-          params: { keyword: "Evasive" },
-          target: { type: "self" }
-        } as any
-      ]
-    }
-  ],
   "Kevin - Flightless Bird": [
     {
       type: "triggered",
@@ -115,7 +101,8 @@ export const chunk4Overrides: Record<string, any[]> = {
         {
           type: "modify_stats",
           target: { type: "self" },
-          modifiers: { lore: 1 },
+          stat: "lore",
+          amount: 1,
           duration: "next_turn_start"
         } as any,
         {
@@ -217,49 +204,6 @@ export const chunk4Overrides: Record<string, any[]> = {
           type: "shift_cost_reduction",
           amount: 1,
           onto: "self"
-        }
-      ]
-    }
-  ],
-  "Maid Marian - Created by the Vine": [
-    {
-      type: "triggered",
-      abilityName: "INKFLOW",
-      event: GameEvent.CARD_BANISHED,
-      triggerFilter: { owner: "self", subtype: "Floodborn", cardType: "character" },
-      optional: true,
-      effects: [
-        {
-          type: "put_into_inkwell",
-          target: { type: "top_card_of_deck" },
-          facedown: true,
-          exerted: true
-        }
-      ]
-    }
-  ],
-  "Eeyore - Hunny Scholar": [
-    {
-      type: "triggered",
-      abilityName: "HUNNY TACTICS",
-      event: GameEvent.CARD_QUESTED,
-      effects: [
-        {
-          type: "modify_stats",
-          target: {
-            type: "chosen_character",
-            filter: { owner: "self", subtype: "Hunny" }
-          },
-          modifiers: { lore: 1 },
-          duration: "next_turn_start"
-        } as any,
-        {
-          type: "grant_keyword",
-          target: {
-            type: "same_target"
-          },
-          keyword: "Ward",
-          duration: "next_turn_start"
         }
       ]
     }

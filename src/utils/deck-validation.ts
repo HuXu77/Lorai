@@ -1,4 +1,4 @@
-import { InkColor } from '../engine/models';
+import { inkTypesOf } from '../engine/deck-validator';
 
 // Import card definitions
 // Note: allCards.json is at project root, so from src/utils it is ../../allCards.json
@@ -78,16 +78,7 @@ export function validateDeck(cardNames: string[]): ValidationResult {
     }
 
     // 3. Validate Ink Colors (Max 2)
-    const inkColors = new Set<string>();
-    deckCards.forEach(card => {
-        // Check 'ink' first, fall back to 'color'
-        const colorString = card.ink || card.color;
-        if (colorString) {
-            // Handle multi-ink cards (e.g. "Amber/Emerald" or "Amber-Emerald")
-            const colors = colorString.split(/[\/-]/).map((c: string) => c.trim());
-            colors.forEach((c: string) => inkColors.add(c));
-        }
-    });
+    const inkColors = inkTypesOf(deckCards);
 
     if (inkColors.size > 2) {
         const colors = Array.from(inkColors).join(', ');

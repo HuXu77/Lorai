@@ -10,6 +10,7 @@ import { GameEvent, EventContext, AbilityListener } from './events';
 import { AbilityDefinition, TriggeredAbility } from './types';
 import { matchesFilter } from './card-filter';
 import { evaluateLegacyCondition, LegacyContext, legacyConditionsHold } from '../conditions/legacy';
+import { isSingTogether } from '../turn-manager/card-play-helpers';
 import { gateOpen, singersOf, turnEntries } from '../conditions';
 
 export class EventBus {
@@ -140,6 +141,8 @@ export class EventBus {
                         const [first] = singersOf({ game: context.gameState }, context.songCard);
                         if (first && first !== context.card?.instanceId) return false;
                     }
+
+                    if (filter.singTogether && !isSingTogether(context.songCard)) return false;
 
                     // "Whenever an opponent draws a card DURING THEIR TURN" (Ink Amplifier).
                     if (filter.active_turn && context.player
@@ -420,7 +423,7 @@ export const EVENT_FILTER_KEYS: ReadonlySet<string> = new Set([
     'target', 'self', 'notSelf', 'mine', 'opponent', 'opposing', 'source', 'targetOwner', 'condition', 'player',
     'active_turn', 'fromZone', 'toZone', 'destination', 'sourceType', 'destinationType', 'or', 'by', 'exerted',
     'oncePerSong', 'targetDamaged', 'color', 'maxCostPaid', 'isShiftOnSelf', 'playedOn', 'nthThisTurn', 'chosenFor',
-    'dealtBy', 'milled',
+    'dealtBy', 'milled', 'singTogether',
 ]);
 
 /** Is what dealt the damage one of this card's player's own cards of that type? */

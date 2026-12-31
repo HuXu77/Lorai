@@ -235,6 +235,18 @@ export const CARD_BODIES: Body[] = [
         })],
     },
     {
+        // Laugh Canister
+        pattern: /^put the top card of your deck into your inkwell facedown and exerted\. Chosen opponent may put the top card of their deck into their inkwell facedown and exerted\.?$/i,
+        build: () => [topCardToInkwell(true), opponentDoes({
+            ...topCardToInkwell(true), optional: true, prompt: 'Put the top card of your deck into your inkwell facedown and exerted?',
+        })],
+    },
+    {
+        // If I Didn't Have You. There is one other player.
+        pattern: /^you and another chosen player each draw (\d+) cards\.?$/i,
+        build: m => [{ type: 'draw', amount: Number(m[1]) }, opponentDoes({ type: 'draw', amount: Number(m[1]) })],
+    },
+    {
         pattern: /^put this card from your discard on the bottom of your deck\.?$/i, // Merlin - Envisioning the Future
         build: () => [{ type: 'put_that_card', step: 'self', from: 'discard', destination: 'bottom' }],
     },
@@ -504,6 +516,11 @@ export const ABILITY_BODIES: Body[] = [
     {
         // Merlin - Intellectual Visionary
         pattern: /^(you may )?search your deck for (.+?), put that card into your hand, then shuffle your deck\.?$/i,
+        build: m => search(m, 'hand'),
+    },
+    {
+        // Christopher Robin - Hunny Sage
+        pattern: /^(you may )?search your deck for (.+?), reveal it, and put it in(?:to)? your hand\. If you do, shuffle your deck\.?$/i,
         build: m => search(m, 'hand'),
     },
     {

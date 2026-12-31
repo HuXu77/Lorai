@@ -828,7 +828,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     // "Whenever this character sings a song, your other Princess characters get +1 ◊ this turn."
     // "Whenever this character sings a song, gain 2 lore." (Generalized)
     {
-        pattern: /^whenever this character sings a song,? (.+)/i,
+        pattern: /^whenever this character sings a song, (.+)/i,
         handler: (match: RegExpMatchArray, card: any, text: string) => {
             const effectText = match[1];
 

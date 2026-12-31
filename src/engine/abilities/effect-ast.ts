@@ -181,7 +181,6 @@ export type ConditionAST =
     | { type: 'this_challenged_a_damaged_character' }
     | { type: 'turn_player_hand_size', min?: number, max?: number }
     | { type: 'is_self', card?: any }
-    | { type: 'is_self_or_has_subtype', subtype: string, card?: any }
     | { type: 'has_subtype', subtype: string }
     | { type: 'cost_less_than', amount: number }
     | { type: 'in_challenge' }
@@ -198,7 +197,6 @@ export type ConditionAST =
     | { type: 'self_stat_check', stat: string, operator: 'gte' | 'lte' | 'eq', value: number }
     | { type: 'at_location' }
     | { type: 'at_any_location' }
-    | { type: 'deck_building' }
     | { type: 'count_check', amount: number, filter: any, operator?: 'gte' | 'lte' | 'eq' | 'gt' | 'lt' } | { type: 'opponent_lore_check', amount: number, operator: 'gte' | 'lte' | 'eq' }
     | { type: 'has_damaged_character_at_location' }
     | { type: 'status', status: string, target: string }

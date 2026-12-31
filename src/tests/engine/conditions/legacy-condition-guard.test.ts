@@ -85,9 +85,8 @@ function findBroken(cards: any[], parse: (card: any) => any[]): Map<string, Set<
         for (const ability of abilities) {
             const check = (where: string, raw: any, evaluator: Evaluator) => {
                 for (const condition of [raw].flat().filter(Boolean)) {
-                    // Not game-time conditions: a sequence already stops when its optional part is
-                    // declined, and deck building happens before the game.
-                    if (condition === 'if_you_do' || condition.type === 'deck_building') continue;
+                    // Not a game-time condition: a sequence already stops when its optional part is declined.
+                    if (condition === 'if_you_do') continue;
                     if (evaluator(condition)) continue;
                     const type = typeof condition === 'string' ? condition : condition.type ?? '<none>';
                     const spot = `${ability.type} | ${where} | ${type}`;

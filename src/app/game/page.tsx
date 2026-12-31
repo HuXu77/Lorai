@@ -1276,6 +1276,7 @@ function GamePageInner() {
                     lore={opponent?.lore || 0}
                     loreGoal={opponent?.loreGoal || 20}
                     deckSize={opponent?.deck.length || 0}
+                    topCard={opponent && gameEngine?.turnManager.abilitySystem.faceupTopCard(opponent)}
                     handSize={opponent?.hand.length || 0}
                     isActive={!isYourTurn}
                     inkwellCards={opponent?.inkwell || []}
@@ -1381,6 +1382,7 @@ function GamePageInner() {
                         lore={yourPlayer?.lore || 0}
                         loreGoal={yourPlayer?.loreGoal || 20}
                         deckSize={yourPlayer?.deck.length || 0}
+                        topCard={yourPlayer && gameEngine?.turnManager.abilitySystem.faceupTopCard(yourPlayer)}
                         handSize={yourPlayer?.hand.length || 0}
                         isActive={isYourTurn}
                         hasPriority={isYourTurn}
@@ -1429,6 +1431,7 @@ function GamePageInner() {
                     card={actionMenuCard}
                     hasInkedThisTurn={!!gameEngine && inkLimitReached(gameEngine.turnManager, yourPlayer)}
                     payable={payableNow(yourPlayer)}
+                    inkable={gameEngine?.turnManager.abilitySystem.isInkable(actionMenuCard)}
                     isYourTurn={isYourTurn}
                     modifiedCost={!gameEngine ? actionMenuCard.cost
                         : alternativeCost(gameEngine.turnManager, yourPlayer, actionMenuCard) ? 0

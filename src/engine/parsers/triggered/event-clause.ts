@@ -75,6 +75,7 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/^you ready this character$/, GameEvent.CARD_READIED],
     [/ quests$/, GameEvent.CARD_QUESTED],
     [/ sings a song$/, GameEvent.CARD_SINGS_SONG],
+    [/ sings a song with Sing Together$/, GameEvent.CARD_SINGS_SONG, { singTogether: true }],
     [/ quests while here$/, GameEvent.CARD_QUESTED, { at_location: 'self' }],
     [/ moves here$/, GameEvent.CARD_MOVED_TO_LOCATION, { destination: 'self' }],
     [/ moves to a location$/, GameEvent.CARD_MOVED_TO_LOCATION],

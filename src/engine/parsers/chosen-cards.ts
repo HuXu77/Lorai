@@ -11,7 +11,7 @@ import { outcome, when, type Effect } from './whole-bodies';
  */
 const KIND = '(?:character|item|location)';
 const CHOSEN = new RegExp('^chosen (?<opposing>opposing )?(?<state>damaged |exerted )?(?<subtypes>[A-Z]\\w+(?:(?: or)? [A-Z]\\w+)* )?'
-    + `(?<kinds>${KIND}(?:, ${KIND})*(?:,? or ${KIND})?)(?<mine> of yours)?(?: with (?:(?<quality>(?:cost \\d+|\\d+ [¤◊⛉]) or (?:less|more))|(?<keyword>[A-Z]\\w+)))?$`);
+    + `(?<kinds>${KIND}(?:, ${KIND})*(?:,? or ${KIND})?)(?<mine> of yours)?(?: with (?:(?<quality>(?:cost \\d+|\\d+ [¤◊⛉]) or (?:less|more))|(?<keyword>[A-Z]\\w+)))?(?: named (?<name>[A-Z][^.,]*))?$`);
 
 interface Chosen { target: any; opposing: boolean; misread: boolean; limited?: boolean }
 
@@ -41,12 +41,13 @@ function parseChosen(text: string, declinable: boolean): Chosen | null {
         ...(subtypes.length > 1 && { subtypes }),
         ...(g.quality && describeQuality(g.quality)),
         ...(g.keyword && { keyword: g.keyword }),
+        ...(g.name && { name: g.name }),
     };
     return {
         target: { type, ...(Object.keys(filter).length > 0 && { filter }), ...(declinable && { upTo: true }) },
         opposing: !!g.opposing,
         limited: !!g.quality,
-        misread: kinds.length > 1 || !!g.keyword || / /.test(g.subtypes?.trim() ?? '') || /[¤◊⛉]/.test(g.quality ?? ''),
+        misread: kinds.length > 1 || !!g.keyword || !!g.name || / /.test(g.subtypes?.trim() ?? '') || /[¤◊⛉]/.test(g.quality ?? ''),
     };
 }
 
@@ -150,6 +151,8 @@ export function parseChosenCards(text: string): Effect[] | null {
     }
 
     const sentences = plain.split('. ').map(parseSentence);
-    if (!sentences.every(Boolean) || !sentences.some(sentence => sentence!.ours)) return null;
+    // The other parsers drop this "you may"
+    const declinable = /^you may (?:banish|ready) chosen [^.]+$/i.test(plain);
+    if (!sentences.every(Boolean) || !(declinable || sentences.some(sentence => sentence!.ours))) return null;
     return sentences.flatMap(sentence => sentence!.effects);
 }

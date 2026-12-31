@@ -8,7 +8,7 @@
  */
 
 import { PlayerState, moveCardToZone } from '../state';
-import { CardInstance, ZoneType } from '../models';
+import { CardInstance, CardType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 
@@ -43,11 +43,14 @@ export async function checkBanishment(
             // Sinclair - Vengeful Partner, ...) whose abilities therefore never fired at
             // all. Emitted before banishCard so return-to-hand effects can still act on a
             // card that is in play.
-            await turnManager.abilitySystem.emitEvent(GameEvent.CHALLENGE_BANISH, {
-                card: banisher,
-                player: turnManager.game.getPlayer(banisher.ownerId),
-                banishedCard: card
-            });
+            // Every card that listens for the first says "another character", and a location can be challenged too.
+            if (card.type === CardType.Character) {
+                await turnManager.abilitySystem.emitEvent(GameEvent.CHALLENGE_BANISH, {
+                    card: banisher,
+                    player: turnManager.game.getPlayer(banisher.ownerId),
+                    banishedCard: card
+                });
+            }
 
             // Two enum members describe this same moment, and the parser emits BOTH
             // depending on the card's wording ("banished in a challenge" vs "challenged and

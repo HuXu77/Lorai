@@ -15,6 +15,8 @@ interface GameSidebarProps {
     loreGoal: number;
     /** Number of cards in deck */
     deckSize: number;
+    /** The top card of the deck, where it is faceup */
+    topCard?: CardInstance;
     /** Number of cards in hand */
     handSize: number;
     /** Whether this player is the active player */
@@ -48,6 +50,7 @@ export default function GameSidebar({
     lore,
     loreGoal,
     deckSize,
+    topCard,
     handSize,
     isActive,
     inkwellCards,
@@ -66,6 +69,7 @@ export default function GameSidebar({
                 lore={lore}
                 loreGoal={loreGoal}
                 deckSize={deckSize}
+                topCard={topCard}
                 handSize={handSize}
                 isActive={isActive}
                 hasPriority={false}
