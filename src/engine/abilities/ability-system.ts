@@ -367,12 +367,13 @@ export class AbilitySystemManager {
         }
     }
 
-    /** Cards leave the discard along many paths, so this event comes from the one place they all move through. */
+    /** Cards leave play and the discard along many paths, so these events come from the one place they all move through. */
     private cardMoved(player: any, card: any, from: ZoneType): void {
-        if (from !== ZoneType.Discard) return;
-        // Moves are synchronous, so nobody can await this, as for CARD_LEAVES_PLAY.
-        this.emitEvent(GameEvent.CARD_LEFT_DISCARD, { event: GameEvent.CARD_LEFT_DISCARD, card, player, timestamp: Date.now() })
-            .catch(error => this.turnManager.logger.error('[AbilitySystem] Error emitting CARD_LEFT_DISCARD', error));
+        const context: any = { card, player, fromZone: from, toZone: card.zone, timestamp: Date.now() };
+        // Moves are synchronous, so nobody can await these.
+        const failed = (error: any) => this.turnManager.logger.error(`[AbilitySystem] Error after ${card.name} left ${from}`, error);
+        if (from === ZoneType.Discard) this.emitEvent(GameEvent.CARD_LEFT_DISCARD, { ...context, event: GameEvent.CARD_LEFT_DISCARD }).catch(failed);
+        if (from === ZoneType.Play) this.emitEvent(GameEvent.CARD_LEAVES_PLAY, { ...context, event: GameEvent.CARD_LEAVES_PLAY }).catch(failed);
     }
 
     /**
