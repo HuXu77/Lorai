@@ -154,7 +154,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
             case 'shuffle_from_discard':
                 // Shuffle chosen cards from discard into deck
-                const shuffleTargets = await this.resolveTargets(effect.target, context);
+                const shuffleTargets = effect.target ? await this.resolveTargets(effect.target, context)
+                    : player.discard.filter((card: any) => this.executor.checkFilter(card, effect.filter, context)); // all of them
                 if (shuffleTargets.length > 0) {
                     const owners = new Set<any>(shuffleTargets.map((card: any) => this.turnManager.game.state.players[card.ownerId] ?? player));
                     shuffleTargets.forEach((card: any) => {
@@ -960,8 +961,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (looked.length === 0) return;
         const asOption = (card: any, valid: boolean) =>
             ({ id: card.instanceId, display: card.fullName || card.name, card, valid });
-        const canPlay = (card: any) => this.executor.checkFilter(card, effect.filter, context)
-            && (!effect.cardTypes || effect.cardTypes.includes(String(card.type).toLowerCase()));
+        const canPlay = (card: any) => this.executor.checkFilter(card, effect.filter, context);
 
         const [chosen] = await this.executor.requestTargetChoice({
             type: 'card', prompt: 'You may choose a card to reveal and play for free',
@@ -969,8 +969,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         }, context);
         const card = chosen && canPlay(chosen.card) ? chosen.card : undefined;
 
+        const toDiscard = effect.restDestination === 'discard';
         let rest = looked.filter((c: any) => c !== card);
-        if (rest.length > 1) {
+        if (rest.length > 1 && !toDiscard) {
             const answer = await this.turnManager.requestChoice({
                 id: `order-rest-${Date.now()}`, playerId: player.id, type: ChoiceType.ORDER_CARDS,
                 prompt: `Order ${rest.length} cards to put on the bottom of your deck.`,
@@ -980,7 +981,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             rest = [...rest].sort((a: any, b: any) => ids.indexOf(a.instanceId) - ids.indexOf(b.instanceId));
         }
         // Before the card is played, so that a card it draws is not one of these.
-        putCardsOnBottom(player, ...rest.reverse()); // the first one chosen ends up highest
+        if (toDiscard) {
+            if (card) putCardsOnBottom(player, card); // so the rest are the top cards
+            await this.executor.execute({ type: 'mill', amount: rest.length, target: { type: 'self_player' } }, context);
+        } else putCardsOnBottom(player, ...rest.reverse()); // the first one chosen ends up highest
 
         if (!card) return;
         recordOutcome(context, 'revealed', [card]);

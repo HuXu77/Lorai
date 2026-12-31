@@ -1,4 +1,5 @@
 import { parseCount } from '../conditions/for-each';
+import { describeExactly, describeQuality, parseStat } from './pattern-matchers';
 import { outcome, when, type Effect } from './whole-bodies';
 
 /**
@@ -9,14 +10,21 @@ import { outcome, when, type Effect } from './whole-bodies';
  * Read whole or not at all. A target the other parsers do read is left to them.
  */
 const KIND = '(?:character|item|location)';
-const CHOSEN = new RegExp('^chosen (?<opposing>opposing )?(?<state>damaged |exerted )?(?<subtypes>[A-Z]\\w+(?: or [A-Z]\\w+)* )?'
-    + `(?<kinds>${KIND}(?:, ${KIND})*(?:,? or ${KIND})?)(?<mine> of yours)?(?: with cost (?<maxCost>\\d+) or less| with (?<maxStrength>\\d+) ¤ or less)?$`);
+const CHOSEN = new RegExp('^chosen (?<opposing>opposing )?(?<state>damaged |exerted )?(?<subtypes>[A-Z]\\w+(?:(?: or)? [A-Z]\\w+)* )?'
+    + `(?<kinds>${KIND}(?:, ${KIND})*(?:,? or ${KIND})?)(?<mine> of yours)?(?: with (?<quality>(?:cost \\d+|\\d+ [¤◊⛉]) or (?:less|more)))?$`);
 
-interface Chosen { target: any; opposing: boolean; misread: boolean }
+interface Chosen { target: any; opposing: boolean; misread: boolean; limited?: boolean }
+
+/** "All opposing characters with 2 ¤ or less", "your characters with cost 3 or less". Without a limit the other parsers read them. */
+function parseEvery(text: string): Chosen | null {
+    const m = text.match(/^(?:all |each |(?=your ))(.+ with .+)$/);
+    const { cardType, ...filter } = (m && describeExactly(m[1])) || {};
+    return cardType === 'character' ? { target: { type: 'all_characters', filter }, opposing: false, misread: true } : null;
+}
 
 /** @param declinable "you may": choosing nothing declines, with no extra yes/no prompt. */
 function parseChosen(text: string, declinable: boolean): Chosen | null {
-    const g = text.match(CHOSEN)?.groups;
+    const g = text.replace(/^C/, 'c').match(CHOSEN)?.groups;
     if (!g) return null;
     const kinds = ['character', 'item', 'location'].filter(kind => g.kinds.includes(kind));
     const subtypes = g.subtypes?.trim().split(' or ') ?? [];
@@ -31,22 +39,26 @@ function parseChosen(text: string, declinable: boolean): Chosen | null {
         ...(g.state && { [g.state.trim()]: true }),
         ...(subtypes.length === 1 && { subtype: subtypes[0] }),
         ...(subtypes.length > 1 && { subtypes }),
-        ...(g.maxCost && { maxCost: Number(g.maxCost) }),
-        ...(g.maxStrength && { maxStrength: Number(g.maxStrength) }),
+        ...(g.quality && describeQuality(g.quality)),
     };
     return {
         target: { type, ...(Object.keys(filter).length > 0 && { filter }), ...(declinable && { upTo: true }) },
         opposing: !!g.opposing,
-        misread: kinds.length > 1 || subtypes.length > 1 || !!g.maxStrength,
+        limited: !!g.quality,
+        misread: kinds.length > 1 || / /.test(g.subtypes?.trim() ?? '') || /[¤◊⛉]/.test(g.quality ?? ''),
     };
 }
 
 const CANT_READY: Effect = { type: 'cant_ready', target: { type: 'same_target' }, duration: 'next_turn_start' };
 
-/** One sentence. Each pattern's last group is the target. */
+/** One sentence. Each pattern's last group is the target, unless one is named so. */
 const SENTENCES: [RegExp, (target: any, m: RegExpMatchArray) => Effect][] = [
     [/^deal (\d+) damage to (.+)$/i, (target, m) => ({ type: 'damage', amount: Number(m[1]), target })],
     [/^remove up to (\d+) damage from (.+)$/i, (target, m) => ({ type: 'heal', amount: Number(m[1]), target })],
+    [/^(?<target>chosen .+) gets ([+-]\d+) ([¤◊⛉]) this turn$/i, (target, m) =>
+        ({ type: 'modify_stats', stat: parseStat(m[3]), amount: Number(m[2]), target, duration: 'turn' })],
+    [/^ready (.+)$/i, target => ({ type: 'ready', target })],
+    [/^return (?<target>.+ of yours) to your hand$/i, target => ({ type: 'return_to_hand', target })],
     [/^return (.+) to their player's hand$/i, target => ({ type: 'return_to_hand', target })],
     [/^banish (.+)$/i, target => ({ type: 'banish', target })],
     [/^exert (.+)$/i, target => ({ type: 'exert', target })],
@@ -59,6 +71,9 @@ const SENTENCES: [RegExp, (target: any, m: RegExpMatchArray) => Effect][] = [
 const OTHERS: [RegExp, (m: RegExpMatchArray) => Effect][] = [
     [/^draw a card$/i, () => ({ type: 'draw', amount: 1 })],
     [/^(?:they|it) can't ready at the start of (?:their|its) next turn$/i, () => CANT_READY],
+    [/^(?:if you do, )?they can't quest( or challenge)? for the rest of this turn$/i, m => ({
+        type: 'restriction', restriction: m[1] ? 'cant_challenge_or_quest' : 'cant_quest', target: { type: 'same_target' }, duration: 'turn',
+    })],
     [/^that player draws (\d+) cards$/i,
         m => ({ type: 'for_owner_of', step: 'chosen', effect: { type: 'draw', amount: Number(m[1]) } })],
 ];
@@ -82,17 +97,20 @@ function parseSentence(sentence: string): { effects: Effect[]; ours: boolean } |
     const other = firstMatch(OTHERS, sentence);
     if (other) return { effects: [other], ours: other === CANT_READY };
 
-    // "… to gain 2 lore": only if the banish happened
-    const [, may, rest, reward] = sentence.match(/^(you may )?(.*?)(?: to gain (\d+) lore)?$/is)!;
+    // "… to gain 2 lore": only if it happened
+    const [, may, rest, reward] = sentence.match(/^(you may )?(.*?)(?: to (gain \d+ lore|draw a card))?$/is)!;
     for (const [pattern, build] of SENTENCES) {
         const m = rest.match(pattern);
-        const chosen = m && parseChosen(m[m.length - 1], !!may);
+        const target = m && (m.groups?.target ?? m[m.length - 1]);
+        const chosen = target && (parseChosen(target, !!may) ?? (may ? null : parseEvery(target)));
         if (!chosen) continue;
         const effect = build(chosen.target, m);
-        if (reward && effect.type !== 'banish') return null;
+        const done = ({ banish: 'banished', return_to_hand: 'returned' } as const)[effect.type as 'banish'];
+        if (reward && !done) return null;
         return {
-            effects: [effect, ...(reward ? [when(outcome('banished'), { type: 'gain_lore', amount: Number(reward) })] : [])],
-            ours: chosen.misread || (chosen.opposing && effect.type === 'exert'),
+            effects: [effect, ...(reward ? [when(outcome(done), firstMatch(ALSO, reward))] : [])],
+            ours: chosen.misread || (chosen.opposing && effect.type === 'exert') || (!!chosen.limited && effect.type === 'ready')
+                || (!!reward && effect.type === 'return_to_hand'),
         };
     }
     return null;

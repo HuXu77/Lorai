@@ -941,47 +941,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Look at top X, reveal Y, put in hand (Robin Hood, Lucky, Jasmine)
-        // "Whenever this character quests, look at the top 4 cards of your deck. You may reveal an action card and put it into your hand. Put the rest on the bottom of your deck in any order."
-        // Also handles: "put them in your hand" (Lucky)
-        {
-            pattern: /whenever this character quests, look at the top (\d+) cards of your deck\. you may reveal (an?|any number of) (.+?) cards? and put (?:it|them) (?:in|into) your hand\. put the rest on the bottom of your deck/i,
-            handler: (match, card, text) => {
-                const amount = parseInt(match[1]);
-                const quantityType = match[2].toLowerCase(); // "an", "a", "any number of"
-                const cardTypeStr = match[3].toLowerCase(); // "action", "character", "ally character", "puppy"
-
-                let filter: any = {};
-                if (cardTypeStr.includes('action')) filter.type = 'action';
-                else if (cardTypeStr.includes('character')) filter.type = 'character';
-                else if (cardTypeStr.includes('item')) filter.type = 'item';
-
-                // Subtypes
-                if (cardTypeStr.includes('ally')) filter.subtype = 'ally';
-                if (cardTypeStr.includes('puppy')) filter.subtype = 'puppy';
-
-                const revealAmount = quantityType.includes('any number') ? 'any' : 1;
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'look_at_top_deck',
-                        amount,
-                        reveal_and_draw: {
-                            filter,
-                            amount: revealAmount,
-                            optional: true
-                        },
-                        rest_to_bottom: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Sisu - Divine Water Dragon
         // "Whenever this character quests, look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order."
         {
@@ -1002,35 +961,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                             optional: true
                         },
                         rest_to_bottom: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
-        // Robin Hood - Sharpshooter
-        // "Whenever this character quests, look at the top 4 cards of your deck. You may reveal an action card with cost 6 or less and play it for free. Put the rest in your discard."
-        {
-            pattern: /whenever this character quests, look at the top (\d+) cards of your deck\. you may reveal (an? .+?) card with cost (\d+) or less and play it for free\. put the rest in your discard/i,
-            handler: (match, card, text) => {
-                const amount = parseInt(match[1]);
-                const cardType = match[2].replace(/^an? /, '').toLowerCase();
-                const costLimit = parseInt(match[3]);
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'look_at_top_deck',
-                        amount,
-                        reveal_and_play: {
-                            filter: { type: cardType, cost: { lte: costLimit } },
-                            optional: true,
-                            free: true
-                        },
-                        rest_to_discard: true
                     }],
                     rawText: text
                 } as any;

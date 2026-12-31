@@ -118,7 +118,7 @@ describe('Batch 8: Complex Targeting & Edge Cases', () => {
         const effects = (abilities[0] as any).effects;
         expect(effects.length).toBe(1);
         expect(effects[0].type).toBe('return_from_discard');
-        expect(effects[0].target.type).toBe('card_in_discard'); // Updated from card_from_discard
+        expect(effects[0].target.type).toBe('chosen_card_in_discard');
         expect(effects[0].target.filter.cardType).toBe('character');
         expect(effects[0].destination).toBe('hand');
     });

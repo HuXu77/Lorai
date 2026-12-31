@@ -30,6 +30,7 @@ export type Expression =
 export type TargetAST =
     | { type: 'self' }
     | { type: 'chosen_card', filter?: any }
+    | { type: 'paid_with' }
     | { type: 'chosen_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'chosen_characters', filter?: any, count?: number, upTo?: boolean } // APP-612 b23: N chosen characters (count threaded from the effect)
     | { type: 'card_put_under_this_turn' } // APP-612 b24: cards currently under the source host (Graveyard)
@@ -510,7 +511,7 @@ export type EffectAST =
     | { type: 'lore_loss', amount: number, target: TargetAST }
     | { type: 'enters_with_damage', amount: number }
     | { type: 'look_and_move', amount: number, filter?: any, destination: 'hand' | 'top' | 'bottom', restDestination?: 'top' | 'bottom' | 'deck', moveAmount?: number, optional?: boolean }
-    | { type: 'look_and_play', amount: number, cardTypes?: string[], filter?: any }
+    | { type: 'look_and_play', amount: number, filter?: any, restDestination?: 'bottom' | 'discard' }
     | { type: 'look_at_top_deck', amount: number, destination?: string }
     | { type: 'reveal_and_draw', amount: number, filter: any, destination: 'hand' | 'top' | 'bottom' }
     | { type: 'modify_stats_by_count', stat: string, amountMultiplier: number, countTarget: TargetAST, target: TargetAST, duration?: string }
@@ -562,6 +563,8 @@ export type EffectAST =
     // Acting on what an earlier step of the same ability did (conditions/outcome.ts)
     | { type: 'look_at_top_card' }
     | { type: 'play_from_under_card', filter?: any }
+    | { type: 'play_from_hand_or_discard', filter: any, optional?: boolean, exerted?: boolean }
+    | { type: 'play_up_to_cost_of', step: OutcomeStep, more?: number, filter: any, may?: boolean }
     | { type: 'play_that_card', step: OutcomeStep, optional?: boolean, exerted?: boolean }
     | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
     | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"

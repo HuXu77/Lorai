@@ -51,8 +51,7 @@ describe('Batch 33: Look & Move, Play from Discard', () => {
             // effect (deck-manipulation-family.ts) and is what Metamorphosis uses. This
             // assertion previously pinned the broken behaviour in place.
             expect((abilities[0] as any).effects[0].type).toBe('play_from_discard');
-            expect((abilities[0] as any).effects[0].target.filter.cost).toBe(5);
-            expect((abilities[0] as any).effects[0].target.filter.costComparison).toBe('less_or_equal');
+            expect((abilities[0] as any).effects[0].target.filter.maxCost).toBe(5);
             expect((abilities[0] as any).effects[0].free).toBe(true);
         });
     });

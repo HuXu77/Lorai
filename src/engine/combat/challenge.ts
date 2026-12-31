@@ -175,7 +175,9 @@ export async function executeChallenge(
     // Calculate Resist
     const targetResist = target.meta?.resist || 0;
     const attackerResist = attacker.meta?.resist || 0;
-    const damageTo = (card: CardInstance, strength: number) => takesChallengeDamage(turnManager, card) ? strength : 0;
+    // "Whenever this character challenges …, banish that character": then no damage is dealt
+    const bothInPlay = [attacker, target].every(card => card.zone === ZoneType.Play);
+    const damageTo = (card: CardInstance, strength: number) => bothInPlay && takesChallengeDamage(turnManager, card) ? strength : 0;
     const strengthAgainstTarget = damageTo(target, attackerDmg);
     const strengthAgainstAttacker = damageTo(attacker, targetDmg);
     const damageToTarget = Math.max(0, strengthAgainstTarget - targetResist);

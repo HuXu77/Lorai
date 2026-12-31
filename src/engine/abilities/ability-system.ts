@@ -768,7 +768,8 @@ export class AbilitySystemManager {
                             this.turnManager.logger.debug(`[AbilitySystem] Self cost reduction condition not met for ${card.name}`);
                             continue;
                         }
-                        const amount = effect.amount || 1;
+                        const amount = isPerAmount(effect.amount)
+                            ? perAmount(effect.amount, { turnManager: this.turnManager, player, card }) : effect.amount || 1;
                         modification -= amount;
                         this.turnManager.logger.debug(`[AbilitySystem] Self cost reduction: -${amount} for ${card.name} (condition met)`);
                     }

@@ -327,22 +327,20 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
         recordOutcome(context, 'damage_moved', [], 0);
         if (sources.length === 0 || destinations.length === 0) return;
 
-        const source = sources[0];
         const destination = destinations[0];
-
-        const damageToMove = Math.min(effect.amount === 'all' ? Infinity : effect.amount, source.damage || 0);
-
-        if (damageToMove > 0) {
-            source.damage -= damageToMove;
-            destination.damage = (destination.damage || 0) + damageToMove;
-            recordDamage(this.turnManager, destination, damageToMove);
-            recordOutcome(context, 'damage_moved', [destination], damageToMove);
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`Moved ${damageToMove} damage from ${source.name} to ${destination.name}`);
-                await checkMovedDamage(this.turnManager, destination, context);
-            }
+        let moved = 0;
+        for (const source of sources) { // more than one: "from each damaged character you have in play"
+            const damage = Math.min(effect.amount === 'all' ? Infinity : effect.amount, source.damage || 0);
+            if (damage <= 0 || source === destination) continue;
+            source.damage -= damage;
+            moved += damage;
+            this.turnManager?.logger.info(`Moved ${damage} damage from ${source.name} to ${destination.name}`);
         }
+        if (moved === 0) return;
+        destination.damage = (destination.damage || 0) + moved;
+        recordDamage(this.turnManager, destination, moved);
+        recordOutcome(context, 'damage_moved', [destination], moved);
+        if (this.turnManager) await checkMovedDamage(this.turnManager, destination, context);
     }
 
     /**

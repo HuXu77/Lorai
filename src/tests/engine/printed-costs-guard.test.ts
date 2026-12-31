@@ -1,0 +1,110 @@
+import { describe, it, expect } from 'vitest';
+import { parseToAbilityDefinition } from '../../engine/ability-parser';
+import { activationCost, isActivated } from '../../engine/game-actions/use-ability';
+import type { ActivationCost } from '../../engine/models';
+import { clean } from './conditions/dropped-conditions';
+
+/**
+ * Guard against an activated ability that is lost, or that costs less than it says. Everything before
+ * the "—" is a cost: each part of it must be in the ability's `activationCost`, which must ask for
+ * nothing else.
+ *
+ * KNOWN_WRONG is a RATCHET: it may only shrink. PRINT_COSTS=1 prints what is found.
+ */
+const GRANTED = 'an ability given to other characters: the engine has no granted activated abilities';
+const KNOWN_WRONG: Record<string, string> = {
+    'Aladdin - Barreling Through': GRANTED,
+    'Bad-Anon - Villain Support Center': GRANTED,
+    'Cogsworth - Talking Clock': GRANTED,
+    'Donald Duck - Coin Collector': GRANTED,
+    'Dumbo - Ninth Wonder of the Universe': GRANTED,
+    'Sherwood Forest - Outlaw Hideaway': GRANTED,
+    'The Great Illuminary - Abandoned Laboratory': GRANTED,
+};
+
+const cards: any[] = require('../../../allCards.json').cards;
+
+/** Each part of a printed cost, as the cost the engine should ask for. Written apart from the parser on purpose. */
+function expected(part: string): ActivationCost | null {
+    const text = part.trim().toLowerCase();
+    const number = Number(text.match(/\d+/)?.[0] ?? 1);
+    if (text === '⟳') return { exert: true };
+    if (text.startsWith('⟳ chosen character here')) return { exertOther: { cardType: 'character', here: true, damage: number } };
+    if (text.startsWith('⟳ one of your')) {
+        const [type, subtype] = text.replace('⟳ one of your ', '').replace(/s$/, '').split(' ').reverse();
+        return { exertOther: { cardType: type, ...(subtype && { subtype: subtype[0].toUpperCase() + subtype.slice(1) }) } };
+    }
+    if (/⬡$/.test(text)) return { ink: number };
+    if (text.startsWith('banish this')) return { banish: true };
+    if (text.startsWith('banish')) {
+        const type = /item/.test(text) ? 'item' : 'character';
+        return { banish: true, banishTarget: /other/.test(text) ? `other_${type}` : type, ...(number > 1 && { banishCount: number }) };
+    }
+    if (/discard/.test(text)) {
+        const type = text.match(/(character|item|action|location) card/)?.[1];
+        return { discard: number, ...(type && { discardType: type }) };
+    }
+    if (/^deal \d+ damage to this/.test(text)) return { damageSelf: number };
+    return null;
+}
+
+/** The cost a text prints: before a "—", or in "Once during your turn, you may <pay> to …". */
+function printedCost(text: string): string[] | null {
+    const once = text.match(/\bonce (?:during your|per) turn, you may (?:pay (\d+ ⬡) to|((?:choose and )?discard an? (?:\w+ )?card) to|(⟳ chosen character here and deal them \d+ damage) to)/i);
+    if (once) return [once[1] ?? once[2] ?? once[3]];
+    const before = text.split(' — ')[0];
+    if (before === text || /“/.test(before)) return null;
+    return before.split(', ');
+}
+
+function findWrong(all: any[], parse: (card: any) => any[]): Record<string, string> {
+    const wrong: Record<string, string> = {};
+    for (const card of all) {
+        if (card.type === 'Action') continue;
+        const texts = (card.abilities ?? []).filter((a: any) => a.type !== 'keyword').map((a: any) =>
+            clean(a.fullText || a.effect || '').replace(a.name ? `${clean(a.name)} ` : '', ''));
+        if (texts.some((text: string) => /“[^”]* — /.test(text))) wrong[card.fullName] = 'grants an activated ability';
+        const printed = texts.map(printedCost).filter(Boolean) as string[][];
+        if (printed.length === 0) continue;
+        let abilities: any[] = [];
+        try { abilities = parse(card) || []; } catch { /* parser-coverage-guard owns parse failures */ }
+        const usable = abilities.filter(a => isActivated(a) && a.effects?.length && a.keyword?.toLowerCase() !== 'boost');
+        // A free one is "Once during your turn, you may <do something>".
+        const costs = usable.map(activationCost).filter(cost => Object.values(cost).some(Boolean));
+        const sorted = (list: any[]) => list.map(cost => JSON.stringify(Object.entries(cost).filter(([, value]) => value).sort())).sort();
+        const wanted = printed.map(parts => Object.assign({}, ...parts.map(part => expected(part) ?? { [`not understood: ${part}`]: true })));
+        const [has, needs] = [sorted(costs), sorted(wanted)];
+        if (JSON.stringify(has) !== JSON.stringify(needs)) wrong[card.fullName] = `prints ${needs.join(' and ')}, costs ${has.join(' and ')}`;
+    }
+    return wrong;
+}
+
+describe('Every activated ability can be used, for what it prints', () => {
+    const wrong = findWrong(cards, parseToAbilityDefinition as any);
+    if (process.env.PRINT_COSTS) {
+        process.stdout.write(`\n${Object.keys(wrong).length} wrong\n${Object.entries(wrong).map(([name, why]) => `${name}: ${why}`).join('\n')}\n`);
+    }
+
+    it('has no wrong cost that is not known', () => {
+        expect(Object.fromEntries(Object.entries(wrong).filter(([name]) => !(name in KNOWN_WRONG)))).toEqual({});
+        expect(Object.keys(KNOWN_WRONG).filter(name => !(name in wrong)), 'fixed: remove them from the list').toEqual([]);
+    });
+
+    it('can fail: a lost ability, a lost part, and a part that is not printed', () => {
+        const effects = [{ type: 'draw', amount: 1 }];
+        const report = (...abilities: any[]) => Object.keys(findWrong(
+            [{ fullName: 'Fake', type: 'Item', abilities: [{ name: 'NAME', fullText: 'NAME ⟳, 2 ⬡, Banish 2 of your items — Draw a card.' }] }],
+            () => abilities,
+        ));
+        const [exert, ink, banish] = [{ type: 'exert' }, { type: 'ink', amount: 2 }, { type: 'banish', target: 'item', amount: 2 }];
+        const ability = (...costs: any[]) => ({ type: 'activated', costs, effects });
+        expect(report(ability(exert, ink, banish))).toEqual([]);
+        for (const bad of [
+            [], [{ ...ability(exert, ink, banish), type: 'static' }], [{ ...ability(exert, ink, banish), effects: [] }],
+            [ability(ink, banish)], [ability(exert, ink)], [ability(exert, ink, { ...banish, amount: 1 })],
+            [ability(exert, ink, { type: 'banish', target: 'self' })], [ability(exert, ink, banish, { type: 'discard', amount: 1 })],
+        ]) {
+            expect(report(...bad)).toEqual(['Fake']);
+        }
+    });
+});
