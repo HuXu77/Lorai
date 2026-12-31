@@ -1,15 +1,19 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { describeCards, describeQuality, parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
 import { log } from '../ability-parser';
+import { parseCosts } from './ability-cost';
+import { outcome, when } from './whole-bodies';
 import { parseOutcomeAbility } from './outcome-parser';
 import { parseTriggered } from './triggered-parser';
 import { parseNameAndReveal } from './name-and-reveal';
 import { parseThisTurnTrigger } from './this-turn-trigger';
 import { startsWithTrigger } from './triggered/turn-prefix';
+import { knownEffects } from './triggered/event-clause';
+import { grantsAbility } from './granted-ability';
 
 /**
  * Parse activated abilities from text
@@ -40,6 +44,17 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // Use normalizedText for all pattern matching below
     text = normalizedText;
 
+    // Quest decks: "During the opposing players' turn, they may together pay 3 lore to banish this character."
+    const theirs = text.match(/^During the (?:opposing players'|Illumineers') turn, they may (?:together )?pay (\d+) (lore|⬡)(?: each)? to banish this character\.?$/i);
+    if (theirs) {
+        abilities.push({
+            id: generateAbilityId(), cardId: card.id.toString(), type: 'activated', usableBy: 'opponents',
+            costs: [{ type: theirs[2] === '⬡' ? 'ink' : 'lore', amount: Number(theirs[1]) }],
+            effects: [{ type: 'banish', target: { type: 'self' } }], rawText: text,
+        } as any);
+        return true;
+    }
+
     // "Once during your turn, you may <pay> to <effect>": what is paid is the ability's cost, and every
     // activated ability can be used once per turn. (Angel - Experiment 624, Kronk - Meat Hut Cook)
     const once = text.match(/^Once during your turn, you may (pay (\d+ ⬡)|choose and discard a card) to (.+)$/i);
@@ -55,6 +70,14 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "<do something>. If <what happened>, <reward>": before the patterns below, which match the
     // first sentence and drop the condition. Triggered abilities included, as some match here too.
     if (parseOutcomeAbility(text, card, abilities, (t, c, found) => parseActivated(t, c, found) || parseTriggered(t, c, found))) {
+        return true;
+    }
+
+    // "Your characters gain “⟳ — Draw a card”": the cost is theirs, not this card's
+    if (grantsAbility(text)) {
+        const effects = card.type === 'Action' ? text.split(/(?<=this turn\.) /).map(parseStaticEffects) : [];
+        if (effects.length === 0 || effects.some(e => e.length === 0)) return false;
+        abilities.push({ id: generateAbilityId(), cardId: card.id.toString(), type: 'activated', costs: [], effects: effects.flat(), rawText: text } as any);
         return true;
     }
 
@@ -411,11 +434,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return parseSimpleHealAction(text, card, abilities);
     }
 
-    // "Move damage" patterns
-    if (text.match(/^move \d+ damage counter/i)) {
-        return parseMoveDamageAction(text, card, abilities);
-    }
-
     // "Put into inkwell" patterns
     if (text.match(/^put (chosen|up to) (?:opposing )?(item|location|character|card|\d+ cards).*into.*inkwell/i)) {
         console.log(`[DEBUG-ACTIVATED] Matched 'put into inkwell' pattern: "${text}"`);
@@ -581,23 +599,21 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // BATCH 48: Once per turn exert-move-damage (Sugar Rush Speedway)
-    // Handle with or without "marks!" prefix
-    const oncePerTurnMatch = text.match(/(?:marks! )?once per turn, you may ⟳ chosen character here and deal them (\d+) damage to move them to another location for free/i);
-    if (oncePerTurnMatch) {
-        const damage = parseInt(oncePerTurnMatch[1]);
-
+    // Sugar Rush Speedway - Starting Line, Carl's House - Flying High
+    const moveAway = text.match(/^once (?:per|during your) turn, you may (?:(⟳ chosen character here and deal them \d+ damage) to move them|move chosen character from here) to another location for free(?:\. If you do, gain (\d+) lore)?\.?$/i);
+    if (moveAway) {
         abilities.push({
             id: generateAbilityId(),
             cardId: card.id.toString(),
             type: 'activated',
-            costs: [],
+            costs: moveAway[1] ? parseCosts(moveAway[1]) : [],
             effects: [
-                { type: 'exert', target: { type: 'chosen_character', filter: { at_location: 'self' } } },
-                { type: 'damage', amount: damage, target: { type: 'same_target' } },
-                { type: 'move_to_location', target: { type: 'same_target' }, free: true }
+                {
+                    type: 'move_to_location', free: true,
+                    target: moveAway[1] ? { type: 'paid_with' } : { type: 'chosen_character', filter: { mine: true, at_location: 'self' } },
+                },
+                ...(moveAway[2] ? [when(outcome('moved'), { type: 'gain_lore', amount: Number(moveAway[2]) })] : []),
             ],
-            limitation: 'once_per_turn',
             rawText: text
         } as any);
         return true;
@@ -623,47 +639,8 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         }
     }
 
-    const costs: any[] = [];
-    // Legacy cost object for compatibility
-    const cost: any = {};
-
-    if (costText) {
-        // Parse costs
-        const costParts = costText.split(/,\s*/);
-        for (const part of costParts) {
-            const other = part.match(/^[\u27F3⟳] one of your (?:(\w+) )?(character|item)s$/i);
-            if (other) {
-                costs.push({ type: 'exert', target: { cardType: other[2].toLowerCase(), ...(other[1] && { subtype: other[1] }) } });
-            } else if (part.match(/exert/i) || part.includes('\u27F3')) {
-                costs.push({ type: 'exert' });
-                cost.exert = true;
-            } else if (part.match(/(\d+) (ink|⬡)/i)) {
-                const inkMatch = part.match(/(\d+) (ink|⬡)/i);
-                const amount = parseInt(inkMatch![1]);
-                costs.push({ type: 'ink', amount });
-                cost.ink = amount;
-            } else if (part.match(/banish this (?:item|character|location)/i)) {
-                costs.push({ type: 'banish', target: 'self' });
-                cost.banish_self = true;
-            } else if (part.match(/banish one of your (other )?characters/i)) {
-                costs.push({ type: 'banish', target: 'other_character' });
-                cost.banish_other_character = true;
-            } else if (part.match(/^banish one of your (?:other )?items$/i)) {
-                cost.banish = true;
-                cost.banishTarget = /other/i.test(part) ? 'other_item' : 'item';
-                costs.push({ type: 'banish', target: cost.banishTarget });
-            } else if (part.match(/^(?:choose and )?discard an? (?:\w+ )?card$/i)) {
-                const cardType = part.match(/an? (\w+) card$/i)?.[1].toLowerCase();
-                costs.push({ type: 'discard', amount: 1, ...(cardType && { cardType }) });
-                cost.discard = 1;
-                if (cardType) cost.discardType = cardType;
-            } else if (part.match(/^deal \d+ damage to this character$/i)) {
-                const amount = Number(part.match(/\d+/)![0]);
-                costs.push({ type: 'damage_self', amount });
-                cost.damageSelf = amount;
-            }
-        }
-    }
+    // A granted ability is quoted: “⟳, 1 ⬡ — …”
+    const costs = (costText && parseCosts(costText.replace(/^.*“/, ''))) || [];
 
     // Parse Effect
     const effects: any[] = [];
@@ -974,7 +951,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             id: generateAbilityId(),
             cardId: card.id.toString(),
             type: 'activated',
-            cost,
+            costs,
             effects: [{
                 type: 'ready',
                 target: {
@@ -1009,40 +986,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             type: 'play_from_under_card',
             filter: { cardType: cardType.toLowerCase().replace(/s$/, '') }
         });
-    }
-
-    // BATCH 48: Once per turn exert-move-damage (Sugar Rush Speedway)
-    // "once per turn, you may ⟳ chosen character here and deal them 1 damage to move them to another location for free"
-    const oncePerTurnMoveMatch = effectText.match(/^once per turn, you may ⟳ chosen character here and deal them (\d+) damage to move them to another location for free/i);
-    if (oncePerTurnMoveMatch) {
-        const damage = parseInt(oncePerTurnMoveMatch[1]);
-
-        const compoundEffects: any[] = [];
-        compoundEffects.push({
-            type: 'exert',
-            target: { type: 'chosen_character', filter: { at_location: 'self' } }
-        });
-        compoundEffects.push({
-            type: 'damage',
-            amount: damage,
-            target: { type: 'same_target' }
-        });
-        compoundEffects.push({
-            type: 'move_to_location',
-            target: { type: 'same_target' },
-            free: true
-        });
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            cost: {}, // No explicit cost mentioned in the text, implied by "may"
-            effects: compoundEffects,
-            limitation: 'once_per_turn',
-            rawText: text
-        } as any);
-        return true;
     }
 
     // 15. Once Per Turn Pay Ink (Madam Mim - Snake)
@@ -1194,7 +1137,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
     // Cost Reduction
     // "⟳ — you pay 1 ⬡ less for the next character you play this turn."
-    const costRedMatch = text.match(/⟳\s*—\s*you pay (\d+) ⬡ less for the next (character|action|item)(?: or (character|action|item))? you play this turn/i);
+    const costRedMatch = text.match(/⟳\s*—\s*you pay (\d+) ⬡ less for the next (character|action|item|location)(?: or (character|action|item|location))? you play this turn/i);
     if (costRedMatch) {
         const amount = parseInt(costRedMatch[1]);
         const cardType = costRedMatch[2].toLowerCase();
@@ -1373,7 +1316,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             }
         } else {
             // console.log(`[ACTIVATED] Fallback for: "${text}"`);
-            const staticEffects = parseStaticEffects(effectText);
+            const staticEffects = knownEffects(effectText) ?? parseStaticEffects(effectText);
             // console.log(`[ACTIVATED] Static Effects found: ${staticEffects.length}`);
 
             // FILTER: If all parsed effects are purely static (cost reduction, keyword granting),
@@ -1480,7 +1423,10 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         // PHASE 1: Play from hand or discard (Prince John - Gold Lover)
         if (effectText.match(/play (?:a|an) (?:character|item|action).*from your (?:hand or discard|discard)/i)) {
             log(`      [ACTIVATED] Matched play from hand/discard pattern, calling helper with effectText: "${effectText}"`);
-            return parsePlayFromDiscardAction(effectText, card, abilities);
+            const played: AbilityDefinition[] = [];
+            if (!parsePlayFromDiscardAction(effectText, card, played)) return false;
+            abilities.push(...played.map(ability => ({ ...ability, costs, rawText: text } as AbilityDefinition)));
+            return true;
         }
 
         // Return from Discard (Pooh Pirate Ship)

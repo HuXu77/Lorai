@@ -59,7 +59,8 @@ export async function executeResolveEffect(
         },
         abilityName: effect.abilityName || sourceCard?.name,
         modalChoice: payload?.modalChoice, // Pass modal choice
-        ...(payload?.outcomes && { outcomes: payload.outcomes }) // What paying the cost did
+        ...(payload?.outcomes && { outcomes: payload.outcomes }), // What paying the cost did
+        ...(payload?.paidWith && { paidWith: payload.paidWith }),
     };
 
     // Handle AbilityDefinition (container of effects). Its effects are one resolution and share one
@@ -88,7 +89,8 @@ export async function executeResolveEffect(
 
     // NEW: Handle AST Effects via Executor
     // If effect has 'type' (AST) instead of 'action' (Legacy), Use new ability system executor if available
-    if (effect.type && !effect.action && turnManager.abilitySystem?.executor) {
+    // (`each_player_chooses_action` has an `action` too, but that is an effect, not a name.)
+    if (effect.type && typeof effect.action !== 'string' && turnManager.abilitySystem?.executor) {
         turnManager.logger.debug(`[resolveEffect] Using new ability system executor for effect type: ${effect.type}`);
         return turnManager.abilitySystem.executor.execute(effect, context).catch((err: any) => {
             turnManager.logger.error(`[resolveEffect] Executor failed for ${effect.type}: ${err.message}`);

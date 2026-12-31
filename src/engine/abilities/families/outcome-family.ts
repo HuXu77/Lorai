@@ -18,6 +18,28 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'play_that_card':
                 await this.playThatCard(effect, context);
                 return;
+            case 'play_up_to_cost_of': {
+                // "Play a character with cost up to 2 more than the banished character for free."
+                const [card] = outcomeCards(context, effect.step);
+                if (card) await this.executor.execute({
+                    type: 'play_for_free', optional: effect.may,
+                    target: { type: 'card_from_hand', filter: { ...effect.filter, maxCost: (card.cost ?? 0) + (effect.more ?? 0) } },
+                }, context);
+                return; // it asks by itself
+            }
+            case 'play_from_hand_or_discard': {
+                const { player } = context;
+                const cards = [...player.hand, ...player.discard].filter(card => this.executor.checkFilter(card, effect.filter, context));
+                if (cards.length === 0) return;
+                const [chosen] = await this.executor.requestTargetChoice({
+                    type: 'card', prompt: 'Choose a card to play for free', min: effect.optional ? 0 : 1, max: 1,
+                    options: cards.map((card: any) => (
+                        { id: card.instanceId, display: `${card.fullName || card.name} (${card.zone})`, card, valid: true })),
+                }, context);
+                recordOutcome(context, 'chosen', chosen ? [chosen.card] : []);
+                await this.playThatCard({ step: 'chosen', exerted: effect.exerted }, context);
+                return;
+            }
             case 'put_that_card':
                 await this.putThatCard(effect, context);
                 break;

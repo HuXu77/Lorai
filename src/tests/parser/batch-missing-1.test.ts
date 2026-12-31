@@ -17,7 +17,7 @@ describe('Missing Patterns Batch 1', () => {
             expect((abilities[0] as any).effects[0].type).toBe('modify_stats');
             expect((abilities[0] as any).effects[0].stat).toBe('strength');
             expect((abilities[0] as any).effects[0].amount).toBe(3);
-            expect((abilities[0] as any).effects[0].condition.type).toBe('while_challenging_location');
+            expect((abilities[0] as any).effects[0].whileCondition[0].type).toBe('gate_challenging');
         });
     });
 

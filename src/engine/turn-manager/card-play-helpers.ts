@@ -8,6 +8,8 @@
 import type { TurnManager } from '../actions';
 import type { CardInstance } from '../models';
 import { matchesFilter } from '../abilities/card-filter';
+import { gateOpen } from '../conditions';
+import { alternativeCost } from '../game-actions/alternative-cost';
 
 export interface PlayValidation {
     valid: boolean;
@@ -25,6 +27,8 @@ interface BasePlayValidationOptions {
     /** An effect plays the card, which it can do in any phase and from any zone. */
     byEffect?: boolean;
     activeEffects?: any[];
+    /** An effect lets this card be played from the discard. */
+    fromDiscard?: boolean;
 }
 
 export type PlayCardValidationOptions = BasePlayValidationOptions & (
@@ -66,7 +70,7 @@ export function canPlayCard(
         };
     }
 
-    if (!card || !options.byEffect && !player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId)) {
+    if (!card || !(options.byEffect || options.fromDiscard || player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId))) {
         return { valid: false, reason: 'Card not found in hand' };
     }
 
@@ -189,14 +193,15 @@ const takesAnyShift = (card: any) => hasEffect(card, 'wildcard_shift_target');
 const isNamed = (card: any, names: string[]) =>
     takesAnyShift(card) || hasEffect(card, 'allow_shift_on_self') || characterNames(card).some(name => names.includes(name));
 
-/** The ability that lets a card be shifted, whichever variant it is. */
-export const shiftAbility = (card: any): any => card.parsedEffects?.find((ability: any) =>
-    ability.action === 'keyword_shift'
-    || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')));
+/** The ability that lets a card be shifted right now, whichever variant it is. */
+export const shiftAbility = (turnManager: TurnManager, player: any, card: any): any => card.parsedEffects?.find((ability: any) =>
+    (ability.action === 'keyword_shift'
+        || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')))
+    && gateOpen(ability.gate, { turnManager, player, card }));
 
 /** The ink it takes to shift this card onto that one; Belle - Always Reading makes only the shift onto her cheaper. */
 export function shiftCost(turnManager: TurnManager, player: any, card: any, onto?: any): number {
-    const ability = shiftAbility(card);
+    const ability = shiftAbility(turnManager, player, card);
     return turnManager.abilitySystem.getModifiedShiftCost(card, player, ability?.amount ?? ability?.value ?? 0, onto);
 }
 
@@ -205,8 +210,9 @@ export function shiftCost(turnManager: TurnManager, player: any, card: any, onto
  * Shift. `cost` is the lowest there is, `costOnto` that of one target.
  */
 export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
-    if (!shiftAbility(card)) return null;
-    const costOnto = (target?: any) => shiftCost(turnManager, player, card, target);
+    if (!shiftAbility(turnManager, player, card)) return null;
+    const alternative = alternativeCost(turnManager, player, card, 'shift');
+    const costOnto = (target?: any) => alternative ? 0 : shiftCost(turnManager, player, card, target);
     const targets: CardInstance[] = player.play.filter((target: any) => canShift(card, target, player.play).valid);
     return {
         cost: targets.length ? Math.min(...targets.map(costOnto)) : costOnto(),

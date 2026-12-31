@@ -1,7 +1,9 @@
 import { AbilityDefinition, Card, GameEvent, generateAbilityId } from '../parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from '../static-effect-parser';
 import { parseNameAndReveal } from '../name-and-reveal';
+import { parseChosenCards } from '../chosen-cards';
 import { parseClause } from '../../conditions';
+import { describeExactly } from '../pattern-matchers';
 
 /**
  * "When(ever) <something happens>, <effect>" for the triggers no pattern lists as a whole.
@@ -24,7 +26,7 @@ const SUBJECT = new RegExp(
     '^(?:(?<yours>(?:one|one or more) of your )(?<yourOther>other )?|(?<opposing>an opposing )|(?<another>another )|an? )'
     + '(?<subtype>[A-Z][\\w\'’-]*(?: [A-Z][\\w\'’-]*)* )?'
     + '(?<type>character|item|location)s?(?<ofYours> of yours)?'
-    + '(?: with (?:cost (?<maxCost>\\d+) or less|(?<minStrength>\\d+) ¤ or more|(?<keyword>[A-Z]\\w+)))?$');
+    + '(?: named (?<name>[A-Z]\\w+))?(?: with (?:cost (?<maxCost>\\d+) or less|(?<minStrength>\\d+) ¤ or more|(?<keyword>[A-Z]\\w+)))?$');
 
 /** A subject as a filter on the event's card. */
 function parseSubject(text: string): Record<string, any> | null {
@@ -38,6 +40,7 @@ function parseSubject(text: string): Record<string, any> | null {
         ...(g.opposing && { owner: 'opponent' }),
         ...((g.yourOther || g.another) && { other: true }),
         ...(kind && { [INKS.test(kind) ? 'color' : 'subtype']: kind }),
+        ...(g.name && { name: g.name }),
         ...(g.maxCost && { maxCost: Number(g.maxCost) }),
         ...(g.minStrength && { minStrength: Number(g.minStrength) }),
         ...(g.keyword && { keyword: g.keyword }),
@@ -66,6 +69,7 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/ is chosen for an action or an item['’]s ability$/, GameEvent.CARD_CHOSEN, { chosenFor: ['Action', 'Item'] }],
     [/^you ready this character$/, GameEvent.CARD_READIED],
     [/ quests$/, GameEvent.CARD_QUESTED],
+    [/ quests while here$/, GameEvent.CARD_QUESTED, { at_location: 'self' }],
     [/ moves here$/, GameEvent.CARD_MOVED_TO_LOCATION, { destination: 'self' }],
     [/ moves to a location$/, GameEvent.CARD_MOVED_TO_LOCATION],
 ];
@@ -105,6 +109,13 @@ export function parseTrigger(clause: string): Trigger | null {
         const subject = m[1] ? parseSubject(m[1]) : {};
         return subject && { event, triggerFilter: { ...subject, ...filter } };
     }
+    const challenge = clause.match(/^(.+) challenges (?:a|an|another) (.+)$/);
+    const challenged = challenge && !/ while here$/.test(clause) && challenge[2] !== 'character' && describeExactly(challenge[2]);
+    if (challenged) {
+        const subject = parseSubject(challenge[1]);
+        const challenger = subject?.target === 'self' ? { source: 'self' } : subject;
+        return challenger && { event: GameEvent.CARD_CHALLENGES, triggerFilter: { ...challenger, target: challenged } };
+    }
     for (const [pattern, event, filter, eventConditions] of HAPPENS) {
         const m = clause.match(pattern);
         if (!m) continue;
@@ -138,6 +149,34 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     [/^(you may )?draw (\d+) cards, then choose and discard (\d+) cards$/i, m => [
         { type: 'draw', amount: Number(m[2]), ...(m[1] && { optional: true }) },
         { type: 'choose_and_discard', amount: Number(m[3]) },
+    ]],
+    [/^(you may )?return that card to your hand$/i, m => [
+        { type: 'return_to_hand', target: { type: 'trigger_card' }, ...(m[1] && { optional: true }) },
+    ]],
+    [/^(you may )?remove up to (\d+) damage from them$/i, m => [
+        { type: 'heal', amount: Number(m[2]), target: { type: 'trigger_card' }, ...(m[1] && { optional: true }) },
+    ]],
+    [/^you may remove up to (\d+) damage from them\. Then, you may remove up to (\d+) damage from this location$/i, m => [
+        { type: 'heal', amount: Number(m[1]), target: { type: 'trigger_card' }, optional: true },
+        { type: 'heal', amount: Number(m[2]), target: { type: 'self' }, optional: true },
+    ]],
+    [/^you may exert chosen opposing character\. That character can't ready at the start of their next turn unless they're at a location$/i, () => [
+        { type: 'exert', target: { type: 'chosen_opposing_character', upTo: true } },
+        {
+            type: 'cant_ready', target: { type: 'same_target' }, duration: 'next_turn_start',
+            whileCondition: parseClause('unless this character is at a location'),
+        },
+    ]],
+    [/^play a character with the same name as this character for free$/i, () => [
+        { type: 'play_for_free', target: { type: 'card_from_hand', filter: { name: 'same_name_as_self' } } },
+    ]],
+    [/^(you may )?draw a card and gain (\d+) lore$/i, m => {
+        const both = [{ type: 'draw', amount: 1 }, { type: 'gain_lore', amount: Number(m[2]) }];
+        return m[1] ? [{ type: 'sequence', effects: both, optional: true }] : both;
+    }],
+    [/^each opponent loses (\d+) lore and you gain (\d+) lore$/i, m => [
+        { type: 'lore_loss', amount: Number(m[1]), target: { type: 'all_opponents' } },
+        { type: 'gain_lore', amount: Number(m[2]) },
     ]],
     [/^each player chooses and discards a card$/i, () => [
         { type: 'choose_and_discard', amount: 1 },
@@ -213,7 +252,7 @@ function parseModes(text: string): any[] | null {
     const m = text.match(/^(you may )?(?:pay (\d+) ⬡ to )?choose one: •(.+)$/i);
     if (!m) return null;
     const options = m[3].split('•').map(mode => mode.trim())
-        .map(mode => ({ text: mode, effects: knownEffects(mode) ?? parseStaticEffects(mode) }));
+        .map(mode => ({ text: mode, effects: parseChosenCards(mode) ?? knownEffects(mode) ?? parseStaticEffects(mode) }));
     if (options.length < 2 || options.some(option => option.effects.length === 0)) return null;
     const optional = m[1] && { optional: true };
     const modes = { type: 'choose_one', options };

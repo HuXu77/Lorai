@@ -53,6 +53,8 @@ function harness(card: any, options?: { play?: any[]; ink?: number; activeEffect
         },
         abilitySystem: {
             getModifiedCost: vi.fn((candidate: any) => candidate.cost),
+            playFromDiscard: vi.fn(),
+            ownStaticEffects: vi.fn(() => []),
             getModifiedShiftCost: vi.fn((_card: any, _player: any, cost: number) => cost),
             registerCard: vi.fn(),
             unregisterCard: vi.fn(),

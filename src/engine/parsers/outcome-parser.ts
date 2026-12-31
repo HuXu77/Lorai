@@ -6,7 +6,7 @@ import { parseChosenCards } from './chosen-cards';
 import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
-import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, Condition, Effect, outcome, when } from './whole-bodies';
+import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, CARD_BODIES, Condition, Effect, outcome, when } from './whole-bodies';
 
 /**
  * Abilities with a clause about their own outcome: "<do something>. If <what happened>, <reward>."
@@ -217,6 +217,7 @@ function parseStepThenClause(body: string): Effect[] | null {
 /** Abilities with more than one clause, or an "Otherwise". */
 const WHOLE_BODIES: Body[] = [
     ...ABILITY_BODIES,
+    ...CARD_BODIES,
     {
         // Doc - Bold Knight
         pattern: /^you may discard your hand to draw (\d+) cards\.?$/i,
@@ -325,6 +326,7 @@ const WHOLE_BODIES: Body[] = [
 /** Whole texts of actions, which have no trigger or cost in front. */
 const ACTION_BODIES: Body[] = [
     ...WHOLE_ACTIONS,
+    ...CARD_BODIES,
     {
         // You Broke My Smolder
         pattern: /^discard your hand\. Draw (\d+) cards\.?$/i,
@@ -462,7 +464,7 @@ export function parseOutcomeAbility(
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,
     // which is what the outcome belongs to.
     ability.effects = ability.type === 'activated' && effects.length > 1 ? [{ type: 'sequence', effects }] : effects;
-    Object.assign(ability, started);
+    Object.assign(ability, typeof started === 'function' ? started(ability) : started);
     ability.rawText = text;
     abilities.push(ability);
     return true;

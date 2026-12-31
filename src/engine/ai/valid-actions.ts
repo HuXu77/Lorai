@@ -2,6 +2,7 @@ import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
+import { alternativeCost } from '../game-actions/alternative-cost';
 import { shiftOptions } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
@@ -72,11 +73,12 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     const isRestricted: typeof manager.abilitySystem.isRestricted = (action, subject, challenger) =>
         !!manager.abilitySystem?.isRestricted(action, subject, challenger);
 
-    player.hand.forEach(card => {
+    const playable = [...player.hand, ...player.discard.filter(card => manager.abilitySystem?.playFromDiscard(card))];
+    playable.forEach(card => {
         if (isRestricted('play', card)) return;
 
         const cost = manager.abilitySystem ? manager.abilitySystem.getModifiedCost(card, player) : card.cost;
-        if (cost <= readyInk) {
+        if (cost <= readyInk || (manager.abilitySystem && alternativeCost(manager, player, card))) {
             if (restrictedSongs && card.subtypes.includes('Song')) {
                 return; // Skip
             }
@@ -177,7 +179,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
     // 6. Use Ability
     // A player may repeat an ability while they can pay for it. A bot doesn't: it would spend its whole hand on one.
-    player.play.forEach(card => card.parsedEffects?.forEach((ability, abilityIndex) => {
+    // Some of an opponent's cards have abilities for this player to use (Hercules - Manipulated Hero).
+    [...player.play, ...(opponent?.play ?? [])].forEach(card => card.parsedEffects?.forEach((ability, abilityIndex) => {
         if (isActivated(ability) && !usedThisTurn(manager, card, abilityIndex) && !abilityProblem(manager, player, card, abilityIndex)) {
             actions.push({ type: ActionType.UseAbility, playerId, cardId: card.instanceId, abilityIndex });
         }

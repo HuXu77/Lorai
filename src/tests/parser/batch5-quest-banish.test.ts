@@ -70,7 +70,6 @@ describe('Batch 5: Questing & Banished Triggers', () => {
         expect(abilities.length).toBe(1);
         expect(abilities[0].type).toBe('triggered');
         expect(abilities[0].event).toBe('character_banished_in_challenge');
-        expect((abilities[0] as any).condition.type).toBe('event_occurred');
-        // Check if it captures "other" and "yours"
+        expect((abilities[0] as any).triggerFilter).toEqual({ cardType: 'character', owner: 'self', other: true });
     });
 });

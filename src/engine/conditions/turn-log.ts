@@ -135,6 +135,15 @@ export function recordSingers(turnManager: any, song: any, singers: any[]): void
     });
 }
 
+/** Log-only entry: a player moved a character to a location at a cost, which a discount may have brought to 0. */
+export const PAID_TO_MOVE = 'paid_to_move';
+
+export function recordPaidMove(turnManager: any, character: any): void {
+    currentLog(turnManager?.game?.state)?.entries.push({
+        event: PAID_TO_MOVE, playerId: character.ownerId, card: snapshot(character),
+    });
+}
+
 /** Who sang this song, the last time it was played this turn. Empty when it was paid for or played for free. */
 export function singersOf(turnManager: any, song: any): string[] {
     const last = turnEntries(turnManager).filter(e => e.card?.instanceId === song?.instanceId

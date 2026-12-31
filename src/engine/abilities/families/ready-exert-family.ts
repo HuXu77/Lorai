@@ -298,7 +298,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
     }
 
     /** "They can't ready at the start of their next turn": over when that turn is. */
-    private async executeCantReady(effect: { type: 'cant_ready', target: any, duration?: string }, context: GameContext): Promise<void> {
+    private async executeCantReady(effect: { type: 'cant_ready', target: any, duration?: string, whileCondition?: any }, context: GameContext): Promise<void> {
         for (const target of await this.resolveTargets(effect.target, context)) {
             this.turnManager.addActiveEffect({
                 type: 'restriction',
@@ -307,6 +307,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 duration: effect.duration === 'while_source_in_play' ? effect.duration : 'next_turn',
                 sourceCardId: context.card?.instanceId,
                 sourcePlayerId: context.player?.id,
+                ...(effect.whileCondition && { whileCondition: effect.whileCondition }),
             });
             this.turnManager.logger.info(`${target.name} can't ready at the start of their next turn`);
         }

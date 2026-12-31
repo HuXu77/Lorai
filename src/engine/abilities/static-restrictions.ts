@@ -62,12 +62,16 @@ const isContinuous = (effect: any) =>
 
 /**
  * The actions an effect forbids for as long as its card is in play. Empty for a one-shot, and for
- * an "unless …" nobody understood: applying that one would forbid the action for good.
+ * an "unless …" nobody understood: applying that one would forbid the action for good. "Unless you
+ * pay 1 ⬡" doesn't forbid it either, but sets a price: see pricedActions.
  */
 export function forbiddenActions(effect: any): RestrictedAction[] {
-    if (!isContinuous(effect) || (effect?.unless && !effect.condition)) return [];
+    if (effect?.unlessPay || !isContinuous(effect) || (effect?.unless && !effect.condition)) return [];
     return FORBIDS[nameOf(effect) ?? ''] ?? [];
 }
+
+/** The actions this effect asks `effect.unlessPay` ink for, each time. */
+export const pricedActions = (effect: any): RestrictedAction[] => effect?.unlessPay ? FORBIDS[nameOf(effect) ?? ''] ?? [] : [];
 
 export type RequiredAction = 'quest' | 'challenge';
 

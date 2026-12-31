@@ -58,6 +58,8 @@ function harness(cardToPlay: any, board: any[] = [], opponentBoard: any[] = []) 
         abilitySystem: {
             isRestricted: () => false,
             getModifiedCost: vi.fn(() => 0),
+            playFromDiscard: vi.fn(),
+            ownStaticEffects: vi.fn(() => []),
             registerCard: vi.fn(),
             executeActionCard: vi.fn(async () => undefined),
             emitEvent: vi.fn(async () => []),

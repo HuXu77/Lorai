@@ -64,10 +64,10 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
 
     /**
      * Who a continuous effect applies to, by the same rule getModifiedStat and getModifiedKeywords use.
-     * Only the controller's own cards: "opposing characters get …" is roadmap 4.1.
+     * Only the controller's own cards, or the challenging one: "opposing characters get …" is roadmap 4.1.
      */
     const targetsOf = (source: CardInstance, controller: { play: CardInstance[] }, target: any) =>
-        controller.play.filter(c => turnManager.abilitySystem.staticEffectTargets(c, target, source));
+        (target?.type === 'challenging_character' ? players.flatMap(p => p.play) : controller.play).filter(c => turnManager.abilitySystem.staticEffectTargets(c, target, source));
     const afterKeywords: (() => void)[] = [];
 
     // PASS 2: Apply effects
@@ -76,9 +76,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
             // Apply active effect modifications (e.g., Granted Keywords, Stat Buffs)
             turnManager.game.state.activeEffects.forEach(effect => {
                 const effectAny = effect as any;
-                if (effect.type === 'modification') {
-                    // 
-                }
+                if (!gateOpen(effectAny.whileCondition, { turnManager, player, card })) return;
                 // console.log(`[Recalc] Checking effect ${effect.id} (${effect.type}) against ${card.name}`);
 
                 // Apply stat modifications (NEW: from executor's executeModifyStats)
@@ -419,6 +417,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
     }));
 
     afterKeywords.forEach(apply => apply());
+    turnManager.abilitySystem.grantActivatedAbilities();
 
     // Apply Global/Active Effects (Modifications)
     turnManager.game.state.activeEffects.forEach(effect => {

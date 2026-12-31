@@ -70,20 +70,6 @@ export function parseConditionalEffect(text: string): any[] {
     }
 
 
-    // 4. If you've put a card under this turn (Lady Tremaine)
-    const underMatch = text.match(/if you've put a card under (?:her|this character|him|them) this turn, (.+)/i);
-    if (underMatch) {
-        const subEffectText = underMatch[1];
-        const thenEffects = parseStaticEffects(subEffectText);
-        if (thenEffects.length > 0) {
-            return [{
-                type: 'conditional',
-                condition: { type: 'card_put_under_this_turn' },
-                effect: thenEffects[0]
-            }];
-        }
-    }
-
     // 4b. If there's a card under form (Robin Hood - Ephemeral Archer, Gaston - Frightful Bully)
     const cardUnderMatch = text.match(/if there's a card under (?:her|this character|him|them), (.+)/i);
     if (cardUnderMatch) {

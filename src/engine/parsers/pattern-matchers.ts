@@ -208,6 +208,23 @@ export function describeQuality(words: string): any {
     return /^a card under /i.test(words) ? { cardUnder: true } : { keyword: words.trim() };
 }
 
+const NAMED = /^[A-Z][\w'’.-]*(?: [A-Z][\w'’.-]*)*$/;
+
+/**
+ * A whole description, or null when part of it isn't understood: "opposing characters with 2 ¤ or less",
+ * "Seven Dwarfs character card", "Toy character card or a location card named Andy's Room".
+ */
+export function describeExactly(text: string): any | null {
+    const either = text.split(/ or (?=an? )/).map(part => part.replace(/^an? /i, ''));
+    if (either.length > 1) {
+        const filters = either.map(describeExactly);
+        return filters.every(Boolean) ? { type: 'or', filters } : null;
+    }
+    const [, cards, quality] = either[0].match(/^(.+?)(?: with (.+?)(?: each)?)?$/i)!;
+    const filter = { ...describeCards(cards), ...(quality && describeQuality(quality)) };
+    return [filter.subtype, filter.subtypes, filter.keyword].flat().every(word => !word || NAMED.test(word)) ? filter : null;
+}
+
 /**
  * Build target filter object from text
  */

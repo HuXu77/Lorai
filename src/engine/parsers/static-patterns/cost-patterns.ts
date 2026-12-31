@@ -28,19 +28,6 @@ export const costPatterns: PatternHandler[] = [
         priority: 100
     },
 
-    // Atlantica - Concert Hall: "Characters count as having +2 cost to sing songs while here."
-    {
-        name: 'sing_cost_modification',
-        pattern: /^characters count as having ([+\-]\d+) cost to sing songs while here/i,
-        handle: (text, match) => [{
-            type: 'cost_modification',
-            amount: parseInt(match[1]),
-            target: { type: 'characters_at_location' },
-            condition: { type: 'singing_song' }
-        }],
-        priority: 90
-    },
-
     // Seeking the Half Crown: "For each Sorcerer character you have in play, you pay 1 ⬡ less to play this action."
     // Tramp - Street-Smart Dog: "For each character you have in play, you pay 1 ⬡ less to play this character."
     {

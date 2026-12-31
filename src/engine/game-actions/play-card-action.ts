@@ -17,6 +17,7 @@ import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 import { chooseAndDiscard } from '../effects/discard';
+import { alternativeCost, payAlternativeCost } from './alternative-cost';
 import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
@@ -92,11 +93,15 @@ export async function executePlayCard(
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
-    const card = findPlayable(player, cardId, options?.byEffect);
+    const card = findPlayable(player, cardId, options?.byEffect)
+        ?? player.discard.find(c => c.instanceId === cardId && turnManager.abilitySystem.playFromDiscard(c));
+    const fromDiscard = card?.zone === ZoneType.Discard;
     const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
     const prepared = card
         ? preparePlay(turnManager, player, card, shiftTargetId, effectiveSingerIds, options)
         : { mode: 'normal' as const, effectiveCost: 0 };
+    const alternative = card && !options?.free && prepared.mode !== 'sing' && prepared.effectiveCost > 0
+        ? alternativeCost(turnManager, player, card, prepared.mode === 'shift' ? 'shift' : 'play') : null;
 
     const validationOptions: PlayCardValidationOptions = prepared.mode === 'normal'
         ? {
@@ -104,16 +109,18 @@ export async function executePlayCard(
             byEffect: options?.byEffect,
             phase: game.state.phase,
             activeEffects: game.state.activeEffects,
-            effectiveCost: prepared.effectiveCost,
+            fromDiscard,
+            effectiveCost: alternative ? 0 : prepared.effectiveCost,
         }
         : prepared.mode === 'shift'
             ? {
                 mode: 'shift',
                 phase: game.state.phase,
                 activeEffects: game.state.activeEffects,
+                fromDiscard,
                 shiftTarget: prepared.shiftTarget,
                 shiftEffect: prepared.shiftEffect,
-                effectiveCost: prepared.effectiveCost,
+                effectiveCost: alternative ? 0 : prepared.effectiveCost,
             }
             : {
                 mode: 'sing',
@@ -142,6 +149,10 @@ export async function executePlayCard(
 
     // Nothing above this line may mutate gameplay state. Execution starts only after
     // the complete attempt has one successful preflight verdict.
+    if (alternative && prepared.mode !== 'sing') {
+        if (await payAlternativeCost(turnManager, player, card, alternative)) prepared.effectiveCost = 0;
+        else if (player.inkwell.filter(ink => ink.ready).length < prepared.effectiveCost) return false;
+    }
     if (prepared.mode === 'shift') {
         return handleShift(
             turnManager,
@@ -178,7 +189,7 @@ function preparePlay(
 
     if (shiftTargetId) {
         const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
-        const shiftEffect = shiftAbility(card);
+        const shiftEffect = shiftAbility(turnManager, player, card);
 
         return {
             mode: 'shift',
@@ -315,13 +326,14 @@ async function handleShift(
         }
     }
 
+    const entersExerted = abilitySystem.playFromDiscard(card)?.entersExerted;
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
     moveCardToZone(player, card, ZoneType.Play, 'played');
 
     // Inherit state: of two characters, exerted and drying win (rule 8.10.4.2)
-    card.ready = covered.every(c => c.ready);
+    card.ready = covered.every(c => c.ready) && !entersExerted;
     card.damage = covered.reduce((sum, c) => sum + c.damage, 0);
     card.turnPlayed = Math.max(...covered.map(c => c.turnPlayed));
     keepLocationOnShift(card, shiftTarget);
@@ -473,6 +485,7 @@ async function handleNormalPlay(
     }
 
     // Move card to its destination before resolving targets.
+    const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
 
@@ -483,7 +496,7 @@ async function handleNormalPlay(
     if (card.type === CardType.Action) {
         return handleActionCard(turnManager, player, card, targetCard, targetPlayer, payload);
     } else {
-        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, options?.exerted);
+        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, entersExerted);
     }
 }
 

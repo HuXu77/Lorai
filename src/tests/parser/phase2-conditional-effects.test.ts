@@ -87,7 +87,7 @@ describe('Phase 2: Conditional Effects Pattern', () => {
                 expect((effect as any).effect?.type).toBe('draw');
             } else {
                 // Modern architecture - condition at root or on effect
-                const hasRootCondition = 'condition' in triggered && triggered.condition;
+                const hasRootCondition = !!(triggered as any).gate?.some((g: any) => g.type === 'gate_put_card_under');
                 const hasEffectCondition = effect && 'condition' in effect;
 
                 expect(hasRootCondition || hasEffectCondition).toBe(true);

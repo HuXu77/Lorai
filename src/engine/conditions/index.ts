@@ -1,10 +1,11 @@
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { BOARD_RULES } from './board';
+import { COMBAT_RULES } from './combat';
 import { LOCATION_RULES } from './location';
 import { TURN_HISTORY_RULES } from './turn-history';
 
 export type { ConditionRule, GateCondition, GateContext } from './types';
-export { onCardMoved, recordDamage, recordSingers, recordTurnEvent, singersOf, turnEntries } from './turn-log';
+export { onCardMoved, recordDamage, recordPaidMove, recordSingers, recordTurnEvent, singersOf, turnEntries } from './turn-log';
 
 /** "unless you have a character named Chip in play": holds while the clause inside does not. */
 const UNLESS_RULE: ConditionRule = {
@@ -19,7 +20,7 @@ const UNLESS_RULE: ConditionRule = {
         conditions.every((c: GateCondition) => RULES_BY_TYPE.has(c.type)) && !gateOpen(conditions, ctx),
 };
 
-export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, UNLESS_RULE];
+export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...COMBAT_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, UNLESS_RULE];
 
 const RULES_BY_TYPE = new Map(CONDITION_RULES.map(r => [r.type, r]));
 

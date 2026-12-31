@@ -1,3 +1,4 @@
+import { parseClause } from '../../engine/conditions';
 import { AbilitySystemManager } from '../../engine/abilities/ability-system';
 import { GameStateManager } from '../../engine/state';
 import { TurnManager } from '../../engine/actions';
@@ -100,7 +101,7 @@ describe('APP-612 target aliases — batch 15 (move-cost markers)', () => {
 
     it('Raksha: reduces only ITS OWN move (inner target self)', () => {
         const raksha = { instanceId: 'ch-1', name: 'Raksha - Fearless Mother', type: CardType.Character, ownerId: 'p1' };
-        registerStatic(raksha, { type: 'cost_reduction', reduction: 1, target: { type: 'move_to_location', target: { type: 'self' } }, condition: { type: 'once_per_turn' } });
+        registerStatic(raksha, { type: 'cost_reduction', reduction: 1, target: { type: 'move_to_location', target: { type: 'self' } }, condition: { type: 'gate', gate: parseClause("unless you've paid to move this character this turn") } });
 
         const other = { instanceId: 'ch-2', name: 'Other', type: CardType.Character, ownerId: 'p1' };
         expect(abilitySystem.getModifiedMoveCost(raksha, loc(3))).toBe(2); // Raksha herself: -1

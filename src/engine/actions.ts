@@ -686,7 +686,7 @@ export class TurnManager {
         const extra = (this.game.state.activeEffects as any[])
             .filter(e => e.modificationType === 'modify_sing_cost' && e.targetCardIds?.includes(character.instanceId))
             .reduce((sum, e) => sum + (e.params?.amount ?? 0), 0);
-        return getSingingValueHelper(character) + extra;
+        return getSingingValueHelper(character) + extra + this.abilitySystem.getSingingBonus(character);
     }
 
     /**
@@ -792,6 +792,11 @@ export class TurnManager {
                     card.damageShields.splice(shieldIndex, 1);
                 }
             }
+        }
+
+        if (finalAmount > 0 && this.abilitySystem.preventsFirstDamage(card)) {
+            this.logger.effect(player.name, 'Prevented', `${card.name} takes no damage`);
+            finalAmount = 0;
         }
 
         if (finalAmount > 0) {

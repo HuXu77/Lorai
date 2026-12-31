@@ -58,7 +58,10 @@ describe('Shift Mechanic Reproduction', () => {
             unregisterCard: vi.fn(),
             emitEvent: vi.fn(),
             isRestricted: () => false,
-            getLostKeywords: () => []
+            getLostKeywords: () => [],
+            playFromDiscard: () => undefined,
+            ownStaticEffects: () => [],
+            grantActivatedAbilities: () => {}
         };
     });
 
