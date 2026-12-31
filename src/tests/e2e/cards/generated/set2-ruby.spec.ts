@@ -56,7 +56,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -173,7 +173,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -290,7 +290,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -407,7 +407,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -524,7 +524,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -641,7 +641,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -758,7 +758,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -875,7 +875,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -992,7 +992,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1109,7 +1109,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1226,7 +1226,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1343,7 +1343,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1460,7 +1460,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1577,7 +1577,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1694,7 +1694,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1811,7 +1811,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -1928,7 +1928,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -2045,7 +2045,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -2162,7 +2162,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
@@ -2279,7 +2279,7 @@ test.describe('Batch: Set 2 Ruby', () => {
                // Note: 'fixed inset-0 z-[100]' is standard for modals.
                const overlay = gamePage.page.locator('div[class*="z-[100]"]').first();
                const isBlocked = await overlay.isVisible({ timeout: 500 }).catch(() => false);
-               const hasButton = await dismissBtn.isVisible();
+               const hasButton = await dismissBtn.isVisible() || await gamePage.page.getByRole('dialog').first().isVisible();
                
                if (isBlocked || hasButton) {
                    const allBtns = await gamePage.page.locator('button').allInnerTexts().catch(() => []);
