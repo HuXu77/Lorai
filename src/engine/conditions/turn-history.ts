@@ -187,7 +187,7 @@ const RULES: ConditionRule[] = [
             : entriesOf(ctx, CARD_MOVED).filter(e => e.from === ZoneType.Play && e.to === ZoneType.Discard)
         ).map(e => e.card),
         m => ({ inChallenge: !!m[3] })),
-    subjectRule('gate_took_damage', /took damage/,
+    subjectRule('gate_took_damage', /took damage|was damaged/,
         ctx => entriesOf(ctx, GameEvent.CARD_DAMAGED).map(e => e.card)),
     subjectRule('gate_quested', /(?:has |have )?quested/,
         ctx => entriesOf(ctx, GameEvent.CARD_QUESTED).map(e => e.card)),

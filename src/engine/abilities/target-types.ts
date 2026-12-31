@@ -61,6 +61,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'my_items',
     // APP-612 group aliases, batch 1 (2026-08-14)
     'all_friendly_locations',
+    'your_items',
     'your_locations',
     'all_locations',
     'all_items',

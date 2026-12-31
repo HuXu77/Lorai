@@ -46,8 +46,9 @@ function parseWho(who: string): any | null {
             ...(m[3] && { [m[3].toLowerCase() === 'with' ? 'keyword' : 'name']: m[4] }), ...(m[5] && { at_location: true }) } };
     }
     if (/^all characters at that location$/i.test(who)) return { type: 'all_characters', filter: { at_location: 'same' } };
+    if ((m = who.match(/^[Yy]our (?:([A-Z]\w+(?: [A-Z]\w+)*) )?(items|locations)$/))) return { type: `your_${m[2]}`, ...(m[1] && { filter: { subtype: m[1] } }) };
     if (/^this (?:character|location)$/i.test(who)) return { type: 'self' };
-    if ((m = who.match(/^opposing (damaged )?characters$/i))) return { type: 'all_opposing_characters', ...(m[1] && { filter: { damaged: true } }) };
+    if ((m = who.match(/^(?:opposing (damaged )?characters|each opposing (damaged )?character)$/i))) return { type: 'all_opposing_characters', ...((m[1] ?? m[2]) && { filter: { damaged: true } }) };
     // The character the trigger is about: "Whenever you play a character, they gain …"
     if (PRONOUN.test(who)) return { type: 'trigger_source' };
     return null;

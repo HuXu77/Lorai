@@ -129,7 +129,7 @@ export function parseCardPhrase(text: string, zone: string, trailing?: string): 
 
     for (const part of parts) {
         // "characters named Dewey and Louie" is the one phrase that needs no article or number.
-        const m = part.match(/^(?:(?:an?|(another)|(?:(any|no|one or more)|(\d+) or more)( other)?) )?(.+)$/i)!;
+        const m = part.match(/^(?:(?:an?|(another)|(?:(any|no|one or more)|(\d+)(?: or more)?)( other)?) )?(.+)$/i)!;
         const [, another, word, count, other, body] = m;
         const bare = body.length === part.length;
         if (parts.length > 1 && (word || count)) return null;
@@ -367,6 +367,16 @@ export const BOARD_RULES: ConditionRule[] = [
         evaluate: ({ min = 0, max = Infinity }, { card }) => {
             const damage = card?.damage ?? 0;
             return Boolean(card) && damage >= min && damage <= max;
+        },
+    },
+    {
+        // Ariel - Collector of Oddities: about the item that was just played
+        type: 'gate_only_one_with_its_name',
+        parse: clause => /^the item you played has a different name than each other item you have in play$/i.test(clause)
+            ? { type: 'gate_only_one_with_its_name' } : null,
+        evaluate: (_condition, { player, eventContext }) => {
+            const played = eventContext?.card;
+            return !!played && !player.play.some((c: any) => c.type === 'Item' && c.instanceId !== played.instanceId && c.name === played.name);
         },
     },
     {

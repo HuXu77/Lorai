@@ -25,7 +25,7 @@ const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
         return defenderFilter && [{ type: 'grant_ability', ability: 'can_challenge_ready', defenderFilter, target: { type: 'self' } }];
     }],
     // "During opponents' turns, your characters gain Resist +1."
-    [/^during (?:opponents' turns|an opponent's turn), (?!when|if )(.+)$/i, m => {
+    [/^during (?:opponents' turns|(?:an|each) opponent's turn), (?!when|if )(.+)$/i, m => {
         const changes = parseCharacterChanges(m[1]);
         return changes && changes.map(change => ({ ...change, condition: { type: 'during_opponents_turns' } }));
     }],

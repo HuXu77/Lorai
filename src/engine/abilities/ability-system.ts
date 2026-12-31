@@ -1486,10 +1486,12 @@ export class AbilitySystemManager {
                 return !sameOwner && card.type === 'Item';
             case 'challenging_character':
                 return card.instanceId === this.turnManager.game.state.challenge?.attackerId;
+            case 'your_items':
             case 'your_locations':
             case 'other_locations':
-                return sameOwner && card.type === 'Location'
-                    && (type === 'your_locations' || card.instanceId !== sourceCard.instanceId);
+                return sameOwner && card.type === (type === 'your_items' ? 'Item' : 'Location')
+                    && (type !== 'other_locations' || card.instanceId !== sourceCard.instanceId)
+                    && this.cardMatchesFilter(card, filter, ctxOf(sourceCard));
             default:
                 this.turnManager.logger.error(
                     `[AbilitySystem] UNIMPLEMENTED static target type '${type}' on ` +

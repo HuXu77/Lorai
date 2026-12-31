@@ -729,13 +729,13 @@ export class TurnManager {
      * `dealDamage` (combat/deal-damage.ts), which does.
      * @returns the damage actually dealt.
      */
-    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string): number {
+    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string, ignoresResist = false): number {
         if (!(amount > 0) || this.abilitySystem.isRestricted('be_dealt_damage', card)) return 0;
 
         let finalAmount = amount;
 
         // Check Resist - use getModifiedResist to include dynamically granted Resist (e.g., from "I'm Still Here")
-        const resistAmount = this.abilitySystem.getModifiedResist(card, player);
+        const resistAmount = ignoresResist ? 0 : this.abilitySystem.getModifiedResist(card, player);
         this.logger.debug(`[TurnManager] applyDamage: resistAmount=${resistAmount}`);
         if (resistAmount > 0) {
             finalAmount = Math.max(0, finalAmount - resistAmount);

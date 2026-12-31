@@ -27,6 +27,7 @@ type Count =
     | { of: 'banished_in_challenge' }
     | { of: 'cards_under' }
     | { of: 'ink_types' }
+    | { of: 'item_names' }
     /** "Each different ink type of cards revealed this way." */
     | { of: 'outcome_ink_types', step: OutcomeStep }
     | { of: 'outcome', step: OutcomeStep }
@@ -56,6 +57,7 @@ export function parseCount(text: string): Count | null {
     if (/^cards? under (?:him|her|it|them|this character)$/i.test(text)) return { of: 'cards_under' };
     if ((m = text.match(/^card in your (hand|discard|inkwell)$/i))) return { of: 'zone', who: 'you', zone: m[1].toLowerCase() as 'hand' };
     if (/^card in (?:your )?opponents['’] hands$/i.test(text)) return { of: 'zone', who: 'opponent', zone: 'hand' };
+    if (/^item with a different name you have in play$/i.test(text)) return { of: 'item_names' };
     if (/^different ink type of characters you have in play$/i.test(text)) return { of: 'ink_types' };
     if (/^different ink (?:type of|symbol on) cards revealed this way$/i.test(text)) return { of: 'outcome_ink_types', step: 'revealed' };
 
@@ -102,6 +104,7 @@ function countOf(count: Count, ctx: CountContext): number {
             .filter(e => e.inChallenge && e.card?.ownerId !== player.id).map(e => e.card?.instanceId)).size;
         case 'cards_under': return cardsUnder(card).length;
         case 'ink_types': return inkTypes(player.play.filter((c: any) => c.type === 'Character'));
+        case 'item_names': return new Set(player.play.filter((c: any) => c.type === 'Item').map((c: any) => c.name)).size;
         case 'outcome_ink_types': return inkTypes(ctx.outcomes?.[count.step]?.cards ?? []);
         case 'outcome': return ctx.outcomes?.[count.step]?.amount ?? 0;
         case 'outcome_cards':

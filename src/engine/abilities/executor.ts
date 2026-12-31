@@ -921,7 +921,7 @@ export class EffectExecutor {
         // Apply damage to each target
         targets.forEach((target: any) => {
             const targetOwner = this.turnManager.game.getPlayer(target.ownerId);
-            this.turnManager.applyDamage(targetOwner, target, amount, context.card?.instanceId);
+            this.turnManager.applyDamage(targetOwner, target, amount, context.card?.instanceId, effect.ignoresResist);
 
             // Check for banishment (since applyDamage doesn't do it automatically)
             if (this.turnManager.checkBanishment) {
@@ -1789,6 +1789,7 @@ export class EffectExecutor {
                 // Nobody was named, and there is only one opponent to choose.
                 return this.resolvePlayerTargets(target, context);
             case 'my_items':
+            case 'your_items':
                 return this.selectCandidateCards({ owner: 'self', kinds: ['item'] }, (target as any).filter, context);
             case 'all_characters':
                 // Ownership (mine/opposing/owner), excludeSelf and damaged all live in the

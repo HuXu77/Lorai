@@ -61,7 +61,8 @@ export function parseStaticEffects(text: string): any[] {
 
     // Plain stat changes are read further down, except for the parts nothing there understands
     const changes = parseCharacterChanges(text);
-    if ((changes?.length ?? 0) > 1 || changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name || e.target.filter?.at_location)) return changes!;
+    if ((changes?.length ?? 0) > 1 || changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name || e.target.filter?.at_location
+        || e.target.type === 'your_locations' || e.target.filter?.damaged)) return changes!;
 
     const forbidden = parseTemporaryRestrictions(text);
     if (forbidden) return forbidden;
@@ -1236,15 +1237,14 @@ export function parseStaticEffects(text: string): any[] {
     }
 
     // Characters named X lose Y and can't gain Y (Captain Hook)
-    const loseAbilityMatch = text.match(/^characters named (.+) lose (.+) and can't gain \2/i);
+    const loseAbilityMatch = text.match(/^(?:all characters|characters named (.+)) lose (.+) and can't gain \2/i);
     if (loseAbilityMatch) {
-        const name = loseAbilityMatch[1];
-        const ability = loseAbilityMatch[2];
+        const [, name, ability] = loseAbilityMatch;
 
         effects.push({
             type: 'ability_loss',
             ability: ability.toLowerCase(),
-            target: { type: 'all_characters', filter: { name } },
+            target: { type: 'all_characters', ...(name && { filter: { name } }) },
             prevention: true
         });
         return effects;
@@ -3086,36 +3086,10 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Can't Play Unless (Not Without My Family)
-    // "you can't play this character unless you have 5 or more characters in play"
-    const cantPlayUnlessMatch = text.match(/you can't play this character unless you have (\d+) or more characters in play/i);
-    if (cantPlayUnlessMatch) {
-        const amount = parseInt(cantPlayUnlessMatch[1]);
-        effects.push({
-            type: 'restriction',
-            restriction: 'cant_play_unless',
-            condition: {
-                type: 'presence',
-                amount,
-                filter: { type: 'character', mine: true },
-                negate: true
-            }
-        });
-        return effects;
-    }
-
-    // "You can't play this character unless an opposing character was damaged / took damage this turn" (Nathaniel Flint)
-    if (text.match(/you can't play this character unless an opposing character (?:was damaged|took damage) this turn/i)) {
-        effects.push({
-            type: 'restriction',
-            restriction: 'cant_play_unless',
-            condition: {
-                type: 'opposing_character_damaged_this_turn',
-                negate: true
-            }
-        });
-        return effects;
-    }
+    // Mirabel Madrigal - Family Gatherer, Nathaniel Flint, Clawhauser - Safety Officer
+    const unless = text.match(/^you can't play this character (unless [^,.]+)\.?$/i);
+    const gate = unless && parseClause(unless[1]);
+    if (gate) return [{ type: 'restriction', restriction: 'cant_play_unless', condition: { type: 'gate', gate } }];
 
     // Opponents can't play actions (Pete)
     // "Opponents can't play actions until the start of your next turn."

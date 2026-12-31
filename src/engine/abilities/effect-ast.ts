@@ -84,6 +84,7 @@ export type TargetAST =
     // APP-612 group aliases, batch 1 (2026-08-14). Ownership rides in the type name or the
     // parsed mine/other flags; see _resolveTargetsInternal.
     | { type: 'all_friendly_locations', filter?: any }
+    | { type: 'your_items', filter?: any }
     | { type: 'your_locations', filter?: any }
     | { type: 'all_locations', filter?: any, mine?: boolean }
     | { type: 'all_items', filter?: any, mine?: boolean }
@@ -236,7 +237,7 @@ export type EffectAST =
     | { type: 'draw_until', threshold: number, target?: TargetAST }
 
     // Damage & healing
-    | { type: 'damage', target: TargetAST, amount: number | Expression }
+    | { type: 'damage', target: TargetAST, amount: number | Expression, ignoresResist?: boolean }
 
     | { type: 'heal', target: TargetAST, amount: number | Expression }
     | { type: 'damage_from_trigger', target: TargetAST }
