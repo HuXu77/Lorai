@@ -101,6 +101,14 @@ export const CARD_BODIES: Body[] = [
         },
     },
     {
+        // Prince John - Gold Lover, Fergus - Outpost Builder
+        pattern: /^(you may )?play (an? .+?) from your hand or discard( with .+?)? for free(, exerted)?\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[2] + (m[3] ?? ''));
+            return filter && [{ type: 'play_from_hand_or_discard', filter, optional: !!m[1], exerted: !!m[4] }];
+        },
+    },
+    {
         pattern: /^you may play (an? card with .+?) for free\.?$/i, // Woody & Buzz Lightyear - Best Buddies
         build: m => {
             const filter = describeExactly(m[1]);
@@ -272,6 +280,42 @@ export const ABILITY_BODIES: Body[] = [
                 when(outcome('moved', { none: true }), { type: 'put_that_card', step: 'revealed', destination: 'bottom' }),
             )];
         },
+    },
+    {
+        // Madame Medusa - Deceiving Partner
+        pattern: /^you may deal (\d+) damage to another chosen character of yours to return chosen (character with .+?) to their player['’]s hand\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[2]);
+            return filter && [
+                { type: 'damage', amount: Number(m[1]), target: { type: 'chosen_other_character', filter: { mine: true }, upTo: true } },
+                when(outcome('chosen'), { type: 'return_to_hand', target: { type: 'chosen_character', filter } }),
+            ];
+        },
+    },
+    {
+        // Dumbo - Ninth Wonder of the Universe
+        pattern: /^draw a card and gain (\d+) lore\.?$/i,
+        build: m => [{ type: 'draw', amount: 1 }, { type: 'gain_lore', amount: Number(m[1]) }],
+    },
+    {
+        // Obscurosphere
+        pattern: /^your characters gain (\w+) until the start of your next turn\.?$/i,
+        build: m => [{
+            type: 'grant_keyword', keyword: m[1], duration: 'until_next_turn_start', target: { type: 'all_characters', filter: { mine: true } },
+        }],
+    },
+    {
+        // Detective's Badge
+        pattern: /^chosen character gains Resist \+(\d+) and the (\w+) classification until the start of your next turn\.?$/i,
+        build: m => [
+            { type: 'grant_keyword', keyword: 'Resist', amount: Number(m[1]), duration: 'until_next_turn_start', target: { type: 'chosen_character' } },
+            { type: 'add_subtype', subtype: m[2], duration: 'next_turn_start', target: { type: 'same_target' } },
+        ],
+    },
+    {
+        // DunBroch Family Tapestry
+        pattern: /^each player shuffles all (\w+) cards from their discard into their deck\.?$/i,
+        build: m => [eachPlayer({ type: 'shuffle_from_discard', filter: { cardType: m[1].toLowerCase() } })],
     },
     {
         // Madame Medusa - Diamond Lover

@@ -30,6 +30,7 @@ export type Expression =
 export type TargetAST =
     | { type: 'self' }
     | { type: 'chosen_card', filter?: any }
+    | { type: 'paid_with' }
     | { type: 'chosen_character', filter?: any, count?: number, upTo?: boolean }
     | { type: 'chosen_characters', filter?: any, count?: number, upTo?: boolean } // APP-612 b23: N chosen characters (count threaded from the effect)
     | { type: 'card_put_under_this_turn' } // APP-612 b24: cards currently under the source host (Graveyard)
@@ -562,6 +563,7 @@ export type EffectAST =
     // Acting on what an earlier step of the same ability did (conditions/outcome.ts)
     | { type: 'look_at_top_card' }
     | { type: 'play_from_under_card', filter?: any }
+    | { type: 'play_from_hand_or_discard', filter: any, optional?: boolean, exerted?: boolean }
     | { type: 'play_up_to_cost_of', step: OutcomeStep, more?: number, filter: any, may?: boolean }
     | { type: 'play_that_card', step: OutcomeStep, optional?: boolean, exerted?: boolean }
     | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }

@@ -154,7 +154,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
             case 'shuffle_from_discard':
                 // Shuffle chosen cards from discard into deck
-                const shuffleTargets = await this.resolveTargets(effect.target, context);
+                const shuffleTargets = effect.target ? await this.resolveTargets(effect.target, context)
+                    : player.discard.filter((card: any) => this.executor.checkFilter(card, effect.filter, context)); // all of them
                 if (shuffleTargets.length > 0) {
                     const owners = new Set<any>(shuffleTargets.map((card: any) => this.turnManager.game.state.players[card.ownerId] ?? player));
                     shuffleTargets.forEach((card: any) => {

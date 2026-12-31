@@ -1,6 +1,7 @@
 import { TriggerPattern } from '../types';
 import { generateAbilityId, GameEvent } from '../../parser-utils';
 import { parseStaticEffects } from '../../static-effect-parser';
+import { describeExactly } from '../../pattern-matchers';
 
 export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
     // Draw for each Character (Tramp)
@@ -400,25 +401,21 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Stitch - Rock Star (Adoring Fans)
+    // Stitch - Rock Star, Tinker Bell - Insistent Fairy
     {
-        pattern: /whenever you play a character with cost (\d+) or less, you may exert (?:it|them) to draw a card/i,
+        pattern: /^whenever you play a (character with .+? or (?:less|more)), you may exert (?:it|them) to (?:draw a card|gain (\d+) lore)/i,
         handler: (match, card, text) => {
-            const cost = parseInt(match[1]);
-            return {
+            const { cardType, ...filter } = describeExactly(match[1]) ?? {};
+            return cardType && {
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                triggerFilter: {
-                    type: 'character',
-                    maxCost: cost,
-                    mine: true
-                },
+                triggerFilter: { type: cardType, ...filter, mine: true },
                 effects: [{
                     type: 'cost_to_effect',
                     cost: { type: 'exert_trigger_card' },
-                    effect: { type: 'draw', amount: 1 }
+                    effect: match[2] ? { type: 'gain_lore', amount: Number(match[2]) } : { type: 'draw', amount: 1 }
                 }],
                 rawText: text
             } as any;

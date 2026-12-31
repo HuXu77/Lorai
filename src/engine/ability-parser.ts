@@ -11,6 +11,7 @@ import { parseActivated } from './parsers/activated-parser';
 import { parseStatic } from './parsers/static-parser';
 import { parseOutcomeAction } from './parsers/outcome-parser';
 import { parseKeywords } from './parsers/keyword-parser';
+import { printedCost } from './parsers/ability-cost';
 import { stripAbilityName } from './parsers/ability-cleaner';
 import { ManualOverrides } from './parsers/manual-overrides';
 import { extractGate, hasLegacyCondition } from './conditions';
@@ -286,6 +287,15 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
 
         const beforeCount = abilities.length;
         parseGatedAbility(text.trim(), card, abilities);
+        // Whichever parser read the effect, the cost is what is printed before the "—".
+        const costs = card.type !== 'Action' && printedCost(text);
+        if (costs) {
+            for (const ability of abilities.slice(beforeCount) as any[]) {
+                ability.type = 'activated';
+                ability.costs = costs;
+                delete ability.cost;
+            }
+        }
         // Tag the abilities produced from this text with their source ability name
         // (e.g. "GET A CLUE"), so the UI can show it as a reference in prompts.
         if (abilityName) {

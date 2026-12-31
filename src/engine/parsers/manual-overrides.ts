@@ -29,12 +29,6 @@ export const ManualOverrides: Record<string, any[]> = {
         type: "activated",
         effects: [{ type: "cant_challenge", target: { type: "chosen_opposing_character", count: 2, upTo: true }, duration: "until_next_turn_start" }]
     }],
-    "The Claw": [{
-        type: "activated",
-        abilityName: "THE CLAW CHOOSES",
-        cost: { exert: true, ink: 2, banish: true },
-        effects: [{ type: "return_to_hand", target: { type: "chosen_opposing_character" } }]
-    }],
     "Metamorphosis": [{
         type: "activated",
         effects: [{ type: "play_from_discard", target: { type: "chosen_card_in_discard", filter: { cardType: "character" } }, free: true }]

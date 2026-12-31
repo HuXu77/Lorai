@@ -28,6 +28,19 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
                 }, context);
                 return; // it asks by itself
             }
+            case 'play_from_hand_or_discard': {
+                const { player } = context;
+                const cards = [...player.hand, ...player.discard].filter(card => this.executor.checkFilter(card, effect.filter, context));
+                if (cards.length === 0) return;
+                const [chosen] = await this.executor.requestTargetChoice({
+                    type: 'card', prompt: 'Choose a card to play for free', min: effect.optional ? 0 : 1, max: 1,
+                    options: cards.map((card: any) => (
+                        { id: card.instanceId, display: `${card.fullName || card.name} (${card.zone})`, card, valid: true })),
+                }, context);
+                recordOutcome(context, 'chosen', chosen ? [chosen.card] : []);
+                await this.playThatCard({ step: 'chosen', exerted: effect.exerted }, context);
+                return;
+            }
             case 'put_that_card':
                 await this.putThatCard(effect, context);
                 break;
