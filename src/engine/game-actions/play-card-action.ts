@@ -11,7 +11,7 @@
 import { cardsUnder, moveEffect, underArrays } from '../cards-under';
 import { matchesFilter } from '../abilities/card-filter';
 import { spendCostReductions } from '../cost-reductions';
-import { recordSingers } from '../conditions';
+import { recordDropsToPlay, recordSingers } from '../conditions';
 import { keepLocationOnShift } from './move-to-location';
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
@@ -19,6 +19,7 @@ import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 import { chooseAndDiscard } from '../effects/discard';
 import { alternativeCost, payAlternativeCost } from './alternative-cost';
+import { askDrops, payableInk, payWith } from './pay-ink';
 import { chooseWayToPlay } from './ways-to-play';
 import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners, singingRequirement } from '../turn-manager/card-play-helpers';
 import type {
@@ -171,7 +172,7 @@ export async function executePlayCard(
     // the complete attempt has one successful preflight verdict.
     if (alternative && prepared.mode !== 'sing') {
         if (await payAlternativeCost(turnManager, player, card, alternative)) prepared.effectiveCost = 0;
-        else if (player.inkwell.filter(ink => ink.ready).length < prepared.effectiveCost) return false;
+        else if (payableInk(player) < prepared.effectiveCost) return false;
     }
     if (prepared.mode === 'shift') {
         return handleShift(
@@ -329,6 +330,7 @@ async function handleShift(
 
     const partner = await chooseShiftPartner(turnManager, player, card, shiftTarget);
     const covered = partner ? [shiftTarget, partner] : [shiftTarget];
+    const drops = await askDrops(turnManager, player, inkCost, { card, abilityName: 'Shift' });
 
     // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
     const discard = options?.free ? null : shiftDiscard(player, card);
@@ -345,20 +347,12 @@ async function handleShift(
 
     spendCostReductions(player, card, true);
 
-    // Pay ink
-    let paid = 0;
-    for (const ink of player.inkwell) {
-        if (ink.ready && paid < inkCost) {
-            ink.ready = false;
-            paid++;
-        }
-    }
-
     const entersExerted = options?.exerted || (!options?.byEffect && abilitySystem.playFromDiscard(card)?.entersExerted);
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
     moveCardToZone(player, card, ZoneType.Play, 'played');
+    recordDropsToPlay(turnManager, card, drops);
 
     // Inherit state: of two characters, exerted and drying win (rule 8.10.4.2)
     card.ready = covered.every(c => c.ready) && !entersExerted;
@@ -367,8 +361,12 @@ async function handleShift(
     keepLocationOnShift(card, shiftTarget);
     if (partner) player.play = player.play.filter(c => c !== partner);
     takeOver(turnManager, card, covered);
+    // "Temporary Shift" (temporary-shift.ts). The parser drops the word, so this asks the printed keyword.
+    if (card.abilities?.some(ability => /^temporary\b.*\bshift/i.test(ability.keyword ?? ''))) card.meta.temporary = true;
     applyNextCardModifiers(turnManager, player, card);
 
+    // Paid now that the card has left the hand, and before it listens itself. What this triggers can wait for a player
+    const paying = payWith(turnManager, player, inkCost, drops, card);
     abilitySystem.registerCard(card);
     covered.forEach(c => {
         abilitySystem.moveGrantedAbilities(c, card);
@@ -378,7 +376,7 @@ async function handleShift(
 
     logger.action(player.name, `Shifted ${card.name} onto ${covered.map(c => c.name).join(' and ')}`, {
         card,
-        cost: paid,
+        cost: inkCost,
         shiftTarget: shiftTarget,
         type: 'shift'
     });
@@ -386,6 +384,7 @@ async function handleShift(
     // "When you play a Floodborn character on this card": all the covered card still listens for
     covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn || ability.triggerFilter?.isShiftOnSelf)
         .forEach((ability: any) => abilitySystem.registerAbility(c, ability)));
+    await paying;
 
     // Emit CARD_PLAYED event (triggers abilities registered via event system)
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
@@ -490,21 +489,16 @@ async function handleNormalPlay(
         logger.debug(`Playing ${card.name} for free.`);
     }
 
+    const drops = await askDrops(turnManager, player, effectiveCost, { card });
     spendCostReductions(player, card);
-
-    // Pay cost
-    let paid = 0;
-    for (const ink of player.inkwell) {
-        if (ink.ready && paid < effectiveCost) {
-            ink.ready = false;
-            paid++;
-        }
-    }
 
     // Move card to its destination before resolving targets.
     const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
+    recordDropsToPlay(turnManager, card, drops);
+    // Paid now that the card has left the hand, and before its own abilities listen
+    await payWith(turnManager, player, effectiveCost, drops, card);
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);

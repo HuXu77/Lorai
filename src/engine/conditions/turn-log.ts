@@ -151,6 +151,27 @@ export function singersOf(turnManager: any, song: any): string[] {
     return last?.singerIds ?? [];
 }
 
+/** Log-only entry: `amount` ink drops were removed to play this card, which has just moved to where it goes. */
+export const DROPS_REMOVED_TO_PLAY = 'drops_removed_to_play';
+
+export function recordDropsToPlay(turnManager: any, card: any, amount: number): void {
+    if (amount > 0) {
+        currentLog(turnManager?.game?.state)?.entries.push({
+            event: DROPS_REMOVED_TO_PLAY, playerId: card.ownerId, card: snapshot(card), amount,
+        });
+    }
+}
+
+/**
+ * "If you removed an ink drop to play her / this action": how many, the last time this card was played this
+ * turn. 0 if it was free or sung, and once it has moved again: that was another card, by the rules.
+ */
+export function dropsRemovedToPlay(turnManager: any, card: any, eventContext?: object): number {
+    const last = turnEntries(turnManager, undefined, eventContext).filter(e => e.card?.instanceId === card?.instanceId
+        && [DROPS_REMOVED_TO_PLAY, CARD_MOVED].includes(e.event)).pop();
+    return last?.event === DROPS_REMOVED_TO_PLAY ? last.amount ?? 0 : 0;
+}
+
 /** Damage put on a card without going through TurnManager.applyDamage, which emits the event. */
 export function recordDamage(turnManager: any, card: any, amount: number): void {
     if (amount > 0) {

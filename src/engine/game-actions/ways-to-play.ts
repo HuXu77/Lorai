@@ -3,7 +3,7 @@ import type { PlayerState } from '../state';
 import { CardInstance, ChoiceRequest, ChoiceType } from '../models';
 import { eligibleSingers, isSingTogether, shiftOptions, singingRequirement } from '../turn-manager/card-play-helpers';
 import { alternativeCost } from './alternative-cost';
-import { readyInk } from './pay-ink';
+import { payableInk } from './pay-ink';
 import type { PlayOptions } from './play-card-action';
 
 interface WayToPlay {
@@ -23,7 +23,7 @@ const state = (card: CardInstance) => (card.ready ? '' : ' (exerted)') + (card.d
  * singing it. "For free" is one way and excludes the others (rule 6.1.7), unless the effect says "shift".
  */
 export function waysToPlay(turnManager: TurnManager, player: PlayerState, card: CardInstance, { free, shift }: PlayOptions): WayToPlay[] {
-    const ink = readyInk(player);
+    const ink = payableInk(player);
     const ways: WayToPlay[] = [];
     if (shift !== 'must') {
         const cost = free ? 0 : turnManager.abilitySystem.getModifiedCost(card, player);

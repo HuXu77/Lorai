@@ -1,4 +1,6 @@
 import { GameStateManager } from '../engine/state';
+import { inkDrops } from '../engine/effects/ink-drops';
+import { readyInk } from '../engine/game-actions/pay-ink';
 import { CardInstance } from '../engine/models';
 
 export function printGameState(game: GameStateManager, p1Id: string, p2Id: string) {
@@ -47,9 +49,7 @@ export function printGameState(game: GameStateManager, p1Id: string, p2Id: strin
     // Status Section
     console.log("\n" + "─".repeat(18) + " Status " + "─".repeat(18));
     console.log(`Your Lore: ${activePlayer.lore} | Opponent's Lore: ${opponent.lore}`);
-    // Calculate available ink (simple approximation based on ready ink)
-    const availableInk = activePlayer.inkwell.filter(c => c.ready).length;
-    console.log(`Your Ink: ${availableInk} available (${activePlayer.inkwell.length} total)`);
+    console.log(`Your Ink: ${readyInk(activePlayer)} available (${activePlayer.inkwell.length} total), ${inkDrops(activePlayer)} ink drops`);
     console.log(`Opponent's Hand Size: ${opponent.hand.length}`);
     console.log("─".repeat(44));
 

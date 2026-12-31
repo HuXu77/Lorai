@@ -1,5 +1,6 @@
 import { GameStateManager } from '../engine/state';
 import { TurnManager, ActionType } from '../engine/actions';
+import { payableInk } from '../engine/game-actions/pay-ink';
 import { CardLoader } from '../engine/card-loader';
 import { ZoneType } from '../engine/models';
 import { RandomBot } from '../ai/random-bot';
@@ -85,7 +86,7 @@ async function main() {
         }
 
         // Check 2: Play card with insufficient ink (Should Fail)
-        const expensiveCard = player.hand.find(c => c.cost > player.inkwell.filter(i => i.ready).length);
+        const expensiveCard = player.hand.find(c => c.cost > payableInk(player));
         if (expensiveCard) {
             const result = await turnManager.resolveAction({
                 type: ActionType.PlayCard,

@@ -141,6 +141,8 @@ async function playGame(seed: number) {
             return { requestId: choice.id, playerId: choice.playerId, selectedIds, timestamp: Date.now() };
         });
     }
+    // Few cards give ink drops, so every fourth game starts with some, to have them paid with.
+    if (seed % 4 === 0) for (const player of players) player.inkDrops = 4;
     if (TRACE) traceZones(players, history);
 
     const abilities: any = harness.turnManager.abilitySystem;
@@ -155,9 +157,12 @@ async function playGame(seed: number) {
     };
 
     const inked = new Set<any>();
+    /** The type of each action that ink drops were removed in. */
+    const paidWithDrops: string[] = [];
     const emitEvent = abilities.emitEvent.bind(abilities);
     abilities.emitEvent = (event: any, context: any) => {
         if (event === GameEvent.CARD_INKED) inked.add(context.card);
+        if (event === GameEvent.INK_DROPS_REMOVED) paidWithDrops.push(trail[trail.length - 1].split(' ')[0]);
         return emitEvent(event, context);
     };
 
@@ -214,7 +219,7 @@ async function playGame(seed: number) {
             if (problems.some(problem => problem.includes(id))) problems.push(`moves of ${cards.get(id)?.fullName}:\n    ${moves.slice(-4).join('\n    ')}`);
         }
     }
-    return { seed, actions, finished, problems, trail: trail.slice(-3) };
+    return { seed, actions, finished, problems, paidWithDrops, trail: trail.slice(-3) };
 }
 
 // Replaced by hand: a vi.spyOn mock keeps the arguments of every call, which fills the memory here.
@@ -229,17 +234,21 @@ afterEach(() => {
 
 it(`plays ${GAMES} random games without duplicating or losing a card`, async () => {
     const failures: string[] = [];
-    let actions = 0, finished = 0;
+    let actions = 0, finished = 0, gamesWithDrops = 0;
+    const paidWithDrops: Record<string, number> = {};
     for (let seed = FIRST_SEED; seed < FIRST_SEED + GAMES; seed++) {
         const game = await playGame(seed);
         actions += game.actions;
         if (game.finished) finished++;
+        if (game.paidWithDrops.length) gamesWithDrops++;
+        for (const type of game.paidWithDrops) paidWithDrops[type] = (paidWithDrops[type] ?? 0) + 1;
         if (game.problems.length) {
             failures.push(`game ${seed}, action ${game.actions} (${game.trail.join(' | ')}):\n  ${game.problems.join('\n  ')}`);
         }
     }
-    process.stdout.write(`random games: ${GAMES} from seed ${FIRST_SEED}, ${finished} finished, ${actions} actions, ${failures.length} failed\n`);
+    process.stdout.write(`random games: ${GAMES} from seed ${FIRST_SEED}, ${finished} finished, ${actions} actions, ${failures.length} failed, ${gamesWithDrops} paid with ink drops ${JSON.stringify(paidWithDrops)}\n`);
     expect(failures.join('\n')).toBe('');
     // Guards against a simulation that quietly stops playing.
     expect(finished).toBeGreaterThan(GAMES * 0.8);
+    if (GAMES >= 40) expect(gamesWithDrops).toBeGreaterThan(0);
 }, 15_000 + GAMES * 1000);

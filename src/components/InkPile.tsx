@@ -1,6 +1,7 @@
 'use client';
 
 import { CardInstance } from '../engine/models';
+import { readyInk } from '../engine/game-actions/pay-ink';
 
 interface InkPileProps {
     cards: CardInstance[];
@@ -11,7 +12,7 @@ interface InkPileProps {
 
 export default function InkPile({ cards, label = 'Ink', drops }: InkPileProps) {
     const totalInk = cards.length;
-    const availableInk = cards.filter(c => c.ready).length;
+    const availableInk = readyInk({ inkwell: cards });
     const usedInk = totalInk - availableInk;
 
     return (

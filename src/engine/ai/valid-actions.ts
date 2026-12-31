@@ -3,6 +3,7 @@ import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
 import { moveProblem } from '../game-actions/move-action';
+import { payableInk } from '../game-actions/pay-ink';
 import { alternativeCost } from '../game-actions/alternative-cost';
 import { eligibleSingers, isSingTogether, shiftOptions, singingRequirement } from '../turn-manager/card-play-helpers';
 
@@ -35,7 +36,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     }
 
     // 2. Play Card
-    const readyInk = player.inkwell.filter(c => c.ready).length;
+    const budget = payableInk(player);
 
     // Check for Play Restrictions
     const cantPlaySongs = manager.game.state.activeEffects.some(e =>
@@ -79,7 +80,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         if (isRestricted('play', card)) return;
 
         const cost = manager.abilitySystem ? manager.abilitySystem.getModifiedCost(card, player) : card.cost;
-        if (cost <= readyInk || (manager.abilitySystem && alternativeCost(manager, player, card))) {
+        if (cost <= budget || (manager.abilitySystem && alternativeCost(manager, player, card))) {
             if (restrictedSongs && card.subtypes.includes('Song')) {
                 return; // Skip
             }
@@ -92,7 +93,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         // 2b. Shift
         const shift = shiftOptions(manager, player, card);
         if (shift && (!shift.discard || shift.discard.payable.length >= shift.discard.amount)) {
-            shift.targets.filter(target => shift.costOnto(target) <= readyInk).forEach(target => actions.push({
+            shift.targets.filter(target => shift.costOnto(target) <= budget).forEach(target => actions.push({
                 type: ActionType.PlayCard, playerId, cardId: card.instanceId, shiftTargetId: target.instanceId,
             }));
         }

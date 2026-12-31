@@ -37,7 +37,7 @@ it('says what it costs to quest and to challenge, only if it costs something', (
 
 it('shows why the turn can\'t end, and End Turn can be tried again', () => {
     const onEndTurn = vi.fn();
-    render(<TurnFlow currentTurn={1} currentPhase={TurnPhase.MAIN} activePlayer="player" availableInk={0}
+    render(<TurnFlow currentTurn={1} currentPhase={TurnPhase.MAIN} activePlayer="player"
         onEndTurn={onEndTurn} endTurnProblem="Weakling must quest before you can end your turn." />);
     expect(screen.getByRole('alert')).toHaveTextContent('Weakling must quest');
     fireEvent.click(screen.getByRole('button', { name: /End Turn/ }));
