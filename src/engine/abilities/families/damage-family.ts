@@ -4,6 +4,7 @@ import type { GameContext } from '../executor';
 import { ChoiceType } from '../../models';
 import { checkMovedDamage, dealDamage, healCharacter } from '../../combat';
 import { recordDamage } from '../../conditions';
+import { recordOutcome } from '../../conditions/outcome';
 
 /**
  * Damage Family Handler
@@ -323,6 +324,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
         const sources = await this.resolveTargets(effect.from, context);
         const destinations = await this.resolveTargets(effect.to, context);
 
+        recordOutcome(context, 'damage_moved', [], 0);
         if (sources.length === 0 || destinations.length === 0) return;
 
         const source = sources[0];
@@ -334,6 +336,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
             source.damage -= damageToMove;
             destination.damage = (destination.damage || 0) + damageToMove;
             recordDamage(this.turnManager, destination, damageToMove);
+            recordOutcome(context, 'damage_moved', [destination], damageToMove);
 
             if (this.turnManager) {
                 this.turnManager.logger.info(`Moved ${damageToMove} damage from ${source.name} to ${destination.name}`);

@@ -15,6 +15,7 @@
 import type { ConditionAST, Expression } from './effect-ast';
 import type { GameContext } from './executor';
 import { evaluateLegacyCondition } from '../conditions/legacy';
+import { perAmount } from '../conditions/for-each';
 import { evaluateOutcome, outcomeCards } from '../conditions/outcome';
 import { turnEntries } from '../conditions/turn-log';
 import { GameEvent } from './events';
@@ -56,6 +57,9 @@ export class ConditionEvaluator {
         switch (expr.type) {
             case 'constant':
                 return expr.value;
+
+            case 'per':
+                return perAmount(expr, { ...context, turnManager: this.turnManager });
 
             case 'outcome_amount':
                 // "…, then draw THAT MANY cards"

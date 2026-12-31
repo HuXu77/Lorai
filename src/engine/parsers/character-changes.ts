@@ -5,9 +5,10 @@
  * One sentence: who changes, a list of changes, and how long they last (nothing, on a static
  * ability). Null unless every word is understood, so nothing is ever half read.
  */
+import { splitForEach } from './for-each-parser';
 import { parseStat } from './pattern-matchers';
 
-const CHOSEN = /^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character( of yours)?( with no damage)?$/i;
+const CHOSEN = /^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character(?: named ([A-Z][\w' -]*?))?( of yours)?( with no damage)?$/i;
 const YOURS = /^your (other )?(?:([A-Z]\w+) )?characters$/i;
 const PRONOUN = /^(?:they|it|he|she)$/i;
 /** Read as a subtype by the patterns above, but it is a state. */
@@ -32,7 +33,7 @@ function parseWho(who: string): any | null {
         if (m[3] && NOT_A_SUBTYPE.test(m[3])) return null;
         const filter = {
             ...(m[1] && { excludeSelf: true }), ...(m[2] && { opposing: true }), ...(m[3] && { subtype: m[3] }),
-            ...(m[4] && { mine: true }), ...(m[5] && { damaged: false }),
+            ...(m[4] && { name: m[4] }), ...(m[5] && { mine: true }), ...(m[6] && { damaged: false }),
         };
         return { type: 'chosen_character', ...(Object.keys(filter).length > 0 && { filter }) };
     }
@@ -40,7 +41,8 @@ function parseWho(who: string): any | null {
         if (m[2] && NOT_A_SUBTYPE.test(m[2])) return null;
         return { type: 'all_characters', filter: { mine: true, ...(m[1] && { other: true }), ...(m[2] && { subtypes: [m[2]] }) } };
     }
-    if (/^this character$/i.test(who)) return { type: 'self' };
+    if (/^this (?:character|location)$/i.test(who)) return { type: 'self' };
+    if (/^opposing characters$/i.test(who)) return { type: 'all_opposing_characters' };
     // The character the trigger is about: "Whenever you play a character, they gain …"
     if (PRONOUN.test(who)) return { type: 'trigger_source' };
     return null;
@@ -74,7 +76,9 @@ function parseChange(verb: string, change: string): any | null {
 const capitalized = (keyword: string) => keyword[0].toUpperCase() + keyword.slice(1).toLowerCase();
 
 export function parseCharacterChanges(text: string): any[] | null {
-    let sentence = text.trim().replace(/\.$/, '');
+    // "… for each card in your hand": every change is multiplied
+    const forEach = splitForEach(text);
+    let sentence = forEach?.sentence ?? text.trim().replace(/\.$/, '');
     let duration: string | undefined;
     for (const [pattern, name] of DURATIONS) {
         if (pattern.test(sentence)) {
@@ -96,8 +100,10 @@ export function parseCharacterChanges(text: string): any[] | null {
         if (!change) return null;
         // Granting an ability for good would need taking it away again when this card leaves play
         if (!duration && /^grant_(?:triggered_)?ability$/.test(change.type)) return null;
+        if (forEach && change.amount === undefined) return null;
         effects.push({
             ...change,
+            ...(forEach && { amount: forEach.per(change.amount) }),
             // Chosen once, however many changes
             target: effects.length > 0 && target.type === 'chosen_character' ? { type: 'same_target' } : { ...target },
             ...(duration && { duration }),

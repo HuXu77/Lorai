@@ -245,12 +245,11 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
             if (effectText.match(/all opponents lose (\d+) lore and you gain (?:(\d+) lore|lore equal to the lore lost this way)/i)) {
                 const match = effectText.match(/all opponents lose (\d+) lore and you gain (?:(\d+) lore|lore equal to the lore lost this way)/i)!;
                 const lostAmount = parseInt(match[1]);
-                const gainedAmount = match[2] ? parseInt(match[2]) : lostAmount; // If not specified, gain equals lost
+                const gainedAmount = match[2] ? parseInt(match[2]) : { type: 'outcome_amount', step: 'lore_lost' };
                 effects.push({
                     type: 'lore_loss',
-                    target: 'opponent',
-                    amount: lostAmount,
-                    all: true
+                    target: { type: 'all_opponents' },
+                    amount: lostAmount
                 });
                 effects.push({
                     type: 'gain_lore',

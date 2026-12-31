@@ -188,54 +188,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                                 }
 
                                 if (subEffect.type === 'modify_stats') {
-                                    let amount = 0;
-
-                                    // Handle dynamic amount (e.g. "+1 for each Villain")
-                                    if (typeof subEffect.amount === 'object' && subEffect.amount.type === 'per_character') {
-                                        const amountConfig = subEffect.amount;
-
-                                        // Determine scope (yours vs all)
-                                        // Hades says "you have in play", so 'yours' is true. 
-                                        // The parser set 'yours': true.
-                                        let targetPlayers = [player];
-                                        if (amountConfig.opponent) {
-                                            targetPlayers = players.filter(p => p.id !== player.id);
-                                        } else if (!amountConfig.yours) {
-                                            targetPlayers = players; // All players? Usually "each character" implies implied scope.
-                                        }
-
-                                        let count = 0;
-                                        targetPlayers.forEach(p => {
-                                            p.play.forEach(c => {
-                                                // Skip self if 'other' is true
-                                                if (amountConfig.other && c.instanceId === card.instanceId) return;
-
-                                                // Check subtype
-                                                if (amountConfig.subtype) {
-                                                    if (c.subtypes && c.subtypes.some((s: string) => s.toLowerCase() === amountConfig.subtype.toLowerCase())) {
-                                                        count++;
-                                                    }
-                                                }
-                                                // Check type (e.g. "Item")
-                                                else if (amountConfig.cardType) {
-                                                    if (c.type.toLowerCase() === amountConfig.cardType.toLowerCase()) {
-                                                        count++;
-                                                    }
-                                                }
-                                                else {
-                                                    // Just count everything?
-                                                    count++;
-                                                }
-                                            });
-                                        });
-
-                                        amount = count * (amountConfig.multiplier || 1);
-                                        // Add base if any? No, usually it's just the multiplier.
-                                    } else {
-                                        // Static number
-                                        amount = typeof subEffect.amount === 'number' ? subEffect.amount : parseInt(String(subEffect.amount));
-                                    }
-
+                                    const amount = turnManager.abilitySystem.staticAmount(subEffect.amount, card);
                                     // `modifiers` is the other way to write it: { willpower: 2, lore: 1 }
                                     const changes: Record<string, number> = subEffect.modifiers ?? { [subEffect.stat]: amount };
                                     const apply = () => targetsOf(card, player, subEffect.target).forEach(targetCard => {

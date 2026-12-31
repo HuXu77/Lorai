@@ -4,6 +4,7 @@ import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
 import { parseCharacterChanges } from './character-changes';
+import { parseForEach } from './for-each-parser';
 
 /** Only "chosen character gains … this turn / until the start of your next turn"; empty for anything else. */
 export function parseTemporaryKeywords(text: string): any[] {
@@ -51,9 +52,12 @@ export function parseStaticEffects(text: string): any[] {
     const whileHere = parseWhileHere(text);
     if (whileHere) return whileHere;
 
-    // Plain stat changes are read further down
+    // Plain stat changes are read further down, except for the parts nothing there understands
     const changes = parseCharacterChanges(text);
-    if (changes?.some(e => e.type !== 'modify_stats')) return changes;
+    if (changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name)) return changes;
+
+    const counted = parseForEach(text);
+    if (counted) return counted;
 
     // Generic "If X, Y instead" Replacement Effect (Pongo - Old Rascal)
     // "deal 2 damage to chosen character. If you have a character named Perdita in play, you may deal 4 damage instead."
@@ -206,7 +210,7 @@ export function parseStaticEffects(text: string): any[] {
     if (locationBuffMatch) {
         const amount = parseInt(locationBuffMatch[1]);
         effects.push({
-            type: 'stat_modification',
+            type: 'modify_stats',
             stat: 'willpower',
             amount,
             target: { type: 'your_locations' }
@@ -375,12 +379,12 @@ export function parseStaticEffects(text: string): any[] {
         const buffStat = statBuffMatch[4];
 
         effects.push({
-            type: 'stat_modification',
+            type: 'modify_stats',
             stat: buffStat === '◊' ? 'lore' : buffStat === '¤' ? 'strength' : 'willpower',
             amount: buffAmount,
             target: {
                 type: 'your_characters',
-                filter: { minStat, stat: conditionStat === '¤' ? 'strength' : conditionStat === '◊' ? 'lore' : 'willpower' }
+                filter: { [conditionStat === '¤' ? 'minStrength' : conditionStat === '◊' ? 'minLore' : 'minWillpower']: minStat }
             }
         });
         return effects;
@@ -419,7 +423,7 @@ export function parseStaticEffects(text: string): any[] {
                 : 'willpower';
 
         effects.push({
-            type: 'stat_modification',
+            type: 'modify_stats',
             stat,
             amount,
             target: {
@@ -630,55 +634,6 @@ export function parseStaticEffects(text: string): any[] {
 
     // Handle compound effects: split on "then" and parse each part
     // Special case: "Name a card, then reveal" should be treated as one unit
-    // Sisu - Emboldened Warrior: "This character gets +1 ¤ for each card in opponents' hands."
-    const opponentsHandBoostMatch = text.match(/^this character gets ([+\-]\d+) [¤◊⛉] for each card in opponents' hands/i);
-    if (opponentsHandBoostMatch) {
-        const amount = parseInt(opponentsHandBoostMatch[1]);
-        effects.push({
-            type: 'modify_stats',
-            stat: 'strength',
-            amount: { type: 'cards_in_opponents_hands' },
-            multiplier: amount,
-            target: { type: 'self' }
-        });
-        return effects;
-    }
-
-    // Conditional Scaling (Hades - King of Olympus)
-    // "This character gets +1 ◊ for each other Villain character you have in play."
-    const conditionalScalingMatch = text.match(/^this character gets \+(\d+) ([◊¤]) for each other (.+?) character(?:s)? you have in play/i);
-    if (conditionalScalingMatch) {
-        const bonus = parseInt(conditionalScalingMatch[1]);
-        const stat = conditionalScalingMatch[2] === '◊' ? 'lore' : 'strength';
-        const subtype = conditionalScalingMatch[3];
-
-        effects.push({
-            type: 'modify_stats',
-            stat,
-            amount: { type: 'per_character', subtype: subtype.toLowerCase(), yours: true, other: true },
-            multiplier: bonus,
-            target: { type: 'self' }
-        });
-        return effects;
-    }
-
-    // White Agony Plains: Location scaling per character here
-    // "This location gets +1 ◊ for each character here."
-    const locationScalingHereMatch = text.match(/^this location gets \+(\d+) ([◊¤]) for each character here/i);
-    if (locationScalingHereMatch) {
-        const bonus = parseInt(locationScalingHereMatch[1]);
-        const stat = locationScalingHereMatch[2] === '◊' ? 'lore' : 'strength';
-
-        effects.push({
-            type: 'modify_stats',
-            stat,
-            amount: { type: 'per_character_at_location', target: 'self' },
-            multiplier: bonus,
-            target: { type: 'self' }
-        });
-        return effects;
-    }
-
     // Can't Sing (Ariel - On Human Legs)
     // "This character can't ⟳ to sing songs."
     if (text.match(/^this character can't ⟳ to sing songs/i)) {
@@ -3150,6 +3105,10 @@ export function parseStaticEffects(text: string): any[] {
         // "… and you gain 1 lore", "you gain 2 lore and each opponent …"
         const gain = text.match(/ and you gain (\d+) lore\.?$/i) ?? text.match(/^you gain (\d+) lore and /i);
         if (gain) effects.push({ type: 'gain_lore', amount: parseInt(gain[1]) });
+        // The Sword Released: "… and you gain lore equal to the lore lost"
+        if (/ and you gain lore equal to the lore lost(?: this way)?\.?$/i.test(text)) {
+            effects.push({ type: 'gain_lore', amount: { type: 'outcome_amount', step: 'lore_lost' } });
+        }
         return effects;
     }
 
@@ -3713,18 +3672,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Gain Lore For Each (Pack Tactics) - MUST be before simple "Gain Lore"
-    // "Gain 1 lore for each damaged character opponents have in play."
-    const gainLorePerMatch = text.match(/gain (\d+) lore for each damaged character(?:s)? opponents have in play/i);
-    if (gainLorePerMatch) {
-        effects.push({
-            type: 'gain_lore',
-            amount: parseInt(gainLorePerMatch[1]),
-            per: 'damaged_opponent_character'
-        });
-        return effects;
-    }
-
     // Simple Gain Lore - MUST be AFTER complex variants (specific before general!)
     // "gain 1 lore" or "you gain 2 lore"
     const simpleGainLoreMatch = text.match(/(?:you )?gain (\d+) lore/i);
@@ -4009,73 +3956,6 @@ export function parseStaticEffects(text: string): any[] {
             });
             return effects;
         }
-    }
-
-    // Stat Buff per Source (Illuminary Tunnels)
-    // "this location gets +1 ◊ for each other location you have in play"
-    const buffPerSourceMatch = text.match(/^this (location|character) gets ([+-]\d+) (strength|willpower|lore|¤|◊|⛉) for each (.+)/i);
-    if (buffPerSourceMatch) {
-        const targetTypeRaw = buffPerSourceMatch[1]; // location or character
-        const amount = parseInt(buffPerSourceMatch[2]);
-        const statSymbol = buffPerSourceMatch[3];
-        const sourceText = buffPerSourceMatch[4].toLowerCase();
-
-        const stat = statSymbol === '◊' ? 'lore'
-            : (statSymbol === '¤' || statSymbol === 'strength') ? 'strength'
-                : 'willpower';
-
-        const target = { type: targetTypeRaw === 'location' ? 'self' : 'self' };
-
-        const perCount: any = {};
-        if (sourceText.includes('other location') && sourceText.includes('you have in play')) {
-            perCount.type = 'locations_in_play';
-            perCount.filter = { mine: true, other: true };
-        } else if (sourceText.includes('character') && sourceText.includes('you have in play')) {
-            perCount.type = 'characters_in_play';
-            perCount.filter = { mine: true };
-            if (sourceText.includes('other')) perCount.filter.other = true;
-        }
-
-        if (perCount.type) {
-            effects.push({
-                type: 'modify_stats',
-                stat,
-                amount,
-                target,
-                per_count: perCount
-            });
-            return effects;
-        }
-    }
-
-    // John Silver: "For each location you have in play, this character gains Resist +1 and gets +1 ◊."
-    const silverMatch = text.match(/^for each location you have in play, this character gains resist \+(\d+) and gets \+(\d+) ([◊¤])/i);
-    if (silverMatch) {
-        const resistValue = parseInt(silverMatch[1]);
-        const statValue = parseInt(silverMatch[2]);
-        const statSymbol = silverMatch[3];
-        const stat = statSymbol === '◊' ? 'lore' : 'strength';
-
-        effects.push({
-            type: 'grant_keyword',
-            keyword: `Resist + ${resistValue} `,
-            target: { type: 'self' },
-            per_count: {
-                type: 'locations_in_play',
-                mine: true
-            }
-        });
-        effects.push({
-            type: 'modify_stats',
-            stat,
-            amount: statValue,
-            target: { type: 'self' },
-            per_count: {
-                type: 'locations_in_play',
-                mine: true
-            }
-        });
-        return effects;
     }
 
     // Fallback: Unknown pattern is already handled earlier at line 273, so this duplicate is removed

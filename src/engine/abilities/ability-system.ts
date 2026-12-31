@@ -7,6 +7,7 @@
 
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
+import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
 import { costReductionCovers } from '../cost-reductions';
@@ -1147,7 +1148,7 @@ export class AbilitySystemManager {
                     // Check if ability grants Resist
                     let amount = 0;
                     if (effect.type === 'grant_keyword' && effect.keyword?.toLowerCase() === 'resist') {
-                        amount = effect.amount || 0;
+                        amount = this.staticAmount(effect.amount ?? 0, sourceCard);
                     } else if (effect.type === 'keyword' && effect.keyword?.toLowerCase() === 'resist') {
                         amount = effect.keywordValueNumber || 0;
                     }
@@ -1261,6 +1262,9 @@ export class AbilitySystemManager {
                     }
                     continue; // Skip to next ability
                 }
+
+                // "When you play this character, chosen character gains Rush" is not a keyword this card has
+                if (ability.type && ability.type !== 'static') continue;
 
                 // BACKWARDS COMPATIBILITY: Handle ability-level keyword field
                 if (ability.keyword && ability.type === 'static') {
@@ -1508,6 +1512,13 @@ export class AbilitySystemManager {
         return false;
     }
 
+    /** The amount of a continuous effect, which may be counted: "+1 ◊ for each item you have in play". */
+    staticAmount(amount: any, sourceCard: any): number {
+        if (typeof amount === 'number') return amount;
+        const player = this.turnManager?.game?.state?.players?.[sourceCard?.ownerId];
+        return isPerAmount(amount) && player ? perAmount(amount, { turnManager: this.turnManager, player, card: sourceCard }) : 0;
+    }
+
     /**
      * Get stat modification amount from effect
      * @param effect The effect to evaluate
@@ -1520,59 +1531,7 @@ export class AbilitySystemManager {
             return effect.modifiers[stat];
         }
 
-        // Check if effect specifies this stat
-        if (effect.stat === stat && effect.amount !== undefined) {
-            // Handle dynamic per_character amount (e.g., Hades - King of Olympus)
-            // "This character gets +1 ◊ for each other Villain character you have in play."
-            if (typeof effect.amount === 'object') {
-                if (effect.amount.type === 'cards_in_opponents_hands') {
-                    if (!sourceCard || !this.turnManager?.game?.state) return 0;
-
-                    const multiplier = effect.multiplier || 1;
-                    const opponents = Object.values(this.turnManager.game.state.players).filter((p: any) => p.id !== sourceCard.ownerId);
-
-                    let totalCards = 0;
-                    opponents.forEach((opponent: any) => {
-                        totalCards += opponent.hand.length;
-                    });
-
-                    return totalCards * multiplier;
-                }
-
-                if (effect.amount.type === 'per_character') {
-                    const multiplier = effect.multiplier || 1;
-                    const subtype = effect.amount.subtype;
-                    const yours = effect.amount.yours !== false; // default true
-                    const other = effect.amount.other !== false; // default true - exclude self
-
-                    // Count matching characters in play
-                    if (!sourceCard || !this.turnManager?.game?.state) return 0;
-
-                    const ownerId = sourceCard.ownerId;
-                    let count = 0;
-
-                    for (const [playerId, player] of Object.entries(this.turnManager.game.state.players)) {
-                        if (yours && playerId === ownerId) {
-                            const playerState = player as any;
-                            for (const card of playerState.play || []) {
-                                if (card.type !== 'Character') continue;
-                                // Skip self if 'other' is true
-                                if (other && card.instanceId === sourceCard.instanceId) continue;
-                                // Check subtype match (classifications include subtype)
-                                const classifications = (card.classifications || []).map((c: string) => c.toLowerCase());
-                                if (subtype && !classifications.includes(subtype.toLowerCase())) continue;
-                                count++;
-                            }
-                        }
-                    }
-
-                    return count * multiplier;
-                }
-            }
-
-            // Static numeric amount
-            return effect.amount;
-        }
+        if (effect.stat === stat && effect.amount !== undefined) return this.staticAmount(effect.amount, sourceCard);
 
         // No modification for this stat
         return 0;

@@ -230,11 +230,16 @@ export class StatFamilyHandler extends BaseFamilyHandler {
      * Modify stats (strength, willpower, lore, damage)
      */
     private async executeModifyStats(effect: any, context: GameContext): Promise<void> {
-        const value = this.executor?.conditionEvaluator?.evaluateExpression(effect.amount ?? 0, context) ?? effect.amount ?? 0;
-        const amount = effect.negative ? -value : value; // "loses ¤ equal to …"
         const targets = await this.resolveTargets(effect.target, context);
+        const amounts = targets.map(target => {
+            const value: number = effect.amount?.type === 'stat_of_target'
+                ? target[effect.amount.stat] ?? 0 // "+¤ equal to their ⛉"
+                : this.executor?.conditionEvaluator?.evaluateExpression(effect.amount ?? 0, { ...context, target } as any) ?? effect.amount ?? 0;
+            return effect.negative ? -value : value; // "loses ¤ equal to …"
+        });
 
-        targets.forEach(target => {
+        targets.forEach((target, index) => {
+            const amount = amounts[index];
             if (!this.turnManager?.game?.state?.activeEffects) {
                 if (!this.turnManager?.game?.state) return;
                 this.turnManager.game.state.activeEffects = [];
@@ -273,7 +278,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
 
         if (this.turnManager) {
             const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${amount} for ${targets.length} target(s)${source}`);
+            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${amounts.join(', ')} for ${targets.length} target(s)${source}`);
         }
     }
 
