@@ -19,7 +19,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | imported; 116 of 204 cards work, 88 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| 14 Hyperia City | 2026-10-23 | imported; 118 of 204 cards work, 86 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
 | Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
@@ -93,7 +93,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.32 | Printed limits and ability costs are never dropped: limits 25 → 1 card, costs 18 → 7, with a guard for each. The player picks what to pay with | `ability-cost.ts`, `chosen-cards.ts`, `use-ability.ts`, `printed-{limits,costs}-guard.test.ts` | ✅ 2026-12-31 |
 | 2.33 | Order of play: each turn step finishes before the next, no second action meanwhile; every card is played through `playCard`; every card put into an inkwell is announced; one Shift price for engine, bot and menu; Combo and Duo Shift cover both characters | `phases/`, `actions.ts`, `play-card-action.ts`, `card-play-helpers.ts` | ✅ 2026-12-31 |
 | 2.34 | Activated abilities given to other characters (7 cards) | `parsers/granted-ability.ts`, `ability-system.ts` | ✅ 2026-12-31 (done with 2.21) |
-| 2.35 | Cards that lose part or all of their text (the lists below: "half the text lost", "nothing parsed", 2.32 and 2.33 notes), with a guard that finds unread sentences | `parsers/*`, new guard | 🔄 |
+| 2.35 | Cards that lose part or all of their text (the lists below: "half the text lost", "nothing parsed", 2.32 and 2.33 notes), with a guard that finds unread sentences | `parsers/*`, new guard | ✅ |
 | 2.36 | Characters covered by Shift: "cards under" counts them, effects on them carry over; effects that say "shift" really shift; "until the start of your next turn" ends at the right moment; the bot moves to locations | `play-card-action.ts`, `phases/`, `ai/` | ✅ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
@@ -135,40 +135,30 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced;
 - From the 2.15/2.16 agent: I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
   Aggressive Lord, Negaduck, Little John, Revive and Circle of Life changed in parsing but were not played.
-- From the 3.2a agent. Seen: Finnick - Tiny Terror checks "you may pay 2 ⬡" but never charges it; Max Goof - Rebellious Teen and Go Go Tomago - Darting
-  Dynamo have the same shape (the price is on the triggered ability, which nothing pays). "If you do" in `parseStaticEffects` is never evaluated. By
-  reading: Roller Bob - Sid's Toy gives Rush without its cost.
-- From the 2.36 agent. Lost text: Omnidroid - Ultimate Iteration's RETURN ON INVESTMENT, Mickey Mouse - Brave Little Prince's +3 ⛉ and +3 ◊, Sulley & Boo, Dash
-  & Violet Parr and Alice - Well-Read Whisper's under-card abilities, Grandma Wu's shift trigger, Magical Maneuvers' "exert". `hooks/useGameEngine.ts`
-  looks unused. The bot's worth of a location is an estimate from its text (`ai/location-worth.ts`).
-- From the 2.32 agent, by reading the parses: Syndrome's Robot can be played but not shifted; Sugar Rush Speedway - Finish Line draws without banishing
-  itself or giving lore; Cinderella - The Right One gives lore without putting The Glass Slipper back; Stegmutt and Max Goof - Rebellious Teen lose
-  their cost; Belle - Mechanic Extraordinaire loses "up to 3"; Chernabog's Followers unchecked. Part or all of the text is lost on The Cold Never
-  Bothered Me, Get Out!, The Boss is on a Roll, The Family Madrigal, Might Solve a Mystery, Treasures Untold, Blast from Your Past and Wrong Lever!
-  About 100 cards changed in parsing; most look-at-the-top and return-from-discard cards among them were not played. The limits guard checks that a
-  limit is in the parse, not that it is on the right target.
+- **Lost text:** `printed-effects-guard.test.ts` lists what is still lost: moving to a location as an effect (I Will Find My Way, Moana - Kakamora Leader,
+  The Game's Afoot!, Touch the Sky, Tuk Tuk) and cards under a card (Omnidroid - Ultimate Iteration, Sulley & Boo, Alice - Well-Read Whisper, Donald
+  Duck - Fred Honeywell). It doesn't check that an effect reaches the right cards. 85 cards changed by 2.35 were read, not played.
+- From the 2.35 agent: the heuristic bot and the CLI player look at `inkedThisTurn`, so they never use an additional ink. By reading (3.2a agent):
+  Roller Bob - Sid's Toy gives Rush without its cost.
+- From the 2.36 agent: `hooks/useGameEngine.ts` looks unused. The bot's worth of a location is an estimate from its text (`ai/location-worth.ts`).
+- From the 2.32 agent: Syndrome's Robot can be played but not shifted. The limits guard checks that a limit is in the parse, not that it is on the right target.
 - From the 2.29 agent, by reading: Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
   abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`).
-- From the 2.27 agent. Seen in play: Tuk Tuk moves nobody; an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort).
-  From reading: Louie - One Cool Duck, The Game's Afoot! (location Resist); "for each" still wrong on Moana -
-  Kakamora Leader, Royal Tantrum, I'm Never Not by Your Side, Dash & Violet, Yokai; stats lost on Beast - Gracious Prince, Prince Eric - Ursula's Groom,
-  Ranger Plane, Russell - Senior Wilderness Explorer, Heads Held High; "they gain Rush" after a free play goes to the wrong card (Gruesome and
-  Grim, Madam Mim - Rival of Merlin, Mystical Inkcaster); Winner Take All reads "other Steel" as a subtype.
-- From reading: Can't Hold It Back Anymore moves none; Mystical Tree
+- From the 2.27 agent, to recheck after 2.35: an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort); Louie - One
+  Cool Duck; "for each" on Royal Tantrum and Yokai; "they gain Rush" after a free play (Madam Mim - Rival of Merlin); Winner Take All reads "other
+  Steel" as a subtype.
+- From reading: Mystical Tree
   - Mama Odie's Home ignores "here".
 - Asks twice for one target: Translation Collar (confirmed).
 - Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
-- From parses only (2.7 agent), half the text lost: Search for Clues, Don't Be Nervous, Fantastical and
-  Magical, Sail the Azurite Sea, Strange Things, They Never Come Back, You Broke My Smolder, Pete - Space Pirate, Little John, Mickey - Brave
-  Little Prince, Sleepy Hollow, What Else Can I Do? (other card goes to the deck, not the inkwell).
 - From parses only, wrong recipient or target: Hades - Looking for a Deal, Moana - Born Leader.
-- From parses only, nothing parsed: Containment Unit, Merida - Gifted Archer, Source of the Vine, Carl Fredricksen & Russell, Island of
-  Nomanisan (Robot buff), Magic Feather, Bunch of Balloons. `lore_loss` to `all_opponents` may hit every player.
+- `lore_loss` to `all_opponents` may hit every player.
 - "Put them back in any order" (The Queen - Mirror Seeker, Pascal - Inquisitive Pet) puts one card on top and the rest on the bottom.
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
 
-**Assumptions to confirm:** when a Temporary Shift ends, the character below stays undamaged, as ready as the one above was and at the same location, and keeps
+**Assumptions to confirm:** declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
+additional card" add up; a character played for free with Rush keeps it for this turn only; when a Temporary Shift ends, the character below stays undamaged, as ready as the one above was and at the same location, and keeps
 the effects with a duration; shifting onto a character isn't "putting a card under" it; a free shift skips its discard cost too; an effect that lets you play a card
 at its cost also lets you shift or sing it; Maui's Fish Hook "for free" also skips ⟳, so it can be repeated (least certain); Raksha's discount is spent on her first move
 even if that was free; Grandmother Willow's discount covers the first character played after she enters; RC never has to pay for "must quest"; an alternative
@@ -211,7 +201,7 @@ Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with 
 | 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | ☐ |
 | 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | ☐ |
 | 3.6 | Re-check conditions on the new cards | the guards do this since 3.1 | ✅ |
-| 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | ☐ |
+| 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | 🔄 |
 
 Rules read on a secondary page, to confirm in the official text: drops don't expire, have no limit, can be mixed with ink and pay any ⬡ cost. Open: does Baymax's
 Shift count as "removed an ink drop to play him", and does removing 2 at once trigger "whenever you remove an ink drop" once or twice?
@@ -302,3 +292,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   cards work. 3.2b started. Not deployed.
 - **2026-12-31** — 3.2b merged: 6,758 unit tests, 300 random games (94 paid with drops), 40 browser tests and a clean build passed. Temporary Shift now
   returns the card at the end of the turn. 3.2c and 3.3 started together. Not deployed.
+- **2026-12-31** — 2.35 merged: 6,904 unit tests, 300 random games and a clean build passed on the combination with everything above. 207 card names
+  changed in parsing, 122 of them played. The new guard found no other lost text on old cards. Not deployed.
