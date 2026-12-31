@@ -939,16 +939,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // BATCH 13: Conditional Effects & Special Triggers
     // =================================================================
 
-    // Put card from hand into inkwell
-    // "⟳ — put any card from your hand into your inkwell facedown"
-    if (effectText.match(/^put any card from your hand into your inkwell facedown/i)) {
-        effects.push({
-            type: 'ink_from_hand',
-            amount: 1,
-            chooser: 'self'
-        });
-    }
-
     // Look at top X, rearrange (put one on top, other on bottom)
     // "⟳ — look at the top 2 cards of your deck. put one on the top of your deck and the other on the bottom"
     const lookRearrangeMatch = effectText.match(/^look at the top (\d+) cards? (?:of your deck)?\.? put one on the top(?: of your deck)? and the other on the bottom/i);

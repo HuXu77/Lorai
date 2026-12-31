@@ -14,7 +14,7 @@ describe('Batch 13: Conditional Effects & Special Triggers', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect(abilities[0].type).toBe('activated');
-            expect((abilities[0] as any).effects[0].type).toBe('ink_from_hand');
+            expect((abilities[0] as any).effects[0]).toMatchObject({ type: 'put_into_inkwell', target: { type: 'chosen_card', filter: { zone: 'hand' } }, exerted: false });
         });
     });
 

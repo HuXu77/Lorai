@@ -10,66 +10,7 @@ export type Guard = 'unparseable' | 'unread ability' | 'inert action' | 'cost' |
 
 export interface Gap { why: string; guards: Guard[] }
 
-export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
-    // ink drops
-    'Mickey Mouse - Best in Town': { why: 'at the end of your turn, if exerted, each player gets one', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Port Authority - Center Hub': { why: 'each player gets one and gains 1 lore when a character moves here', guards: ['ink drop', 'unparseable', 'unread ability', 'effect'] },
-    'Madam Mim - Bauble Chaser': { why: '"while you have an ink drop" is ignored: always Evasive', guards: ['ink drop', 'clause'] },
-    'Madam Mim - Resourceful Trickster': { why: 'always draws 2, ink drop removed or not; "whenever you remove an ink drop" is unread', guards: ['ink drop', 'condition', 'unread ability', 'effect'] },
-    'Molly Cunningham - Remembers to Share': { why: 'you and another chosen player each get one', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Kit Cloudkicker - Irrepressible Bear': { why: 'you and another chosen player each get one', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Bobby Zimuruski - Soundboard Whiz': { why: 'gives items an ability that gets one', guards: ['ink drop', 'cost', 'unread ability'] },
-    'Honey Lemon - Testing the Limits': { why: 'draws without the ink drop, and can banish an item of the opponent', guards: ['ink drop'] },
-    'Another Tale to Spin': { why: 'draws, but nobody gets one', guards: ['ink drop'] },
-    'This Is Business': { why: 'you choose instead of the opponent; the first option is empty, the second has no ink drops', guards: ['ink drop', 'effect'] },
-    'Yama - Notorious Criminal': { why: 'get one for each challenge this turn', guards: ['ink drop', 'unparseable', 'cost', 'unread ability'] },
-    'Wasabi - Called into Battle': { why: '"while you have an ink drop" is ignored: always +2 ¤; TWIN BLADES is unread', guards: ['ink drop', 'clause', 'unread ability', 'effect'] },
-    'Pushing Boundaries': { why: 'nothing is read', guards: ['inert action', 'ink drop', 'unparseable', 'unread ability', 'effect'] },
-    'Wasabi - Future Thinker': { why: '"if you removed an ink drop to play him"', guards: ['ink drop', 'unparseable', 'unread ability', 'effect'] },
-    'Baymax - Amped Up': { why: 'shifts for nothing instead of 2 ink drops; SUPERCHARGE replaces getting one', guards: ['ink drop', 'condition'] },
-    'Intense Research': { why: 'always 2 cards, ink drop removed or not', guards: ['ink drop', 'clause', 'effect'] },
-    'Blinding Chem Ball': { why: 'cannot be used, and gets none when banished', guards: ['ink drop', 'cost', 'unread ability', 'effect'] },
-    'Prototype Chem Ball': { why: 'cannot be used, and gets none when banished', guards: ['ink drop', 'cost', 'unread ability', 'effect'] },
-    'Sir Kay - Determined to Win': { why: '"while you have an ink drop" is ignored: always Challenger +3', guards: ['ink drop', 'clause'] },
-    'Baloo - Delivery Pilot': { why: '"unless you got an ink drop this turn"', guards: ['ink drop', 'unread ability', 'effect'] },
-    'Jousting Match': { why: 'always 2 damage, ink drop removed or not', guards: ['ink drop', 'clause', 'effect'] },
-    // wording that is new, or read wrongly
-    'Aurora - Delightful Musician': { why: 'the song played this turn is not returned', guards: ['limit', 'unread ability', 'effect'] },
-    'Russell - Finding Adventure': { why: 'reveal 2, take the characters', guards: ['unparseable', 'cost', 'unread ability', 'effect'] },
-    'Shed Your Weary Load': { why: 'discard every non-character card revealed', guards: ['inert action', 'unread ability', 'effect'] },
-    'Never Too Far Apart': { why: 'look at 9, take up to 3 Singers', guards: ['inert action', 'unread ability', 'effect'] },
-    'Remember Me': { why: 'play characters from the discard this turn', guards: ['inert action', 'unread ability', 'effect'] },
-    'Mamá Coco - Visiting the Park': { why: 'cards put from the deck into the discard', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Mamá Imelda - No-Nonsense Ancestor': { why: 'put 3 cards on the bottom or banish her', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Rapunzel - Outgoing Artist': { why: 'always draws', guards: ['condition'] },
-    'Un Poco Loco': { why: 'return 2 characters if one costs 3 or less', guards: ['inert action', 'limit', 'unread ability', 'effect'] },
-    'Merlin\'s Wand': { why: 'the cost "Reveal 2 cards with the same name in your hand"', guards: ['unparseable', 'cost', 'unread ability', 'effect'] },
-    'Belle - Reflective Writer': { why: '"an item card named X or an action card" is read as one name', guards: [] },
-    'Shere Khan - Ruthless Entrepreneur': { why: 'onto the bottom of their player\'s deck', guards: ['unparseable', 'limit', 'unread ability', 'effect'] },
-    'Above the Crowd': { why: 'onto the bottom of their player\'s deck', guards: ['inert action', 'limit', 'unread ability', 'effect'] },
-    'Abby Park - Intense Fan': { why: 'reveal a Singer or a song', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Héctor Rivera - Worldwide Sensation': { why: 'quests, and the first song each turn', guards: ['unread ability', 'effect'] },
-    'Ernesto de la Cruz - Idol of Millions': { why: 'always +1 ◊, whatever is in the opponent\'s discard', guards: ['clause'] },
-    'Though I Have to Say Goodbye': { why: '+1 ¤ instead of +1 for each song', guards: [] },
-    'The Torn Corner': { why: 'does not play itself from the discard', guards: ['unread ability', 'effect'] },
-    'Jukebox': { why: 'does not ask for a card with the same name in the discard', guards: ['clause'] },
-    'Land of the Dead - Marigold Bridge': { why: '"this location gets +2 ◊"', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Madam Mim - Nosy Neighbor': { why: 'look at chosen opponent\'s hand', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Priscilla - Efficient Clerk': { why: 'one card into the hand, the other into the inkwell', guards: ['unread ability', 'effect'] },
-    'Thomas O\'Malley - Savvy Vagabond': { why: 'each player reveals a card, the highest cost goes to the hand', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Duchess - Cosmopolitan Cat': { why: 'always +1 ◊; looking at the top card is unread', guards: ['clause', 'unread ability', 'effect'] },
-    'Minnie Mouse - Urban Visionary': { why: 'return a card from the inkwell', guards: ['unread ability', 'effect'] },
-    'Cinderella - Unintentional Icon': { why: 'look at 2, one into the inkwell', guards: ['unread ability', 'effect'] },
-    'Bellwether - Highly Qualified': { why: 'into their player\'s inkwell', guards: ['unparseable', 'limit', 'unread ability', 'effect'] },
-    'Clarabelle - Out for a Stroll': { why: 'the item\'s player gets no card into the inkwell', guards: ['effect'] },
-    'Everything Else Is Obsolete': { why: 'look at 3: inkwell, top and bottom', guards: ['inert action', 'unread ability', 'effect'] },
-    'Scram!': { why: 'any character, instead of an opposing one with cost 2 or less', guards: ['limit'] },
-    'Spyglass Hat': { why: 'an item with a different name', guards: ['unparseable', 'unread ability', 'effect'] },
-    'Tiana - Party Hostess': { why: 'the discarded location cannot be played', guards: ['condition', 'effect'] },
-    // bugs that old cards have too
-    'Everyone Knows Juanita': { why: 'the song is already in the discard when it counts to 10', guards: [] },
-    'Daisy Duck - Savvy Investor': { why: 'the card from the hand enters the inkwell ready', guards: [] },
-};
+export const HYPERIA_CITY_GAPS: Record<string, Gap> = {};
 
 /** The Great Hunny Rescue is a co-op quest against "the Vine", with a boss deck. The game has no such player. */
 const QUEST = 'quest rules are not supported';

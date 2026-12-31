@@ -294,7 +294,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
             case 'damage_reflection': // Namaari - Heir of Fang
             case 'damage_from_trigger':
                 // Deal damage equal to the amount in the trigger event (e.g. Mulan)
-                const triggerAmount = context.eventContext?.amount || 0;
+                const triggerAmount = effect.amount ? this.executor.conditionEvaluator.evaluateExpression(effect.amount, context) : context.eventContext?.amount || 0;
                 // 'target' from challenge.ts emission, 'targetCard' from other contexts
                 const triggerVictim = (context.eventContext as any)?.target || (context.eventContext as any)?.targetCard;
 

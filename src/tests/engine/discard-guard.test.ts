@@ -20,7 +20,7 @@ const NOT_DISCARDS: Record<string, [number, string]> = {
     'abilities/families/challenge-family.ts': [2, 'banished'],
     'abilities/families/ready-exert-family.ts': [2, 'banished'],
     'abilities/families/zone-family.ts': [1, 'banished'],
-    'abilities/families/deck-manipulation-family.ts': [3, 'milled twice, and "put the rest into your discard"'],
+    'effects/mill.ts': [1, 'from the deck: milled, or "put the rest into your discard"'],
     'abilities/families/specialized-effects-family.ts': [1, 'revealed from the deck'],
 };
 

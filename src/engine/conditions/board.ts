@@ -207,6 +207,13 @@ function inPlayInOtherWords(clause: string): { who: Who; cards: string } | null 
 const strengthsOf = (player: any): number[] =>
     player.play.filter((c: any) => matchesFilter(c, { cardType: 'character' })).map((c: any) => c.strength ?? 0);
 
+const costsOf = (player: any): number[] =>
+    player.play.filter((c: any) => matchesFilter(c, { cardType: 'character' })).map((c: any) => c.cost ?? 0);
+
+/** Is this another card with the same name? */
+const sameName = (card: any, other: any): boolean =>
+    !!other && card.instanceId !== other.instanceId && matchesFilter(card, { name: other.name });
+
 const opponentsOf = ({ turnManager, player }: GateContext): any[] =>
     (Object.values(turnManager.game.state.players) as any[]).filter(p => p.id !== player.id);
 
@@ -236,10 +243,10 @@ export const BOARD_RULES: ConditionRule[] = [
             if (reworded) {
                 who = reworded.who;
                 phrase = parseCardPhrase(reworded.cards, zone);
-            } else if ((m = clause.match(/^(?:you have|there(?:['’]s| is| are)) (.+) in your discard$/i))) {
-                who = 'you';
+            } else if ((m = clause.match(/^(?:(?:you have|there(?:['’]s| is| are)) (.+) in your|an opponent has (.+) in their) discard$/i))) {
+                who = m[1] ? 'you' : 'opponent';
                 zone = 'discard';
-                phrase = parseCardPhrase(m[1], zone);
+                phrase = parseCardPhrase(m[1] ?? m[2], zone);
             } else if ((m = clause.match(/^(you have|an opponent has) (.+) in play(?: (with .+))?$/i))) {
                 who = /^you/i.test(m[1]) ? 'you' : 'opponent';
                 phrase = parseCardPhrase(m[2], zone, m[3]);
@@ -316,6 +323,30 @@ export const BOARD_RULES: ConditionRule[] = [
         },
     },
     {
+        // Duchess. Among the characters of all players.
+        type: 'gate_highest_cost',
+        parse: clause => /^you have a character in play with the highest cost or tied for highest cost$/i.test(clause)
+            ? { type: 'gate_highest_cost' } : null,
+        evaluate: (_condition, ctx) => {
+            const mine = costsOf(ctx.player);
+            return mine.length > 0 && Math.max(...mine) >= Math.max(0, ...opponentsOf(ctx).flatMap(costsOf));
+        },
+    },
+    {
+        // Jukebox: "it" is the song that was played, which is over and in the discard itself.
+        type: 'gate_same_name_in_discard',
+        parse: clause => /^it has the same name as another card in your discard$/i.test(clause) ? { type: 'gate_same_name_in_discard' } : null,
+        evaluate: (_condition, { player, eventContext }) => player.discard.some((c: any) => sameName(c, eventContext?.card)),
+    },
+    {
+        // Spyglass Hat, Ariel - Collector of Oddities
+        type: 'gate_new_item_name',
+        parse: clause => /^the item you played has a different name than each other item you have in play$/i.test(clause)
+            ? { type: 'gate_new_item_name' } : null,
+        evaluate: (_condition, { player, eventContext }) => !player.play.some((c: any) =>
+            matchesFilter(c, { cardType: 'item' }) && sameName(c, eventContext?.card)),
+    },
+    {
         // "an opponent has more cards in their hand than you". "chosen opponent" is read as "an
         // opponent": the same thing in a two-player game, the only kind the engine plays.
         type: 'gate_compare_card_totals',
@@ -376,16 +407,6 @@ export const BOARD_RULES: ConditionRule[] = [
         evaluate: ({ min = 0, max = Infinity }, { card }) => {
             const damage = card?.damage ?? 0;
             return Boolean(card) && damage >= min && damage <= max;
-        },
-    },
-    {
-        // Ariel - Collector of Oddities: about the item that was just played
-        type: 'gate_only_one_with_its_name',
-        parse: clause => /^the item you played has a different name than each other item you have in play$/i.test(clause)
-            ? { type: 'gate_only_one_with_its_name' } : null,
-        evaluate: (_condition, { player, eventContext }) => {
-            const played = eventContext?.card;
-            return !!played && !player.play.some((c: any) => c.type === 'Item' && c.instanceId !== played.instanceId && c.name === played.name);
         },
     },
     {

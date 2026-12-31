@@ -17,6 +17,10 @@ export function discardable(player: PlayerState, cost: ActivationCost): CardInst
     return player.hand.filter(c => !cost.discardType || isType(c, cost.discardType));
 }
 
+/** The cards in hand that share their name with enough others to be revealed for the cost. */
+const revealable = (player: PlayerState, count: number): CardInstance[] =>
+    player.hand.filter(({ name }) => player.hand.filter(c => c.name === name).length >= count);
+
 /** What a "banish one of your …" cost can be paid with. */
 export function banishable(player: PlayerState, source: CardInstance, cost: ActivationCost): CardInstance[] {
     const [, other, type] = cost.banishTarget!.match(/^(other_)?(.+)$/)!;
@@ -50,6 +54,7 @@ export function activationCost(ability: any): ActivationCost {
         }
         if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
         if (c.type === 'lore') cost.lore = c.amount;
+        if (c.type === 'reveal_same_name') cost.revealSameName = c.amount;
         if (c.type === 'damage_self') cost.damageSelf = c.amount;
         if (c.type === 'discard') {
             cost.discard = (cost.discard || 0) + (c.amount || 0);
@@ -113,6 +118,7 @@ export function whyUnpayable(turnManager: TurnManager, player: PlayerState, card
     if (cost.ink && payableInk(player) < cost.ink) return `not enough ink (need ${cost.ink}, have ${payableInk(player)})`;
     if (cost.lore && player.lore < cost.lore) return `not enough lore (need ${cost.lore}, have ${player.lore})`;
     if (cost.discard && discardable(player, cost).length < cost.discard) return `not enough cards to discard (need ${cost.discard})`;
+    if (cost.revealSameName && revealable(player, cost.revealSameName).length === 0) return `no ${cost.revealSameName} cards with the same name to reveal`;
     return null;
 }
 
@@ -172,6 +178,14 @@ export async function executeUseAbility(
 
     if (cost.ink) await payInk(turnManager, player, cost.ink, paying);
     if (cost.lore) player.lore -= cost.lore;
+    if (cost.revealSameName) {
+        const all = revealable(player, cost.revealSameName);
+        const byName = all.filter((c, i) => all.findIndex(other => other.name === c.name) === i);
+        const { name } = await choosePayment(byName, 'card', 'reveal, with another of the same name');
+        const revealed = all.filter(c => c.name === name).slice(0, cost.revealSameName);
+        recordOutcome(paying, 'revealed', revealed);
+        turnManager.logger.effect(player.name, 'Revealed', revealed.map(c => c.fullName || c.name).join(', '));
+    }
     if (cost.discard) {
         const { discardType } = cost;
         const paidWith = discardable(player, cost).find(c => c.instanceId === payload?.discardCardId);

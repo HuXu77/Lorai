@@ -10,6 +10,7 @@ const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
     [/^opposing items can't ready at the start of their players' turns$/i, () => [ // Vincenzo Santorini - On the Run
         { type: 'restriction', restriction: 'cant_ready', target: { type: 'all_opposing_items' } },
     ]],
+    [/^this location gets [+-]\d+ [¤⛉◊]$/i, m => parseCharacterChanges(m[0])], // Marigold Bridge
     [/^this character can't sing songs without Sing Together$/i, () => [ // Meilin Lee - Lead Vocalist
         { type: 'restriction', restriction: 'cant_sing_alone', target: { type: 'self' } },
     ]],

@@ -3,10 +3,10 @@ import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
 import { moveProblem } from '../game-actions/move-action';
-import { payableInk } from '../game-actions/pay-ink';
+import { payableInk, payableNow } from '../game-actions/pay-ink';
 import { alternativeCost } from '../game-actions/alternative-cost';
 import { inkLimitReached } from '../game-actions/ink-action';
-import { eligibleSingers, isSingTogether, shiftOptions, singingRequirement, soloSingers } from '../turn-manager/card-play-helpers';
+import { canPayShift, eligibleSingers, isSingTogether, shiftOptions, singingRequirement, soloSingers } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
     // CRITICAL: If game is already over, no actions are valid
@@ -96,11 +96,9 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
         // 2b. Shift
         const shift = shiftOptions(manager, player, card);
-        if (shift && (!shift.discard || shift.discard.payable.length >= shift.discard.amount)) {
-            shift.targets.filter(target => shift.costOnto(target) <= budget).forEach(target => actions.push({
-                type: ActionType.PlayCard, playerId, cardId: card.instanceId, shiftTargetId: target.instanceId,
-            }));
-        }
+        shift?.targets.filter(target => canPayShift(shift, payableNow(player), target)).forEach(target => actions.push({
+            type: ActionType.PlayCard, playerId, cardId: card.instanceId, shiftTargetId: target.instanceId,
+        }));
     });
 
     // 3. Quest

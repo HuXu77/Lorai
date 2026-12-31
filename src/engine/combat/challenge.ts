@@ -10,7 +10,7 @@
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
-import { isForbiddenByActiveEffect, KEYWORD_RULES, keywordRules, restrictsChallenger } from '../abilities/static-restrictions';
+import { isForbiddenByActiveEffect, isUnharmedNow, KEYWORD_RULES, keywordRules, restrictsChallenger } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 import { checkBanishment } from './banishment';
 import { payableInk, payInk } from '../game-actions/pay-ink';
@@ -72,7 +72,8 @@ function isChallengeForbidden(turnManager: TurnManager, attacker: CardInstance, 
 /** "This character takes no damage from challenges", for good or for this turn. */
 function takesChallengeDamage({ abilitySystem, game }: TurnManager, card: CardInstance): boolean {
     return !abilitySystem.isRestricted('be_dealt_challenge_damage', card)
-        && !isForbiddenByActiveEffect(game.state, 'be_dealt_challenge_damage', card);
+        && !isForbiddenByActiveEffect(game.state, 'be_dealt_challenge_damage', card)
+        && !isUnharmedNow(game.state, card);
 }
 
 /**

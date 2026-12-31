@@ -14,6 +14,8 @@ export type RestrictedAction =
     | 'quest' | 'challenge' | 'be_challenged' | 'sing' | 'sing_alone' | 'play' | 'be_dealt_damage'
     /** Asked only for the damage of a challenge; effects still damage it. */
     | 'be_dealt_challenge_damage'
+    /** By anything, during a challenge it started. */
+    | 'be_dealt_damage_while_challenging'
     /** Ready during its player's ready phase. */
     | 'ready'
     /** Enter play ready: when forbidden, it enters exerted. */
@@ -40,6 +42,7 @@ const FORBIDS: Record<string, RestrictedAction[]> = {
     conditional_cant_ready: ['ready'],
     cant_be_dealt_damage: ['be_dealt_damage'],
     no_damage_from_challenges: ['be_dealt_challenge_damage'],
+    no_damage_while_challenging: ['be_dealt_damage_while_challenging'],
     cant_play_actions: ['play'],
     cant_play_unless: ['play'],
     cant_gain_lore: ['gain_lore'],
@@ -110,6 +113,10 @@ export function isForbiddenByActiveEffect(state: GameState, action: RestrictedAc
     return (state.activeEffects as any[]).some(effect => (effect.includesLater || effect.targetCardIds?.includes(card.instanceId))
         && forbiddenActions({ ...effect, duration: undefined }).includes(action) && isInForce(state, effect, card) && applies(effect));
 }
+
+/** "Takes no damage while challenging this turn", and it is challenging. */
+export const isUnharmedNow = (state: GameState, card: any): boolean =>
+    state.challenge?.attackerId === card.instanceId && isForbiddenByActiveEffect(state, 'be_dealt_damage_while_challenging', card);
 
 /** "Characters with cost 3 or less can't challenge this character": is this challenger one of them? */
 export function restrictsChallenger(effect: any, challenger: any): boolean {

@@ -112,6 +112,8 @@ const PLAIN: [RegExp, (m: RegExpMatchArray) => Effect | null][] = [
         type: 'for_owner_of', step: 'chosen',
         effect: m[1] ? { type: 'draw', amount: amountOf(m[1]) } : { type: 'gain_lore', amount: Number(m[2]) },
     })],
+    [/^its player puts the top card of their deck into their inkwell facedown and exerted$/i, () => // Clarabelle
+        ({ type: 'for_owner_of', step: 'chosen', effect: { type: 'put_into_inkwell', target: { type: 'top_card_of_deck' }, exerted: true } })],
     [/^put (?:the top card of your deck|(this card)) into your inkwell facedown( and exerted)?$/i, m =>
         ({ type: 'put_into_inkwell', target: { type: m[1] ? 'self' : 'top_card_of_deck' }, exerted: !!m[2] })],
     [/^this turn, you may ink an additional card$/i, () => ({ type: 'additional_ink' })],

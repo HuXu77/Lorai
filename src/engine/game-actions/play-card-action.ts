@@ -21,7 +21,7 @@ import { chooseAndDiscard } from '../effects/discard';
 import { alternativeCost, payAlternativeCost } from './alternative-cost';
 import { askDrops, payableInk, payWith } from './pay-ink';
 import { chooseWayToPlay } from './ways-to-play';
-import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners, singingRequirement } from '../turn-manager/card-play-helpers';
+import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftDrops, shiftPartners, singingRequirement } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -46,22 +46,6 @@ export interface PlayOptions {
     exerted?: boolean;
     /** The effect says "shift" ('must') or "play or shift" ('may'). Playing for free alone rules Shift out (rule 6.1.7). */
     shift?: 'may' | 'must';
-}
-
-/**
- * Actions still resolving. The engine puts an action into the discard first, but by the rules it gets
- * there only when it is over: it can't choose itself (We Know the Way would play itself for ever).
- */
-const resolving = new WeakSet<object>();
-export const isResolving = (card: object) => resolving.has(card);
-
-async function resolveActionCard(turnManager: TurnManager, card: CardInstance, player: PlayerState, target?: any, payload?: any) {
-    resolving.add(card);
-    try {
-        await turnManager.abilitySystem.executeActionCard(card, player, target, payload);
-    } finally {
-        resolving.delete(card);
-    }
 }
 
 /** The card a player can play: from their hand, and by an effect from any of their zones or under one of their cards. */
@@ -331,7 +315,9 @@ async function handleShift(
 
     const partner = await chooseShiftPartner(turnManager, player, card, shiftTarget);
     const covered = partner ? [shiftTarget, partner] : [shiftTarget];
-    const drops = await askDrops(turnManager, player, inkCost, { card, abilityName: 'Shift' });
+    // "Shift Remove 2 ink drops": besides those that pay ⬡
+    const toRemove = options?.free ? 0 : shiftDrops(card);
+    const drops = toRemove + await askDrops(turnManager, player, inkCost, { card, abilityName: 'Shift' });
 
     // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
     const discard = options?.free ? null : shiftDiscard(player, card);
@@ -348,7 +334,7 @@ async function handleShift(
 
     spendCostReductions(player, card, true);
 
-    const entersExerted = options?.exerted || (!options?.byEffect && abilitySystem.playFromDiscard(card)?.entersExerted);
+    const entersExerted = playsExerted(turnManager, card, options);
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
@@ -366,8 +352,10 @@ async function handleShift(
     if (card.abilities?.some(ability => /^temporary\b.*\bshift/i.test(ability.keyword ?? ''))) card.meta.temporary = true;
     applyNextCardModifiers(turnManager, player, card);
 
-    // Paid now that the card has left the hand, and before it listens itself. What this triggers can wait for a player
-    const paying = payWith(turnManager, player, inkCost, drops, card);
+    // Paid now that the card has left the hand, and before it listens itself (a card that was in play before still does).
+    // What this triggers can wait for a player
+    if (drops > 0) abilitySystem.unregisterCard(card);
+    const paying = payWith(turnManager, player, inkCost + toRemove, drops, card);
     abilitySystem.registerCard(card);
     covered.forEach(c => {
         abilitySystem.moveGrantedAbilities(c, card);
@@ -427,7 +415,7 @@ async function handleSing(
         s.ready = false;
     });
 
-    moveCardToZone(player, card, ZoneType.Discard, 'played');
+    moveCardToZone(player, card, ZoneType.Resolving, 'played');
 
     recordSingers(turnManager, card, singers);
 
@@ -494,11 +482,12 @@ async function handleNormalPlay(
     spendCostReductions(player, card);
 
     // Move card to its destination before resolving targets.
-    const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
-    const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
+    const entersExerted = playsExerted(turnManager, card, options);
+    const destination = card.type === CardType.Action ? ZoneType.Resolving : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
     recordDropsToPlay(turnManager, card, drops);
-    // Paid now that the card has left the hand, and before its own abilities listen
+    // Paid now that the card has left the hand, and before its own abilities listen (a card that was in play before still does)
+    if (drops > 0) turnManager.abilitySystem.unregisterCard(card);
     await payWith(turnManager, player, effectiveCost, drops, card);
 
     // Resolve target
@@ -512,8 +501,24 @@ async function handleNormalPlay(
     }
 }
 
+/** Does it enter play exerted? What lets the player play it from the discard may say so, and remember its name. */
+function playsExerted(turnManager: TurnManager, card: CardInstance, options?: PlayOptions): boolean {
+    const permission = options?.byEffect ? undefined : turnManager.abilitySystem.playFromDiscard(card);
+    permission?.playedNames?.push(card.name);
+    return !!(options?.exerted || permission?.entersExerted);
+}
+
+/** The action's text happens, and only then does it go into the discard: it can't count or choose itself. */
+async function resolveActionCard(turnManager: TurnManager, card: CardInstance, player: PlayerState, target?: any, payload?: any) {
+    try {
+        await turnManager.abilitySystem.executeActionCard(card, player, target, payload);
+    } finally {
+        if (card.zone === ZoneType.Resolving) moveCardToZone(player, card, ZoneType.Discard);
+    }
+}
+
 /**
- * Handle Action card: Goes to discard, effects resolve
+ * Handle Action card: effects resolve, then it goes to the discard
  */
 async function handleActionCard(
     turnManager: TurnManager,

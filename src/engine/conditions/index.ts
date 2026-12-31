@@ -1,6 +1,7 @@
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { BOARD_RULES } from './board';
 import { COMBAT_RULES } from './combat';
+import { INK_DROP_RULES } from './ink-drops';
 import { LOCATION_RULES } from './location';
 import { TURN_HISTORY_RULES } from './turn-history';
 
@@ -20,7 +21,7 @@ const UNLESS_RULE: ConditionRule = {
         conditions.every((c: GateCondition) => RULES_BY_TYPE.has(c.type)) && !gateOpen(conditions, ctx),
 };
 
-export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...COMBAT_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, UNLESS_RULE];
+export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...COMBAT_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, ...INK_DROP_RULES, UNLESS_RULE];
 
 const RULES_BY_TYPE = new Map(CONDITION_RULES.map(r => [r.type, r]));
 
@@ -51,6 +52,7 @@ export function extractGate(text: string): { conditions: GateCondition[]; stripp
     if (/\b(?:otherwise|instead(?! of into))\b/i.test(text)) return null;
     // Casa Madrigal - Casita's first printing lacks the comma: "if you have a character here gain 1 lore".
     text = text.replace(/ here (?=gain \d)/i, ' here, ');
+    text = text.replace(', or tied for ', ' or tied for '); // Duchess - Cosmopolitan Cat
     const trailing = text.match(/^([^.“]+?) (while|unless) ([^,.“]+)\.?$/i);
     if (trailing) {
         const [, effect, word, clause] = trailing;

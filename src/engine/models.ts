@@ -33,6 +33,7 @@ export enum ZoneType {
     Play = 'Play',           // In play area (characters, items, locations)
     Discard = 'Discard',     // Discard pile (faceup, visible)
     Inkwell = 'Inkwell',     // Ink resources (facedown)
+    Resolving = 'Resolving', // An action that was played, until it is over
     Bag = 'Bag'             // Temporary zone for pending triggers
 }
 
@@ -59,6 +60,7 @@ export interface ActivationCost {
     banishCount?: number; // … how many (Beast - Frustrated Designer), 1 if absent
     discard?: number;     // Requires discarding N cards
     discardType?: string; // … of this card type (The Wardrobe: 'item')
+    revealSameName?: number; // "Reveal 2 cards with the same name in your hand" (Merlin's Wand)
     damageSelf?: number;  // "Deal 1 damage to this character —" (Shere Khan - Fierce and Furious)
 }
 
@@ -226,6 +228,8 @@ export interface Player {
     play: CardInstance[];
     discard: CardInstance[];
     inkwell: CardInstance[];
+    /** Actions being played. They go into the discard once they are over (rule 4.3.3.2). */
+    resolving?: CardInstance[];
     costReductions?: CostReduction[]; // Active cost reductions
     restrictions?: ContinuousEffect[]; // Active restrictions (e.g. can't play actions)
     inkedThisTurn: boolean;

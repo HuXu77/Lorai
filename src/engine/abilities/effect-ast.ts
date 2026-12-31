@@ -240,7 +240,7 @@ export type EffectAST =
     | { type: 'damage', target: TargetAST, amount: number | Expression, ignoresResist?: boolean }
 
     | { type: 'heal', target: TargetAST, amount: number | Expression }
-    | { type: 'damage_from_trigger', target: TargetAST }
+    | { type: 'damage_from_trigger', target: TargetAST, amount?: Expression } // `amount`: instead of the trigger's
 
     // Card movement
     | { type: 'banish', target: TargetAST }
@@ -272,7 +272,6 @@ export type EffectAST =
     | { type: 'reveal_top_card', amount?: number }
     | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }
     | { type: 'cost_reduction', amount: number, filter?: { cardType?: string }, duration?: string, condition?: any }
-    | { type: 'ink_from_hand', optional?: boolean }
     | { type: 'discard_hand_draw', amount: number, target?: TargetAST }
     | { type: 'heal_and_draw', amount: number, target: TargetAST }
 
@@ -362,7 +361,7 @@ export type EffectAST =
     | { type: 'choose_keyword_to_grant', target: TargetAST, keywords: string[] }
     | { type: 'optional_trigger', effect: EffectAST }
     | { type: 'choose_zone_target', zones: string[] }
-    | { type: 'opponent_reveal_and_discard', filter?: any, target?: TargetAST, chooser?: string }
+    | { type: 'opponent_reveal_and_discard', amount?: 'all', filter?: any, target?: TargetAST, chooser?: string }
     | { type: 'opponent_reveal_top', target?: TargetAST, amount?: number }
 
     // Complex gameplay effects
@@ -468,6 +467,7 @@ export type EffectAST =
     | { type: 'ink', amount: number }
     | { type: 'lore', amount: number }
     | { type: 'get_ink_drops', amount: number, target: TargetAST } // `target`: the players who get them
+    | { type: 'instead_of_ink_drops', effect: EffectAST } // static: done by getInkDrops
     | { type: 'self_status', status: string, value: any }
     | { type: 'grant_activated_ability', target: TargetAST, ability?: any, cost?: any, effect?: EffectAST, duration?: string }
     | { type: 'choice', options?: any[], choices?: EffectAST[] }
@@ -569,7 +569,7 @@ export type EffectAST =
     | { type: 'play_from_hand_or_discard', filter: any, optional?: boolean, exerted?: boolean }
     | { type: 'play_up_to_cost_of', step: OutcomeStep, more?: number, filter: any, may?: boolean }
     | { type: 'play_that_card', step: OutcomeStep, optional?: boolean, exerted?: boolean }
-    | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
+    | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean, which?: 'highest_cost' | 'rest' }
     | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"
     | { type: 'for_owner_of', step: OutcomeStep, effect: EffectAST }
     | { type: 'opponent_does', effect: EffectAST }

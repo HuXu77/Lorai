@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, takeCardFromTop } from '../../state';
 import { inTurnOrder } from '../../effects/discard';
+import { recordOutcome } from '../../conditions/outcome';
 import { getInkDrops } from '../../effects/ink-drops';
 
 /**
@@ -93,11 +94,14 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[Utility] 🎨 Gained ${inkAmount} ink`);
                 break;
 
-            case 'get_ink_drops':
-                for (const who of await this.executor.resolvePlayerTargets(effect.target, context)) {
-                    await getInkDrops(this.turnManager, who, effect.amount, card);
+            case 'get_ink_drops': {
+                let got = 0;
+                for (const who of inTurnOrder(this.turnManager, await this.executor.resolvePlayerTargets(effect.target, context))) {
+                    if (await getInkDrops(this.turnManager, who, effect.amount, card)) got += effect.amount;
                 }
+                recordOutcome(context, 'got_ink_drops', [], got);
                 break;
+            }
 
             case 'lore':
                 // Gain lore directly
@@ -153,8 +157,12 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[Utility] ${context.player.name} can ink an additional card this turn`);
                 break;
 
-            case 'ink_from_hand':
-                await this.executeInkFromHand(context);
+            case 'play_from_discard_permission': // "For the rest of this turn, you may play characters from your discard."
+                this.turnManager.addActiveEffect({
+                    id: `play_from_discard_${Date.now()}`, type: effect.type, duration: 'turn',
+                    sourceCardId: context.card?.instanceId, sourcePlayerId: context.player.id,
+                    params: { filter: effect.filter, entersExerted: effect.entersExerted, ...(effect.oncePerName && { playedNames: [] }) },
+                } as any);
                 break;
 
             // §5/B1 (2026-08-17): migrated from executor.ts — a card enters play already damaged.
@@ -170,44 +178,6 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
             default:
                 this.turnManager.logger.warn(`[Utility] Unhandled utility effect: ${effect.type}`);
                 break;
-        }
-    }
-
-    // §5/B1: "put a card from your hand into your inkwell" (player picks). Migrated from executor.
-    private async executeInkFromHand(context: GameContext): Promise<void> {
-        const player = context.player;
-        if (player.hand.length === 0) {
-            this.turnManager.logger.debug(`[Utility] ${player.name} has no cards to ink from hand`);
-            return;
-        }
-
-        // `valid: true` is required — the selection UI disables options without it, which softlocked
-        // the player (the ability cost is already spent and the prompt has no cancel).
-        const options = player.hand.map((c: any) => ({ id: c.instanceId, display: c.name, card: c, valid: true }));
-        const response = await this.turnManager.requestChoice({
-            id: `ink_${Date.now()}`,
-            type: 'target_card_in_hand',
-            playerId: player.id,
-            prompt: 'Choose a card to put into your inkwell',
-            options,
-            min: 1,
-            max: 1,
-            source: { card: undefined, player, abilityName: 'Ink Card' },
-        });
-
-        const selectedId = response?.selectedIds?.[0];
-        const cardToInk = selectedId && player.hand.find((c: any) => c.instanceId === selectedId);
-        if (!cardToInk) {
-            this.turnManager.logger.debug(`[Utility] No card selected for ink.`);
-            return;
-        }
-
-        const originalZone = cardToInk.zone || 'hand';
-        moveCardToZone(player, cardToInk, ZoneType.Inkwell);
-        if (this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', player)) cardToInk.ready = false;
-        this.turnManager.logger.info(`🖌️ ${player.name} put ${cardToInk.name} into their inkwell`);
-        if (this.turnManager.trackZoneChange) {
-            this.turnManager.trackZoneChange(cardToInk, originalZone, 'inkwell');
         }
     }
 

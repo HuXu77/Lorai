@@ -429,8 +429,8 @@ function GamePageInner() {
                             const p1 = stateManager.getPlayer('player1');
                             const p2 = stateManager.getPlayer('player2');
                             // Simple search
-                            const all = [...p1.hand, ...p1.play, ...p1.discard, ...p1.inkwell,
-                            ...p2.hand, ...p2.play, ...p2.discard, ...p2.inkwell];
+                            const all = [...p1.hand, ...p1.play, ...p1.discard, ...p1.inkwell, ...p1.resolving,
+                            ...p2.hand, ...p2.play, ...p2.discard, ...p2.inkwell, ...p2.resolving];
                             const c = all.find(x => x.instanceId === id);
                             if (c) return c.fullName || c.name;
                         }
@@ -1712,7 +1712,10 @@ function GamePageInner() {
                 label="Your Discard Pile"
                 isOpen={playerDiscardModalOpen}
                 onClose={() => setPlayerDiscardModalOpen(false)}
-                canPlay={card => isYourTurn && !!gameEngine?.turnManager.abilitySystem.playFromDiscard(card)}
+                canPlay={card => {
+                    const abilities = gameEngine?.turnManager.abilitySystem;
+                    return isYourTurn && !!abilities?.playFromDiscard(card) && !abilities.isRestricted('play', card);
+                }}
                 onPlay={card => { setPlayerDiscardModalOpen(false); setActionMenuCard(card); }}
             />
             <DiscardPileModal
