@@ -164,6 +164,11 @@ export class AbilitySystemManager {
         }
     }
 
+    /** Triggers that an effect gave to `from` belong to `to` now, the character shifted onto it. */
+    moveGrantedAbilities(from: any, to: any): void {
+        this.eventBus.moveGranted(from, to);
+    }
+
     /**
      * Unregister a card's abilities (when it leaves play)
      */
@@ -1597,6 +1602,15 @@ export class AbilitySystemManager {
             ? card.parsedEffects
             : parseToAbilityDefinition(card);
 
+        // One for the whole card: the target the player named answers its first choice, not every one
+        const eventContext = {
+            player,
+            sourceCard: card,
+            targetCard,
+            presetTargetUsed: false,
+            event: GameEvent.CARD_PLAYED, // Treat as card played event
+            timestamp: Date.now()
+        };
         for (const ability of abilities) {
             if (!gateOpen((ability as any).gate, { turnManager: this.turnManager, player, card })) {
                 this.turnManager.logger.effect(card.name, `had no effect: condition not met`);
@@ -1613,13 +1627,7 @@ export class AbilitySystemManager {
                 player,
                 card,
                 gameState: this.turnManager.game,
-                eventContext: {
-                    player,
-                    sourceCard: card,
-                    targetCard,
-                    event: GameEvent.CARD_PLAYED, // Treat as card played event
-                    timestamp: Date.now()
-                },
+                eventContext,
                 abilityName: ability.abilityName || card.name,
                 abilityText: ability.rawText,
                 modalChoice: payload?.modalChoice

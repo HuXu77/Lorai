@@ -333,6 +333,13 @@ export class EventBus {
         });
     }
 
+    /** Hand the abilities that an effect gave to one card (`grant_triggered_ability`) to another. */
+    moveGranted(from: any, to: any): void {
+        this.listeners.forEach(listeners => listeners.forEach(listener => {
+            if (listener.card === from && (listener.ability as any).granted) listener.card = to;
+        }));
+    }
+
     /**
      * Emit an event - triggers all listening abilities
      * Returns abilities that should be added to the stack
