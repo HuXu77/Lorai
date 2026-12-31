@@ -59,6 +59,9 @@ function parseChange(verb: string, change: string): any | null {
     if (/^(?:can|This character can) challenge ready characters$/i.test(change)) {
         return { type: 'grant_ability', ability: 'can_challenge_ready' };
     }
+    if (/^This character takes no damage from challenges$/i.test(change)) {
+        return { type: 'restriction', restriction: 'no_damage_from_challenges' };
+    }
     if ((m = change.match(RETURNS_TO_HAND))) {
         return {
             type: 'grant_triggered_ability',

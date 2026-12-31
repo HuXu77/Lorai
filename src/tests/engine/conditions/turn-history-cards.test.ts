@@ -21,8 +21,7 @@ async function drawnByUsing(name: string): Promise<number> {
 }
 /**
  * Whether a card's gate holds. For cards whose effect cannot be observed: getModifiedKeywords reads
- * a card's own parsedEffects without checking gates, and Basil's and Pocahontas's effects are not
- * parsed into anything that runs.
+ * a card's own parsedEffects without checking gates.
  */
 function gateHolds(card: any): boolean {
     const ability = card.parsedEffects.find((e: any) => e.gate);
@@ -353,9 +352,12 @@ describe('which turn it is', () => {
 
 it('Basil: used Shift to play him', async () => {
     const BASIL = 'Basil - Great Mouse Detective';
-    expect(gateHolds(await g.play(BASIL))).toBe(false);
-    const basil = await g.play(BASIL, undefined, { shiftOnto: g.board(BASIL) });
-    expect(gateHolds(basil)).toBe(true);
+    const hand = () => g.me.hand.length;
+    const before = hand();
     await g.play(BASIL);
-    expect(gateHolds(basil)).toBe(true);
+    expect(hand()).toBe(before);
+    await g.play(BASIL, undefined, { shiftOnto: g.board(BASIL) });
+    expect(hand()).toBe(before + 2);
+    await g.play(BASIL);
+    expect(hand()).toBe(before + 2);
 });

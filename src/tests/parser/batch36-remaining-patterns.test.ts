@@ -49,8 +49,7 @@ describe('Batch 36: Remaining Patterns', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).effects[0].type).toBe('put_into_inkwell');
-            expect((abilities[0] as any).effects[0].target.type).toBe('chosen_card');
-            expect((abilities[0] as any).effects[0].target.filter.type).toEqual(['item', 'location']);
+            expect((abilities[0] as any).effects[0].target.type).toBe('chosen_item_or_location');
         });
     });
 });

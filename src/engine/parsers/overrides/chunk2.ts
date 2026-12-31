@@ -292,36 +292,6 @@ export const chunk2Overrides: Record<string, any[]> = {
   ],
 
   // 16. Buzz's Arm
-  "Buzz's Arm": [
-    {
-      type: "static",
-      abilityName: "MISSING PIECE",
-      condition: {
-        type: "event_occurred",
-        event: "character_banished",
-        filter: { name: "Buzz Lightyear" }
-      },
-      effects: [
-        {
-          type: "conditional_play_for_free",
-          condition: { type: "is_self" }
-        } as any
-      ]
-    },
-    {
-      type: "activated",
-      abilityName: "SOME ASSEMBLY REQUIRED",
-      cost: { exert: true },
-      effects: [
-        {
-          type: "cost_reduction",
-          amount: 1,
-          filter: { cardTypes: ["action", "item"] } as any,
-          duration: "next_play_this_turn"
-        }
-      ]
-    }
-  ],
 
   // 17. Preston Whitmore - Expedition Financier
   "Preston Whitmore - Expedition Financier": [

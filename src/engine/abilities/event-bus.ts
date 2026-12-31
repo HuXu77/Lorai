@@ -221,6 +221,9 @@ export class EventBus {
                         return false;
                     }
 
+                    // "… is chosen for an action or an item's ability" (Tod - Knows All the Tricks)
+                    if (filter.chosenFor && !filter.chosenFor.includes(context.sourceCard?.type)) return false;
+
                     // ===== NEW: Check target owner (e.g., "whenever one of your characters is banished") =====
                     if (filter.targetOwner) {
                         // For card events (played, banished), context.card IS the target
@@ -370,8 +373,8 @@ export class EventBus {
         return triggered;
     }
 
-    /** The turn, and the song if there was one, in which each "Once during your turn" ability last triggered. */
-    private lastTriggered = new WeakMap<AbilityListener, { turn: number; song?: any }>();
+    /** The turn, and the song if there was one, in which each "Once" or "Twice during your turn" ability last triggered. */
+    private lastTriggered = new WeakMap<AbilityListener, { turn: number; times: number; song?: any }>();
 
     /**
      * "Once during your turn, whenever …": the first time counts, whether or not an optional effect is
@@ -379,17 +382,19 @@ export class EventBus {
      */
     private mayTriggerAgain(listener: AbilityListener, context: EventContext): boolean {
         const turn = context.gameState?.state?.turnCount;
-        if (!listener.ability.oncePerTurn || turn === undefined) return true;
+        const limit = listener.ability.timesPerTurn ?? (listener.ability.oncePerTurn ? 1 : undefined);
+        if (!limit || turn === undefined) return true;
         const ctx = conditionContext(context, listener.card);
         if (!gateOpen(listener.ability.gate, ctx) || !legacyConditionsHold(listener.ability, ctx)) return false;
 
         const last = this.lastTriggered.get(listener);
-        if (last && last.turn === turn) {
+        const times = last?.turn === turn ? last!.times : 0;
+        if (last && times >= limit) {
             // Alma Madrigal - Accepting Grandmother readies everyone who sang the one song, and the
             // event comes once for each of them.
             return !!last.song && last.song === context.songCard && /one or more of your/i.test(listener.ability.rawText);
         }
-        this.lastTriggered.set(listener, { turn, song: context.songCard });
+        this.lastTriggered.set(listener, { turn, times: times + 1, song: context.songCard });
         return true;
     }
 

@@ -1486,7 +1486,7 @@ export function parseStaticEffects(text: string): any[] {
 
     // While you have a character named X in play (Chief Bogo)
     // "While you have a character named Gazelle in play, this character gains Singer 6."
-    const whileNamedMatch = text.match(/^(?:while|if) you have a character named (.+) in play, (.+)/i);
+    const whileNamedMatch = text.match(/^(?:while|if) you have a character named ((?:(?! or ).)+) in play, (.+)/i);
     if (whileNamedMatch) {
         const name = whileNamedMatch[1];
         const effectText = whileNamedMatch[2].replace(/\.$/, ''); // Strip trailing period
@@ -2654,6 +2654,18 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // Club Door
+    const locationsUnchallenged = text.match(/^your locations can't be challenged by characters with cost (\d+) or less/i);
+    if (locationsUnchallenged) {
+        effects.push({
+            type: 'restriction',
+            restriction: 'cant_be_challenged',
+            target: { type: 'your_locations' },
+            sourceFilter: { cardType: 'character', maxCost: parseInt(locationsUnchallenged[1]) },
+        });
+        return effects;
+    }
+
     // Generic Restriction: "This character can't be challenged by characters with 2 ¤ or greater." (Mr. Big)
     const cantBeChallengedByStatMatch = text.match(/this character can't be challenged by characters with (\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) or (?:greater|more)/i);
     if (cantBeChallengedByStatMatch) {
@@ -2872,7 +2884,7 @@ export function parseStaticEffects(text: string): any[] {
 
     // Play for free (Fan the Flames)
     // "play this character for free"
-    if (text.match(/play this character for free/i)) {
+    if (text.match(/play this (?:character|item|card) for free/i)) {
         effects.push({
             type: 'play_for_free'
         });
@@ -3472,20 +3484,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Mulan - Standing Her Ground: "If you've put a card under one of your characters or locations this turn, this character takes no damage from challenges."
-    const putCardUnderMatch = text.match(/^if you've put a card under (?:one of )?your characters? (?:or locations? )?this turn, (.+)/i);
-    if (putCardUnderMatch) {
-        const subEffectText = putCardUnderMatch[1];
-        const thenEffects = parseStaticEffects(subEffectText);
-        if (thenEffects.length > 0) {
-            return thenEffects.map(effect => ({
-                ...effect,
-                condition: { type: 'card_put_under_this_turn' }
-            }));
-        } else {
-        }
-    }
-
     // PHASE 7A: Conditional Can't Ready (Demona, Bronx)
     // "If you have 3 or more cards in your hand, this character can't ready"
     const conditionalCantReadyMatch = text.match(/if you have (\d+) or more cards in your hand, this character can'?t ready/i);
@@ -3805,12 +3803,13 @@ export function parseStaticEffects(text: string): any[] {
     }
 
     // Takes no damage from challenges (Mulan, Mickey Mouse)
-    const takesNoDamageMatch = text.match(/this character takes no damage from challenges/i);
+    const takesNoDamageMatch = text.match(/this character takes no damage from challenges( this turn)?/i);
     if (takesNoDamageMatch) {
         effects.push({
-            type: 'invulnerable',
-            preventionType: 'challenges',
-            target: { type: 'self' }
+            type: 'restriction',
+            restriction: 'no_damage_from_challenges',
+            target: { type: 'self' },
+            ...(takesNoDamageMatch[1] && { duration: 'turn' }),
         });
         return effects;
     }

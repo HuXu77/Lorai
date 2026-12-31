@@ -41,7 +41,7 @@ export function parseConditionalEffect(text: string): any[] {
     }
 
     // 2. If you have a [Type] character in play
-    const charMatch = text.match(/if you have a (.+?) character in play, (.+)/i);
+    const charMatch = text.match(/if you have a ((?:(?! or ).)+?) character in play, (.+)/i);
     if (charMatch) {
         const subtype = charMatch[1];
         const subEffectText = charMatch[2];
@@ -126,7 +126,7 @@ export function parseConditionalEffect(text: string): any[] {
     }
 
     // 6. If you have a character named X in play
-    const namedCharMatch = text.match(/if you have a character named (.+?) in play, (.+)/i);
+    const namedCharMatch = text.match(/if you have a character named ((?:(?! or ).)+?) in play, (.+)/i);
     if (namedCharMatch) {
         const name = namedCharMatch[1];
         const subEffectText = namedCharMatch[2];

@@ -34,6 +34,7 @@ export function parseTriggered(text: string, card: Card, abilities: AbilityDefin
         for (const ability of [result].flat()) {
             if (conditions.length > 0) ability.eventConditions = [...(ability.eventConditions ?? []), ...conditions];
             if (prefix.oncePerTurn) ability.oncePerTurn = true;
+            if (prefix.timesPerTurn) ability.timesPerTurn = prefix.timesPerTurn;
             abilities.push(ability);
         }
         return true;

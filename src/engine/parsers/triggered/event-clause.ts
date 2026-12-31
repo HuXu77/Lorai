@@ -53,6 +53,7 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/ is banished while here$/, GameEvent.CARD_BANISHED, {}, HERE],
     [/ leaves play$/, GameEvent.CARD_LEAVES_PLAY],
     [/ is banished in a challenge$/, GameEvent.CHARACTER_BANISHED_IN_CHALLENGE],
+    [/ is banished in a challenge while here$/, GameEvent.CHARACTER_BANISHED_IN_CHALLENGE, {}, HERE],
     [/ is challenged and banished$/, GameEvent.CHARACTER_CHALLENGED_AND_BANISHED],
     [/ banishes (?:a|another) character in a challenge$/, GameEvent.CHALLENGE_BANISH],
     [/ banishes another character in a challenge during your turn$/, GameEvent.CHALLENGE_BANISH, {}, YOUR_TURN],
@@ -60,7 +61,9 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/ (?:exerts|becomes exerted|is exerted)$/, GameEvent.CARD_EXERTED],
     [/ enters play exerted$/, GameEvent.CARD_ENTERS_PLAY, { exerted: true }],
     [/ challenges another character$/, GameEvent.CARD_CHALLENGES],
+    [/ challenges another character while here$/, GameEvent.CARD_CHALLENGES, {}, HERE],
     [/ is challenged$/, GameEvent.CARD_CHALLENGED],
+    [/ is chosen for an action or an item['’]s ability$/, GameEvent.CARD_CHOSEN, { chosenFor: ['Action', 'Item'] }],
     [/^you ready this character$/, GameEvent.CARD_READIED],
     [/ quests$/, GameEvent.CARD_QUESTED],
     [/ moves here$/, GameEvent.CARD_MOVED_TO_LOCATION, { destination: 'self' }],
@@ -71,6 +74,8 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
 const YOU: [RegExp, GameEvent, Record<string, any>][] = [
     [/^(?:a card is put|you put a card) into your inkwell$/, GameEvent.CARD_INKED, { player: 'self' }],
     [/^a card leaves your discard$/, GameEvent.CARD_LEFT_DISCARD, { player: 'self' }],
+    [/^you discard (.+) card$/, GameEvent.CARD_DISCARDED, { player: 'self' }],
+    [/^you put a card under (.+)$/, GameEvent.CARD_PUT_UNDER, { player: 'self' }],
     [/^you draw a card$/, GameEvent.CARD_DRAWN, { player: 'self' }],
     [/^you remove (?:1 or more )?damage from (.+)$/, GameEvent.CARD_HEALED, { by: 'self' }],
     [/^you move (.+) here$/, GameEvent.CARD_MOVED_TO_LOCATION, { player: 'self', destination: 'self' }],
@@ -162,6 +167,7 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     [/^each opponent chooses one of their characters and deals (\d+) damage to them$/i, m => [
         { type: 'opponent_choice_damage', amount: Number(m[1]) },
     ]],
+    [/^you may ready (?:him|her)$/i, () => [{ type: 'ready', target: { type: 'self' }, optional: true }]],
     [/^exert all opposing characters$/i, () => [{ type: 'exert', target: { type: 'all_opposing_characters' } }]],
     [/^each opponent chooses and banishes one of their characters$/i, () => [{ type: 'opponent_choice_banish', amount: 1 }]],
     [/^you may return chosen character to their player's hand$/i, () => [

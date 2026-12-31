@@ -232,10 +232,12 @@ const RULES: ConditionRule[] = [
     {
         // The entry is about the card it was put under (Lady Tremaine - Sinister Socialite).
         type: 'gate_put_card_under',
-        parse: clause => /^you've put a card under (?:this character|her|him|it) this turn$/.test(clause)
-            ? { type: 'gate_put_card_under' } : null,
-        evaluate: (_condition, ctx) => entriesOf(ctx, GameEvent.CARD_PUT_UNDER)
-            .some((e: TurnLogEntry) => e.card?.instanceId === ctx.card?.instanceId),
+        parse: clause => {
+            const m = clause.match(/^you've put a card under (?:this character|her|him|it|(one of your characters or locations)) this turn$/);
+            return m && { type: 'gate_put_card_under', ...(m[1] && { anyOfYours: true }) };
+        },
+        evaluate: ({ anyOfYours }, ctx) => entriesOf(ctx, GameEvent.CARD_PUT_UNDER)
+            .some((e: TurnLogEntry) => anyOfYours ? e.card?.ownerId === ctx.player.id : e.card?.instanceId === ctx.card?.instanceId),
     },
     {
         // "When this character is banished in a challenge, if he had a card under him": the trigger

@@ -756,6 +756,10 @@ export class AbilitySystemManager {
                 if (!gateOpen(ability.gate, { turnManager: this.turnManager, player, card })) continue;
 
                 for (const effect of ability.effects || []) {
+                    // "If C, you may play this card for free" (Club Door)
+                    if (effect.type === 'play_for_free' && !effect.filter && !effect.target
+                        && (!effect.condition || this.evaluateCostCondition(effect.condition, player, card))) return 0;
+
                     // Handle cost_reduction with presence condition (Tramp - Enterprising Dog)
                     // "If you have a character named Lady in play, you pay 1 ⬡ less to play this character."
                     if (effect.type === 'cost_reduction') {

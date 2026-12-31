@@ -134,41 +134,6 @@ export function getCombatPatterns(): TriggerPattern[] {
             }
         },
 
-        // SNUGGLY DUCKLING: Challenges another character while here
-        // "Whenever a character with 3 ¤ or more challenges another character while here, gain 1 lore."
-        {
-            pattern: /^whenever a character (?:with (.+) )?challenges another character while here, (.+)/i,
-            handler: (match, card, text) => {
-                const conditionStr = match[1]; // e.g. "3 ¤ or more"
-                const effectText = match[2];
-                const effects = parseStaticEffects(effectText);
-
-                if (effects.length > 0) {
-                    const triggerFilter: any = {};
-                    if (conditionStr) {
-                        // Simplify parsing for "3 ¤ or more"
-                        if (conditionStr.match(/(\d+) ([¤🛡️⛉◊]) or more/i)) {
-                            const m = conditionStr.match(/(\d+) ([¤🛡️⛉◊]) or more/i);
-                            triggerFilter.minStat = parseInt(m![1]);
-                            triggerFilter.stat = m![2] === '¤' ? 'strength' : 'willpower';
-                        }
-                    }
-
-                    return {
-                        id: generateAbilityId(),
-                        cardId: card.id.toString(),
-                        type: 'triggered',
-                        event: GameEvent.CARD_CHALLENGES,
-                        condition: { type: 'while_here' }, // Implies source is at this location
-                        triggerFilter,
-                        effects,
-                        rawText: text
-                    } as any;
-                }
-                return null;
-            }
-        },
-
         // Bellwether: When challenged and banished, damage all opposing characters
         // "When this character is challenged and banished, put 1 damage counter on each opposing character."
         {
@@ -440,30 +405,6 @@ export function getCombatPatterns(): TriggerPattern[] {
                     }],
                     rawText: text
                 } as any;
-            }
-        },
-
-        // Ursula's Lair: "Whenever a character is banished in a challenge while here"
-        // More specific than the general "banished while here" pattern below
-        {
-            pattern: /^whenever a character is banished in a challenge while here, (.+)/i,
-            handler: (match, card, text) => {
-                const effectText = match[1];
-                const effects = parseStaticEffects(effectText);
-
-                if (effects.length > 0) {
-                    return {
-                        id: generateAbilityId(),
-                        cardId: card.id.toString(),
-                        type: 'triggered',
-                        event: GameEvent.CHALLENGE_BANISH,
-                        condition: { type: 'while_here' },
-                        triggerFilter: { location: card.id.toString() },
-                        effects,
-                        rawText: text
-                    } as any;
-                }
-                return null;
             }
         },
 

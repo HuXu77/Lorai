@@ -56,6 +56,9 @@ export function extractGate(text: string): { conditions: GateCondition[]; stripp
         const conditions = parseClause(/unless/i.test(word) ? `unless ${clause}` : clause);
         if (conditions) return { conditions, strippedText: `${effect}.` };
     }
+    const during = text.match(/^(Whenever this character \w+) while ([^,.]+), (.+)$/i); // Pete - Born to Cheat
+    const holding = during && parseClause(during[2]);
+    if (holding) return { conditions: holding, strippedText: `${during![1]}, ${during![3]}` };
     const m = text.match(/^((?:[^.]*?(?:, |[—–] ?|: ))?)(?:if|while) ([^,.]+), (.+)$/i);
     if (!m) return null;
     const conditions = parseClause(m[2]);
@@ -77,10 +80,13 @@ export function gateOpen(gate: GateCondition[] | undefined, ctx: GateContext): b
     });
 }
 
-/** Does a parsed ability already represent a condition in one of the pre-gate formats? */
-export function hasLegacyCondition(node: any): boolean {
+/**
+ * Does a parsed ability already represent a condition in one of the pre-gate formats?
+ * @param unrelated condition types that say something else than the clause in question
+ */
+export function hasLegacyCondition(node: any, unrelated: string[] = []): boolean {
     // Whose turn it is, and "if you do" (did the previous step happen), are not the clause in question.
-    const UNRELATED = new Set(['during_your_turn', 'opponents_turn', 'opponent_turn', 'my_turn', 'if_you_do']);
+    const UNRELATED = new Set(['during_your_turn', 'opponents_turn', 'opponent_turn', 'my_turn', 'if_you_do', ...unrelated]);
     const walk = (value: any, key: string): boolean => {
         if (!value || typeof value !== 'object') return false;
         if (Array.isArray(value)) return value.some(v => walk(v, key));

@@ -1,3 +1,4 @@
+import { ABILITY_BODIES } from '../whole-bodies';
 import { TriggerPattern } from './types';
 import { AbilityDefinition, Card, generateAbilityId, GameEvent } from '../parser-utils';
 import { parseStaticEffects } from '../static-effect-parser';
@@ -404,6 +405,10 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                         conditions.push({ type: 'no_ink_this_turn' });
                     }
                 }
+                // Half a condition is worse than none, which leaves the whole clause to extractGate.
+                if (conditions.length < conditionParts.length) conditions = [];
+                // Read whole once extractGate has taken the clause off (Kenai - Protective Brother)
+                if (ABILITY_BODIES.some(({ pattern }) => pattern.test(effectText))) return null;
             }
 
             const effects: any[] = [];

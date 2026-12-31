@@ -12,6 +12,8 @@ import { matchesFilter } from './card-filter';
 
 export type RestrictedAction =
     | 'quest' | 'challenge' | 'be_challenged' | 'sing' | 'play' | 'be_dealt_damage'
+    /** Asked only for the damage of a challenge; effects still damage it. */
+    | 'be_dealt_challenge_damage'
     /** Ready during its player's ready phase. */
     | 'ready'
     /** Enter play ready: when forbidden, it enters exerted. */
@@ -36,6 +38,7 @@ const FORBIDS: Record<string, RestrictedAction[]> = {
     cant_ready: ['ready'],
     conditional_cant_ready: ['ready'],
     cant_be_dealt_damage: ['be_dealt_damage'],
+    no_damage_from_challenges: ['be_dealt_challenge_damage'],
     cant_play_actions: ['play'],
     cant_play_unless: ['play'],
     cant_gain_lore: ['gain_lore'],
@@ -99,7 +102,7 @@ export function isInForce(state: GameState, effect: any, card: any): boolean {
 
 /** Does an effect with a duration, kept on the game by card, forbid this character to do something? */
 export function isForbiddenByActiveEffect(state: GameState, action: RestrictedAction, card: any, applies = (_effect: any) => true): boolean {
-    return (state.activeEffects as any[]).some(effect => effect.targetCardIds?.includes(card.instanceId)
+    return (state.activeEffects as any[]).some(effect => (effect.includesLater || effect.targetCardIds?.includes(card.instanceId))
         && forbiddenActions({ ...effect, duration: undefined }).includes(action) && isInForce(state, effect, card) && applies(effect));
 }
 

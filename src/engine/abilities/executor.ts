@@ -2359,9 +2359,11 @@ export class EffectExecutor {
             // cards from under this location into your hand." Resolves to the cards currently stashed
             // under the source host; returning them detaches them from cardsUnder via the mover.
             case 'card_put_under_this_turn': {
-                const host: any = context.card;
+                // `of: 'chosen'`: under the card an earlier step chose (Come Out and Fight!)
+                const { of, shuffled } = target as any;
+                const host: any = of === 'chosen' ? (context as any).lastResolvedTargets?.[0] : context.card;
                 const under = host?.meta?.cardsUnder ?? host?.cardsUnder ?? [];
-                return [...under]; // copy — the consumer mutates cardsUnder as it moves each card
+                return shuffled ? [...under].sort(() => Math.random() - 0.5) : [...under]; // copy — the consumer mutates cardsUnder as it moves each card
             }
             // Cards from under this one (`of: 'self'`) or under any of your cards in play: one, or any number.
             case 'chosen_card_under': {
@@ -2738,6 +2740,7 @@ export class EffectExecutor {
 
         if (!this.turnManager) return;
         const player = context.player;
+        recordOutcome(context, 'played', []);
 
         // APP-612 batch 16: the play restriction is parsed onto the TARGET marker
         // (`target.filter`), not `effect.filter`. Reading `effect.filter` blind gave `{}`, so
@@ -2836,7 +2839,8 @@ export class EffectExecutor {
         // Play the card using TurnManager to ensure triggers and state updates happen correctly.
         if (this.turnManager && cardToPlay) {
             this.turnManager.logger.info(`[EffectExecutor] ${player.name} playing ${cardToPlay.name} for free`);
-            await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
+            const played = await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
+            if (played) recordOutcome(context, 'played', [cardToPlay]);
         }
     }
 

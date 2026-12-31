@@ -315,6 +315,14 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
     return abilities;
 }
 
+/** The clause goes in front, where the gate is read, and a trigger is written as one. */
+const CLAUSE_LAST: [RegExp, string][] = [
+    // Basil - Great Mouse Detective
+    [/^(If you used Shift to play this character), (.+) when s?he enters play\.?$/i, 'When you play this character, $1, $2.'],
+    // LeFou - Opportunistic Flunky
+    [/^.*?During your turn, (you may play this character for free) (if .+?)\.?$/i, '$2, $1.'],
+];
+
 /**
  * Parse an ability, lifting a leading "if …" clause into `gate` (see engine/conditions).
  *
@@ -323,6 +331,18 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
  * own parser already represents the condition are left exactly as they were.
  */
 function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinition[]): void {
+    for (const [pattern, reworded] of CLAUSE_LAST) {
+        if (!pattern.test(text)) continue;
+        const parsed: AbilityDefinition[] = [];
+        parseGatedAbility(text.replace(pattern, reworded), card, parsed);
+        // The text as printed no longer says that the trigger is this card's own.
+        abilities.push(...parsed.map(ability => ({
+            ...ability, rawText: text,
+            ...(ability.type === 'triggered' && { triggerFilter: { ...(ability as any).triggerFilter, target: 'self' } }),
+        } as AbilityDefinition)));
+        return;
+    }
+
     // Before the other parsers, which match the first or last sentence and drop the rest.
     if (card.type === 'Action' && parseOutcomeAction(text, card, abilities)) return;
 
@@ -339,7 +359,7 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
     if (!extracted) {
         const asWritten: AbilityDefinition[] = [];
         parseAbilityPart(text, card, asWritten);
-        const partial = hasLegacyCondition(asWritten) ? null : extractPartialGate(text);
+        const partial = hasLegacyCondition(asWritten, ['while_here']) ? null : extractPartialGate(text);
         const joined = partial && joinPartial(partial, text, card);
         abilities.push(...(joined ? [joined] : asWritten));
         return;
@@ -347,7 +367,7 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
 
     const asWritten: AbilityDefinition[] = [];
     parseAbilityPart(text, card, asWritten);
-    if (asWritten.length > 0 && hasLegacyCondition(asWritten)) {
+    if (asWritten.length > 0 && hasLegacyCondition(asWritten, ['while_here'])) {
         abilities.push(...asWritten);
         return;
     }
@@ -356,6 +376,11 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
     parseAbilityPart(extracted.strippedText, card, stripped);
     for (const ability of stripped.length > 0 ? stripped : asWritten) {
         ability.gate = extracted.conditions;
+        // "If you discarded a card this turn, this character gains … this turn": the clause ends it.
+        // An effect with a duration is taken for a one-shot, which a static ability never carries out.
+        if (ability.type === 'static' && / this turn, /.test(text)) {
+            for (const effect of ability.effects ?? []) if ((effect as any).duration === 'turn') delete (effect as any).duration;
+        }
         ability.rawText = text;
         abilities.push(ability);
     }

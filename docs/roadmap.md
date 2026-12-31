@@ -64,7 +64,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (19 cards) | `conditions/outcome.ts`, `parsers/outcome-parser.ts` | ✅ 2026-12-30 (20 → 1) |
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
 | 2.7 | "While …" and "unless …" clauses, reworded reprints | `conditions/*`, guard | ✅ 2026-12-30 (89 → 30 clauses; 25 of the rest are 2.12, 2.13 leftovers and 2.16) |
-| 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | 🔄 |
+| 2.8 | Cards whose effects were parsed wrongly (about 30, and others with the same wording); "takes no damage from challenges"; "X or Y" names; triggers and halves of cards that were lost | `parsers/{chosen-cards,whole-bodies}.ts`, `triggered/event-clause.ts`, `combat/challenge.ts` | ✅ 2026-12-31 |
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
@@ -80,7 +80,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 | 2.23a | Common effect types that did nothing: into the inkwell, lore loss with a gain, "⟳ — chosen character gains …", can't quest / be challenged, damage counters, random discards | effect handlers and their emitters | ✅ 2026-12-30 (66 types on 93 cards → 46 on 48) |
-| 2.23b | The remaining one-card types: 46 types on 48 cards. Two are left: `invulnerable` (Noi - Acrobatic Baby, Mulan - Standing Her Ground) and `steal_card` (needs The Reforged Crown, which is not in the card data) | `parsers/whole-bodies.ts`, `families/*` | ✅ 2026-12-30 |
+| 2.23b | The remaining one-card types: 46 types on 48 cards. One is left: `steal_card` (needs The Reforged Crown, which is not in the card data) | `parsers/whole-bodies.ts`, `families/*` | ✅ 2026-12-30 |
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
 | 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
@@ -93,21 +93,6 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
-**2.8 list** (reported by the 2.2 and 2.3 agents; confirm each before fixing): Club Door (no
-effects), Miracle Candle (no lore, heals the wrong thing), Elinor - Renowned Diplomat (no lore or draw), Beast - Aggressive
-Lord (you gain nothing), Magic Broom - Dancing Duster ("can't ready" missing), Vixey - Expert Fisher (no cost
-limit, not optional, characters only), Dopey - Knight Apprentice and Kakamora - Long-Range Specialist
-(can't target locations), Pedro Madrigal (heals a chosen character, not himself), Pocahontas - Peacekeeper (no effect parser), Basil - Great
-Mouse Detective (draw never fires), John Smith - Snow Tracker (half the condition lost), Discarded Armor (exert ability
-parsed as static), Maximus - Relentless Stallion (can't challenge ready characters), Cinderella - Dream Come True (draws
-without inking), Kashekim - Wise King (inks exerted, "may" lost), Maleficent - Imperious Traveler (triggers on play, not
-quest), Queen of Hearts - Impatient Traveler (quest trigger parsed as activated).
-
-From the 2.4 agent: Ursula's Lair (wrong banish event), Snuggly Duckling (gives both lore amounts), Pete - Born to Cheat
-(returns two characters), Kenai - Protective Brother and Meeko (half the effect lost), Noi (keyword parsed as "Ward."),
-"X or Y" names and subtypes read as one name (Lumiere or Cogsworth, Woody or Jessie, Super or Hero), about a dozen "During
-your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phillips).
-
 **2.10 list** (reported by the 2.3 agent; confirm each before fixing):
 - Bestow a Gift and Making Magic do nothing: parser writes `source`/`destination`, handler reads `from`/`to`.
 - Some "play from discard / revealed card" paths never emit `CARD_PLAYED`, so "when you play" triggers don't fire.
@@ -115,7 +100,7 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
 - Putting a card into the inkwell by an effect emits no `card_inked`, so "this turn" ink counts can miss cards.
 - `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
-- Red Alert's lore loss does nothing and its "3 ¤ or less" limit is missing; The Terror That Flaps in the Night can target your own characters.
+- Red Alert's lore loss may do nothing (its "3 ¤ or less" limit is fixed); The Terror That Flaps in the Night can target your own characters.
 - From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
   Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
   for a restricted character (the engine refuses it).
@@ -126,15 +111,14 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   exactly one card for "any number".
 - From the code only: Pete - Wrestling Champ probably never plays anything (`cardName` vs `name`); Colors of the Wind is just "draw 1"; Dash
   Parr's reveal is not parsed.
-- Confirmed by play: "exert chosen opposing character" on play does nothing for Elsa - The Fifth Spirit (~13 cards share the parse); And Then Along
-  Came Zeus can't target a location; Heal What Has Been Hurt never draws.
-- From the 2.26 agent, by reading: RLS Legacy's Cannon can't target locations; Vitalisphere, Obscurosphere and Detective's Badge grant nonsense
+- Confirmed by play: Heal What Has Been Hurt never draws.
+- From the 2.26 agent, by reading: Vitalisphere, Obscurosphere and Detective's Badge grant nonsense
   keywords. Its parser changes to Lyle Tiberius Rourke, Jaq, Louis, Bellwether, Zipper, Fidget, Goofy - Expert Shipwright, Emerald Coil and Fairy
   Godmother's Wand were not played (Lyle, Jaq, Louis and Bellwether have been since).
 - From the 2.25 agent, by reading: older move-damage
   code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
 - From the 2.23a agent, by reading: `matchesFilter` ignores unknown keys (I'm Stuck! can probably hit ready characters); Yzma - Above It All listens
-  to the wrong side of the banish; We Could Be Immortals does nothing; Nothing We Won't Do lacks "take no damage from challenges".
+  to the wrong side of the banish; We Could Be Immortals does nothing.
 - From the 2.18 agent, by reading: `optional` on a triggered ability (not on its effect) is only
   asked when it has an ink cost.
 - From the 2.28 agent, by reading: Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread; The Sultan
@@ -150,6 +134,8 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Retro Evolution Device and Carl's House - Flying High have no usable ability. Combo and Duo Shift put only one of the two characters underneath
   (see 4.4). The player isn't asked which of their other characters to banish as a cost; the cheapest is taken. By reading: a shifted character can
   look as if it had used its ability when the one beneath did. The bot is never offered moves to a location.
+- From the 2.8 agent: an optional effect on a chosen target asks yes/no after the target is picked. By reading: Goofy - Set for Adventure can probably
+  choose a character already at that location and still draw. About 45 cards changed in parsing but were not played (list in the merge commit).
 - From the 2.29 agent, by reading: the filter key `status` is unknown to `card-filter.ts` and so matches everything (Sand Wave, Genie - Towering
   Phantasm, `on-quest.ts`, `on-play/control.ts`); Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
   abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`); `hexproof` and `unexertable` never end.
@@ -158,13 +144,10 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Kakamora Leader, Royal Tantrum, I'm Never Not by Your Side, Dash & Violet, Yokai; stats lost on Beast - Gracious Prince, Prince Eric - Ursula's Groom,
   Ranger Plane, Russell - Senior Wilderness Explorer, Heads Held High, Hero Work; "they gain Rush" after a free play goes to the wrong card (Gruesome and
   Grim, Madam Mim - Rival of Merlin, Mystical Inkcaster); Winner Take All reads "other Steel" as a subtype.
-- From parses only: triggers not parsed at all on Bambi - Ethereal Fawn, Tod - Knows All the Tricks, Morty Fieldmouse, Alien - True Believer, Fergus
-  (JUST THE SPOT), Rapunzel & Flynn Rider, Syndrome's Remote, Source of the Vine; half lost on Mr. Litwak, Abby Park, Goofy - Set for Adventure,
-  Captain Hook - The Pirate King.
 - From reading: Morgana Macawber - Reformed
   Spellcaster and Everybody's Got a Weakness move damage from one character, not each; Can't Hold It Back Anymore moves none; Mystical Tree
   - Mama Odie's Home ignores "here"; Casa Madrigal - Courtyard heals chosen characters.
-- Asks twice for one target: Translation Collar (confirmed); Ice Spikes parses the same way.
+- Asks twice for one target: Translation Collar (confirmed).
 - Mystical Rose: "Beast gets +2 ◊" is dropped. Sugar Rush Speedway -
   Starting Line deals damage but doesn't move the character. Launchpad - Trusty Sidekick loses his "unless".
 - Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
@@ -179,7 +162,8 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   (picking one does nothing).
 - Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
-**Assumptions to confirm:** "chosen opponent has more cards" is read as "any opponent" (same in two-player);
+**Assumptions to confirm:** "chosen damaged character or location" means either must be damaged; Pocahontas - Peacekeeper also stops characters
+played later; "may play for free" always costs 0; "chosen opponent has more cards" is read as "any opponent" (same in two-player);
 an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
 that same action); damage moved onto a character counts as "took damage". The Queen - Jealous
 Beauty: with fewer than 3 cards in the discard they move but give no lore. Charles Muntz and Fairy Godmother: declining counts
@@ -279,3 +263,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-31** — Deployed `56ee9c7` (2.23b, 2.28, 2.29): 6,222 unit tests, 523 browser tests, clean build and 1,200 random games passed.
 - **2026-12-31** — Next wave started: 2.8, 2.30 and 2.31.
 - **2026-12-31** — 2.30 merged. Also fixed: abilities that aren't limited to once a turn can be repeated, and singing together works for the bot. Not yet deployed.
+- **2026-12-31** — 2.8 merged. Also fixed: characters that enter play with damage now do, and "shuffle chosen character into their deck" no longer
+  shuffles your hand away. Not yet deployed.

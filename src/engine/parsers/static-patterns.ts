@@ -75,31 +75,6 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
             } as any;
         }
     },
-    // Play for free if (LeFou)
-    {
-        pattern: /during your turn, you may play this character for free if (.+) this turn/i,
-        createAbility: (match, card, text) => {
-            const conditionText = match[1];
-            let event = '';
-            if (conditionText.includes('banished in a challenge')) event = 'character_banished_in_challenge';
-
-            if (event) {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'static',
-                    effects: [{ type: 'play_for_free' }],
-                    condition: {
-                        type: 'event_occurred',
-                        event,
-                        turn: 'this_turn'
-                    },
-                    rawText: text
-                } as any;
-            }
-            return null;
-        }
-    },
     // CAMPAIGN: During the Illumineers' turn (Static)
     {
         pattern: /^during the illumineers' turn, (.+)/i,
@@ -310,7 +285,7 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
     },
     // While you have a character named X in play (Static)
     {
-        pattern: /^while you have a character named (.+) in play, (.+)/i,
+        pattern: /^while you have a character named ((?:(?! or ).)+) in play, (.+)/i,
         createAbility: (match, card, text) => {
             const name = match[1];
             const effectText = match[2];
@@ -377,7 +352,7 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
     // If you have a character named X in play, reduce cost (LeFou)
     {
         // "While this character is exerted, if you have …" (Panic) has its own pattern below.
-        pattern: /(?<!exerted, )if you have a character named (.+) in play, (.+)/i,
+        pattern: /(?<!exerted, )if you have a character named ((?:(?! or ).)+) in play, (.+)/i,
         createAbility: (match, card, text) => {
             const name = match[1];
             const effectText = match[2];
@@ -551,38 +526,6 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
                     type: 'static',
                     condition: { type: 'has_no_damage', target: 'self' },
                     effects,
-                    rawText: text
-                } as any;
-            }
-            return null;
-        }
-    },
-
-    // BATCH 42: "You may play this character for free if..." (LeFou)
-    {
-        pattern: /(?:during your turn, )?you may play this character for free if (.+)/i,
-        createAbility: (match, card, text) => {
-            const conditionText = match[1];
-            let condition: any = {};
-
-            // "an opposing character was banished in a challenge this turn"
-            if (conditionText.match(/an opposing character was banished in a challenge this turn/i)) {
-                condition = {
-                    type: 'event_occurred',
-                    event: 'character_banished_in_challenge',
-                    turn: 'this_turn'
-                };
-            }
-
-            if (Object.keys(condition).length > 0) {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'static',
-                    condition,
-                    effects: [{
-                        type: 'play_for_free'
-                    }],
                     rawText: text
                 } as any;
             }

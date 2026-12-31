@@ -383,6 +383,16 @@ export const BOARD_RULES: ConditionRule[] = [
         evaluate: (_condition, { card }) => card?.ready === false,
     },
     {
+        // "he has 5 ¤ or more" (Pete - Born to Cheat), "the challenging character has 6 ¤ or more"
+        type: 'gate_strength',
+        parse: clause => {
+            const m = clause.match(/^(?:he|she|this character|(the challenging character)) has (\d+) ¤ or more$/i);
+            return m && { type: 'gate_strength', of: m[1] ? 'challenger' : 'self', min: Number(m[2]) };
+        },
+        evaluate: ({ of, min }, { card, eventContext }) =>
+            ((of === 'self' ? card : eventContext?.challenger ?? eventContext?.card)?.strength ?? 0) >= min,
+    },
+    {
         // An empty inkwell satisfies "all cards in your inkwell are exerted".
         type: 'gate_inkwell_exerted',
         parse: clause => /^all cards in your inkwell are exerted$/i.test(clause) ? { type: 'gate_inkwell_exerted' } : null,

@@ -98,24 +98,6 @@ export const chunk3Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Mr. Incredible - Taking Out the Trash": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED,
-      abilityName: "KA-POW!",
-      optional: true,
-      effects: [
-        {
-          type: "damage",
-          amount: 2,
-          target: {
-            type: "chosen_opposing_character",
-            filter: { subtypes: ["Robot", "Villain"] }
-          } as any
-        }
-      ]
-    }
-  ],
 
   "Lord Dingwall - Bullheaded": [
     {

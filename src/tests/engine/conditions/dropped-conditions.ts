@@ -93,7 +93,7 @@ function conditionsIn(node: any): any[] {
 function representedOtherwise(kind: string, clause: string, defs: any[]): boolean {
     const shape = JSON.stringify(defs, (key, value) => /^(?:rawText|abilityName|text|description|eventConditions|duration)$/.test(key) ? undefined : value)
         .replace(/"condition":(?:"if_you_do"|\{"type":"(?:during_your_turn|my_turn|opponents?_turn|if_you_do)"\}),?/g, '');
-    if (kind === 'unless') return /"unlessPay"|owner_of_chosen/.test(shape);
+    if (kind === 'unless') return /"unlessPay"|"type":"unless"|owner_of_chosen/.test(shape);
     if (kind === 'if') return /conditional|_if|if_|otherwise|require|reveal|instead/i.test(shape)
         || replacesEvent(clause, defs);
     if (/\bhere$/.test(clause)) return /"location(?:Id)?":|"at_location":"self"|characters_here|characters_at_location/.test(shape);
