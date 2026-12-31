@@ -19,7 +19,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | imported; 139 of 204 cards work, 65 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| 14 Hyperia City | 2026-10-23 | imported; 171 of 204 cards work, 33 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
 | Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
@@ -157,7 +157,9 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
 
-**Assumptions to confirm:** Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
+**Assumptions to confirm:** a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
+discard has fewer than 3 cards; Un Poco Loco with one character chooses just that one; Minnie Mouse - Urban Visionary: looking exerts the inkwell even if no card is taken;
+Remember Me: only names played from the discard are blocked, but then from the hand too; Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
 removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
 additional card" add up; a character played for free with Rush keeps it for this turn only; when a Temporary Shift ends, the character below stays undamaged, as ready as the one above was and at the same location, and keeps
 the effects with a duration; shifting onto a character isn't "putting a card under" it; a free shift skips its discard cost too; an effect that lets you play a card
@@ -166,8 +168,7 @@ even if that was free; Grandmother Willow's discount covers the first character 
 cost can be declined, and then the ink is paid; damage on two characters under a Duo or Combo Shift is added; the new card is where the first chosen one was; a drying character can't pay Sugar Rush Speedway's ⟳, and if the damage banishes it, nothing moves; "another location" means one
 of yours; with only one card that can pay a cost, it is taken without asking; "chosen damaged character or location" means either must be damaged; Pocahontas - Peacekeeper also stops characters
 played later; "may play for free" always costs 0; "chosen opponent has more cards" is read as "any opponent" (same in two-player);
-an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
-that same action); damage moved onto a character counts as "took damage". The Queen - Jealous
+an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" once it is over; damage moved onto a character counts as "took damage". The Queen - Jealous
 Beauty: with fewer than 3 cards in the discard they move but give no lore. Charles Muntz and Fairy Godmother: declining counts
 as "Otherwise". Prince John's Mirror: the opponent chooses what to discard. "Jafar's locations" means the locations of whoever
 controls Iago. Maximus - Team Champion: "any" means any characters. "Up to N damage" always moves the maximum.
@@ -198,7 +199,7 @@ Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with 
 | 3.2c | Ink drops, remaining "get" texts: each player, another chosen player, given abilities, "may get. If you do", Yama, This Is Business, Pushing Boundaries | `parsers/`; needs 3.2a and 2.35 | ✅ |
 | 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | ✅ |
 | 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | 🔄 |
-| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | 🔄 |
+| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | ✅ |
 | 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | 🔄 |
 | 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | 🔄 |
 | 3.6 | Re-check conditions on the new cards | the guards do this since 3.1 | ✅ |
@@ -298,3 +299,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — 3.5a started; 3.4, 3.5b and 3.5c started together, with moving to a location as an effect. The bugs of 3.7 are split over them.
 - **2026-12-31** — 3.2c and 3.3 merged: the last 21 ink drop cards, all played in tests. The hand no longer covers the Shift dialog in a low window.
   6,955 unit tests, 300 random games, the browser tests of the mechanics and a clean build passed. Not deployed.
+- **2026-12-31** — 3.5a merged: 32 cards, all played in tests. An action is in its own zone (`ZoneType.Resolving`) until it is over. 7,021 unit tests, 300 random
+  games, 44 browser tests of the mechanics (3 new) and a clean build passed. Not deployed. Left in Phase 3: 3.4, 3.5b, 3.5c and the rest of 3.7, all in one branch.
