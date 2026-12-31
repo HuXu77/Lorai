@@ -17,7 +17,8 @@ export default function CardSelectionChoice({ choice, onResponse }: CardSelectio
 
     const min = choice.min ?? 1;
     const max = choice.max ?? 1;
-    const isOptional = choice.optional === true;
+    // "You may choose …", "up to 2 …": picking none is how the player declines.
+    const isOptional = choice.optional === true || min === 0;
 
     // Group options by ownership
     const opponentOptions = choice.options.filter(o => o.card && o.card.ownerId !== choice.playerId);
@@ -30,7 +31,7 @@ export default function CardSelectionChoice({ choice, onResponse }: CardSelectio
         setSelectedIds(prev => {
             // If strictly single select, just replace
             if (max === 1) {
-                return [optionId];
+                return min === 0 && prev.includes(optionId) ? [] : [optionId];
             }
 
             // Toggle
@@ -64,7 +65,7 @@ export default function CardSelectionChoice({ choice, onResponse }: CardSelectio
             requestId: choice.id,
             playerId: choice.playerId,
             selectedIds: [],
-            declined: true,
+            declined: choice.optional === true,
             timestamp: Date.now()
         });
         setSelectedIds([]);

@@ -270,4 +270,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — Next wave started: 2.28, 2.29 and 2.23b.
 - **2026-12-30** — 2.28 and 2.29 merged. Not yet deployed.
 - **2026-12-30** — 2.23b merged. Also fixed: Next Stop, Olympus made every later card cost 2 less, Seeking the Half Crown never drew, and cards put
-  into the inkwell from play kept their ready state. Not yet deployed.
+  into the inkwell from play kept their ready state. A card picker that accepts no card now says "Optional" and has a Cancel button. Not yet deployed.

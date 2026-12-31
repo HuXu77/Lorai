@@ -33,35 +33,19 @@ test.describe('Hades - Looking for a Deal [Complex]', () => {
         await gamePage.clickCardInHand('Hades - Looking for a Deal');
         await gamePage.clickAction('Play Card');
 
-        // 2. Choice Prompt (Optional: "You may choose...")
-        // The first modal is the "You May" prompt because the ability is optional.
-        const mayModal = gamePage.page.locator('[data-testid="choice-modal"]');
-        await expect(mayModal).toBeVisible();
-        await expect(mayModal).toContainText(/you may choose/i);
-
-        // Click "Yes!"
-        await gamePage.page.locator('button', { hasText: 'Yes!' }).click();
-
-        // 3. Choice Prompt (Choose opposing character)
-        // Now we expect the target selection modal.
-        // The modal might reuse the same container, so we wait for the text to change or the "Opponent's Cards" header.
-        const targetModal = gamePage.page.locator('[data-testid="choice-modal"]');
-        await expect(targetModal).toContainText('Opponent\'s Cards');
-
-        // Interact with the modal content
-        const cardInModal = gamePage.page.locator('[data-testid="choice-option"][aria-label="Mickey Mouse - Steamboat Pilot"]');
-        await cardInModal.click();
-
-        // Confirm choice if "Confirm" button is visible
-        const confirmBtn = gamePage.page.locator('button', { hasText: 'Confirm' });
-        if (await confirmBtn.isVisible()) {
-            await confirmBtn.click();
-        }
+        // 2. One dialog: choose an opposing character, or nobody.
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toContainText(/you may choose/i);
+        await expect(modal).toContainText("Opponent's Cards");
+        await expect(modal.getByText('Optional', { exact: true })).toBeVisible();
+        await expect(modal.getByRole('button', { name: 'Cancel' })).toBeVisible();
+        await modal.locator('[data-testid="choice-option"][aria-label="Mickey Mouse - Steamboat Pilot"]').click();
+        await modal.getByRole('button', { name: /Confirm/ }).click();
 
         // 3. Opponent Choice (Bot)
         // Opponent is Bot (Player 2).
         // Triggered ability continues.
-        // Bot logic in `OpponentInteractionFamilyHandler` defaults to Option 0 ("Put character on bottom").
+        // The bot answers "yes": it puts the character on the bottom.
 
         // 4. Verify Outcome
         // Wait for Opponent to choose/animation
@@ -70,6 +54,9 @@ test.describe('Hades - Looking for a Deal [Complex]', () => {
         // Mickey Mouse should be gone from play.
         const mickey = gamePage.page.locator('[data-card-name="Mickey Mouse - Steamboat Pilot"]');
         await expect(mickey).not.toBeVisible();
+        const { player1, player2 } = (await gamePage.getEngineState()).players;
+        expect(player2.play).toHaveLength(0);
+        expect(player1.hand, 'no cards drawn').toHaveLength(0);
     });
 });
 
