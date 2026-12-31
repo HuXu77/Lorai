@@ -64,7 +64,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.5 | Outcome conditions: "if a character named X is chosen", "if you removed damage this way" (19 cards) | `conditions/outcome.ts`, `parsers/outcome-parser.ts` | ✅ 2026-12-30 (20 → 1) |
 | 2.6 | Clauses governing part of an ability: "instead", "Otherwise", or a second sentence (7 cards) | `conditions/partial.ts` | ✅ 2026-12-30 (27 → 20) |
 | 2.7 | "While …" and "unless …" clauses, reworded reprints | `conditions/*`, guard | ✅ 2026-12-30 (89 → 30 clauses; 25 of the rest are 2.12, 2.13 leftovers and 2.16) |
-| 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | ☐ |
+| 2.8 | Effects parsed wrongly once the condition is right (list below) | one parser file at a time | 🔄 |
 | 2.9 | Gates ignored in `getModifiedKeywords` (Powerline's Rush, Maximus - Relentless Stallion's Challenger) | `ability-system.ts` | ✅ 2026-12-30 |
 | 2.10 | Engine bugs found along the way (list below) | one agent per item | ☐ |
 | 2.11 | Static restrictions ("can't be challenged while …"): one check, `isRestricted`, asked wherever a rule is enforced | `abilities/static-restrictions.ts`, `ability-system.ts` | ✅ 2026-12-30 (93 → 66 cards; Magica De Spell - Cruel Sorceress moved to 2.18, Anna - Soothing Sister not looked at) |
@@ -88,6 +88,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.27 | Swapped stat symbols, "loses <keyword>", all "for each" amounts counted in one place, temporary keywords read whole, durations | `parsers/{character-changes,for-each-parser}.ts`, `conditions/for-each.ts` | ✅ 2026-12-30 |
 | 2.28 | Discards read whole or not at all: who discards, what, "may", "or banish", "if they don't"; "Shift: Discard …" is paid; one cost check for the engine and the bot | `parsers/discard-parser.ts`, `use-ability.ts` | ✅ 2026-12-30 (Containment Unit's first ability needs a restriction that lasts while the item is in play) |
 | 2.29 | "Must quest" and "must challenge" (Reckless) are enforced before a turn can end, in the engine, bot and UI; "can't quest during their next turn" works | `game-actions/must-act.ts`, `static-restrictions.ts` | ✅ 2026-12-30 |
+| 2.30 | What a player and the bot are offered matches what the engine allows: ability costs in the card menu (~191 cards), "once during your turn", exerting a Prince for The Glass Slipper, Boost after another card was put under, Combo/Duo Shift for the bot, the bot always ends its turn, `server/game-session.ts` | `use-ability.ts`, `ai/valid-actions.ts`, `utils/ability-helpers.ts`, menus, controllers, `server/` | 🔄 |
+| 2.31 | Unknown filter keys match everything (`status`, I'm Stuck!, `racer character`): fix them and add a guard; the opponent makes their own choices (Be King Undisputed, Tamatoa, Daisy Duck, Metal Scorpion, Cataclysmic Cyclone) | `card-filter.ts` and its emitters, `families/opponent-interaction-family.ts` | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -271,3 +273,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.28 and 2.29 merged. Not yet deployed.
 - **2026-12-30** — 2.23b merged. Also fixed: Next Stop, Olympus made every later card cost 2 less, Seeking the Half Crown never drew, and cards put
   into the inkwell from play kept their ready state. A card picker that accepts no card now says "Optional" and has a Cancel button. Not yet deployed.
+- **2026-12-31** — Deployed `56ee9c7` (2.23b, 2.28, 2.29): 6,222 unit tests, 523 browser tests, clean build and 1,200 random games passed.
+- **2026-12-31** — Next wave started: 2.8, 2.30 and 2.31.
