@@ -278,6 +278,7 @@ export class AbilitySystemManager {
     private restrictionCovers(action: RestrictedAction, effect: any, subject: any, source: any): boolean {
         const targetType = effect.target?.type ?? effect.target;
         const targetsOpponents = ['all_opponents', 'opponents'].includes(targetType);
+        if (action === 'discard') return subject.id === source.ownerId;
         if (action === 'enter_inkwell_ready' || action === 'gain_lore' || action === 'lose_lore') {
             return (subject.id !== source.ownerId) === targetsOpponents;
         }

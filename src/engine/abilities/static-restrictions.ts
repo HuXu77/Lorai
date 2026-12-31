@@ -15,7 +15,9 @@ export type RestrictedAction =
     /** Enter play ready: when forbidden, it enters exerted. */
     | 'enter_play_ready'
     // The rest are asked about a player, not a card.
-    | 'enter_inkwell_ready' | 'gain_lore' | 'lose_lore';
+    | 'enter_inkwell_ready' | 'gain_lore' | 'lose_lore'
+    /** Because of an effect; paying a cost is not one. Ask through effects/discard.ts. */
+    | 'discard';
 
 const FORBIDS: Record<string, RestrictedAction[]> = {
     cant_quest: ['quest'],
@@ -38,12 +40,16 @@ const FORBIDS: Record<string, RestrictedAction[]> = {
     cant_lose_lore: ['lose_lore'],
     enter_exerted: ['enter_inkwell_ready'],
     enter_play_exerted: ['enter_play_ready'],
+    // "If an effect would cause you to discard one or more cards, you don't discard."
+    prevent_discard: ['discard'],
 };
 
-const nameOf = (effect: any): string | undefined =>
-    ['restriction', 'inkwell_restriction'].includes(effect?.type)
-        ? effect.restriction ?? effect.restrictionType
-        : effect?.type;
+const nameOf = (effect: any): string | undefined => {
+    if (['restriction', 'inkwell_restriction'].includes(effect?.type)) return effect.restriction ?? effect.restrictionType;
+    if (effect?.type === 'protection') return effect.protectionType; // Kronk - Laid Back
+    if (effect?.type === 'prevention' && effect.preventionType === 'discard') return 'prevent_discard'; // Magica De Spell
+    return effect?.type;
+};
 
 /** A one-shot ("for the rest of this turn") carries its own duration; it is not continuous. */
 const isContinuous = (effect: any) =>

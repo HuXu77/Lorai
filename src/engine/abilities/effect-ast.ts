@@ -38,7 +38,7 @@ export type TargetAST =
     | { type: 'all_characters', filter?: any }
     | { type: 'all_opposing_characters' }
     | { type: 'player' }
-    | { type: 'chosen_player' }
+    | { type: 'chosen_player', count?: 'any' }
     | { type: 'all_opponents' }
     | { type: 'chosen', filter?: any }
     | { type: 'self_and_chosen_other', filter?: any } // APP-612 b22: self + one chosen OTHER character of yours
@@ -320,7 +320,7 @@ export type EffectAST =
     | { type: 'set_strength', target: TargetAST, value: number | Expression }
     | { type: 'set_willpower', target: TargetAST, value: number | Expression }
     | { type: 'add_counter', target: TargetAST, counterType?: string, amount?: number }
-    | { type: 'choose_and_discard', amount?: number | 'any' }
+    | { type: 'choose_and_discard', amount?: number | 'any', asCost?: boolean, optional?: boolean }
     | { type: 'draw_and_discard_by_count', countSource?: { type: string, filter?: any }, optional?: boolean }
 
     // Tier 2: Simple State Effects
@@ -504,7 +504,7 @@ export type EffectAST =
     | { type: 'conditional_play_for_free', condition: any, filter?: any }
     | { type: 'play_named_card_free', cardName: string, filter?: any }
     | { type: 'play_same_name_as_banished', free?: boolean }
-    | { type: 'pay_to_resolve', cost: number | { type: 'ink' | 'discard' | 'lore' | 'banish_self' | 'mill', amount: number }, effect?: EffectAST }
+    | { type: 'pay_to_resolve', cost: number | { type: 'discard_hand' } | { type: 'ink' | 'discard' | 'lore' | 'banish_self' | 'mill', amount: number }, effect?: EffectAST }
     // Challenge & Lore
     | { type: 'challenge_trigger_buff_others', target?: TargetAST, strength?: number, willpower?: number, stat?: string, amount?: number, duration?: string }
     | { type: 'gain_lore_on_character_play', amount: number, filter?: any }
@@ -586,6 +586,7 @@ export type EffectAST =
     | { type: 'put_damage_counter', amount: number, target: TargetAST, optional?: boolean }
     | { type: 'remove_keyword', keyword: string, target: TargetAST, duration?: string }
     | { type: 'opponent_discard_to_deck_bottom', amount: number }
+    | { type: 'discard_to_deck_bottom', filter?: any }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }
     | { type: 'area_effect', target: TargetAST }
     | { type: 'put_top_card_under', target: TargetAST }

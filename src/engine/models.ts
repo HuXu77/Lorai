@@ -50,8 +50,9 @@ export interface ActivationCost {
     exert?: boolean;      // Requires exerting (⟳)
     ink?: number;         // Ink cost (⬡)
     banish?: boolean;     // Requires banishing
-    banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades)
+    banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades), 'item' / 'other_item' = one of your (other) items
     discard?: number;     // Requires discarding N cards
+    discardType?: string; // … of this card type (The Wardrobe: 'item')
 }
 
 /**
