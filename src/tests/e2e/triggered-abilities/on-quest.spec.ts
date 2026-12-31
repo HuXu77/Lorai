@@ -25,11 +25,6 @@ test.describe("Triggered Ability: On Quest @triggered", () => {
         // Wait for Hans prompt to choose target for damage
         await gamePage.selectTarget("Minnie Mouse - Always Classy");
 
-        // Handle "may" ability prompt AFTER selecting the target
-        const choiceModal = gamePage.page.locator('[data-testid="choice-modal"], [role="dialog"]').first();
-        await expect(choiceModal).toBeVisible();
-        await choiceModal.locator('button', { hasText: 'Yes' }).first().click();
-
         await gamePage.page.waitForTimeout(1000);
 
         // Verify Minnie took 1 damage

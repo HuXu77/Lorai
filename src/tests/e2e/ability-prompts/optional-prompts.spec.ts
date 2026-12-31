@@ -80,11 +80,8 @@ test.describe('Optional Prompts - "You May" Effects @triggered', () => {
 
         await gamePage.playCardFromHand('Stitch - Team Underdog');
 
-        // "You may deal 2 damage to chosen character" opens a target picker FIRST;
-        // pick the opponent's Mickey via the modal (do NOT click the board card)...
+        // "You may deal 2 damage to chosen character" is one question: choosing nobody declines.
         await gamePage.selectTarget(targetName);
-        // ...then the optional "Yes!/No, Skip" confirm appears — accept it.
-        await gamePage.selectModalOption('Yes');
 
         // The UI log does not record damage (APP-002); assert the outcome via engine
         // state instead. Mickey has 3 willpower, so 2 damage leaves it in play with

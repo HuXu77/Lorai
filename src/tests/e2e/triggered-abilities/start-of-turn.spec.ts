@@ -19,11 +19,7 @@ test.describe("Triggered Ability: Start of Turn @triggered", () => {
         await gamePage.page.getByRole('button', { name: '🔄' }).click();
         await gamePage.page.waitForTimeout(1000);
 
-        // Wait for Pluto prompt to remove up to 3 damage
-        await gamePage.selectTarget("Pluto - Determined Defender");
-
-        await gamePage.page.waitForTimeout(1000);
-
+        // "From this character": nothing to choose
         // Verify Pluto has 1 damage (4 - 3)
         const state = await gamePage.getEngineState();
         const pluto = state.players.player1.play.find((c: any) => c.name.includes("Pluto"));

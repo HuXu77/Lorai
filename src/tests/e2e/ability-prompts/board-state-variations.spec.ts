@@ -170,8 +170,7 @@ const testCases: VariationTestCase[] = [
         },
         action: async (gamePage) => {
             await gamePage.playCardFromHand('Genie - On the Job');
-            // Genie presents the optional "Yes!/No, Skip" prompt FIRST, then the target picker.
-            await gamePage.selectModalOption('Yes');
+            // One question: choosing nobody declines.
             await gamePage.selectTarget('Stitch - Rock Star');
         },
         assertion: async (gamePage) => {

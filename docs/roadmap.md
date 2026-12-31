@@ -98,68 +98,19 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
-**2.10 list** (reported by the 2.3 agent; confirm each before fixing):
-- These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount.
-- `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
-- Red Alert's lore loss may do nothing (its "3 ¤ or less" limit is fixed); The Terror That Flaps in the Night can target your own characters.
-- From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
-  Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
-  for a restricted character (the engine refuses it).
-- Confirmed by play:
-  Cinderella - Gentle and Kind can heal a non-Princess; Baymax - Personal Healthcare Companion can heal himself despite "another".
-- The bot always picks
-  exactly one card for "any number".
-- From the code only: Colors of the Wind is just "draw 1"; Dash
-  Parr's reveal is not parsed.
-- From the 2.26 agent, by reading: Vitalisphere grants a nonsense
-  keyword. Its parser changes to Lyle Tiberius Rourke, Jaq, Louis, Bellwether, Zipper, Fidget, Goofy - Expert Shipwright, Emerald Coil and Fairy
-  Godmother's Wand were not played (Lyle, Jaq, Louis and Bellwether have been since).
-- From the 2.25 agent, by reading: older move-damage
-  code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
-- From the 2.23a agent, by reading: Yzma - Above It All listens
-  to the wrong side of the banish; We Could Be Immortals does nothing.
-- From the 2.18 agent, by reading: `optional` on a triggered ability (not on its effect) is only
-  asked when it has an ink cost.
-- From the 2.28 agent, by reading: Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread.
-  Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
-  Created by the Vine, Lilo - Escape Artist.
-- From the 2.23b agent, by reading: `look_and_move_to_top_or_bottom` always goes to the bottom; The Black Cauldron's characters must be played as the ability resolves, not later in the turn. `choose` and `choose_target`
-  do nearly the same thing and could be one effect.
-- From the 2.30 agent: The bot is never offered moves to a location.
-- From the 2.8 agent: an optional effect on a chosen target asks yes/no after the target is picked. By reading: Goofy - Set for Adventure can probably
-  choose a character already at that location and still draw. About 45 cards changed in parsing but were not played (list in the merge commit).
-- From the 2.31 agent, by reading the parses: Most of the 218 cards were
-  checked by comparing parses, not played (24 were).
-- From the 2.33 agent. Seen: Sulley & Boo's banish ability and Dash & Violet's draw aren't parsed;
-  Bambi - Little Prince returns to hand when his own player plays him; Safety Rope draws without banishing itself;
-  Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced;
-- From the 2.15/2.16 agent: I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
-  Aggressive Lord, Negaduck, Little John, Revive and Circle of Life changed in parsing but were not played.
-- **Lost text:** `printed-effects-guard.test.ts` lists what is still lost: cards under a card (Omnidroid - Ultimate Iteration, Sulley & Boo, Alice - Well-Read
-  Whisper, Donald Duck - Fred Honeywell). It doesn't check that an effect reaches the right cards. 85 cards changed by 2.35 were read, not played.
-- From the 3.5b/c agent: Jessie - Lively Cowgirl's second ability has no filter for what was paid; Restoring Atlantis doesn't cover characters played later;
-  `meta.singer` is written but never read; Support may add a negative ¤ (not checked in play); Carl Fredricksen - On the Move depends on an override.
-  Flippant Taunt's "can't challenge yours" is read but not enforced (it needs a third player). About a dozen "pay N ⬡ to" cards were not played.
-- From the 2.35 agent: the heuristic bot and the CLI player look at `inkedThisTurn`, so they never use an additional ink. By reading (3.2a agent):
-  Roller Bob - Sid's Toy gives Rush without its cost.
-- From the 2.36 agent: `hooks/useGameEngine.ts` looks unused. The bot's worth of a location is an estimate from its text (`ai/location-worth.ts`).
-- From the 2.32 agent: Syndrome's Robot can be played but not shifted. The limits guard checks that a limit is in the parse, not that it is on the right target.
-- From the 2.29 agent, by reading: Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
-  abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`).
-- From the 2.27 agent, to recheck after 2.35: an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort); Louie - One
-  Cool Duck; "for each" on Royal Tantrum and Yokai; "they gain Rush" after a free play (Madam Mim - Rival of Merlin); Winner Take All reads "other
-  Steel" as a subtype.
-- From reading: Mystical Tree
-  - Mama Odie's Home ignores "here".
-- Asks twice for one target: Translation Collar (confirmed).
-- Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
-- From parses only, wrong recipient or target: Hades - Looking for a Deal, Moana - Born Leader.
-- `lore_loss` to `all_opponents` may hit every player.
-- "Put them back in any order" (The Queen - Mirror Seeker, Pascal - Inquisitive Pet) puts one card on top and the rest on the bottom.
-- From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
-  (picking one does nothing).
+**2.10 list** (rechecked 2026-12-31; what was fixed or never a bug is gone from it):
+1. Wrong when played: Carl Fredricksen draws 0 at a location with 1 ◊; Red Alert's lore loss does nothing (same wording: Thievery, LeFou - Cake Thief).
+2. "May" is forced: Robin's Bow, Motunui, Magic Broom - Swift Cleaner, Camilo - Family Copycat, Razoul - Menacing Guard; check Leviathan.
+3. Wrong player or target: The Thunderquack gives Villain to your own characters (4.1); Donald - Perfect Gentleman and Amethyst Chromicon draw only for you;
+   Support offers only your own characters; Ursula - Deal Maker can choose herself; Goofy - Set for Adventure offers someone already there.
+4. Text not read: Dash Parr - Lava Runner "can quest the turn he's played"; Mirabel - Curious Child gains lore without revealing.
+5. Unchecked: `cant_quest`/`cant_challenge` effects, readying a "can't ready" character, the action menu showing Quest for a restricted character, the bot taking one card
+   for "any number", `challenge_banish_both` triggers, Winner Take All, "pay N ⬡ to" cards.
+6. Read but not played one by one: most cards of 2.31 (218), 2.35 (85), 2.8 (45), and about 120 more whose "may" is now declined by choosing nobody.
+7. Cleanup: merge `choose` and `choose_target`; `meta.singer` is never read; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
+8. Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype.
 
-**Assumptions to confirm:** "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
+**Assumptions to confirm:** Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
 discard has fewer than 3 cards; Un Poco Loco with one character chooses just that one; Minnie Mouse - Urban Visionary: looking exerts the inkwell even if no card is taken;
 Remember Me: only names played from the discard are blocked, but then from the hand too; Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
 removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
@@ -214,7 +165,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Static effects on "opposing characters" (old C1). May be small now: `targetsOf` in `recalculate.ts` only looks at the controller's cards | ◐ |
+| 4.1 | Static effects on "opposing characters" (old C1). Known: The Thunderquack. Play the others once | ☐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
 | 4.3 | Execution tests for sets 11–13: set 13 done (every card with an ability is in a test); sets 11 and 12 left | ◐ |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
@@ -308,3 +259,6 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — Deployed `0a74c5a`; 9 browser tests of the new cards passed on the live site. Next wave: the bug list (2.10) with 4.1, and 4.3 for set 13.
 - **2026-12-31** — 4.3 for set 13 merged: 26 of its new tests fail on the old engine. Pictures of set 14 added (only `full`, the one kind the app shows; 70 MB). Sets 11, 12 and 13
   still miss 229, 197 and 233 pictures. New shared tools: `CLAUDE.md`, `scripts/check.sh`, `scripts/parse-diff.sh`, `E2E_PORT`/`E2E_URL`. Not deployed yet.
+- **2026-12-31** — The bug list (2.10) rechecked and shortened to what is open; about 25 fixes merged, `KNOWN_LOST` is empty. An optional effect on a chosen card is one question now.
+  Checked for the deploy: 7,275 unit tests, 300 random games, a clean build, and the full browser suite against that build (four tests that expected the old behaviour updated, two that
+  need a development build run there). Next: items 1 to 4 of the bug list, one agent at a time.

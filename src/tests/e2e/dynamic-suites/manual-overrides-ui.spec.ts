@@ -119,10 +119,9 @@ test.describe('Manual Overrides UI Tests', () => {
         
         await detailModal.getByRole('button', { name: /Play/i }).first().click();
 
-        // The target is "player", which resolves to self automatically in the engine.
-        // It skips the optional trigger prompt and jumps straight to placement (Top or Bottom).
         const choiceModal = gamePage.page.locator('[data-testid="choice-modal"]');
-        await expect(choiceModal).toBeVisible({ timeout: 5000 });
+        await choiceModal.getByRole('button', { name: /Yes/i }).click();
+        await gamePage.selectTarget("You");
         // Then we look at the top card and choose placement (Top or Bottom)
         await expect(choiceModal.getByRole('button', { name: /Top/i }).first()).toBeVisible({ timeout: 5000 });
         await choiceModal.getByRole('button', { name: /Bottom/i }).first().click();

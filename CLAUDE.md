@@ -3,9 +3,9 @@
 Disney Lorcana engine and simulator (TypeScript, Next.js 14, vitest, Playwright). Progress and open work: `docs/roadmap.md` (long: grep for the item, don't read it whole).
 
 ## Tools: use these, don't write one-off scripts
-- `scripts/check.sh quick <tests>` while working; `scripts/check.sh` once, before finishing (about 5 minutes).
+- `scripts/check.sh quick <tests>` while working; `scripts/check.sh` once, before finishing (about 3 minutes).
 - `scripts/parse-diff.sh [commit] ["card name"]`: which cards parse differently, and how.
-- `E2E_PORT=3458 npx playwright test <files>`: browser tests on a free port. `E2E_URL=<site>` tests a deployed site.
+- `scripts/e2e.sh <files>`: browser tests with short output. `E2E_URL=<site>` tests a deployed site.
 - Playing real cards in a test: `src/tests/engine/conditions/turn-history-game.ts`.
 - Pictures of a new set: `npx ts-node -T src/scripts/download-images.ts --set 14 --variant full`.
 - Card text: `allCards.json` is 10+ MB. Query it with a one-line python or node command; never print or read it whole.
