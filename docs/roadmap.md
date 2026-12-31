@@ -19,7 +19,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | imported; 93 of 204 cards work, 111 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| 14 Hyperia City | 2026-10-23 | imported; 116 of 204 cards work, 88 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
 | Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
@@ -135,6 +135,9 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced;
 - From the 2.15/2.16 agent: I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
   Aggressive Lord, Negaduck, Little John, Revive and Circle of Life changed in parsing but were not played.
+- From the 3.2a agent. Seen: Finnick - Tiny Terror checks "you may pay 2 ⬡" but never charges it; Max Goof - Rebellious Teen and Go Go Tomago - Darting
+  Dynamo have the same shape (the price is on the triggered ability, which nothing pays). "If you do" in `parseStaticEffects` is never evaluated. By
+  reading: Roller Bob - Sid's Toy gives Rush without its cost.
 - From the 2.36 agent. By reading: nothing returns a character played with Temporary Shift to hand at the end of the turn (Grandma Wu, Meilin Lee,
   Ming Lee). Lost text: Omnidroid - Ultimate Iteration's RETURN ON INVESTMENT, Mickey Mouse - Brave Little Prince's +3 ⛉ and +3 ◊, Sulley & Boo, Dash
   & Violet Parr and Alice - Well-Read Whisper's under-card abilities, Grandma Wu's shift trigger, Magical Maneuvers' "exert". `hooks/useGameEngine.ts`
@@ -199,9 +202,9 @@ Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with 
 | # | Task | Notes | Status |
 |---|---|---|---|
 | 3.1 | Import card data | 330 cards: set 14, Q3 and 35 promos; no old id changed. The gallery works again. Pictures are not downloaded (about 115 MB for set 14): to decide | ✅ |
-| 3.2a | Ink drops, core: a pool per player, get and remove with events, paying with a mix of ink and drops, the simple "get N ink drops" texts, the counter on screen | new files, `pay-ink.ts` | 🔄 |
-| 3.2b | Ink drops, wiring: the player chooses how to pay for playing, Shift, moving, singing alternatives; the bot; "removed to play" remembered on the card | `play-card-action.ts`, `ways-to-play.ts`, `move-action.ts`, `ai/`; needs 3.2a and 2.36 | ☐ |
-| 3.2c | Ink drops, remaining "get" texts: with a condition, "may … if you do", each player, another chosen player, for each opponent who doesn't, given abilities | `parsers/`; needs 3.2a and 2.35 | ☐ |
+| 3.2a | Ink drops, core: a pool per player, get and remove with events, paying with a mix of ink and drops, the simple "get N ink drops" texts, the counter on screen | new files, `pay-ink.ts` | ✅ |
+| 3.2b | Ink drops, wiring: the player chooses how to pay for playing, Shift, moving, singing alternatives; the bot; "removed to play" remembered on the card | `play-card-action.ts`, `ways-to-play.ts`, `move-action.ts`, `ai/`; needs 3.2a and 2.36 | 🔄 |
+| 3.2c | Ink drops, remaining "get" texts: each player, another chosen player, given abilities, "may get. If you do", Yama, This Is Business, Pushing Boundaries | `parsers/`; needs 3.2a and 2.35 | ☐ |
 | 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | ☐ |
 | 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | ☐ |
 | 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | ☐ |
@@ -295,3 +298,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — 3.1 merged: 6,625 unit tests, 300 random games and a clean build passed. Not deployed: 111 new cards don't work yet. 3.2 and 3.5 split.
 - **2026-12-31** — 2.36 merged on top of 3.1: 6,661 unit tests and 300 random games passed on the combination, 42 browser tests on the branch alone.
   Not deployed (see Phase 3).
+- **2026-12-31** — 3.2a merged: 6,712 unit tests and 300 random games passed together with 2.36 and 3.1; 37 browser tests on the branch alone. 23 more
+  cards work. 3.2b started. Not deployed.
