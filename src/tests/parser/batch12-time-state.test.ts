@@ -103,7 +103,7 @@ describe('Batch 12: Time/State-based Effects', () => {
 
         const effects = (abilities[0] as any).effects;
         expect(effects.length).toBe(1);
-        expect(effects[0].type).toBe('move_to_inkwell');
+        expect(effects[0].type).toBe('put_into_inkwell');
         expect(effects[0].target.type).toBe('self');
         expect(effects[0].exerted).toBe(true);
         expect(effects[0].optional).toBe(true);

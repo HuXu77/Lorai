@@ -248,7 +248,8 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
     // Can't quest restriction
     if (text.match(/can't quest/i)) {
         effects.push({
-            type: 'prevent_quest',
+            type: 'restriction',
+            restriction: 'cant_quest',
             target: { type: 'all', cardType: 'character', mine: true },
             duration: 'turn'
         });
@@ -635,7 +636,7 @@ export function parsePutDamageCounterAction(text: string, card: Card, abilities:
             type: 'activated',
             costs: [],
             effects: [{
-                type: 'damage',
+                type: 'put_damage_counter',
                 amount: parseInt(chosenMatch[1]),
                 target: { type: targetType }
             }],
@@ -653,9 +654,9 @@ export function parsePutDamageCounterAction(text: string, card: Card, abilities:
             type: 'activated',
             costs: [],
             effects: [{
-                type: 'damage',
+                type: 'put_damage_counter',
                 amount: parseInt(match[1]),
-                target: { type: 'all_opponents', cardType: 'character' }
+                target: { type: 'all_opposing_characters' }
             }],
             rawText: text
         } as any);

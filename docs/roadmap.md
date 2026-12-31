@@ -79,12 +79,12 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
-| 2.23a | Effect types that reach the executor and do nothing, the common ones (~45 cards): `move_to_inkwell`, `remove_keyword`/`add_keyword`, `prevent_quest`, `cant_be_challenged`, `deal_damage`, `lore_gain`, `draw_card`, `ready_character`, damage counters, random discards, `discard_hand`. `PRINT_UNHANDLED=1` on `effect-handler-guard.test.ts` lists all | effect handlers and their emitters | ◐ |
+| 2.23a | Common effect types that did nothing: into the inkwell, lore loss with a gain, "⟳ — chosen character gains …", can't quest / be challenged, damage counters, random discards | effect handlers and their emitters | ✅ 2026-12-30 (66 types on 93 cards → 46 on 48) |
 | 2.23b | The remaining one-card types (~45 cards) | split again after 2.23a | ☐ |
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
 | 2.25 | **Losing willpower never banishes** (confirmed: a character with 5 damage that leaves Pride Rock stays in play). Also direct-damage handlers that never check (Mulan - Elite Archer, `opponent_choice_damage`) | `combat/`, `effects/recalculate.ts` | ◐ |
-| 2.26 | Follow-ups to 2.24, after 2.23a: (a) emit `CARD_EXERTED` when an effect exerts a card (`ready-exert-family.ts`; Grimorum Arcanorum needs it); (b) "-N ¤ until the start of your next turn" lasts only this turn (5 cards; `stat-family.ts` must record `sourcePlayerId`); (c) 23 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler and Stitch - Naughty Experiment | `families/*`, `activated-parser.ts` | ☐ |
+| 2.26 | 22 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler. (Exert events from effects and "until the start of your next turn" are done) | `activated-parser.ts` | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -130,9 +130,14 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Parr's reveal is not parsed.
 - White Agony Plains gives no lore, and `getModifiedStat` returns a non-number for it (confirmed). Illuminary Tunnels (parse only) probably gives
   a flat +1 instead of one per other location.
-- Confirmed by play: a keyword granted by a resolved effect (Evasive) doesn't stop challenges, since `getModifiedKeywords` ignores `modification`
-  effects; "exert chosen opposing character" on play does nothing for Elsa - The Fifth Spirit (~13 cards share the parse); And Then Along Came Zeus
-  can't target a location; Heal What Has Been Hurt never draws.
+- Confirmed by play: "exert chosen opposing character" on play does nothing for Elsa - The Fifth Spirit (~13 cards share the parse); And Then Along
+  Came Zeus can't target a location; Heal What Has Been Hurt never draws.
+- From the 2.23a agent, by reading: `restriction` with duration `next_turn` never expires (18 cards); `matchesFilter` ignores unknown keys (I'm Stuck!
+  can probably hit ready characters); `discard` in `choice-family.ts` takes the last card instead of asking; Doc - Bold Knight, You Broke My Smolder and
+  Beyond the Horizon draw without discarding; Goldie O'Gilt and LeFou - Cake Thief skip a cost; Yzma - Above It All listens to the wrong side of the
+  banish; granted Bodyguard is ignored (`challenge.ts` reads only the printed one); Detective's Badge and We Could Be Immortals do nothing; amounts
+  "for each / equal to" are lost on Ursula - Power Hungry, Ebenezer Scrooge, The Sword Released, Flotilla; Maui - Soaring Demigod gains Reckless instead of
+  losing it; Nothing We Won't Do lacks "take no damage from challenges".
 - From parses only: triggers not parsed at all on Bambi - Ethereal Fawn, Tod - Knows All the Tricks, Morty Fieldmouse, Alien - True Believer, Fergus
   (JUST THE SPOT), Rapunzel & Flynn Rider, Syndrome's Remote, Source of the Vine; half lost on Mr. Litwak, Abby Park, Goofy - Set for Adventure,
   Captain Hook - The Pirate King.
@@ -163,6 +168,7 @@ controls Iago. Maximus - Team Champion: "any" means any characters. "Up to N dam
 With no opposing characters, "more ¤ than each opposing character" is true. "N ⬡ or more" counts exerted ink too. Prophetic Vision: declining counts
 as "Otherwise". A character is banished for moved damage after the whole ability finishes, not midway (Luisa Madrigal - Confident Climber).
 Declining to play or take a revealed card counts as "Otherwise" (Oswald, Simba - King in the Making). Desperate Plan may discard zero cards.
+"Put a damage counter" is not dealing damage (no Resist) but can be lethal. On Jafar cards, whoever plays the card is Jafar.
 Declining an optional "once per turn" ability uses it up for the turn; an unmet "if" does not. When a card is banished as a cost, its own triggers
 resolve before the ability's effect.
 
@@ -234,3 +240,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — Deployed `cb043bc` after 5,624 unit tests, 521 browser tests, a clean build and 1,200 random games. Next wave started: 2.23a,
   2.24 (with the triggers misread as "a card is played") and 2.25.
 - **2026-12-30** — 2.24 merged. A guard now fails when a "when/whenever" ability isn't read as a trigger. Not yet deployed.
+- **2026-12-30** — 2.23a merged, with two follow-ups from 2.24. Not yet deployed.

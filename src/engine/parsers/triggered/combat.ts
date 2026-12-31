@@ -181,9 +181,10 @@ export function getCombatPatterns(): TriggerPattern[] {
                     type: 'triggered',
                     event: GameEvent.CHARACTER_CHALLENGED_AND_BANISHED,
                     effects: [{
-                        type: 'put_damage_counter',
-                        amount,
-                        target: { type: 'all_opposing_characters' }
+                        // The event is also emitted when she attacks, and for other characters.
+                        type: 'conditional',
+                        condition: { type: 'this_was_challenged' },
+                        effect: { type: 'put_damage_counter', amount, target: { type: 'all_opposing_characters' } }
                     }],
                     rawText: text
                 } as any;
@@ -597,9 +598,10 @@ export function getCombatPatterns(): TriggerPattern[] {
                     event: GameEvent.CARD_CHALLENGES,
                     triggerFilter: { targetDamaged: true },
                     effects: [{
-                        type: 'ready_character',
-                        target: { type: 'self' },
-                        timing: 'after_challenge'
+                        // The event comes after the damage, for every character that challenges.
+                        type: 'conditional',
+                        condition: { type: 'this_challenged_a_damaged_character' },
+                        effect: { type: 'ready', target: { type: 'self' } }
                     }],
                     rawText: text
                 } as any;

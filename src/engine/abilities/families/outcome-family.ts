@@ -24,6 +24,15 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'for_owner_of':
                 await this.forOwnerOf(effect, context);
                 break;
+            case 'cost_to_effect':
+                await this.costToEffect(effect, context);
+                break;
+            case 'opponent_does': {
+                // "The Illumineers may choose and banish …": the opponent makes the choices.
+                const opponent = this.getOpponent(context.player.id);
+                if (opponent) await this.executor.execute(effect.effect, { ...context, player: opponent });
+                break;
+            }
             case 'repeat_while':
                 await this.repeatWhile(effect, context);
                 break;
@@ -31,6 +40,16 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
                 await this.opponentDiscardToDeckBottom(effect, context);
                 break;
         }
+    }
+
+    /** "You may exert them to draw a card" (Stitch - Rock Star): nothing if they decline or it is exerted already. */
+    private async costToEffect({ cost, effect }: any, context: GameContext): Promise<void> {
+        const card = context.eventContext?.card;
+        if (cost.type !== 'exert_trigger_card' || !card?.ready || card.zone !== ZoneType.Play) return;
+        if (!await this.mayI({ optional: true }, context, `Exert ${card.fullName || card.name}?`)) return;
+        card.ready = false;
+        this.turnManager.logger.info(`Exerted ${card.fullName || card.name}`);
+        await this.executor.execute(effect, context);
     }
 
     private mayI(effect: any, context: GameContext, question: string): Promise<boolean> {

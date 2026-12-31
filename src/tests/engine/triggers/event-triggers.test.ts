@@ -8,6 +8,7 @@ import { Game } from '../conditions/turn-history-game';
  * the turn, so a card on `opp`'s board shows what happens on the wrong player's turn.
  */
 const BANISH = 'Dragon Fire';
+const EXERT = 'Freeze'; // exert chosen opposing character
 const BREAK = 'Break'; // banish chosen item
 const HEAL = 'Healing Glow'; // remove up to 2 damage from chosen character
 const BIG = 'Li Shang - Valiant Leader'; // Floodborn, 9 ¤ 5 ⛉
@@ -260,6 +261,17 @@ describe('exerting, entering play and drawing', () => {
         expect(other.g.opp.lore, 'an opposing character, but not on its turn').toBe(0);
     });
 
+    it('Grimorum Arcanorum gains 1 lore when an effect exerts an opposing character that was ready', async () => {
+        for (const [exerted, gained] of [[false, 1], [true, 0]] as const) {
+            const { g } = await start('Grimorum Arcanorum');
+            const target = g.board(PLAIN, g.opp, { exerted });
+            g.me.lore = 0;
+            await g.play(EXERT, target);
+            expect(target.ready).toBe(false);
+            expect(g.me.lore).toBe(gained);
+        }
+    });
+
     it('Maleficent & Diablo draw when they exert to quest, challenge or sing', async () => {
         for (const how of ['quest', 'challenge', 'sing', 'other'] as const) {
             const { g, source } = await start('Maleficent & Diablo - Evil Incarnate');
@@ -342,9 +354,20 @@ describe('a card put into your inkwell', () => {
         }
     });
 
-    // stat-family.ts records no sourcePlayerId, so a stat change "until the start of your next turn"
-    // would never end. Until it does, these last for the turn.
-    it.todo('Owl\'s penalty lasts until your next turn');
+    it('Owl\'s penalty lasts through the opponent\'s turn and ends at the start of yours', async () => {
+        const { g } = await start('Owl - Pirate Lookout');
+        const target = g.board(ALLY, g.opp);
+        g.prefer.add(target.instanceId);
+        const before = target.strength!;
+        await ink(g);
+        const seen = [];
+        for (let turn = 0; turn < 2; turn++) {
+            await g.pass();
+            g.h.turnManager.recalculateEffects();
+            seen.push(target.strength! - before);
+        }
+        expect(seen).toEqual([-1, 0]);
+    });
 
     it('Kuzco - Temporary Whale returns one cheap card a turn, and its player draws', async () => {
         const { g } = await start('Kuzco - Temporary Whale');

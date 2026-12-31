@@ -70,6 +70,7 @@ import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
+import { DamageCounterFamilyHandler } from './families/damage-counter-family';
 import { singersOf } from '../conditions';
 import { recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
@@ -165,11 +166,11 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
     look_at_cards: 'deck_manipulation', look_at_top_of_deck: 'deck_manipulation',
     discard_hand_draw: 'deck_manipulation', shuffle_into_deck: 'deck_manipulation',
-    shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation',
+    shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation', discard_random: 'deck_manipulation',
     play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
     move_hand_to_bottom_deck: 'deck_manipulation', balance_hand: 'deck_manipulation',
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
-    look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation',
+    look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation', look_and_play: 'deck_manipulation',
     look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
     play_from_discard: 'deck_manipulation', play_action_from_discard_then_bottom_deck: 'deck_manipulation',
     play_card: 'deck_manipulation', // APP-612 b25: play a specific hand card (Hades) — delegates to executor.executePlayCard
@@ -276,7 +277,8 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
-    for_owner_of: 'outcome', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
+    for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat',
+    cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -324,6 +326,7 @@ export class EffectExecutor {
             // Phase 1 Refactor: Stat modification family
             this.familyHandlers.set('stat', new StatFamilyHandler(this));
             this.familyHandlers.set('outcome', new OutcomeFamilyHandler(this));
+            this.familyHandlers.set('damage_counter', new DamageCounterFamilyHandler(this));
             // Phase 2 Refactor: Zone transfer family
             // this.familyHandlers.set('zone', new ZoneFamilyHandler(this)); // Moved up
 
@@ -1632,10 +1635,7 @@ export class EffectExecutor {
         // Ward: an opponent cannot choose a character with Ward. Unified on
         // `hasAbilityKeyword` — the preset/mock paths used `keywords.includes('Ward')`, which
         // missed Ward carried in keywordAbilities.
-        const isOpponent = context.player.id !== card.ownerId;
-        if (isOpponent && hasAbilityKeyword(card, 'ward')) return false;
-
-        return true;
+        return !this.opponentCannotChoose(card, context);
     }
 
     /**
@@ -1752,7 +1752,10 @@ export class EffectExecutor {
 
     /** An opponent cannot *choose* a character with Ward. (Ward never blocks group effects.) */
     private opponentCannotChoose(card: any, context: GameContext): boolean {
-        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward');
+        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward')
+            // "Jafar's locations lose Ward" (Destructive Misstep)
+            && !this.turnManager?.game?.state?.activeEffects?.some((e: any) => e.modificationType === 'lose_keyword'
+                && /^ward$/i.test(e.params?.keyword) && e.targetCardIds?.includes(card.instanceId));
     }
 
     /**
@@ -2130,7 +2133,10 @@ export class EffectExecutor {
                     return [];
                 }
                 return [context.player];
-            case 'all_opponents':
+            case 'opponents_with_more_lore':
+                // "each opponent with more lore than you" (Prince John, Lady Tremaine)
+                return Object.values(this.turnManager?.game.state.players ?? {})
+                    .filter((p: any) => p.id !== context.player.id && p.lore > context.player.lore);
             case 'each_player':
             case 'all_players':
                 // Returns all players (for effects like "Each player discards their hand...")
@@ -2444,6 +2450,7 @@ export class EffectExecutor {
                 );
                 return [];
             }
+            case 'all_opponents':
             case 'each_opponent':
             case 'opponent':
                 // Return all opponents or single opponent

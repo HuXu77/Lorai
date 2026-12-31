@@ -4,6 +4,51 @@ import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
 
+/**
+ * "[Another] chosen [opposing] [Hero] character [of yours] [with no damage] gains Resist +2 and Support
+ * this turn / until the start of your next turn". Empty unless every word is understood.
+ */
+export function parseTemporaryKeywords(text: string): any[] {
+    const m = text.match(/^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character( of yours)?( with no damage)? gains (.+?) (this turn|until the start of your next turn)\.?$/i);
+    if (!m) return [];
+    const returning = /^[“"]When this character is banished in a challenge, you may return this card to your hand[”"]$/i.test(m[6]);
+    if (returning) {
+        // Bruno Madrigal - Out of the Shadows
+        return [{
+            type: 'grant_triggered_ability',
+            target: { type: 'chosen_character' },
+            ability: {
+                event: 'character_banished_in_challenge',
+                triggerFilter: { target: 'self' },
+                effects: [{ type: 'return_to_hand', target: { type: 'self' }, optional: true }],
+                rawText: 'When this character is banished in a challenge, you may return this card to your hand',
+            },
+            duration: 'turn',
+        }];
+    }
+    const readyToo = / and can challenge ready characters$/i; // Arthur - King Victorious
+    const grants = m[6].replace(readyToo, '').split(' and ').map(k =>
+        k.match(/^(Rush|Evasive|Alert|Ward|Bodyguard|Support|Reckless|(?:Resist|Challenger)(?= \+))(?: \+(\d+))?$/i));
+    if (grants.some(g => !g)) return [];
+    const filter = {
+        ...(m[1] && { excludeSelf: true }), ...(m[2] && { opposing: true }), ...(m[3] && { subtype: m[3] }),
+        ...(m[4] && { mine: true }), ...(m[5] && { damaged: false }),
+    };
+    const duration = m[7].toLowerCase() === 'this turn' ? 'turn' : 'until_next_turn_start';
+    const effects: any[] = grants.map((g, i) => ({
+        type: 'grant_keyword',
+        keyword: g![1][0].toUpperCase() + g![1].slice(1).toLowerCase(),
+        ...(g![2] && { amount: parseInt(g![2]) }),
+        target: i > 0 ? { type: 'same_target' }
+            : { type: 'chosen_character', ...(Object.keys(filter).length > 0 && { filter }) },
+        duration,
+    }));
+    if (readyToo.test(m[6])) {
+        effects.push({ type: 'grant_ability', ability: 'can_challenge_ready', target: { type: 'same_target' }, duration });
+    }
+    return effects;
+}
+
 export function parseStaticEffects(text: string): any[] {
     const effects: any[] = [];
 
@@ -26,6 +71,19 @@ export function parseStaticEffects(text: string): any[] {
             ]
         });
         return effects;
+    }
+
+    // "Look at the top 3 cards of your deck. You may reveal a character, item, or location card with
+    // cost 6 or less and play it for free. Put the rest on the bottom of your deck in any order."
+    // Here because what follows would split it into sentences.
+    const lookAndPlay = text.match(/^look at the top (\d+) cards of your deck\. you may reveal an? ((?:character|item|location|action|,? or |, )+) card with cost (\d+) or less and play it for free\. put the rest on the bottom of your deck in any order(?:\. (.+)|\.?$)/i);
+    if (lookAndPlay) {
+        return [{
+            type: 'look_and_play',
+            amount: parseInt(lookAndPlay[1]),
+            cardTypes: lookAndPlay[2].toLowerCase().split(/,? or |, /),
+            filter: { maxCost: parseInt(lookAndPlay[3]) },
+        }, ...(lookAndPlay[4] ? parseStaticEffects(lookAndPlay[4]) : [])];
     }
 
     const whileHere = parseWhileHere(text);
@@ -786,9 +844,9 @@ export function parseStaticEffects(text: string): any[] {
     const jafarLoreMatch = text.match(/Jafar gains (\d+) lore/i);
     if (jafarLoreMatch) {
         effects.push({
-            type: 'lore_gain',
+            type: 'gain_lore',
             amount: parseInt(jafarLoreMatch[1]),
-            target: { type: 'self' }
+            target: { type: 'self' } // whoever plays the card is Jafar
         });
     }
 
@@ -2763,54 +2821,54 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // CAMPAIGN: Sandblast/Cobra Pit/Endless Staircase - "Jafar/he deals X damage to Y."
-    const jafarDamageMatch = text.match(/(?:Jafar|he) deals (\d+) damage to (.+?)(?:$|\.|\s\(| and)/i);
+    // CAMPAIGN: "Jafar deals 1 damage to each opposing character" (Sandblast, Giant Hourglass)
+    const jafarDamageMatch = text.match(/^Jafar deals (\d+) damage to each opposing character/i);
     if (jafarDamageMatch) {
-        const amount = parseInt(jafarDamageMatch[1]);
-        const targetText = jafarDamageMatch[2].toLowerCase();
-        let target: any = { type: 'all_opponents_characters' }; // Default
-
-        if (targetText.includes('character with the highest cost')) {
-            target = { type: 'highest_cost_character', owner: 'opponent' };
-        } else if (targetText.includes('each opposing exerted character')) {
-            target = { type: 'all_characters', filter: { exerted: true, owner: 'opponent' } };
-        }
-
         effects.push({
-            type: 'deal_damage',
-            amount,
-            target
+            type: 'damage',
+            amount: parseInt(jafarDamageMatch[1]),
+            target: { type: 'all_opposing_characters' }
         });
     }
 
-    // CAMPAIGN: Sandblast - "put this card into his inkwell facedown"
-    // Also: "you may put this card into your inkwell facedown and exerted"
-    if (text.match(/put this card into (?:his|your) inkwell facedown/i)) {
+    // "put a character card from your discard into your inkwell facedown and exerted" (Rolly)
+    if (/^(?:you may )?put a character card from your discard into your inkwell facedown and exerted/i.test(text)) {
         effects.push({
-            type: 'move_to_inkwell',
-            target: { type: 'self' },
-            facedown: true,
-            exerted: text.match(/and exerted/i) ? true : undefined,
-            optional: text.match(/you may/i) ? true : undefined
-        });
+            type: 'put_into_inkwell',
+            target: { type: 'chosen_card_in_discard', filter: { cardType: 'character', mine: true } },
+            exerted: true,
+            ...(/^you may/i.test(text) && { optional: true }),
+        } as any);
         return effects;
     }
 
-    // CAMPAIGN: Destructive Misstep - "Jafar's locations lose Ward"
-    const loseWardMatch = text.match(/Jafar's locations lose (.+?) until/i);
-    if (loseWardMatch) {
+    // "Then, put this card into your inkwell facedown" (Sandblast: "his inkwell")
+    // Also: "you may put this card into your inkwell facedown and exerted"
+    if (text.match(/put this card into (?:his|your) inkwell facedown/i)) {
         effects.push({
-            type: 'remove_keyword',
-            keyword: loseWardMatch[1],
-            target: { type: 'all_cards', filter: { zone: 'location', owner: 'opponent' } }
-        });
+            type: 'put_into_inkwell',
+            target: { type: 'self' },
+            ...(/and exerted/i.test(text) && { exerted: true }),
+            ...(/you may put this card/i.test(text) && { optional: true }),
+        } as any);
+        return effects;
     }
 
-    // CAMPAIGN: Destructive Misstep - "The Illumineers may choose and banish up to one of Jafar's locations"
-    if (text.match(/The Illumineers may choose and banish up to one of Jafar's locations/i)) {
+    // CAMPAIGN: Destructive Misstep. Whoever plays the card is Jafar; the Illumineers are the opponents.
+    // "Jafar's locations lose Ward until the start of his next turn."
+    if (/^Jafar's locations lose Ward until the start of his next turn/i.test(text)) {
         effects.push({
-            type: 'banish',
-            target: { type: 'chosen_location', count: 1, filter: { owner: 'opponent' } }
+            type: 'remove_keyword',
+            keyword: 'Ward',
+            target: { type: 'your_locations' },
+            duration: 'until_next_turn_start'
+        });
+    }
+    // "The Illumineers may choose and banish up to one of Jafar's locations."
+    if (/^The Illumineers may choose and banish up to one of Jafar's locations/i.test(text)) {
+        effects.push({
+            type: 'opponent_does',
+            effect: { type: 'banish', target: { type: 'chosen_opposing_location' }, optional: true }
         });
     }
 
@@ -3078,21 +3136,52 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Unique: Opponent loses lore (Basil, Fidget)
-    // "each opponent loses 1 lore"
-    // "chosen opponent loses 1 lore"
-    const opponentLosesLoreMatch = text.match(/(?:each|chosen) opponent loses (\d+) lore/i);
-    if (opponentLosesLoreMatch) {
-        const isEach = text.match(/each opponent/i);
-        const amount = parseInt(opponentLosesLoreMatch[1]);
+    // "Chosen opposing character loses ¤ equal to this character's ◊ until the start of your next turn." (Minnie Mouse - Storyteller)
+    if (/^chosen opposing character loses ¤ equal to this character's ◊ until the start of your next turn/i.test(text)) {
         effects.push({
-            type: 'lore_loss',
-            amount,
-            target: { type: isEach ? 'all_opponents' : 'chosen_opponent' }
+            type: 'modify_stats',
+            stat: 'strength',
+            amount: { type: 'attribute_of_self', attribute: 'lore' },
+            negative: true,
+            target: { type: 'chosen_opposing_character' },
+            duration: 'until_next_turn_start'
         });
         return effects;
     }
 
+    // "Each opponent loses lore equal to the damage on chosen character of yours, to a maximum of 4 lore each" (Nani's Payback)
+    const damageAsLore = text.match(/^each opponent loses lore equal to the damage on chosen character of yours, to a maximum of (\d+) lore each/i);
+    if (damageAsLore) {
+        effects.push({
+            type: 'lore_loss',
+            amount: {
+                type: 'stat_of_target', stat: 'damage', max: parseInt(damageAsLore[1]),
+                of: { type: 'chosen_character', filter: { mine: true } },
+            },
+            target: { type: 'all_opponents' }
+        });
+        return effects;
+    }
+
+    // "Each opponent loses 1 lore", "chosen opponent loses 1 lore", "each player loses 2 lore",
+    // "each opponent with more lore than you loses 1 lore"
+    const loreLossMatch = text.match(/(each opponent with more lore than you|each opponent|each opposing player|chosen opponent|each player) loses (\d+) lore/i);
+    if (loreLossMatch) {
+        const who: Record<string, string> = {
+            'each opponent with more lore than you': 'opponents_with_more_lore',
+            'chosen opponent': 'chosen_opponent',
+            'each player': 'all_players',
+        };
+        effects.push({
+            type: 'lore_loss',
+            amount: parseInt(loreLossMatch[2]),
+            target: { type: who[loreLossMatch[1].toLowerCase()] ?? 'all_opponents' }
+        });
+        // "… and you gain 1 lore", "you gain 2 lore and each opponent …"
+        const gain = text.match(/ and you gain (\d+) lore\.?$/i) ?? text.match(/^you gain (\d+) lore and /i);
+        if (gain) effects.push({ type: 'gain_lore', amount: parseInt(gain[1]) });
+        return effects;
+    }
 
     // REMOVED DUPLICATE - put chosen into inkwell pattern is handled later in file at line 1158
     // This was causing Hades to get move_card instead of put_into_inkwell
@@ -4250,16 +4339,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // CAMPAIGN: Stabbington Brother - "deal 2 damage to each character in play" (Generalized)
-    const globalDamageMatch = text.match(/deal (\d+) damage to each character in play/i);
-    if (globalDamageMatch) {
-        effects.push({
-            type: 'deal_damage',
-            amount: parseInt(globalDamageMatch[1]),
-            target: { type: 'all_characters' }
-        });
-    }
-
     // CAMPAIGN: Moana - "ready other chosen Princess characters"
     if (text.match(/ready other chosen Princess characters/i)) {
         effects.push({
@@ -4762,33 +4841,14 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Discard at random (Yzma, etc.)
-    // "that player discards a card at random"
-    // "discard a card at random"
-    const discardRandomMatch = text.match(/(that player|you) discards? (?:a|an|(\d+)) cards? at random/i);
+    // "Then that player discards a card at random" (We Don't Talk About Bruno, Yzma): the player whose
+    // card was just returned. "Then, each opponent discards a card at random", "discard a card at random".
+    const discardRandomMatch = text.match(/^(?:then,? )?(?:(that player|you|each opponent|chosen opponent) )?discards? (?:an?|(\d+)) cards? at random\.?$/i);
     if (discardRandomMatch) {
-        const who = discardRandomMatch[1].toLowerCase();
-        const amount = discardRandomMatch[2] ? parseInt(discardRandomMatch[2]) : 1;
-
-        effects.push({
-            type: 'discard_random',
-            amount,
-            target: who === 'you' ? { type: 'self' } : { type: 'opponent' }
-        });
-        return effects;
-    }
-
-    // Maui - Soaring Demigod: "Loses Reckless this turn"
-    // "loses Reckless this turn"
-    const losesKeywordMatch = text.match(/loses (?:the )?(.+?)(?: keyword)?(?: this turn)?$/i);
-    if (losesKeywordMatch) {
-        const keyword = losesKeywordMatch[1];
-        effects.push({
-            type: 'remove_keyword',
-            keyword,
-            target: { type: 'self' }, // Usually "this character loses..."
-            duration: text.includes('this turn') ? 'turn' : 'continuous'
-        });
+        const who = discardRandomMatch[1]?.toLowerCase() ?? 'you';
+        const discard = { type: 'discard_random', amount: parseInt(discardRandomMatch[2] ?? '1') };
+        effects.push(who === 'that player' ? { type: 'for_owner_of', step: 'returned', effect: discard }
+            : { ...discard, target: { type: who === 'you' ? 'self' : 'all_opponents' } });
         return effects;
     }
 

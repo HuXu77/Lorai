@@ -22,6 +22,15 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 
+/**
+ * When a grant ends. TurnManager only cleans up 'turn' and its aliases, and 'until_next_turn_start'
+ * and its aliases; the parsers also write these, which then never ended.
+ */
+function expiry(duration: string | undefined): string {
+    const d = duration?.trim() || 'until_end_of_turn';
+    return ['next_turn', 'until_start_of_next_turn', 'next_start_turn'].includes(d) ? 'until_next_turn_start' : d;
+}
+
 export class StatFamilyHandler extends BaseFamilyHandler {
 
     constructor(executor: any) {
@@ -43,6 +52,38 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             case 'grant_keyword':
                 await this.executeGrantKeyword(effect, context);
                 break;
+            case 'grant_triggered_ability': {
+                // Nothing takes a listener away again, so the ability itself checks the turn.
+                const { turnCount, turnPlayerId } = this.turnManager.game.state;
+                for (const card of await this.resolveTargets(effect.target, context)) {
+                    this.turnManager.abilitySystem.registerAbility(card, {
+                        ...effect.ability,
+                        id: `granted_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                        type: 'triggered',
+                        effects: effect.ability.effects.map((granted: any) => ({
+                            type: 'conditional', condition: { type: 'is_turn', turnCount, turnPlayerId }, effect: granted,
+                        })),
+                    });
+                    this.turnManager.logger.info(`[StatFamily] ${card.name} gains "${effect.ability.rawText}"`);
+                }
+                break;
+            }
+            case 'remove_keyword': {
+                const losing = await this.resolveTargets(effect.target, context);
+                this.turnManager.addActiveEffect({
+                    id: `effect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                    sourceCardId: context.card?.instanceId || 'unknown',
+                    targetCardIds: losing.map((card: any) => card.instanceId),
+                    type: 'modification',
+                    modificationType: 'lose_keyword', // read by EffectExecutor.opponentCannotChoose
+                    params: { keyword: effect.keyword },
+                    duration: expiry(effect.duration),
+                    sourcePlayerId: context.player.id,
+                    timestamp: Date.now()
+                });
+                this.turnManager.logger.info(`[StatFamily] ${losing.length} card(s) lose ${effect.keyword}`);
+                break;
+            }
             case 'grant_ability':
                 await this.executeGrantAbility(effect, context);
                 break;
@@ -167,7 +208,8 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                 targetCardId: target.instanceId,
                 type: effectType,
                 value: totalModifier,
-                duration: effect.duration || 'until_end_of_turn',
+                duration: expiry(effect.duration),
+                sourcePlayerId: context.player?.id,
                 timestamp: Date.now()
             };
 
@@ -188,6 +230,8 @@ export class StatFamilyHandler extends BaseFamilyHandler {
      * Modify stats (strength, willpower, lore, damage)
      */
     private async executeModifyStats(effect: any, context: GameContext): Promise<void> {
+        const value = this.executor?.conditionEvaluator?.evaluateExpression(effect.amount ?? 0, context) ?? effect.amount ?? 0;
+        const amount = effect.negative ? -value : value; // "loses ¤ equal to …"
         const targets = await this.resolveTargets(effect.target, context);
 
         targets.forEach(target => {
@@ -199,16 +243,16 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             let effectType: string;
             if (effect.stat === 'strength') {
                 effectType = 'modify_strength';
-                target.strength = (target.strength || 0) + (effect.amount || 0);
+                target.strength = (target.strength || 0) + amount;
             } else if (effect.stat === 'willpower') {
                 effectType = 'modify_willpower';
-                target.willpower = (target.willpower || 0) + (effect.amount || 0);
+                target.willpower = (target.willpower || 0) + amount;
             } else if (effect.stat === 'lore') {
                 effectType = 'modify_lore';
-                target.lore = (target.lore || 0) + (effect.amount || 0);
+                target.lore = (target.lore || 0) + amount;
             } else if (effect.stat === 'damage') {
                 effectType = 'modify_damage';
-                target.damage = (target.damage || 0) + (effect.amount || 0);
+                target.damage = (target.damage || 0) + amount;
             } else {
                 return;
             }
@@ -218,8 +262,9 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                 sourceCardId: context.card?.instanceId || 'unknown',
                 targetCardId: target.instanceId,
                 type: effectType,
-                value: effect.amount,
-                duration: effect.duration || 'until_end_of_turn',
+                value: amount,
+                duration: expiry(effect.duration),
+                sourcePlayerId: context.player?.id,
                 timestamp: Date.now()
             };
 
@@ -228,7 +273,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
 
         if (this.turnManager) {
             const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${effect.amount} for ${targets.length} target(s)${source}`);
+            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${amount} for ${targets.length} target(s)${source}`);
         }
     }
 
@@ -238,9 +283,12 @@ export class StatFamilyHandler extends BaseFamilyHandler {
     private async executeGrantKeyword(effect: any, context: GameContext): Promise<void> {
         const targets = await this.resolveTargets(effect.target, context);
 
-        let finalKeyword = effect.keyword;
-        if (effect.amount !== undefined && (effect.keyword === 'Resist' || effect.keyword === 'Challenger')) {
-            finalKeyword = `${effect.keyword} +${effect.amount}`;
+        // The rules look for "Rush", not "rush".
+        let finalKeyword = effect.keyword.charAt(0).toUpperCase() + effect.keyword.slice(1);
+        const counted = /^(resist|challenger)$/i.exec(effect.keyword);
+        if (effect.amount !== undefined && counted) {
+            // recalculateEffects reads "Resist +2", in this case.
+            finalKeyword = `${counted[1].toLowerCase() === 'resist' ? 'Resist' : 'Challenger'} +${effect.amount}`;
         }
 
         targets.forEach(target => {
@@ -262,7 +310,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                 type: 'modification',
                 modificationType: 'grant_keyword',
                 params: { keyword: finalKeyword },
-                duration: effect.duration || 'until_end_of_turn',
+                duration: expiry(effect.duration),
                 targetPlayerIds: [target.ownerId],
                 sourcePlayerId: context.card?.ownerId || target.ownerId,
                 timestamp: Date.now()

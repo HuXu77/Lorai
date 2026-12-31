@@ -1,3 +1,4 @@
+import { GameEvent } from '../events';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
@@ -276,7 +277,14 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 const shouldExecute = await this.executor.checkOptional(
                     effect, context, `Do you want to exert ${targets.length > 1 ? targets.length + ' cards' : 'card'}?`);
                 if (!shouldExecute) break;
-                targets.forEach((target: any) => { if (target.ready) target.ready = false; });
+                for (const target of targets.filter((t: any) => t.ready)) {
+                    target.ready = false;
+                    // "Whenever an opposing character becomes exerted" (Grimorum Arcanorum)
+                    await this.turnManager.abilitySystem?.emitEvent?.(GameEvent.CARD_EXERTED, {
+                        event: GameEvent.CARD_EXERTED, card: target, sourceCard: target,
+                        player: this.turnManager.game.getPlayer(target.ownerId), reason: 'effect', timestamp: Date.now(),
+                    });
+                }
                 if (targets.length > 0) {
                     this.turnManager.logger.info(`⤵️ Exerted ${targets.map((t: any) => t.name).join(', ')}`);
                 }

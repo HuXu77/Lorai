@@ -20,7 +20,7 @@ const KNOWN_ACTIVATED = [
     'Jasmine - Royal Seafarer', 'Little John - Sir Reginald', 'Look What You\'ve Done', 'Maui - Stubborn Trickster',
     'Medallion Weights', 'Merlin - Clever Clairvoyant', 'Mickey Mouse - Inspirational Warrior',
     'Mickey Mouse - Leader of the Band', 'Mushu\'s Rocket', 'Olaf - Helping Hand',
-    'Queen of Hearts - Impatient Traveler', 'Restoring the Crown', 'Rolly - Chubby Puppy', 'Simba - Fighting Prince',
+    'Queen of Hearts - Impatient Traveler', 'Restoring the Crown', 'Simba - Fighting Prince',
     'Tinker Bell - Most Helpful', 'Tod - Playful Kit', 'Who\'s With Me?',
 ];
 

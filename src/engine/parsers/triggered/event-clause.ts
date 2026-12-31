@@ -104,6 +104,10 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
         { type: 'ready', target: { type: 'chosen_character', filter: { at_location: 'self' } }, optional: true },
         { type: 'restriction', restriction: 'cant_quest', target: { type: 'same_target' }, duration: 'turn' },
     ]],
+    [/^(chosen opposing character|chosen character|each opposing character) gets -(\d+) ¤ until the start of your next turn$/i, m => [{
+        type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), duration: 'next_turn_start',
+        target: { type: { 'chosen character': 'chosen_character', 'each opposing character': 'all_opposing_characters' }[m[1].toLowerCase()] ?? 'chosen_opposing_character' },
+    }]],
     [/^each opponent chooses and banishes one of their characters$/i, () => [{ type: 'opponent_choice_banish', amount: 1 }]],
     [/^you may return chosen character to their player's hand$/i, () => [
         { type: 'return_to_hand', target: { type: 'chosen_character' }, optional: true },
@@ -126,7 +130,7 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
     ]],
     [/^you may put the top card of your deck into your inkwell facedown\. Then, put this card into your inkwell facedown$/i, () => [
         { type: 'put_into_inkwell', target: { type: 'top_card_of_deck' }, exerted: false, optional: true },
-        { type: 'move_to_inkwell', target: { type: 'self' }, facedown: true },
+        { type: 'put_into_inkwell', target: { type: 'self' } },
     ]],
     [/^you may exert chosen character\. If you do and you have a character named (\w+) in play, the chosen character can't ready at the start of their next turn$/i, m => [
         { type: 'exert', target: { type: 'chosen_character' }, optional: true },

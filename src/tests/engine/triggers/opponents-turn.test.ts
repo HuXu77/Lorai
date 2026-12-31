@@ -131,7 +131,7 @@ describe('other events on an opponent\'s turn', () => {
         }
     });
 
-    it('Tadashi Hamada puts the top card of the deck into the inkwell, ready', async () => {
+    it('Tadashi Hamada puts the top card of the deck and himself into the inkwell', async () => {
         for (const [owner, inked] of [['opp', 1], ['me', 0]] as const) {
             const g = await Game.start();
             const tadashi = g.board('Tadashi Hamada - Gifted Roboticist', g[owner]);
@@ -139,6 +139,8 @@ describe('other events on an opponent\'s turn', () => {
             await g.play(BANISH, tadashi);
             expect(g[owner].inkwell.filter((c: any) => c === top)).toHaveLength(inked);
             if (inked) expect(top.ready).toBe(true);
+            expect(g[owner].inkwell.includes(tadashi)).toBe(!!inked);
+            expect(g[owner].discard.includes(tadashi)).toBe(!inked);
         }
     });
 

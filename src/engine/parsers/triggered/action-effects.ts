@@ -32,7 +32,8 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
                 effects: [{
-                    type: 'cant_be_challenged',
+                    type: 'restriction',
+                    restriction: 'cant_be_challenged',
                     target: { type: 'chosen_character', filter: { mine: true } },
                     duration: 'until_next_turn_start'
                 }],
