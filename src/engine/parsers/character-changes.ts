@@ -78,7 +78,7 @@ const capitalized = (keyword: string) => keyword[0].toUpperCase() + keyword.slic
 export function parseCharacterChanges(text: string): any[] | null {
     // "… for each card in your hand": every change is multiplied
     const forEach = splitForEach(text);
-    let sentence = forEach?.sentence ?? text.trim().replace(/\.$/, '');
+    let sentence = forEach?.sentence ?? text.trim().replace(/\.$/, '').replace(/^then (?=chosen )/i, '');
     let duration: string | undefined;
     for (const [pattern, name] of DURATIONS) {
         if (pattern.test(sentence)) {
@@ -110,4 +110,21 @@ export function parseCharacterChanges(text: string): any[] | null {
         });
     }
     return effects;
+}
+
+/**
+ * "Chosen location of yours can't be challenged until the start of your next turn" and "Chosen opposing
+ * character can't challenge and must quest during their next turn if able".
+ */
+export function parseTemporaryRestrictions(text: string): any[] | null {
+    const m = text.trim().match(/^chosen (opposing )?(character|location)( of yours)? can't (?:(be challenged) until the start of your next turn|challenge and must quest during their next turn if able)\.?$/i);
+    if (!m) return null;
+    const [, opposing, kind, mine, beChallenged] = m;
+    const filter = { ...(opposing && { opposing: true }), ...(mine && { mine: true }) };
+    const target = { type: `chosen_${kind.toLowerCase()}`, ...(Object.keys(filter).length > 0 && { filter }) };
+    if (beChallenged) return [{ type: 'restriction', restriction: 'cant_be_challenged', target, duration: 'until_next_turn_start' }];
+    return [
+        { type: 'restriction', restriction: 'cant_challenge', target, duration: 'next_turn' },
+        { type: 'force_quest', target: { type: 'same_target' }, duration: 'next_turn' },
+    ];
 }

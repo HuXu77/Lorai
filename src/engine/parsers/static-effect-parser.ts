@@ -3,7 +3,7 @@ import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
-import { parseCharacterChanges } from './character-changes';
+import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
 import { parseForEach } from './for-each-parser';
 
 /** Only "chosen character gains … this turn / until the start of your next turn"; empty for anything else. */
@@ -55,6 +55,9 @@ export function parseStaticEffects(text: string): any[] {
     // Plain stat changes are read further down, except for the parts nothing there understands
     const changes = parseCharacterChanges(text);
     if (changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name)) return changes;
+
+    const forbidden = parseTemporaryRestrictions(text);
+    if (forbidden) return forbidden;
 
     const counted = parseForEach(text);
     if (counted) return counted;
@@ -3792,19 +3795,9 @@ export function parseStaticEffects(text: string): any[] {
     // Vault Door: "Your locations and characters at locations gain Resist +1."
     const vaultDoorMatch = text.match(/^your locations and characters at locations gain resist \+(\d+)/i);
     if (vaultDoorMatch) {
-        const resistValue = parseInt(vaultDoorMatch[1]);
-        // Grant to locations
-        effects.push({
-            type: 'grant_keyword',
-            keyword: `Resist + ${resistValue} `,
-            target: { type: 'all_locations', filter: { mine: true } }
-        });
-        // Grant to characters at locations
-        effects.push({
-            type: 'grant_keyword',
-            keyword: `Resist + ${resistValue} `,
-            target: { type: 'all_characters', filter: { mine: true, location: 'at_location' } } // Approximate filter
-        });
+        const resist = { type: 'grant_keyword', keyword: 'Resist', amount: parseInt(vaultDoorMatch[1]) };
+        effects.push({ ...resist, target: { type: 'your_locations' } });
+        effects.push({ ...resist, target: { type: 'all_characters', filter: { mine: true, at_location: true } } });
         return effects;
     }
 
@@ -4614,7 +4607,7 @@ export function parseStaticEffects(text: string): any[] {
             keyword,
             amount,
             target: { type: 'chosen_character' },
-            duration: text.includes('until the start of your next turn') ? 'next_turn' : undefined
+            duration: text.includes('until the start of your next turn') ? 'until_next_turn_start' : undefined
         });
         return effects;
     }

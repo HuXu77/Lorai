@@ -28,7 +28,7 @@ import type { EffectAST, TargetAST } from '../effect-ast';
  */
 function expiry(duration: string | undefined): string {
     const d = duration?.trim() || 'until_end_of_turn';
-    return ['next_turn', 'until_start_of_next_turn', 'next_start_turn'].includes(d) ? 'until_next_turn_start' : d;
+    return ['until_start_of_next_turn', 'next_start_turn'].includes(d) ? 'until_next_turn_start' : d;
 }
 
 export class StatFamilyHandler extends BaseFamilyHandler {
