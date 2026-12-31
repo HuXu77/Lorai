@@ -55,6 +55,7 @@ describe('Shift Mechanic Reproduction', () => {
             registerCardAbilities: vi.fn(),
             registerCard: vi.fn(),
             getModifiedShiftCost: vi.fn((card: any, player: any, baseCost: number) => baseCost), // Return base cost unchanged
+            moveGrantedAbilities: vi.fn(),
             unregisterCard: vi.fn(),
             emitEvent: vi.fn(),
             isRestricted: () => false,
