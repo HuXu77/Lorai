@@ -361,6 +361,8 @@ async function handleShift(
     keepLocationOnShift(card, shiftTarget);
     if (partner) player.play = player.play.filter(c => c !== partner);
     takeOver(turnManager, card, covered);
+    // "Temporary Shift" (temporary-shift.ts). The parser drops the word, so this asks the printed keyword.
+    if (card.abilities?.some(ability => /^temporary\b.*\bshift/i.test(ability.keyword ?? ''))) card.meta.temporary = true;
     applyNextCardModifiers(turnManager, player, card);
 
     // Paid now that the card has left the hand, and before it listens itself. What this triggers can wait for a player

@@ -9,6 +9,7 @@ import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as draw
 import { executeRecalculateEffects, executeResolveEffect } from './effects';
 import type { PlayOptions } from './game-actions/play-card-action';
 import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
+import { returnTemporaryShifts } from './game-actions/temporary-shift';
 import { questProblem } from './game-actions/quest-action';
 import { passProblem } from './game-actions/must-act';
 import { getValidActions as getValidActionsHelper } from './ai/valid-actions';
@@ -848,6 +849,8 @@ export class TurnManager {
             player: player,
             timestamp: Date.now()
         });
+        await this.settle();
+        await returnTemporaryShifts(this, player);
         await this.settle();
         expireCostReductions(player);
 

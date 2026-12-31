@@ -111,7 +111,7 @@ function detachCard(player: any, card: CardInstance): { wasSomewhere: boolean; f
 const UNDER = 'under_character' as ZoneType;
 
 /** `card` stops being on top of, or under, anything and loses what it had in play. */
-function resetUnder(card: any): void {
+export function resetUnder(card: any): void {
     card.damage = 0;
     if (card.baseStrength !== undefined) card.strength = card.baseStrength;
     if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
@@ -124,6 +124,7 @@ function forgetUnder(card: any): void {
     if (card.meta) {
         delete card.meta.cardsUnder;
         delete card.meta.shiftedUnder;
+        delete card.meta.temporary;
     }
 }
 

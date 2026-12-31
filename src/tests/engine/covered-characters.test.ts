@@ -155,12 +155,12 @@ describe('effects on a covered character stay with the one on top', () => {
     });
 
     it('Meilin Lee - Superficially Obedient: the character shifted on top gains Evasive until your next turn', async () => {
-        const panda = await shift('Meilin Lee - Popular Red Panda', g.board('Meilin Lee - Superficially Obedient'));
-        expect(keywords(panda)).toContain('evasive');
+        const below = g.board('Meilin Lee - Superficially Obedient');
+        expect(keywords(await shift('Meilin Lee - Popular Red Panda', below))).toContain('evasive');
+        await g.pass(); // Temporary Shift: the one on top returns to the hand
+        expect(keywords(below)).toContain('evasive');
         await g.pass();
-        expect(keywords(panda)).toContain('evasive');
-        await g.pass();
-        expect(keywords(panda)).not.toContain('evasive');
+        expect(keywords(below)).not.toContain('evasive');
     });
 
     it('Ming Lee - Overprotective Parent: a character shifted on top stops an opposing one from readying', async () => {
