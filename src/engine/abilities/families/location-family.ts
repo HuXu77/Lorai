@@ -28,7 +28,12 @@ export class LocationFamilyHandler extends BaseFamilyHandler {
     // -- Implementation --
 
     private async handleMoveToLocation(effect: any, context: GameContext) {
-        const characters = (await this.resolveTargets(effect.target, context))
+        // "To that location": who is there already can't be moved to it
+        const [known] = ['location_at_self', 'trigger_card'].includes(effect.destination?.type) ? await this.resolveTargets(effect.destination, context) : [];
+        const there = known ? context.player.play.filter((card: any) => card.locationId === known.instanceId).map((card: any) => card.instanceId) : [];
+        const who = there.length > 0 && effect.target?.type.startsWith('chosen')
+            ? { ...effect.target, filter: { ...effect.target.filter, excludeIds: there } } : effect.target;
+        const characters = (await this.resolveTargets(who, context))
             .filter((card: any) => card?.type?.toLowerCase() === 'character' && card.zone === ZoneType.Play); // paying can have banished it
         recordOutcome(context, 'moved', []);
         if (characters.length === 0) return;
