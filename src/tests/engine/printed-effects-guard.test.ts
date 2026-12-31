@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseToAbilityDefinition } from '../../engine/ability-parser';
+import { fixedGaps, isGap } from './hyperia-city-gaps';
 import { findLostEffects } from './printed-effects';
 
 /**
@@ -28,11 +29,13 @@ const cards: any[] = require('../../../allCards.json').cards;
 
 describe('Every effect a card prints is in what it parses to', () => {
     const lost = findLostEffects(cards, parseToAbilityDefinition as any);
+    const cardOf = (effect: string) => effect.slice(0, effect.lastIndexOf(': '));
     if (process.env.PRINT_EFFECTS) process.stdout.write(`\n${lost.length} lost effects\n${lost.join('\n')}\n`);
 
     it('loses none that is not known', () => {
-        expect(lost.filter(effect => !(effect in KNOWN_LOST)), 'these cards do less than they say').toEqual([]);
+        expect(lost.filter(effect => !(effect in KNOWN_LOST) && !isGap('effect', cardOf(effect))), 'these cards do less than they say').toEqual([]);
         expect(Object.keys(KNOWN_LOST).filter(effect => !lost.includes(effect)), 'fixed: remove them from the list').toEqual([]);
+        expect(fixedGaps('effect', lost.map(cardOf)), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
     });
 
     const report = (text: string, effects: any[]) => findLostEffects(

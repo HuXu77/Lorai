@@ -391,13 +391,13 @@ export const ABILITY_BODIES: Body[] = [
         },
     },
     {
-        // Syndrome - Out for Revenge. Known gap: the character can be played, not shifted.
+        // Syndrome - Out for Revenge
         pattern: /^return (an? .+?) from your discard to your hand\. Then, you may play or shift (an? .+?) for free\.?$/i,
         build: m => {
             const [returned, played] = [describeExactly(m[1]), describeExactly(m[2])];
             return returned && played && [
                 { type: 'return_from_discard', destination: 'hand', target: { type: 'chosen_card_in_discard', filter: { ...returned, mine: true } } },
-                { type: 'play_for_free', optional: true, target: { type: 'card_from_hand', filter: played } },
+                { type: 'play_for_free', optional: true, shift: 'may', target: { type: 'card_from_hand', filter: played } },
             ];
         },
     },

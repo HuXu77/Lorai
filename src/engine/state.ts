@@ -7,6 +7,7 @@ import {
     CostReduction,
     ContinuousEffect
 } from './models';
+import { cardsUnder, shiftedUnder, underArrays } from './cards-under';
 import { parseToAbilityDefinition } from './ability-parser';
 import { gameOf, MoveReason, recordMove, trackPlayer } from './conditions/turn-log';
 // import { v4 as uuidv4 } from 'uuid';
@@ -65,18 +66,6 @@ function ownerOf(player: any, card: any): any {
     return gameOf(player)?.players[card.ownerId] ?? player;
 }
 
-/** The cards directly under `host`, in every representation (they normally share one array). */
-function underArrays(host: any): any[][] {
-    return [...new Set([host?.meta?.cardsUnder, host?.cardsUnder])].filter(Array.isArray) as any[][];
-}
-
-/** The characters `card` was shifted onto, topmost first. */
-function shiftedUnder(card: any): any[] {
-    const found: any[] = [];
-    for (let c = card?.meta?.shiftedUnder; c; c = c.meta?.shiftedUnder) found.push(c);
-    return found;
-}
-
 /**
  * Remove a card from wherever it is, in either player's zones or under a card in play. Returns
  * whether it was found, and the zone it came from.
@@ -121,30 +110,47 @@ function detachCard(player: any, card: CardInstance): { wasSomewhere: boolean; f
 /** Where a card under another one is, as far as the turn log is concerned: in no zone. */
 const UNDER = 'under_character' as ZoneType;
 
+/** `card` stops being on top of, or under, anything and loses what it had in play. */
+export function resetUnder(card: any): void {
+    card.damage = 0;
+    if (card.baseStrength !== undefined) card.strength = card.baseStrength;
+    if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
+    if (card.baseLore !== undefined) card.lore = card.baseLore;
+    forgetUnder(card);
+}
+
+function forgetUnder(card: any): void {
+    delete card.cardsUnder;
+    if (card.meta) {
+        delete card.meta.cardsUnder;
+        delete card.meta.shiftedUnder;
+        delete card.meta.temporary;
+    }
+}
+
 /**
  * A stack leaves play together: the cards under `card` go to the same zone it does. `card` keeps
- * its list of them, for abilities that ask what was under it, until it enters play again.
+ * a list of them, for abilities that ask what was under it, until it enters play again.
  */
 function takeStack(card: any, from: ZoneType, to: ZoneType): any[] {
     if (from !== ZoneType.Play && to === ZoneType.Play) {
         delete card.locationId; // kept until now for "banished while here"
-        delete card.cardsUnder;
-        if (card.meta) {
-            delete card.meta.cardsUnder;
-            delete card.meta.shiftedUnder;
-        }
+        forgetUnder(card);
     }
+    if (from === UNDER) resetUnder(card);
     if (from !== ZoneType.Play || to === ZoneType.Play) return [];
     if (card.baseSubtypes) card.subtypes = card.baseSubtypes; // without what an effect gave it
-    const stack = [...new Set([...underArrays(card).flat(), ...shiftedUnder(card)])];
+    const stack: any[] = cardsUnder(card);
+    if (stack.length) {
+        // One list: the chain of characters it was shifted onto comes apart
+        forgetUnder(card);
+        card.meta = { ...card.meta, cardsUnder: stack };
+    }
     for (const under of stack) {
+        resetUnder(under);
         under.zone = UNDER;
         under.facedown = to === ZoneType.Inkwell;
         under.ready = to !== ZoneType.Inkwell || card.ready; // "into your inkwell facedown and exerted"
-        under.damage = 0;
-        if (under.baseStrength !== undefined) under.strength = under.baseStrength;
-        if (under.baseWillpower !== undefined) under.willpower = under.baseWillpower;
-        if (under.baseLore !== undefined) under.lore = under.baseLore;
     }
     return stack;
 }
@@ -215,6 +221,8 @@ export class PlayerState implements Player {
     inkedThisTurn: boolean = false;
     additionalInks = 0; // granted for this turn
     additionalInksUsed = 0;
+    /** Not set until the player gets their first. See effects/ink-drops.ts. */
+    inkDrops?: number;
     costReductions: CostReduction[] = [];
     restrictions: ContinuousEffect[] = [];
     handRevealed: boolean = false;

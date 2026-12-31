@@ -2,6 +2,8 @@ import { GameStateManager } from '../engine/state';
 import { TurnManager } from '../engine/actions';
 import { ActionType, ZoneType } from '../engine/models';
 import { RandomBot } from '../ai/random-bot';
+import { inkDrops } from '../engine/effects/ink-drops';
+import { readyInk } from '../engine/game-actions/pay-ink';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface GameAction {
@@ -201,7 +203,8 @@ export class GameSession {
             id: p.id,
             name: p.name,
             lore: p.lore,
-            inkAvailable: p.inkwell.filter((c: any) => !c.used).length,
+            inkAvailable: readyInk(p),
+            inkDrops: inkDrops(p),
             handSize: p.hand.length,
             deckSize: p.deck.length,
             discardSize: p.discard.length,

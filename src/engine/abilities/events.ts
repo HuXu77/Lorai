@@ -47,6 +47,9 @@ export enum GameEvent {
     CARD_INKED = 'card_inked',
     CARD_RETURNED_TO_HAND = 'card_returned_to_hand',
     CARD_PUT_UNDER = 'card_put_under',
+    /** `player` got or removed `amount` ink drops */
+    INK_DROPS_GOT = 'ink_drops_got',
+    INK_DROPS_REMOVED = 'ink_drops_removed',
 
     // Support
     CHARACTER_CHOSEN_FOR_SUPPORT = 'character_chosen_for_support',
@@ -70,6 +73,8 @@ export interface EventContext {
 
     // Event-specific context
     target?: any; // Target of an action (e.g., challenged card)
+    /** `targetCard` was named for a card's first choice: has that been made? Undefined where it isn't such a target. */
+    presetTargetUsed?: boolean;
     amount?: number; // Amount (e.g., damage dealt)
     source?: any; // Source of an effect
 

@@ -60,6 +60,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                         ...effect.ability,
                         id: `granted_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
                         type: 'triggered',
+                        granted: true,
                         effects: effect.ability.effects.map((granted: any) => ({
                             type: 'conditional', condition: { type: 'is_turn', turnCount, turnPlayerId }, effect: granted,
                         })),

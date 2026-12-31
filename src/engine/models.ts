@@ -231,6 +231,7 @@ export interface Player {
     inkedThisTurn: boolean;
     additionalInks?: number; // granted for this turn
     additionalInksUsed?: number;
+    inkDrops?: number; // Not set until the player gets their first
     handRevealed?: boolean; // If true, hand is visible to opponents
 }
 

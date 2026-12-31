@@ -10,6 +10,7 @@ import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
 import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
 import { parseForEach, splitForEach } from './for-each-parser';
+import { parseInkDrops } from './ink-drops';
 
 /** Only "chosen character gains … this turn / until the start of your next turn"; empty for anything else. */
 export function parseTemporaryKeywords(text: string): any[] {
@@ -18,8 +19,8 @@ export function parseTemporaryKeywords(text: string): any[] {
 }
 
 export function parseStaticEffects(text: string): any[] {
-    const opponentChoice = parseOpponentChoice(text);
-    if (opponentChoice) return opponentChoice;
+    const whole = parseOpponentChoice(text) ?? parseInkDrops(text);
+    if (whole) return whole;
 
     const effects: any[] = [];
 

@@ -3,6 +3,9 @@ import { GameState } from '../engine/models';
 import { GameAction } from '../engine/models';
 import { TurnManager, ActionType } from '../engine/actions';
 import { ActionGenerator } from './action-generator';
+import { chooseHowToPay } from './how-to-pay';
+import { payableInk } from '../engine/game-actions/pay-ink';
+import { worthOfBeingAt } from './location-worth';
 import { GameLogger } from '../engine/logger';
 
 export class HeuristicBot implements Bot {
@@ -126,8 +129,7 @@ export class HeuristicBot implements Bot {
 
         // Determine game phase
         const turn = currentTurn || 1;
-        const availableInk = player?.inkwell?.length || 0;
-        const isEarlyGame = turn <= 4 || availableInk <= 4;
+        const isEarlyGame = turn <= 4 || (player?.inkwell?.length || 0) <= 4;
         const isMidGame = turn > 4 && turn <= 8;
 
         // Base value from cost - BUT adjusted for game phase
@@ -179,14 +181,25 @@ export class HeuristicBot implements Bot {
 
         // CRITICAL: Playability bonus
         // If we can actually play this card NOW, it's worth more
-        if (player && cost <= availableInk) {
+        const budget = player ? payableInk(player) : 0;
+        if (player && cost <= budget) {
             value += 40; // Immediate impact bonus
-        } else if (player && cost > availableInk + 2) {
+        } else if (player && cost > budget + 2) {
             // Card is too expensive to play soon
             value -= 30; // Tempo penalty
         }
 
         return value;
+    }
+
+    /** After the good cards and before questing, which a location can add to; below passing if it isn't worth the ink. */
+    private evaluateMove(action: GameAction, player: any): number {
+        const find = (id?: string) => player.play.find((c: any) => c.instanceId === id);
+        const [character, location] = [find(action.cardId), find(action.destinationId)];
+        const from = find(character?.locationId);
+        const gain = worthOfBeingAt(character, location, player.play) - (from ? worthOfBeingAt(character, from, player.play) : 0)
+            - this.turnManager.abilitySystem.getModifiedMoveCost(character, location);
+        return gain > 0 ? 110 + gain : -1000;
     }
 
     async decideAction(gameState: GameState): Promise<GameAction> {
@@ -374,6 +387,10 @@ export class HeuristicBot implements Bot {
                     score += 40;
                     break;
 
+                case ActionType.Move:
+                    score += this.evaluateMove(action, player);
+                    break;
+
                 case ActionType.PassTurn:
                     score -= 100; // Avoid passing if possible
                     break;
@@ -485,7 +502,7 @@ export class HeuristicBot implements Bot {
 
             default:
                 // Unknown type - pick first valid option
-                chosenOption = validOptions[0];
+                chosenOption = chooseHowToPay(request) ?? validOptions[0];
                 break;
         }
 

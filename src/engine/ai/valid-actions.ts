@@ -2,9 +2,11 @@ import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
+import { moveProblem } from '../game-actions/move-action';
+import { payableInk } from '../game-actions/pay-ink';
 import { alternativeCost } from '../game-actions/alternative-cost';
 import { inkLimitReached } from '../game-actions/ink-action';
-import { shiftOptions } from '../turn-manager/card-play-helpers';
+import { eligibleSingers, isSingTogether, shiftOptions, singingRequirement, soloSingers } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
     // CRITICAL: If game is already over, no actions are valid
@@ -35,7 +37,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     }
 
     // 2. Play Card
-    const readyInk = player.inkwell.filter(c => c.ready).length;
+    const budget = payableInk(player);
 
     // Check for Play Restrictions
     const cantPlaySongs = manager.game.state.activeEffects.some(e =>
@@ -82,7 +84,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         if (isRestricted('play', card)) return;
 
         const cost = manager.abilitySystem ? manager.abilitySystem.getModifiedCost(card, player) : card.cost;
-        if (cost <= readyInk || (manager.abilitySystem && alternativeCost(manager, player, card))) {
+        if (cost <= budget || (manager.abilitySystem && alternativeCost(manager, player, card))) {
             if (restrictedSongs && card.subtypes.includes('Song')) {
                 return; // Skip
             }
@@ -95,7 +97,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         // 2b. Shift
         const shift = shiftOptions(manager, player, card);
         if (shift && (!shift.discard || shift.discard.payable.length >= shift.discard.amount)) {
-            shift.targets.filter(target => shift.costOnto(target) <= readyInk).forEach(target => actions.push({
+            shift.targets.filter(target => shift.costOnto(target) <= budget).forEach(target => actions.push({
                 type: ActionType.PlayCard, playerId, cardId: card.instanceId, shiftTargetId: target.instanceId,
             }));
         }
@@ -117,57 +119,36 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         });
     }));
 
+    // Move to a location
+    player.play.filter(card => card.type === CardType.Character).forEach(character => player.play.forEach(location => {
+        if (location.type !== CardType.Location || moveProblem(manager, player, character, location)) return;
+        actions.push({ type: ActionType.Move, playerId, cardId: character.instanceId, destinationId: location.instanceId });
+    }));
+
     // 5. Sing Song
     // Characters with cost >= 3 (or Singer N keyword) can exert to sing songs from hand
-    const songCards = player.hand.filter(card => card.subtypes?.includes('Song') && !isRestricted('play', card));
+    const songCards = restrictedSongs || restrictedActions ? []
+        : player.hand.filter(card => card.subtypes?.includes('Song') && !isRestricted('play', card));
     if (songCards.length > 0) {
-        // Find eligible singers: ready, dry characters that can sing
-        const eligibleSingers = player.play.filter(character => {
-            if (!character.ready) return false;
-            if (character.turnPlayed >= manager.game.state.turnCount) return false; // Not dry
-            if (isRestricted('sing', character) || isRestricted('sing_alone', character)) return false;
-            return true;
-        });
+        const singers = eligibleSingers(manager, player);
 
         songCards.forEach(song => {
-            // Default song requirement is the song's cost
-            // Songs say "(A character with cost X or more can ⟳ to sing this song for free.)"
-            const songRequirement = song.cost || 0;
-
-            // Single singer actions
-            eligibleSingers.forEach(singer => {
-                const singingValue = manager.getSingingValue(singer);
-                if (singingValue >= songRequirement) {
-                    actions.push({
-                        type: ActionType.SingSong,
-                        playerId,
-                        cardId: song.instanceId, // The song being sung
-                        singerId: singer.instanceId // The character singing
-                    });
-                }
-            });
+            soloSingers(manager, player, song).forEach(singer => actions.push({
+                type: ActionType.SingSong, playerId, cardId: song.instanceId, singerId: singer.instanceId,
+            }));
 
             // Check for Sing Together songs - allows multiple singers
-            const singTogetherEffect = song.parsedEffects?.find((e: any) =>
-                e.action === 'keyword_sing_together' ||
-                e.keyword === 'sing_together' ||
-                (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'sing_together'))
-            ) as any;
-
-            if (singTogetherEffect && eligibleSingers.length >= 2) {
-                // Sing Together: sum of singer values must meet requirement
-                const singTogetherReq = singTogetherEffect.amount || singTogetherEffect.value || 7;
-
+            if (isSingTogether(song)) {
                 // For bots: Generate some reasonable two-singer combinations
                 // For UI: A special action will trigger multi-select modal
                 // Generate pairs of singers that can meet the requirement
-                for (let i = 0; i < eligibleSingers.length; i++) {
-                    for (let j = i + 1; j < eligibleSingers.length; j++) {
-                        const singer1 = eligibleSingers[i];
-                        const singer2 = eligibleSingers[j];
+                for (let i = 0; i < singers.length; i++) {
+                    for (let j = i + 1; j < singers.length; j++) {
+                        const singer1 = singers[i];
+                        const singer2 = singers[j];
                         const combinedValue = manager.getSingingValue(singer1) + manager.getSingingValue(singer2);
 
-                        if (combinedValue >= singTogetherReq) {
+                        if (combinedValue >= singingRequirement(song)) {
                             actions.push({
                                 type: ActionType.SingSong,
                                 playerId,

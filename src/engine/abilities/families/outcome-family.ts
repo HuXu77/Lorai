@@ -1,8 +1,11 @@
+import { cardsUnder } from '../../cards-under';
+import { waysToPlay } from '../../game-actions/ways-to-play';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import { outcomeCards, recordOutcome } from '../../conditions/outcome';
+import { payableInk, payInk } from '../../game-actions/pay-ink';
 
 /**
  * Effects that act on what an earlier step of the same ability did ("play THAT card for free"),
@@ -104,12 +107,11 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
     private async unless(effect: any, context: GameContext): Promise<void> {
         const [card] = await this.resolveTargets(effect.ownerOf, context);
         const player = card && this.turnManager.game.getPlayer(card.ownerId);
-        const ink = player?.inkwell.filter((c: any) => c.ready) ?? [];
-        if (player && (!effect.ink || ink.length >= effect.ink)) {
+        if (player && payableInk(player) >= (effect.ink ?? 0)) {
             const theirs = this.asPlayer(context, player);
             const question = effect.question ?? `Pay ${effect.ink} ⬡? If you don't: ${context.abilityText ?? 'the effect happens'}`;
             if (await this.mayI({ optional: true }, theirs, question)) {
-                ink.slice(0, effect.ink ?? 0).forEach((c: any) => { c.ready = false; });
+                await payInk(this.turnManager, player, effect.ink ?? 0, theirs);
                 if (effect.avoidBy) await this.executor.execute(effect.avoidBy, theirs);
                 return;
             }
@@ -139,10 +141,9 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
      */
     private async playFromUnderCard(effect: any, context: GameContext): Promise<void> {
         const { player, card: host } = context;
-        const ink = () => player.inkwell.filter((c: any) => c.ready).length;
         for (;;) {
-            const tooExpensive = (host?.meta?.cardsUnder ?? [])
-                .filter((c: any) => this.turnManager.abilitySystem.getModifiedCost(c, player) > ink())
+            const tooExpensive = cardsUnder(host)
+                .filter((c: any) => waysToPlay(this.turnManager, player, c, {}).length === 0)
                 .map((c: any) => c.instanceId);
             const [card] = await this.resolveTargets({
                 type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, excludeIds: tooExpensive }, upTo: true,

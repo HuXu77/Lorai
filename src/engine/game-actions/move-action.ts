@@ -3,7 +3,17 @@ import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, ZoneType } from '../models';
 import { recordPaidMove } from '../conditions';
+import { payableInk, payInk } from './pay-ink';
 import { moveCharacterToLocation } from './move-to-location';
+
+/** Why this character can't move to this location now, or null: for the engine, the bots and the UI. */
+export function moveProblem(turnManager: TurnManager, player: PlayerState, character: CardInstance, location: CardInstance): string | null {
+    if (character.type !== 'Character') return 'only characters move';
+    if (location.type !== 'Location') return 'not a location';
+    if (character.locationId === location.instanceId) return 'already there';
+    const cost = turnManager.abilitySystem.getModifiedMoveCost(character, location);
+    return cost > payableInk(player) ? `costs ${cost} ⬡` : null;
+}
 
 /**
  * Execute Move Action
@@ -22,45 +32,14 @@ export async function executeMove(
         turnManager.logger.warn(`Invalid move target or source: Character ${characterId}, Location ${locationId}`);
         return false;
     }
-
-    // Validation
-    if (character.type !== 'Character') {
-        turnManager.logger.warn(`Can only move Characters to locations. Target is ${character.type}`);
+    const problem = moveProblem(turnManager, player, character, location);
+    if (problem) {
+        turnManager.logger.warn(`${character.name} can't move to ${location.name}: ${problem}`);
         return false;
     }
+    const moveCost = turnManager.abilitySystem.getModifiedMoveCost(character, location);
 
-    if (location.type !== 'Location') {
-        turnManager.logger.warn(`Can only move to Locations. Target is ${location.type}`);
-        return false;
-    }
-
-    if (character.locationId === location.instanceId) {
-        turnManager.logger.warn(`Character ${character.name} is already at ${location.name}`);
-        return false;
-    }
-
-    // Check cost
-    // Use ability system to get modified move cost
-    let moveCost = location.moveCost || 0;
-    if (turnManager.abilitySystem) {
-        moveCost = turnManager.abilitySystem.getModifiedMoveCost(character, location);
-    }
-
-    // Check ink availability
-    const availableInk = player.inkwell.filter(c => c.ready).length;
-    if (availableInk < moveCost) {
-        turnManager.logger.warn(`Not enough ink to move. Need ${moveCost}, have ${availableInk}`);
-        return false;
-    }
-
-    // Pay cost (Exert ink)
-    let costPaid = 0;
-    for (const ink of player.inkwell) {
-        if (ink.ready && costPaid < moveCost) {
-            ink.ready = false;
-            costPaid++;
-        }
-    }
+    await payInk(turnManager, player, moveCost, { card: character, abilityName: `Move to ${location.name}` });
 
     if (location.moveCost) recordPaidMove(turnManager, character);
 

@@ -45,6 +45,7 @@
  * @since 1.0.0
  */
 
+import { cardsUnder } from '../cards-under';
 import type { EffectAST, TargetAST, ConditionAST, Expression } from './effect-ast';
 import type { PlayOptions } from '../game-actions/play-card-action';
 import { matchesFilter } from './card-filter';
@@ -77,6 +78,7 @@ import { outcomeCards, recordOutcome, type Outcomes } from '../conditions/outcom
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
 import { putCardUnder } from '../effects/put-card-under';
+import { payableInk } from '../game-actions/pay-ink';
 
 /**
  * Game execution context passed to all effect handlers
@@ -242,6 +244,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'stat',
     additional_ink: 'utility', ink_from_hand: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch
     keyword: 'zone', // §5/B1: Boost keyword-as-effect (put top card under) migrated to the zone family
+    get_ink_drops: 'utility',
     boost: 'zone', put_card_under: 'zone', // §5/B1: put-under effects migrated to the zone family
     choice: 'utility', event_target: 'utility',
     cascade: 'utility', each_player_chooses_action: 'utility', play_additional_card: 'utility',
@@ -701,9 +704,8 @@ export class EffectExecutor {
         const inkCost = typeof effect.cost === 'number' ? effect.cost : effect.cost?.ink;
         if (inkCost) {
             const player = context.player;
-            const readyInk = player.inkwell.filter((c: any) => c.ready !== false && !c.exerted).length;
-            if (readyInk < inkCost) {
-                this.turnManager.logger.info(`[EffectExecutor] Auto-declining optional ability for ${context.card.name}: Insufficient ink (${readyInk}/${inkCost})`);
+            if (payableInk(player) < inkCost) {
+                this.turnManager.logger.info(`[EffectExecutor] Auto-declining optional ability for ${context.card.name}: Insufficient ink (${payableInk(player)}/${inkCost})`);
                 return false;
             }
         }
@@ -1682,12 +1684,15 @@ export class EffectExecutor {
                 // ===== INTERACTIVE TARGETING (SYNCHRONOUS) =====
                 // First check if target already provided (from event or test mock)
                 // IMPORTANT: Only use pre-set targetCard if it's NOT the source card itself.
-                const presetTarget = context.eventContext.targetCard;
+                const named = context.eventContext.targetCard;
+                // Answers one choice, and only a player can answer "chosen opponent"
+                const presetTarget = context.eventContext.presetTargetUsed || named?.hand ? undefined : named;
                 const isPresetTargetTheSourceCard = presetTarget && context.card &&
                     presetTarget.instanceId === context.card.instanceId;
 
                 if (presetTarget && !isPresetTargetTheSourceCard) {
                     const targetCard = presetTarget;
+                    if (context.eventContext.presetTargetUsed === false) context.eventContext.presetTargetUsed = true;
 
                     // Same filter + ownership + Ward decision as the options list and the mock
                     // path — one predicate, so a preset target cannot be accepted where the
@@ -1778,7 +1783,7 @@ export class EffectExecutor {
 
             case 'chosen_opponent':
                 // Target should be in eventContext.targetCard (which can be a player object)
-                if (context.eventContext?.targetCard) {
+                if (context.eventContext?.targetCard && !context.eventContext.targetCard.instanceId) {
                     return [context.eventContext.targetCard];
                 }
                 // Nobody was named, and there is only one opponent to choose.
@@ -2005,14 +2010,14 @@ export class EffectExecutor {
                 // `of: 'chosen'`: under the card an earlier step chose (Come Out and Fight!)
                 const { of, shuffled } = target as any;
                 const host: any = of === 'chosen' ? (context as any).lastResolvedTargets?.[0] : context.card;
-                const under = host?.meta?.cardsUnder ?? host?.cardsUnder ?? [];
-                return shuffled ? [...under].sort(() => Math.random() - 0.5) : [...under]; // copy — the consumer mutates cardsUnder as it moves each card
+                const under = cardsUnder(host);
+                return shuffled ? under.sort(() => Math.random() - 0.5) : under;
             }
             // Cards from under this one (`of: 'self'`) or under any of your cards in play: one, or any number.
             case 'chosen_card_under': {
                 const { of, count, filter, upTo } = target as any;
                 const hosts = of === 'self' ? [context.card] : context.player.play;
-                const cards = hosts.flatMap((host: any) => (host?.meta?.cardsUnder ?? host?.cardsUnder ?? [])
+                const cards = hosts.flatMap((host: any) => cardsUnder(host)
                     .filter((card: any) => this.checkFilter(card, filter, context))
                     .map((card: any) => ({ id: card.instanceId, display: `${card.name} (under ${host.name})`, card, valid: true })));
                 if (cards.length === 0) return [];
@@ -2470,7 +2475,7 @@ export class EffectExecutor {
         // Play the card using TurnManager to ensure triggers and state updates happen correctly.
         if (this.turnManager && cardToPlay) {
             this.turnManager.logger.info(`[EffectExecutor] ${player.name} playing ${cardToPlay.name} for free`);
-            await this.playCard(cardToPlay, context, { free: true });
+            await this.playCard(cardToPlay, context, { free: true, shift: (effect as any).shift });
         }
     }
 

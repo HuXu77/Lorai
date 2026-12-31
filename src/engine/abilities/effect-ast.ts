@@ -265,7 +265,7 @@ export type EffectAST =
     | { type: 'look_and_rearrange', amount: number }
     | { type: 'scry', amount: number, mode?: string }
     | { type: 'exert_characters', amount: number, optional?: boolean }
-    | { type: 'play_for_free', filter: any, optional?: boolean }
+    | { type: 'play_for_free', filter: any, optional?: boolean, shift?: 'may' | 'must' }
     | { type: 'play_card', target?: TargetAST, filter?: any, free?: boolean } // APP-612 b25: play a specific hand card (Hades)
     | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, free?: false, otherwise?: 'bottom' | 'discard' }
     | { type: 'reveal_top_card', amount?: number }
@@ -288,7 +288,7 @@ export type EffectAST =
     | { type: 'look_at_top_and_choose_placement', target: TargetAST }
 
     // Batch 7 Recursion types
-    | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number } // Ensure play_from_discard has properties
+    | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number, shift?: 'may' | 'must' } // Ensure play_from_discard has properties
 
     // Batch 4: Remaining trigger variations
 
@@ -468,6 +468,7 @@ export type EffectAST =
     | { type: 'deck_limit_override', cardName: string, limit?: number }
     | { type: 'ink', amount: number }
     | { type: 'lore', amount: number }
+    | { type: 'get_ink_drops', amount: number, target: TargetAST } // `target`: the players who get them
     | { type: 'self_status', status: string, value: any }
     | { type: 'grant_activated_ability', target: TargetAST, ability?: any, cost?: any, effect?: EffectAST, duration?: string }
     | { type: 'choice', options?: any[], choices?: EffectAST[] }

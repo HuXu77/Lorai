@@ -5,12 +5,14 @@
  * Registers abilities when cards enter play, executes them when triggered.
  */
 
+import { cardsUnder } from '../cards-under';
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, isInForce, pricedActions, RequiredAction, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
 import { costReductionCovers } from '../cost-reductions';
+import { payableInk } from '../game-actions/pay-ink';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
 import { EffectExecutor, GameContext } from './executor';
@@ -161,6 +163,11 @@ export class AbilitySystemManager {
 
             this.turnManager.logger.debug(`[AbilitySystem] Registered ${ability.type} ability for ${card.name}: ${(ability as TriggeredAbility).event}`);
         }
+    }
+
+    /** Triggers that an effect gave to `from` belong to `to` now, the character shifted onto it. */
+    moveGrantedAbilities(from: any, to: any): void {
+        this.eventBus.moveGranted(from, to);
     }
 
     /**
@@ -552,9 +559,8 @@ export class AbilitySystemManager {
             const player = cardOwner || eventContext.player;
 
             if (triggeredAbility.cost.ink) {
-                const readyInk = player.inkwell.filter((c: any) => !c.exerted).length;
-                if (readyInk < triggeredAbility.cost.ink) {
-                    this.turnManager.logger.debug(`   [Cost] Skipping optional ability for ${card.name}: Insufficient ink (${readyInk}/${triggeredAbility.cost.ink})`);
+                if (payableInk(player) < triggeredAbility.cost.ink) {
+                    this.turnManager.logger.debug(`   [Cost] Skipping optional ability for ${card.name}: Insufficient ink (${payableInk(player)}/${triggeredAbility.cost.ink})`);
                     return;
                 }
             }
@@ -578,7 +584,7 @@ export class AbilitySystemManager {
                 damage_dealt: (eventContext as any).amount || 0,
                 damage_removed: eventContext.amountHealed || 0,
                 // A card that left play keeps its list of the cards that were under it.
-                cards_under: (eventContext.card?.meta?.cardsUnder ?? eventContext.card?.cardsUnder ?? []).length
+                cards_under: cardsUnder(eventContext.card).length
             }
         };
 
@@ -1603,6 +1609,15 @@ export class AbilitySystemManager {
             ? card.parsedEffects
             : parseToAbilityDefinition(card);
 
+        // One for the whole card: the target the player named answers its first choice, not every one
+        const eventContext = {
+            player,
+            sourceCard: card,
+            targetCard,
+            presetTargetUsed: false,
+            event: GameEvent.CARD_PLAYED, // Treat as card played event
+            timestamp: Date.now()
+        };
         for (const ability of abilities) {
             if ((ability as any).event === GameEvent.CARD_DISCARDED) continue; // "when you discard this card"
             if (!gateOpen((ability as any).gate, { turnManager: this.turnManager, player, card })) {
@@ -1620,13 +1635,7 @@ export class AbilitySystemManager {
                 player,
                 card,
                 gameState: this.turnManager.game,
-                eventContext: {
-                    player,
-                    sourceCard: card,
-                    targetCard,
-                    event: GameEvent.CARD_PLAYED, // Treat as card played event
-                    timestamp: Date.now()
-                },
+                eventContext,
                 abilityName: ability.abilityName || card.name,
                 abilityText: ability.rawText,
                 modalChoice: payload?.modalChoice

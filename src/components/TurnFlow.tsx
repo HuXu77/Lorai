@@ -6,7 +6,6 @@ interface TurnFlowProps {
     currentTurn: number;
     currentPhase: TurnPhase;
     activePlayer: 'player' | 'opponent';
-    availableInk: number;
     onEndTurn: () => void;
     /** Why the turn could not be ended, shown until that is dealt with. */
     endTurnProblem?: string;

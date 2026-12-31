@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CardInstance, ZoneType } from '../engine/models';
+import { cardsUnder } from '../engine/cards-under';
 import { getCardImagePath } from '../utils/card-images';
 import StatModificationBadge from './StatModificationBadge';
 import AbilityBadge from './AbilityBadge';
@@ -244,7 +245,7 @@ function Card({
             data-card-name={card.fullName || card.name}
             data-card-id={card.instanceId}
             data-debug-meta={JSON.stringify((card as any).meta || {})}
-            data-debug-cards-under={JSON.stringify((card as any).cardsUnder || (card as any).meta?.cardsUnder || [])}
+            data-debug-cards-under={JSON.stringify(cardsUnder(card))}
             className={`
                 card-container relative w-full h-full z-10
                 ${exerted ? 'opacity-60' : ''}
@@ -259,14 +260,14 @@ function Card({
                 {renderCardContent()}
             </div>
 
-            {/* Cards Under (for Boost mechanic) */}
+            {/* Cards under this one, from Boost or Shift */}
             {(() => {
-                const cardsUnder = (card as any).cardsUnder || (card as any).meta?.cardsUnder || [];
-                if (cardsUnder.length > 0) {
+                const count = cardsUnder(card).length;
+                if (count > 0) {
                     return (
                         <>
                             {/* Show up to 3 card backs stacked */}
-                            {Array.from({ length: Math.min(cardsUnder.length, 3) }).map((_, index) => (
+                            {Array.from({ length: Math.min(count, 3) }).map((_, index) => (
                                 <div
                                     key={index}
                                     className="absolute rounded-lg shadow-md z-0 overflow-hidden border border-gray-500"
@@ -278,7 +279,7 @@ function Card({
                                         transform: `rotate(${(index + 1) * 2}deg)`,
                                         zIndex: 0
                                     }}
-                                    title={`${cardsUnder.length} card${cardsUnder.length > 1 ? 's' : ''} under (for Boost)`}
+                                    title={`${count} card${count > 1 ? 's' : ''} under`}
                                 >
                                     <img
                                         src="/images/card-back.png"
@@ -288,9 +289,9 @@ function Card({
                                 </div>
                             ))}
                             {/* Count badge */}
-                            {cardsUnder.length > 1 && (
+                            {count > 1 && (
                                 <div className="absolute -top-2 -right-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white z-20 shadow-lg">
-                                    {cardsUnder.length}
+                                    {count}
                                 </div>
                             )}
                         </>
@@ -330,9 +331,7 @@ function arePropsEqual(prev: CardProps, next: CardProps) {
     const pCard = prev.card;
     const nCard = next.card;
 
-    const pCardsUnder = (pCard as any).cardsUnder?.length || (pCard as any).meta?.cardsUnder?.length || 0;
-    const nCardsUnder = (nCard as any).cardsUnder?.length || (nCard as any).meta?.cardsUnder?.length || 0;
-    if (pCardsUnder !== nCardsUnder) return false;
+    if (cardsUnder(pCard).length !== cardsUnder(nCard).length) return false;
 
     if (prev.card === next.card) return true;
 

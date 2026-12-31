@@ -10,6 +10,7 @@ import type { CardInstance } from '../models';
 import { matchesFilter } from '../abilities/card-filter';
 import { gateOpen } from '../conditions';
 import { alternativeCost } from '../game-actions/alternative-cost';
+import { payableInk } from '../game-actions/pay-ink';
 
 export interface PlayValidation {
     valid: boolean;
@@ -41,6 +42,8 @@ export type PlayCardValidationOptions = BasePlayValidationOptions & (
         shiftTarget?: any;
         shiftEffect?: any;
         effectiveCost: number;
+        /** Without paying anything, cards to discard included. */
+        free?: boolean;
     }
     | {
         mode: 'sing';
@@ -79,7 +82,7 @@ export function canPlayCard(
     }
 
     if (options.mode === 'normal') {
-        return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
+        return canAffordCard(options.effectiveCost, payableInk(player));
     }
 
     if (options.mode === 'shift') {
@@ -94,12 +97,12 @@ export function canPlayCard(
             return { valid: false, reason: `${card.name} does not have a Shift variant keyword` };
         }
 
-        const discard = shiftDiscard(player, card);
+        const discard = options.free ? null : shiftDiscard(player, card);
         if (discard && discard.payable.length < discard.amount) {
             return { valid: false, reason: `Not enough cards to discard (need ${discard.amount}, have ${discard.payable.length})` };
         }
 
-        return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
+        return canAffordCard(options.effectiveCost, payableInk(player));
     }
 
     if (!card.subtypes?.includes('Song')) {
@@ -131,10 +134,6 @@ export function canPlayCard(
     }
 
     return { valid: true };
-}
-
-function readyInkCount(inkwell: any[] = []): number {
-    return inkwell.filter(ink => ink.ready).length;
 }
 
 const CANT_PLAY: Record<string, string> = { action: 'cant_play_actions', item: 'cant_play_items' };
@@ -346,6 +345,25 @@ export function getShiftCost(card: any): number | null {
     return null;
 }
 
+const singTogether = (song: any): any => song.parsedEffects?.find((effect: any) =>
+    effect.action === 'keyword_sing_together' || effect.keyword === 'sing_together'
+    || (effect.type === 'static' && effect.effects?.some((nested: any) => nested.type === 'sing_together')));
+export const isSingTogether = (song: any): boolean => !!singTogether(song) || !!song.keywordAbilities?.includes('Sing Together');
+
+/** What the singers' costs must add up to: the song's printed cost, whatever it costs to pay for now (rules 4.3.5 and 5.4.4.2). */
+export function singingRequirement(song: any): number {
+    const together = singTogether(song);
+    return together?.amount || together?.value || (song.baseCost ?? song.cost ?? 0);
+}
+
+/** The characters that could sing something now: ready, dry and allowed to. */
+export const eligibleSingers = (turnManager: TurnManager, player: any): CardInstance[] => player.play.filter((c: CardInstance) =>
+    c.type === 'Character' && c.ready && c.turnPlayed < turnManager.game.state.turnCount && !turnManager.abilitySystem.isRestricted('sing', c));
+
+/** Those who can sing this song by themselves. */
+export const soloSingers = (turnManager: TurnManager, player: any, song: any): CardInstance[] => eligibleSingers(turnManager, player).filter(singer =>
+    turnManager.getSingingValue(singer) >= singingRequirement(song) && !turnManager.abilitySystem.isRestricted('sing_alone', singer));
+
 /**
  * Check if a song can be sung by a character
  * 
@@ -379,13 +397,6 @@ export function canSingSong(
     }
 
     return { valid: true };
-}
-
-/**
- * Calculate available ink for a player
- */
-export function getAvailableInk(inkwell: any[]): number {
-    return inkwell.filter(ink => !ink.exerted).length;
 }
 
 /**

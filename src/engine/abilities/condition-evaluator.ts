@@ -12,6 +12,7 @@
  * @since 1.0.0
  */
 
+import { hasCardUnder } from '../cards-under';
 import type { ConditionAST, Expression } from './effect-ast';
 import type { GameContext } from './executor';
 import { evaluateLegacyCondition } from '../conditions/legacy';
@@ -199,11 +200,7 @@ export class ConditionEvaluator {
                 return false;
 
             case 'has_card_under':
-                if (context.card) {
-                    const cardsUnder = context.card.meta?.cardsUnder || context.card.cardsUnder;
-                    return !!(cardsUnder && cardsUnder.length > 0);
-                }
-                return false;
+                return hasCardUnder(context.card);
 
             case 'has_subtype':
                 if (context.card && context.card.subtypes) {

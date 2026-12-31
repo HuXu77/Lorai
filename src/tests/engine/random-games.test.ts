@@ -2,7 +2,8 @@
 /**
  * Plays full games with random decks and random choices, and checks after every action that no
  * card was duplicated, lost or left in the wrong place, that no character or location stayed in play
- * with damage at or above its willpower, that no turn got stuck, that nothing threw, and that no action set off an endless chain of triggers.
+ * with damage at or above its willpower, that no effect was
+ * left on a covered character, that no turn got stuck, that nothing threw, and that no action set off an endless chain of triggers.
  *
  * Everything is seeded, Math.random included, so a failure names the game that reproduces it:
  *   RANDOM_GAMES_SEED=1234 RANDOM_GAMES=1 npx vitest run src/tests/engine/random-games.test.ts
@@ -13,6 +14,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { TestHarness } from '../engine-test-utils';
 import { ActionType, ZoneType } from '../../engine/models';
+import { shiftedUnder } from '../../engine/cards-under';
 import { getValidActions } from '../../engine/ai/valid-actions';
 import { GameEvent } from '../../engine/abilities/events';
 
@@ -61,6 +63,7 @@ function findProblems(players: any[], cards: Map<string, any>): string[] {
         if (!cards.has(id)) problems.push(`card ${id} came from nowhere: ${places.get(id)}`);
     }
     for (const player of players) {
+        if (player.inkDrops < 0) problems.push(`${player.id} has ${player.inkDrops} ink drops`);
         for (const zone of ZONES) {
             for (const card of player[zone]) {
                 if (zone === 'play' && ['Character', 'Location'].includes(card.type) && card.damage >= card.willpower) {
@@ -74,6 +77,14 @@ function findProblems(players: any[], cards: Map<string, any>): string[] {
         }
     }
     return problems;
+}
+
+/** An effect with a duration goes along to the character shifted onto the one it was on. */
+function findLeftBehind(players: any[], activeEffects: any[]): string[] {
+    const covered = new Map(players.flatMap(player => player.play.flatMap(shiftedUnder)).map((card: any) => [card.instanceId, card.fullName]));
+    return activeEffects.filter(effect => !['while_active', 'while_condition'].includes(effect.duration))
+        .flatMap(effect => [effect.targetCardId, ...(effect.targetCardIds ?? [])].filter(id => covered.has(id))
+            .map(id => `${effect.type} (${effect.duration}) is still on ${covered.get(id)}, which is covered`));
 }
 
 /** Remember the stack of every write to a zone array, by card. */
@@ -130,6 +141,8 @@ async function playGame(seed: number) {
             return { requestId: choice.id, playerId: choice.playerId, selectedIds, timestamp: Date.now() };
         });
     }
+    // Few cards give ink drops, so every fourth game starts with some, to have them paid with.
+    if (seed % 4 === 0) for (const player of players) player.inkDrops = 4;
     if (TRACE) traceZones(players, history);
 
     const abilities: any = harness.turnManager.abilitySystem;
@@ -144,9 +157,12 @@ async function playGame(seed: number) {
     };
 
     const inked = new Set<any>();
+    /** The type of each action that ink drops were removed in. */
+    const paidWithDrops: string[] = [];
     const emitEvent = abilities.emitEvent.bind(abilities);
     abilities.emitEvent = (event: any, context: any) => {
         if (event === GameEvent.CARD_INKED) inked.add(context.card);
+        if (event === GameEvent.INK_DROPS_REMOVED) paidWithDrops.push(trail[trail.length - 1].split(' ')[0]);
         return emitEvent(event, context);
     };
 
@@ -191,7 +207,7 @@ async function playGame(seed: number) {
             for (const card of players.flatMap(player => [...player.inkwell])) {
                 if (!inkwells.has(card) && !inked.has(card)) problems.push(`${card.fullName} was put into an inkwell unannounced`);
             }
-            problems.push(...findProblems(players, cards));
+            problems.push(...findProblems(players, cards), ...findLeftBehind(players, state.activeEffects));
         }
     } catch (error) {
         onError(error);
@@ -203,7 +219,7 @@ async function playGame(seed: number) {
             if (problems.some(problem => problem.includes(id))) problems.push(`moves of ${cards.get(id)?.fullName}:\n    ${moves.slice(-4).join('\n    ')}`);
         }
     }
-    return { seed, actions, finished, problems, trail: trail.slice(-3) };
+    return { seed, actions, finished, problems, paidWithDrops, trail: trail.slice(-3) };
 }
 
 // Replaced by hand: a vi.spyOn mock keeps the arguments of every call, which fills the memory here.
@@ -218,17 +234,21 @@ afterEach(() => {
 
 it(`plays ${GAMES} random games without duplicating or losing a card`, async () => {
     const failures: string[] = [];
-    let actions = 0, finished = 0;
+    let actions = 0, finished = 0, gamesWithDrops = 0;
+    const paidWithDrops: Record<string, number> = {};
     for (let seed = FIRST_SEED; seed < FIRST_SEED + GAMES; seed++) {
         const game = await playGame(seed);
         actions += game.actions;
         if (game.finished) finished++;
+        if (game.paidWithDrops.length) gamesWithDrops++;
+        for (const type of game.paidWithDrops) paidWithDrops[type] = (paidWithDrops[type] ?? 0) + 1;
         if (game.problems.length) {
             failures.push(`game ${seed}, action ${game.actions} (${game.trail.join(' | ')}):\n  ${game.problems.join('\n  ')}`);
         }
     }
-    process.stdout.write(`random games: ${GAMES} from seed ${FIRST_SEED}, ${finished} finished, ${actions} actions, ${failures.length} failed\n`);
+    process.stdout.write(`random games: ${GAMES} from seed ${FIRST_SEED}, ${finished} finished, ${actions} actions, ${failures.length} failed, ${gamesWithDrops} paid with ink drops ${JSON.stringify(paidWithDrops)}\n`);
     expect(failures.join('\n')).toBe('');
     // Guards against a simulation that quietly stops playing.
     expect(finished).toBeGreaterThan(GAMES * 0.8);
+    if (GAMES >= 40) expect(gamesWithDrops).toBeGreaterThan(0);
 }, 15_000 + GAMES * 1000);

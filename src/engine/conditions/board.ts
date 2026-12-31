@@ -1,3 +1,4 @@
+import { hasCardUnder } from '../cards-under';
 import { ConditionRule, GateContext } from './types';
 import { matchesFilter } from '../abilities/card-filter';
 
@@ -173,8 +174,6 @@ function hasKeyword(card: any, keyword: string, turnManager: any): boolean {
         // Numeric keywords carry their value: "Challenger +2", "Singer 5".
         .some(k => String(k ?? '').toLowerCase().replace(/ \+?\d+$/, '') === wanted);
 }
-
-const hasCardUnder = (card: any) => (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length > 0;
 
 function matchesTerm(candidate: any, term: CardTerm, { turnManager, card }: GateContext): boolean {
     if (term.other && candidate.instanceId === card?.instanceId) return false;

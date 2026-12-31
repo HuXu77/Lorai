@@ -26,9 +26,18 @@ it('says why a character can\'t quest', () => {
     expect(screen.getByRole('button', { name: /Weakling cannot quest due to an effect/ })).toBeDisabled();
 });
 
+it('says what it costs to quest and to challenge, only if it costs something', () => {
+    const { unmount } = menu({ priceOf: () => 1 });
+    expect(screen.getByRole('button', { name: /Quest for 0 Lore – pay 1 ⬡/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Challenge \(1 targets\) – pay 1 ⬡/ })).toBeEnabled();
+    unmount();
+    menu();
+    expect(screen.queryByText(/pay/)).toBeNull();
+});
+
 it('shows why the turn can\'t end, and End Turn can be tried again', () => {
     const onEndTurn = vi.fn();
-    render(<TurnFlow currentTurn={1} currentPhase={TurnPhase.MAIN} activePlayer="player" availableInk={0}
+    render(<TurnFlow currentTurn={1} currentPhase={TurnPhase.MAIN} activePlayer="player"
         onEndTurn={onEndTurn} endTurnProblem="Weakling must quest before you can end your turn." />);
     expect(screen.getByRole('alert')).toHaveTextContent('Weakling must quest');
     fireEvent.click(screen.getByRole('button', { name: /End Turn/ }));

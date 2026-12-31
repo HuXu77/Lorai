@@ -1,6 +1,7 @@
 import { Bot } from '../ai/models';
 import { GameState, GameAction, CardInstance, CardType } from '../engine/models';
 import { ActionType } from '../engine/actions';
+import { payableInk } from '../engine/game-actions/pay-ink';
 import { ChoiceRequest, ChoiceResponse } from '../engine/models';
 import * as readlineSync from 'readline-sync';
 
@@ -203,9 +204,9 @@ export class HumanPlayer {
         }
 
         // Play card actions
-        const availableInk = player.inkwell.filter(c => c.ready).length;
+        const budget = payableInk(player);
         player.hand.forEach(card => {
-            if (card.cost <= availableInk) {
+            if (card.cost <= budget) {
                 actions.push({
                     type: ActionType.PlayCard,
                     playerId: this.playerId,

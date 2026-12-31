@@ -8,9 +8,10 @@
  * - Triggered abilities through the event bus
  */
 
+import { cardsUnder, moveEffect, underArrays } from '../cards-under';
 import { matchesFilter } from '../abilities/card-filter';
 import { spendCostReductions } from '../cost-reductions';
-import { recordSingers } from '../conditions';
+import { recordDropsToPlay, recordSingers } from '../conditions';
 import { keepLocationOnShift } from './move-to-location';
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
@@ -18,7 +19,9 @@ import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 import { chooseAndDiscard } from '../effects/discard';
 import { alternativeCost, payAlternativeCost } from './alternative-cost';
-import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners } from '../turn-manager/card-play-helpers';
+import { askDrops, payableInk, payWith } from './pay-ink';
+import { chooseWayToPlay } from './ways-to-play';
+import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners, singingRequirement } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -41,6 +44,8 @@ export interface PlayOptions {
     byEffect?: boolean;
     /** "… and it enters play exerted." */
     exerted?: boolean;
+    /** The effect says "shift" ('must') or "play or shift" ('may'). Playing for free alone rules Shift out (rule 6.1.7). */
+    shift?: 'may' | 'must';
 }
 
 /**
@@ -62,7 +67,7 @@ async function resolveActionCard(turnManager: TurnManager, card: CardInstance, p
 /** The card a player can play: from their hand, and by an effect from any of their zones or under one of their cards. */
 function findPlayable(player: PlayerState, cardId: string, byEffect?: boolean): CardInstance | undefined {
     const zones = byEffect
-        ? [player.hand, player.discard, player.deck, player.inkwell, player.play.flatMap(host => host.meta?.cardsUnder ?? [])]
+        ? [player.hand, player.discard, player.deck, player.inkwell, player.play.flatMap(cardsUnder)]
         : [player.hand];
     return zones.flat().find(c => c.instanceId === cardId);
 }
@@ -96,7 +101,16 @@ export async function executePlayCard(
     const card = findPlayable(player, cardId, options?.byEffect)
         ?? player.discard.find(c => c.instanceId === cardId && turnManager.abilitySystem.playFromDiscard(c));
     const fromDiscard = card?.zone === ZoneType.Discard;
-    const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
+    let effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
+    if (card && options?.byEffect) {
+        const way = await chooseWayToPlay(turnManager, player, card, options);
+        if (!way) {
+            logger.debug(`${card.name} can't be played now`);
+            return false;
+        }
+        shiftTargetId = way.shiftTargetId;
+        effectiveSingerIds = way.singerIds ?? [];
+    }
     const prepared = card
         ? preparePlay(turnManager, player, card, shiftTargetId, effectiveSingerIds, options)
         : { mode: 'normal' as const, effectiveCost: 0 };
@@ -120,10 +134,13 @@ export async function executePlayCard(
                 fromDiscard,
                 shiftTarget: prepared.shiftTarget,
                 shiftEffect: prepared.shiftEffect,
+                byEffect: options?.byEffect,
+                free: options?.free,
                 effectiveCost: alternative ? 0 : prepared.effectiveCost,
             }
             : {
                 mode: 'sing',
+                byEffect: options?.byEffect,
                 phase: game.state.phase,
                 activeEffects: game.state.activeEffects,
                 singers: prepared.singerCandidates,
@@ -140,6 +157,10 @@ export async function executePlayCard(
         logger.debug(`${card.name} can't be played: an effect forbids it`);
         return false;
     }
+    if (prepared.mode === 'sing' && prepared.singers.some(singer => singer.turnPlayed === game.state.turnCount)) {
+        logger.debug('A drying character can\'t sing');
+        return false;
+    }
     const silenced = prepared.mode === 'sing'
         && prepared.singers.find(singer => turnManager.abilitySystem.isRestricted('sing', singer)
             || (prepared.singers.length === 1 && turnManager.abilitySystem.isRestricted('sing_alone', singer)));
@@ -152,7 +173,7 @@ export async function executePlayCard(
     // the complete attempt has one successful preflight verdict.
     if (alternative && prepared.mode !== 'sing') {
         if (await payAlternativeCost(turnManager, player, card, alternative)) prepared.effectiveCost = 0;
-        else if (player.inkwell.filter(ink => ink.ready).length < prepared.effectiveCost) return false;
+        else if (payableInk(player) < prepared.effectiveCost) return false;
     }
     if (prepared.mode === 'shift') {
         return handleShift(
@@ -161,7 +182,7 @@ export async function executePlayCard(
             card,
             prepared.shiftTarget!,
             prepared.effectiveCost,
-            payload
+            options
         );
     }
     if (prepared.mode === 'sing') {
@@ -186,8 +207,6 @@ function preparePlay(
     singerIds: string[],
     options?: PlayOptions
 ): PreparedPlay {
-    const abilitySystem = turnManager.abilitySystem;
-
     if (shiftTargetId) {
         const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
         const shiftEffect = shiftAbility(turnManager, player, card);
@@ -196,7 +215,7 @@ function preparePlay(
             mode: 'shift',
             shiftTarget,
             shiftEffect,
-            effectiveCost: shiftEffect ? shiftCost(turnManager, player, card, shiftTarget) : 0,
+            effectiveCost: shiftEffect && !options?.free ? shiftCost(turnManager, player, card, shiftTarget) : 0,
         };
     }
 
@@ -209,30 +228,17 @@ function preparePlay(
                 singingValue: singer ? turnManager.getSingingValue(singer) : 0,
             };
         });
-        const singTogetherEffect = card.parsedEffects?.find((effect: any) =>
-            effect.action === 'keyword_sing_together' ||
-            effect.keyword === 'sing_together' ||
-            (effect.type === 'static' && effect.keyword === 'sing_together') ||
-            (effect.type === 'static' && effect.effects?.some((nested: any) => nested.type === 'sing_together'))
-        ) as any;
-        const hasSingTogetherKeyword = card.keywordAbilities?.includes('Sing Together');
-        const requiredSingingValue = singTogetherEffect
-            ? (singTogetherEffect.amount || singTogetherEffect.value || card.cost)
-            : hasSingTogetherKeyword
-                ? card.cost
-                : abilitySystem.getModifiedCost(card, player);
-
         return {
             mode: 'sing',
             singers: singerCandidates.flatMap(candidate => candidate.card ? [candidate.card] : []),
             singerCandidates,
-            requiredSingingValue,
+            requiredSingingValue: singingRequirement(card),
         };
     }
 
     return {
         mode: 'normal',
-        effectiveCost: options?.free ? 0 : abilitySystem.getModifiedCost(card, player),
+        effectiveCost: options?.free ? 0 : turnManager.abilitySystem.getModifiedCost(card, player),
     };
 }
 
@@ -287,6 +293,29 @@ function stackOnto(top: CardInstance, below: CardInstance): void {
 }
 
 /**
+ * What effects did to the covered characters stays with the new one; their own text doesn't (rule
+ * 8.10.5). What was under them is under it now.
+ */
+function takeOver(turnManager: TurnManager, card: CardInstance, covered: CardInstance[]): void {
+    for (const effect of turnManager.game.state.activeEffects as any[]) {
+        // Those of its text are worked out anew
+        if (!['while_active', 'while_condition'].includes(effect.duration)) moveEffect(effect, covered, card);
+    }
+    const shields = covered.flatMap(c => c.damageShields ?? []);
+    card.damageShields = shields.length ? shields : undefined;
+
+    const under = [...new Set(covered.flatMap(c => underArrays(c).flat()))];
+    for (const c of covered) {
+        delete c.cardsUnder;
+        delete c.damageShields;
+        if (c.meta) delete c.meta.cardsUnder;
+    }
+    delete card.cardsUnder;
+    card.meta = { shiftedUnder: covered[0], ...(under.length && { cardsUnder: under }) };
+    if (covered[1]) stackOnto(covered[0], covered[1]);
+}
+
+/**
  * Handle Shift: Play card onto existing character with reduced cost
  */
 async function handleShift(
@@ -295,16 +324,17 @@ async function handleShift(
     card: CardInstance,
     shiftTarget: CardInstance,
     inkCost: number,
-    payload?: any
+    options?: PlayOptions
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
 
     const partner = await chooseShiftPartner(turnManager, player, card, shiftTarget);
     const covered = partner ? [shiftTarget, partner] : [shiftTarget];
+    const drops = await askDrops(turnManager, player, inkCost, { card, abilityName: 'Shift' });
 
     // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
-    const discard = shiftDiscard(player, card);
+    const discard = options?.free ? null : shiftDiscard(player, card);
     if (discard) {
         await chooseAndDiscard(turnManager, player, discard.amount, {
             source: card, asCost: true, only: other => discard.payable.includes(other),
@@ -318,58 +348,44 @@ async function handleShift(
 
     spendCostReductions(player, card, true);
 
-    // Pay ink
-    let paid = 0;
-    for (const ink of player.inkwell) {
-        if (ink.ready && paid < inkCost) {
-            ink.ready = false;
-            paid++;
-        }
-    }
-
-    const entersExerted = abilitySystem.playFromDiscard(card)?.entersExerted;
+    const entersExerted = options?.exerted || (!options?.byEffect && abilitySystem.playFromDiscard(card)?.entersExerted);
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
     moveCardToZone(player, card, ZoneType.Play, 'played');
+    recordDropsToPlay(turnManager, card, drops);
 
     // Inherit state: of two characters, exerted and drying win (rule 8.10.4.2)
     card.ready = covered.every(c => c.ready) && !entersExerted;
     card.damage = covered.reduce((sum, c) => sum + c.damage, 0);
     card.turnPlayed = Math.max(...covered.map(c => c.turnPlayed));
     keepLocationOnShift(card, shiftTarget);
-    // What the covered character did with its own abilities says nothing about the new card's
-    const { usedAbilities, triggeredThisTurn, lastBanishedForCost, ...kept } = (shiftTarget.meta ?? {}) as any;
-    card.meta = { ...kept, shiftedUnder: shiftTarget };
-    if (partner) {
-        player.play = player.play.filter(c => c !== partner);
-        const under = covered.flatMap(c => c.meta?.cardsUnder ?? []);
-        if (under.length) card.meta!.cardsUnder = under;
-        stackOnto(shiftTarget, partner);
-    }
+    if (partner) player.play = player.play.filter(c => c !== partner);
+    takeOver(turnManager, card, covered);
+    // "Temporary Shift" (temporary-shift.ts). The parser drops the word, so this asks the printed keyword.
+    if (card.abilities?.some(ability => /^temporary\b.*\bshift/i.test(ability.keyword ?? ''))) card.meta.temporary = true;
     applyNextCardModifiers(turnManager, player, card);
 
-    // CRITICAL FIX: Update ability system
-    // 1. Unregister the old card (remove its listeners)
-    if (abilitySystem) {
-        covered.forEach(c => abilitySystem.unregisterCard(c));
-    }
-
-    // 2. Register the new card (add its listeners)
-    if (abilitySystem) {
-        abilitySystem.registerCard(card);
-    }
+    // Paid now that the card has left the hand, and before it listens itself. What this triggers can wait for a player
+    const paying = payWith(turnManager, player, inkCost, drops, card);
+    abilitySystem.registerCard(card);
+    covered.forEach(c => {
+        abilitySystem.moveGrantedAbilities(c, card);
+        abilitySystem.unregisterCard(c);
+    });
+    turnManager.recalculateEffects();
 
     logger.action(player.name, `Shifted ${card.name} onto ${covered.map(c => c.name).join(' and ')}`, {
         card,
-        cost: paid,
+        cost: inkCost,
         shiftTarget: shiftTarget,
         type: 'shift'
     });
 
     // "When you play a Floodborn character on this card": all the covered card still listens for
-    covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
+    covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn || ability.triggerFilter?.isShiftOnSelf)
         .forEach((ability: any) => abilitySystem.registerAbility(c, ability)));
+    await paying;
 
     // Emit CARD_PLAYED event (triggers abilities registered via event system)
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
@@ -474,21 +490,16 @@ async function handleNormalPlay(
         logger.debug(`Playing ${card.name} for free.`);
     }
 
+    const drops = await askDrops(turnManager, player, effectiveCost, { card });
     spendCostReductions(player, card);
-
-    // Pay cost
-    let paid = 0;
-    for (const ink of player.inkwell) {
-        if (ink.ready && paid < effectiveCost) {
-            ink.ready = false;
-            paid++;
-        }
-    }
 
     // Move card to its destination before resolving targets.
     const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
+    recordDropsToPlay(turnManager, card, drops);
+    // Paid now that the card has left the hand, and before its own abilities listen
+    await payWith(turnManager, player, effectiveCost, drops, card);
 
     // Resolve target
     const targetCard = await resolveTarget(turnManager, targetId);

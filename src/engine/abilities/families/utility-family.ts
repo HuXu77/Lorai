@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, takeCardFromTop } from '../../state';
 import { inTurnOrder } from '../../effects/discard';
+import { getInkDrops } from '../../effects/ink-drops';
 
 /**
  * Utility Family Handler
@@ -90,6 +91,12 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                     }
                 }
                 this.turnManager.logger.info(`[Utility] 🎨 Gained ${inkAmount} ink`);
+                break;
+
+            case 'get_ink_drops':
+                for (const who of await this.executor.resolvePlayerTargets(effect.target, context)) {
+                    await getInkDrops(this.turnManager, who, effect.amount, card);
+                }
                 break;
 
             case 'lore':

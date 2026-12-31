@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { parseToAbilityDefinition } from '../../../engine/ability-parser';
 import { knowsLegacyCondition } from '../../../engine/conditions/legacy';
 import { allowsChallengingReady, forbiddenActions } from '../../../engine/abilities/static-restrictions';
+import { fixedGaps, isGap } from '../hyperia-city-gaps';
 
 /**
  * Guard against conditions stored in the pre-gate formats (`ability.condition`,
@@ -119,7 +120,10 @@ const describeSpots = (spots: Iterable<[string, Set<string>]>) =>
 
 describe('Every legacy condition is evaluated by the code that handles it', () => {
     const allCards = JSON.parse(fs.readFileSync(path.join(ROOT, 'allCards.json'), 'utf8')).cards;
-    const broken = findBroken(allCards, parseToAbilityDefinition as any);
+    const all = findBroken(allCards, parseToAbilityDefinition as any);
+    const broken = new Map([...all]
+        .map(([spot, cards]) => [spot, new Set([...cards].filter(name => !isGap('legacy condition', name)))] as const)
+        .filter(([, cards]) => cards.size));
     const affected = new Set([...broken.values()].flatMap(cards => [...cards]));
     if (process.env.PRINT_BROKEN) {
         process.stdout.write(`\nBROKEN ${broken.size} spots, ${affected.size} cards\n${describeSpots(broken)}\n`);
@@ -127,6 +131,7 @@ describe('Every legacy condition is evaluated by the code that handles it', () =
 
     it('finds no broken condition outside the known list', () => {
         const fresh = [...broken].filter(([spot]) => !KNOWN_SPOTS.has(spot));
+        expect(fixedGaps('legacy condition', [...all.values()].flatMap(cards => [...cards])), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
         expect(fresh.length, `Nothing evaluates these conditions:\n${describeSpots(fresh)}`).toBe(0);
     });
 
