@@ -11,18 +11,6 @@ import { PatternHandler } from './types';
 import { describeCards } from '../pattern-matchers';
 
 export const keywordGrantPatterns: PatternHandler[] = [
-    // "Your other characters gain the Detective classification."
-    {
-        name: 'grant_classification',
-        pattern: /gain (?:the )?(.+) classification/i,
-        handle: (text, match) => [{
-            type: 'grant_classification',
-            classification: match[1].trim(),
-            target: { type: 'all_characters', filter: { mine: true, other: true } }
-        }],
-        priority: 100
-    },
-
     // "Your Prince and King characters gain Resist +1."
     {
         name: 'your_characters_gain_keyword',

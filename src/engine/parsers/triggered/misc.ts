@@ -1145,7 +1145,8 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 },
                 effects: [{
                     type: 'ready',
-                    target: { type: 'self' }
+                    target: { type: 'self' },
+                    optional: true
                 }],
                 rawText: text
             } as any;

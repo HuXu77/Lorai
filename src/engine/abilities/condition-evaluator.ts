@@ -73,7 +73,7 @@ export class ConditionEvaluator {
             case 'outcome_stat':
                 // "Gain lore equal to the discarded character's ◊"
                 // "… equal to that location's ◊": where the chosen character is
-                return outcomeCards(context, expr.step)
+                return ((expr.step as string) === 'self' ? [context.card] : outcomeCards(context, expr.step))
                     .map(card => expr.of === 'location' ? this.locationCard(card) : card)
                     .reduce((sum, card) => sum + (card?.[expr.stat] ?? 0), 0);
 

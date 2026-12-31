@@ -63,7 +63,8 @@ describe('Shift Mechanic Reproduction', () => {
             getLostKeywords: () => [],
             playFromDiscard: () => undefined,
             ownStaticEffects: () => [],
-            grantActivatedAbilities: () => {}
+            grantActivatedAbilities: () => {},
+            grantClassifications: () => {}
         };
     });
 

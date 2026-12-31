@@ -63,6 +63,8 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
         });
     });
 
+    turnManager.abilitySystem.grantClassifications();
+
     /** Who a continuous effect applies to, by the same rule getModifiedStat and getModifiedKeywords use. */
     const targetsOf = (source: CardInstance, target: any) =>
         players.flatMap(p => p.play).filter(c => turnManager.abilitySystem.staticEffectTargets(c, target, source));

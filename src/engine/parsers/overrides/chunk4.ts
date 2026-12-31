@@ -186,11 +186,7 @@ export const chunk4Overrides: Record<string, any[]> = {
       effects: [
         {
           type: "draw",
-          amount: {
-            type: "attribute_of_target",
-            attribute: "lore",
-            target: { type: "location_at_self" } as any
-          }
+          amount: { type: "outcome_stat", step: "self", stat: "lore", of: "location" } as any
         }
       ]
     }

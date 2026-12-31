@@ -206,7 +206,7 @@ function parseChange(sentence: string, may: boolean, told: Told): Step | null {
     const played = target.type === 'outcome' && !/ this turn$/.test(worded) ? ' this turn' : '';
     const effects = parseCharacterChanges(`They ${worded.slice(m[1].length + 1)}${played}`);
     if (!effects || effects.some(effect => !effect.duration)) return null;
-    return { effects: effects.map((effect, i) => ({ ...effect, target: i === 0 ? target : SAME })), ...about(target), ours: !!target.count };
+    return { effects: effects.map((effect, i) => ({ ...effect, target: i === 0 ? target : SAME })), ...about(target), ours: !!target.count || !!target.filter?.excludeSelf };
 }
 
 /** What a step on this target leaves for the next one. Only a choice can be asked about later. */

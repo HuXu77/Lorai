@@ -182,7 +182,7 @@ describe('Generated Execution Tests Batch 1', () => {
             const player = test.getPlayer('Player 1');
             
             // Setup
-            test.setHand('Player 1', ['Mirabel Madrigal - Curious Child']);
+            test.setHand('Player 1', ['Mirabel Madrigal - Curious Child', 'Hakuna Matata']); // a song to reveal
             test.setInk('Player 1', 10); // sufficient ink
             
             const initialLore = player.lore;
