@@ -71,13 +71,13 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.12 | Location buffs "while here" | `parsers/while-here.ts`, `effects/recalculate.ts` | ✅ 2026-12-30 (51 → 35 cards; 18 locations. Hundred Acre Island - Pooh's Home is 2.24) |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
 | 2.14 | Effects with no handler on 14 cards ("reveal the top card, if it's …", Desperate Plan, Dinner Bell, Remember Who You Are) | `parsers/outcome-parser.ts` | ✅ 2026-12-30 (61 → 51 cards) |
-| 2.15 | Wisdom of the Willow resolves once and never listens (99 Puppies and Steal from the Rich were fixed in 2.26) | `parsers/this-turn-trigger.ts` | ☐ |
-| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
+| 2.15 | Wisdom of the Willow resolves once and never listens (99 Puppies and Steal from the Rich were fixed in 2.26) | `parsers/this-turn-trigger.ts` | 🔄 |
+| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | 🔄 |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | One way to discard, which asks about prevention first (Kronk - Laid Back, Magica De Spell - Cruel Sorceress); the player chooses, never the engine; discard costs are really paid | `effects/discard.ts`, `discard-guard.test.ts` | ✅ 2026-12-30 (dropped conditions 1 → 0) |
 | 2.19 | **Duplicated and lost cards**: every zone move goes through one function that uses the owner's zones; random full games are now part of the test suite (`random-games.test.ts`) | `state.ts`, zone moves | ✅ 2026-12-30 (105 of 500 games affected → 0 of 4,500) |
 | 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
-| 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
+| 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | 🔄 |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 | 2.23a | Common effect types that did nothing: into the inkwell, lore loss with a gain, "⟳ — chosen character gains …", can't quest / be challenged, damage counters, random discards | effect handlers and their emitters | ✅ 2026-12-30 (66 types on 93 cards → 46 on 48) |
 | 2.23b | The remaining one-card types: 46 types on 48 cards. One is left: `steal_card` (needs The Reforged Crown, which is not in the card data) | `parsers/whole-bodies.ts`, `families/*` | ✅ 2026-12-30 |
@@ -90,6 +90,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.29 | "Must quest" and "must challenge" (Reckless) are enforced before a turn can end, in the engine, bot and UI; "can't quest during their next turn" works | `game-actions/must-act.ts`, `static-restrictions.ts` | ✅ 2026-12-30 |
 | 2.30 | What a player and the bot are offered matches what the engine allows: ability costs and reasons in the card menu, "⟳ one of your …" as a cost, every Shift variant for the bot, the bot always ends its turn. Abilities without "once" can be repeated (~20 cards); a bot still uses each once a turn | `use-ability.ts` `abilityProblem`, `card-play-helpers.ts` `shiftOptions`, `ai/bot-turn.ts` | ✅ 2026-12-31 |
 | 2.31 | Filters mean what the card says: 75 kinds of unread or impossible filter on 218 cards → 0, with a guard. The opponent makes their own choices, also on ties | `card-filter.ts`, `parsers/{pattern-matchers,opponent-choice-parser}.ts`, `filter-key-guard.test.ts` | ✅ 2026-12-31 |
+| 2.32 | Limits and costs that are dropped: "N ¤ or less" (Sisu - Empowered Sibling and ~11 more), misread ability costs (Prince John - Gold Lover and ~8 more), with a guard for each | `parsers/*`, new guards | 🔄 |
+| 2.33 | Order of play: start- and end-of-turn triggers finish before the game goes on; every way of playing or inking a card goes through one path and is announced; discounts on Shift; both characters go under a Combo or Duo Shift | `phases/`, `actions.ts`, `play-card-action.ts`, `families/*` | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -270,3 +272,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   shuffles your hand away. Not yet deployed.
 - **2026-12-31** — 2.31 merged. Also fixed: Escape Plan took every character, and Yzma - Scary Beyond All Reason and three others shuffled away a
   card from your hand. Not yet deployed.
+- **2026-12-31** — Deployed `cd3612a` (2.8, 2.30, 2.31): 6,390 unit tests, 525 browser tests, clean build and 1,200 random games passed.
+- **2026-12-31** — Next wave started: 2.32, 2.33, and 2.15 with 2.16 and 2.21.
