@@ -13,7 +13,7 @@ import { parseOutcomeAction } from './parsers/outcome-parser';
 import { parseKeywords } from './parsers/keyword-parser';
 import { stripAbilityName } from './parsers/ability-cleaner';
 import { ManualOverrides } from './parsers/manual-overrides';
-import { extractGate, hasLegacyCondition } from './conditions';
+import { extractGate, hasLegacyCondition, parseClause } from './conditions';
 import { extractPartialGate, PartialGate } from './conditions/partial';
 
 /**
@@ -256,7 +256,7 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
             text = stripAbilityName(text);
             // An action has no ability names, but its first words can be mistaken for one ("Shuffle your deck").
             const whole = beforeStrip.replace(/\s+/g, ' ').trim();
-            if (card.type === 'Action' && parseOutcomeAction(whole, card, [])) text = whole;
+            if (card.type === 'Action' && (/^For the rest of this turn, /.test(whole) || parseOutcomeAction(whole, card, []))) text = whole;
             if (beforeStrip !== text) {
                 log(`  After name strip: "${text.substring(0, 100)}..."`);
             }
@@ -340,6 +340,26 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
             ...ability, rawText: text,
             ...(ability.type === 'triggered' && { triggerFilter: { ...(ability as any).triggerFilter, target: 'self' } }),
         } as AbilityDefinition)));
+        return;
+    }
+
+    // "During your turn, the first time you move a character here, …"; "The first time … each turn, …"
+    const firstTime = text.replace(/^During your turn, the first time /i, 'Once during your turn, whenever ')
+        .replace(/^The first time ([^,.]+) each turn,/i, 'Once per turn, whenever $1,');
+    // Flotsam: the same as that ability on each Jetsam, for as long as Flotsam is in play
+    const eachOf = firstTime.replace(/^Your characters named (\w+) gain “When this character ([^,“”]+), return this card to your hand\.”$/,
+        'Whenever one of your characters named $1 $2, return that card to your hand.');
+    // "While you have 3 or more characters here, you may banish this location to …" (Pride Lands): the
+    // clause is about using it, and no longer holds once the location is banished to pay for it.
+    const usable = text.match(/^While ([^,.]+ here), you may (banish this location) to (.+)$/i);
+    const usableWhile = usable && parseClause(usable[1]);
+    if (eachOf !== text || usableWhile) {
+        const parsed: AbilityDefinition[] = [];
+        const reworded = usableWhile ? `Banish this location — ${usable![3].charAt(0).toUpperCase()}${usable![3].slice(1)}` : eachOf;
+        parseGatedAbility(reworded, card, parsed);
+        // "When this character …" in the printed text would make the event bus take it for Flotsam's own
+        const rawText = eachOf === firstTime ? text : eachOf;
+        abilities.push(...parsed.map(ability => ({ ...ability, rawText, ...(usableWhile && { usableWhile }) } as AbilityDefinition)));
         return;
     }
 

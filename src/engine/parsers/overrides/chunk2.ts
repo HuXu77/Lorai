@@ -69,25 +69,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 4. Lilo - Bundled Up
-  "Lilo - Bundled Up": [
-    {
-      type: "triggered",
-      abilityName: "EXTRA LAYERS",
-      event: GameEvent.CARD_DAMAGED,
-      eventConditions: [
-        { type: "during_opponent_turn_first_time" } as any
-      ],
-      effects: [
-        {
-          type: "prevent_next_damage",
-          target: { type: "self" },
-          amount: "all"
-        } as any
-      ]
-    }
-  ],
-
   // 5. Monterey Jack - Watchful Ranger
   "Monterey Jack - Watchful Ranger": [
     {

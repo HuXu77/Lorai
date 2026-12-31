@@ -417,6 +417,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
     }));
 
     afterKeywords.forEach(apply => apply());
+    turnManager.abilitySystem.grantActivatedAbilities();
 
     // Apply Global/Active Effects (Modifications)
     turnManager.game.state.activeEffects.forEach(effect => {

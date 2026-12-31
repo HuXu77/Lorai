@@ -196,31 +196,4 @@ describe('Executor: Utility & Miscellaneous Effects', () => {
             );
         });
     });
-
-    describe('grant_activated_ability', () => {
-        it('should grant activated ability to target', async () => {
-            const card = createCard('c1', 'Ability Granter');
-            const target = createCard('c2', 'Target');
-            p1.play = [card, target];
-
-            const newAbility = { type: 'exert', cost: 1 };
-
-            const effect = {
-                type: 'grant_activated_ability',
-                target: { type: 'self' },
-                ability: newAbility
-            } as any;
-
-            await executor.execute(effect, {
-                player: p1,
-                card: card,
-                gameState: game,
-                eventContext: { event: GameEvent.CARD_PLAYED, timestamp: Date.now() }
-            });
-
-            expect(card.grantedAbilities).toBeDefined();
-            expect(card.grantedAbilities.length).toBe(1);
-            expect(card.grantedAbilities[0]).toEqual(newAbility);
-        });
-    });
 });

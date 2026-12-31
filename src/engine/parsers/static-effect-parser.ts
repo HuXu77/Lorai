@@ -207,25 +207,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Pride Lands: "While you have 3 or more characters here, you may banish this location to play a character from your discard for free."
-    const prideLandsMatch = text.match(/^while you have (\d+) or more characters here, you may banish this location to play a character from your discard for free/i);
-    if (prideLandsMatch) {
-        const threshold = parseInt(prideLandsMatch[1]);
-        effects.push({
-            type: 'conditional_activated_ability',
-            condition: { type: 'characters_at_location', count: threshold, comparison: 'gte' },
-            activation: {
-                cost: { type: 'banish_self' },
-                effect: {
-                    type: 'play_from_discard',
-                    target: { type: 'character' },
-                    free: true
-                }
-            }
-        });
-        return effects;
-    }
-
     // Seeking the Half Crown: "For each Sorcerer character you have in play, you pay 1 ⬡ less to play this action."
     // Tramp: "For each character you have in play, you pay 1 ⬡ less to play this character."
     // Sheriff: "For each item you have in play, you pay 1 ⬡ less to play this character."
@@ -530,7 +511,7 @@ export function parseStaticEffects(text: string): any[] {
     // "Opposing items enter play exerted."
     if (text.match(/^opposing items enter play exerted/i)) {
         effects.push({
-            type: 'enters_play_exerted',
+            type: 'enter_play_exerted',
             target: { type: 'all_opposing_items' }
         });
         return effects;
@@ -827,18 +808,6 @@ export function parseStaticEffects(text: string): any[] {
         });
     }
 
-    // CAMPAIGN: Monumental Scarab - "they may pay 3 ⬡ each to banish this character"
-    const payBanishMatch = text.match(/they may pay (\d+) ⬡ each to banish this character/i);
-    if (payBanishMatch) {
-        effects.push({
-            type: 'ability_grant', // Grant ability to opponents? Or just static effect?
-            // "During their turn they may pay..." = Static permission/ability.
-            // Let's model it as a static effect that grants an action/ability to opponents.
-            ability: 'pay_ink_to_banish',
-            cost: parseInt(payBanishMatch[1])
-        });
-    }
-
     // CAMPAIGN: Sand Wave
     if (text.match(/Return all opposing exerted characters to their Illumineers' hands/i)) {
         effects.push({
@@ -969,6 +938,17 @@ export function parseStaticEffects(text: string): any[] {
             ...(gate && { condition: { type: 'unless_gate', gate } })
         });
         return effects;
+    }
+
+    // RC - Remote-Controlled Car: a price for each quest and challenge, not a prohibition
+    const toll = text.match(/^this character can't quest or challenge unless you pay (\d+) ⬡\.?$/i);
+    if (toll) {
+        return [{ type: 'restriction', restriction: 'cant_challenge_or_quest', unlessPay: Number(toll[1]), target: { type: 'self' } }];
+    }
+
+    // Lilo - Bundled Up
+    if (/^during each opponent's turn, the first time this character would take damage, s?he takes no damage instead\.?$/i.test(text)) {
+        return [{ type: 'prevent_first_damage', target: { type: 'self' } }];
     }
 
     // Willie the Giant: "This character can't quest or challenge unless you put a card under him this turn."
@@ -1548,34 +1528,6 @@ export function parseStaticEffects(text: string): any[] {
                 ]
             }
         });
-        return effects;
-    }
-
-    // PHASE 2B: Characters gain compound abilities while here (Sherwood Forest)
-    // "Characters gain Ward and "⟳, 1 ⬡ — Deal 2 damage to chosen damaged character" while here."
-    const compoundWhileHereMatch = text.match(/^characters gain (.+) and "?(.+?)"? while here/i);
-    if (compoundWhileHereMatch) {
-        const firstGrant = compoundWhileHereMatch[1].trim();
-        const secondGrant = compoundWhileHereMatch[2].trim().replace(/^[""]|[""]$/g, '');
-
-        // First grant - likely a keyword
-        if (firstGrant.match(/^(ward|evasive|support|bodyguard)/i)) {
-            effects.push({
-                type: 'grant_keyword',
-                keyword: firstGrant.toLowerCase(),
-                target: { type: 'all_characters', filter: { at_this_location: true } },
-                condition: { type: 'while_at_this_location' }
-            });
-        }
-
-        // Second grant - likely an activated ability
-        effects.push({
-            type: 'grant_activated_ability_while_here',
-            abilityText: secondGrant,
-            target: { type: 'all_characters', filter: { at_this_location: true } },
-            condition: { type: 'while_at_this_location' }
-        });
-
         return effects;
     }
 
@@ -4494,21 +4446,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Hercules - Manipulated Hero: "During the opposing players' turn, they may together pay 3 lore to banish this character."
-    if (text.match(/during the opposing players' turn, they may together pay (\d+) lore to banish this character/i)) {
-        const loreCost = parseInt(text.match(/pay (\d+) lore/i)![1]);
-        effects.push({
-            type: 'granted_ability_to_opponent',
-            ability: {
-                type: 'activated',
-                costs: [{ type: 'lore', amount: loreCost }],
-                effects: [{ type: 'banish', target: { type: 'this_character' } }],
-                condition: { type: 'opponents_turn' }
-            }
-        });
-        return effects;
-    }
-
     // Ariel's Grotto: "While you have 3 or more items in play, this location gets +2 ◊."
     if (text.match(/while you have (\d+) or more items in play, this location gets ([+-]\d+) (lore|◊)/i)) {
         const itemThreshold = parseInt(text.match(/have (\d+) or more/i)![1]);
@@ -4609,38 +4546,6 @@ export function parseStaticEffects(text: string): any[] {
                     subtype,
                     at_location: true
                 }
-            }
-        });
-        return effects;
-    }
-
-    // Bad-Anon - Villain Support Center: "Villain characters gain "⟳, 3 ⬡ — Play a character with the same name as this character for free" while here."
-    // Note: Card text uses smart quotes ("") instead of straight quotes ("")
-    if (text.match(/(.+?) characters gain [“”"](.+?)[“”"] while here/i)) {
-        const subtypeMatch = text.match(/(.+?) characters gain/i);
-        const abilityTextMatch = text.match(/gain [“”"](.+?)[“”"] while/i);
-        const subtype = subtypeMatch![1];
-        const abilityText = abilityTextMatch![1];
-
-        // Parse the granted ability (simplified - assumes it's an activated ability with costs)
-        // "⟳, 3 ⬡ — Play a character with the same name as this character for free"
-        effects.push({
-            type: 'grant_activated_ability',
-            target: {
-                type: 'characters_here',
-                filter: { subtype }
-            },
-            grantedAbility: {
-                type: 'activated',
-                costs: [{ type: 'exert' }, { type: 'ink', amount: 3 }],
-                effects: [{
-                    type: 'play_for_free',
-                    target: {
-                        type: 'card_from_hand',
-                        filter: { name: 'same_name_as_self' }
-                    }
-                }],
-                rawText: abilityText
             }
         });
         return effects;

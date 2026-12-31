@@ -3910,6 +3910,11 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             }
         }
 
+        if (finalAmount > 0 && this.abilitySystem.preventsFirstDamage(card)) {
+            this.logger.effect(player.name, 'Prevented', `${card.name} takes no damage`);
+            finalAmount = 0;
+        }
+
         if (finalAmount > 0) {
             card.damage += finalAmount;
             this.logger.effect(player.name, 'Damage', `${card.name} took ${finalAmount} damage`, {

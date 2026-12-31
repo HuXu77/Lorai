@@ -68,6 +68,10 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
             }
+            case 'grant_activated_ability': // "Your characters gain “⟳ — …” this turn": read by grantActivatedAbilities
+                this.addModification(effect.type, { ability: effect.ability }, effect.duration, context,
+                    { targetCardIds: (await this.resolveTargets(effect.target, context)).map((card: any) => card.instanceId) });
+                break;
             case 'modify_sing_cost': // "counts as having +3 cost to sing songs": read by TurnManager.getSingingValue
             case 'add_subtype': // "give chosen character the Hunny classification": applied by recalculateEffects
                 for (const card of await this.resolveTargets(effect.target, context)) {

@@ -179,7 +179,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
     // 6. Use Ability
     // A player may repeat an ability while they can pay for it. A bot doesn't: it would spend its whole hand on one.
-    player.play.forEach(card => card.parsedEffects?.forEach((ability, abilityIndex) => {
+    // Some of an opponent's cards have abilities for this player to use (Hercules - Manipulated Hero).
+    [...player.play, ...(opponent?.play ?? [])].forEach(card => card.parsedEffects?.forEach((ability, abilityIndex) => {
         if (isActivated(ability) && !usedThisTurn(manager, card, abilityIndex) && !abilityProblem(manager, player, card, abilityIndex)) {
             actions.push({ type: ActionType.UseAbility, playerId, cardId: card.instanceId, abilityIndex });
         }

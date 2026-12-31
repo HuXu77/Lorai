@@ -6,6 +6,8 @@ import { chooseAndDiscard, discardCards } from '../effects/discard';
 import { banishCard } from '../combat/banishment';
 import { dealDamage } from '../combat/deal-damage';
 import { GameEvent, EventContext } from '../abilities';
+import { gateOpen } from '../conditions';
+import { payInk, readyInk } from './pay-ink';
 
 const isType = (card: CardInstance, type: string) => (card.type || '').toLowerCase() === type;
 
@@ -45,6 +47,7 @@ export function activationCost(ability: any): ActivationCost {
             else cost.exert = true;
         }
         if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
+        if (c.type === 'lore') cost.lore = c.amount;
         if (c.type === 'damage_self') cost.damageSelf = c.amount;
         if (c.type === 'discard') {
             cost.discard = (cost.discard || 0) + (c.amount || 0);
@@ -86,6 +89,8 @@ export function abilityProblem(turnManager: TurnManager, player: PlayerState, ca
     if (!ability) return 'there is no such ability';
     // 'on_start_turn' is for optional triggers handled manually
     if (!isActivated(ability) && ability.trigger !== 'on_start_turn') return 'it is not an activated ability';
+    if ((ability.usableBy === 'opponents') === player.play.some(c => c.instanceId === card.instanceId)) return 'it is for the other player to use';
+    if (!gateOpen(ability.usableWhile, { turnManager, player, card })) return 'its condition is not met';
     if (isOncePerTurn(ability) && usedThisTurn(turnManager, card, abilityIndex)) return 'already used this turn';
     return whyUnpayable(turnManager, player, card, costNow(turnManager, card, ability));
 }
@@ -100,8 +105,8 @@ export function whyUnpayable(turnManager: TurnManager, player: PlayerState, card
         const { subtype, cardType } = cost.exertOther;
         return `no ${[subtype, cardType].filter(Boolean).join(' ')} to exert`;
     }
-    const readyInk = player.inkwell.filter(i => i.ready).length;
-    if (cost.ink && readyInk < cost.ink) return `not enough ink (need ${cost.ink}, have ${readyInk})`;
+    if (cost.ink && readyInk(player) < cost.ink) return `not enough ink (need ${cost.ink}, have ${readyInk(player)})`;
+    if (cost.lore && player.lore < cost.lore) return `not enough lore (need ${cost.lore}, have ${player.lore})`;
     if (cost.discard && discardable(player, cost).length < cost.discard) return `not enough cards to discard (need ${cost.discard})`;
     return null;
 }
@@ -116,7 +121,7 @@ export async function executeUseAbility(
     abilityIndex: number,
     payload?: any
 ): Promise<boolean> {
-    const card = player.play.find(c => c.instanceId === cardId);
+    const card = Object.values(turnManager.game.state.players).flatMap(p => p.play).find(c => c.instanceId === cardId);
     if (!card) return false;
 
     const problem = abilityProblem(turnManager, player, card, abilityIndex);
@@ -156,15 +161,8 @@ export async function executeUseAbility(
     if (cost.exert) exerted.push(card);
     for (const c of exerted) c.ready = false;
 
-    if (cost.ink) {
-        let paid = 0;
-        for (const inkCard of player.inkwell) {
-            if (inkCard.ready && paid < cost.ink) {
-                inkCard.ready = false;
-                paid++;
-            }
-        }
-    }
+    if (cost.ink) payInk(player, cost.ink);
+    if (cost.lore) player.lore -= cost.lore;
     if (cost.discard) {
         const { discardType } = cost;
         const context: any = { card, player, abilityName: effectAny.abilityName, abilityText: effectAny.rawText };

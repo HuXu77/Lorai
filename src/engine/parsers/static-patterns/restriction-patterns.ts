@@ -105,7 +105,7 @@ export const restrictionPatterns: PatternHandler[] = [
         name: 'opposing_items_exerted',
         pattern: /^opposing items enter play exerted/i,
         handle: () => [{
-            type: 'enters_play_exerted',
+            type: 'enter_play_exerted',
             target: { type: 'all_opposing_items' }
         }],
         priority: 60

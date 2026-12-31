@@ -6,7 +6,7 @@
  */
 
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
-import { allowsChallengingReady, forbiddenActions, isInForce, RestrictedAction, restrictsChallenger } from './static-restrictions';
+import { allowsChallengingReady, forbiddenActions, isInForce, pricedActions, RequiredAction, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
@@ -259,6 +259,34 @@ export class AbilitySystemManager {
         }
     }
 
+    /**
+     * Give every card in play the abilities others grant it now ("Your characters with Reckless gain
+     * “⟳ — Gain 1 lore.”"), and take away those no longer granted. They come after its own, so that the
+     * index an ability is used by stays the same. Called by recalculateEffects, once keywords are known.
+     */
+    grantActivatedAbilities(): void {
+        const { players, activeEffects } = this.turnManager.game.state;
+        const statics = [...this.activeStaticEffects(e => e.type === 'grant_activated_ability')];
+        const isGranted = (ability: any) => ability.grantedBy !== undefined;
+        for (const player of Object.values(players) as any[]) {
+            for (const card of player.play) {
+                const granted = [
+                    ...statics.filter(([source, effect]) => this.staticEffectTargets(card, effect.target, source))
+                        .map(([source, effect]) => ({ ...effect.ability, grantedBy: source.instanceId })),
+                    ...(activeEffects as any[]).filter(e => e.modificationType === 'grant_activated_ability' && e.targetCardIds.includes(card.instanceId))
+                        .map(e => ({ ...e.params.ability, grantedBy: e.sourceCardId })),
+                ];
+                // A new array: copies of a card share the one they were parsed to
+                if (granted.length > 0 || card.parsedEffects?.some(isGranted)) {
+                    card.parsedEffects = [...(card.parsedEffects ?? []).filter((a: any) => !isGranted(a)), ...granted];
+                }
+            }
+            for (const card of [...player.hand, ...player.discard, ...player.deck, ...player.inkwell]) {
+                if (card.parsedEffects?.some(isGranted)) card.parsedEffects = card.parsedEffects.filter((a: any) => !isGranted(a));
+            }
+        }
+    }
+
     /** "Your Gargoyle characters lose the Stone by Day ability." (Angela - Night Warrior) */
     private hasLostAbility(card: any, ability: any): boolean {
         const name = ability.abilityName?.toLowerCase();
@@ -307,6 +335,23 @@ export class AbilitySystemManager {
         // "Chosen character of yours can't be challenged until the start of your next turn."
         return action === 'be_challenged' && ((this.turnManager.game?.state?.activeEffects ?? []) as any[]).some(e =>
             e.type === 'restriction' && e.restrictionType === 'cant_be_challenged' && e.targetCardIds?.includes(subject.instanceId));
+    }
+
+    /** The ink this character's player pays each time it does this: "can't quest or challenge unless you pay 1 ⬡". */
+    priceOf(action: RequiredAction, card: any): number {
+        return [...this.ownStaticEffects(card, e => pricedActions(e).includes(action))].reduce((sum, [, e]) => sum + e.unlessPay, 0);
+    }
+
+    /**
+     * "During each opponent's turn, the first time this character would take damage, she takes no
+     * damage instead." Asking counts as that first time.
+     */
+    preventsFirstDamage(card: any): boolean {
+        const { turnCount, turnPlayerId } = this.turnManager.game.state;
+        if (turnPlayerId === card.ownerId || card.meta?.damagePreventedOnTurn === turnCount) return false;
+        if (this.ownStaticEffects(card, e => e.type === 'prevent_first_damage').next().done) return false;
+        card.meta = { ...card.meta, damagePreventedOnTurn: turnCount };
+        return true;
     }
 
     private restrictionCovers(action: RestrictedAction, effect: any, subject: any, source: any): boolean {
@@ -1405,6 +1450,8 @@ export class AbilitySystemManager {
             case 'opposing_characters':
                 inScope = !sameOwner;
                 break;
+            case 'all_opposing_items':
+                return !sameOwner && card.type === 'Item';
             case 'challenging_character':
                 return card.instanceId === this.turnManager.game.state.challenge?.attackerId;
             case 'your_locations':

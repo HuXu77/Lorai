@@ -50,6 +50,7 @@ export interface ActivationCost {
     exert?: boolean;      // Requires exerting (⟳)
     exertOther?: { cardType: string; subtype?: string }; // "⟳ one of your Prince characters" (The Glass Slipper)
     ink?: number;         // Ink cost (⬡)
+    lore?: number;        // "pay 3 lore" (Hercules - Manipulated Hero)
     banish?: boolean;     // Requires banishing
     banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades), 'item' / 'other_item' = one of your (other) items
     discard?: number;     // Requires discarding N cards

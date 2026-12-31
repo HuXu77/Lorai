@@ -7,9 +7,12 @@
  */
 import { splitForEach } from './for-each-parser';
 import { parseStat } from './pattern-matchers';
+import { parseGrantedAbility } from './granted-ability';
 
 const CHOSEN = /^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character(?: named ([A-Z][\w' -]*?))?( of yours)?( with no damage)?$/i;
-const YOURS = /^your (other )?(?:([A-Z]\w+) )?characters$/i;
+const YOURS = /^your (other )?(?:([A-Z]\w+) )?characters(?: (with|named) ([A-Z]\w+))?$/i;
+/** On a location, of an ability its characters have "while here" (while-here.ts reads the plain buffs). */
+const HERE = /^(?:([A-Z]\w+) )?[Cc]haracters$/;
 const PRONOUN = /^(?:they|it|he|she)$/i;
 /** Read as a subtype by the patterns above, but it is a state. */
 const NOT_A_SUBTYPE = /^(?:damaged|undamaged|exerted|ready|other|opposing)$/i;
@@ -39,7 +42,8 @@ function parseWho(who: string): any | null {
     }
     if ((m = who.match(YOURS))) {
         if (m[2] && NOT_A_SUBTYPE.test(m[2])) return null;
-        return { type: 'all_characters', filter: { mine: true, ...(m[1] && { other: true }), ...(m[2] && { subtypes: [m[2]] }) } };
+        return { type: 'all_characters', filter: { mine: true, ...(m[1] && { other: true }), ...(m[2] && { subtypes: [m[2]] }),
+            ...(m[3] && { [m[3].toLowerCase() === 'with' ? 'keyword' : 'name']: m[4] }) } };
     }
     if (/^this (?:character|location)$/i.test(who)) return { type: 'self' };
     if ((m = who.match(/^opposing (damaged )?characters$/i))) return { type: 'all_opposing_characters', ...(m[1] && { filter: { damaged: true } }) };
@@ -73,7 +77,7 @@ function parseChange(verb: string, change: string): any | null {
             },
         };
     }
-    return null;
+    return parseGrantedAbility(change);
 }
 
 const capitalized = (keyword: string) => keyword[0].toUpperCase() + keyword.slice(1).toLowerCase();
@@ -90,8 +94,12 @@ export function parseCharacterChanges(text: string): any[] | null {
             break;
         }
     }
+    const here = /” while here$/.test(sentence);
+    if (here) sentence = sentence.replace(/ while here$/, '');
     const m = sentence.match(/^(.+?) (gains?|gets?|loses?) (.+)$/i);
-    const target = m && parseWho(m[1]);
+    const present = here && m?.[1].match(HERE);
+    const target = present ? { type: 'all_characters', filter: { at_location: 'self', ...(present[1] && { subtype: present[1] }) } }
+        : m && !here && parseWho(m[1]);
     if (!m || !target || (target.type === 'chosen_character' && !duration)) return null;
 
     const effects: any[] = [];

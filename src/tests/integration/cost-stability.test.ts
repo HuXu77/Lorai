@@ -118,7 +118,7 @@ describe('Integration: Cost Stability & UI Loop Simulation', () => {
                 effects: [{
                     type: 'cost_reduction',
                     amount: 1,
-                    filter: { name: 'Tramp - Enterprising Dog' }
+                    target: { type: 'self' }
                 }]
             } as any]
         });

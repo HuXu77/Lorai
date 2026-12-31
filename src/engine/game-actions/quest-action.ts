@@ -13,6 +13,7 @@ import { PlayerState } from '../state';
 import { CardInstance, ChoiceRequest, ChoiceType } from '../models';
 import { GameEvent } from '../abilities/events';
 import { isForbiddenByActiveEffect, KEYWORD_RULES, keywordRules } from '../abilities/static-restrictions';
+import { payInk, readyInk } from './pay-ink';
 import type { TurnManager } from '../actions';
 
 /**
@@ -29,6 +30,8 @@ export function questProblem(turnManager: TurnManager, card: CardInstance): stri
     if (isForbiddenByActiveEffect(game.state, 'quest', card) || abilitySystem.isRestricted('quest', card)) {
         return `${card.name} cannot quest due to an effect.`;
     }
+    const price = abilitySystem.priceOf('quest', card);
+    if (price > readyInk(game.getPlayer(card.ownerId))) return `${card.name} cannot quest unless you pay ${price} ⬡.`;
     return undefined;
 }
 
@@ -61,6 +64,8 @@ export async function executeQuest(
         logger.debug(problem);
         return false;
     }
+
+    payInk(player, abilitySystem.priceOf('quest', card));
 
     // Exert
     card.ready = false;

@@ -10,6 +10,7 @@
 import { PlayerState } from '../state';
 import { GameEvent } from '../abilities/events';
 import { forbiddenActions } from '../abilities/static-restrictions';
+import { gateOpen } from '../conditions';
 import type { TurnManager } from '../actions';
 
 /**
@@ -37,7 +38,9 @@ export function executeReadyPhase(turnManager: TurnManager, player: PlayerState)
         // 1. Check game state active effects
         // Other restrictions, like "can't challenge during their next turn", last into this phase too
         const activeRestrictions = (turnManager.game.state.activeEffects as any[]).filter(e =>
-            [e, e.effect].some(effect => effect && forbiddenActions({ ...effect, duration: undefined }).includes('ready')));
+            [e, e.effect].some(effect => effect && forbiddenActions({ ...effect, duration: undefined }).includes('ready'))
+            // "… unless they're at a location" (Pepa Madrigal - Weather Maker)
+            && gateOpen(e.whileCondition, { turnManager, player, card }));
 
         if (activeRestrictions.some((e: any) => {
             const targetIds = e.targetCardIds || e.targetInstanceIds || [];

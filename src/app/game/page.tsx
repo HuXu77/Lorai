@@ -1230,6 +1230,12 @@ function GamePageInner() {
         setPlayAreaMenuCardPosition(position);
     }, []);
 
+    /** An opponent's card opens the menu only when it has an ability for you to use (Hercules - Manipulated Hero). */
+    const handleOpponentCardClick = useCallback((card: CardInstance, position = { x: 0, y: 0 }) => {
+        if (card.parsedEffects?.some((ability: any) => ability.usableBy === 'opponents')) handlePlayAreaCardClick(card, position);
+    }, [handlePlayAreaCardClick]);
+    const menuCardIsOpponents = !!opponent?.play.some(c => c.instanceId === playAreaMenuCard?.instanceId);
+
     const opponentLocations = opponent?.play.filter(c => c.type === 'Location') || [];
 
     const opponentItems = opponent?.play.filter(c => c.type === 'Item') || [];
@@ -1306,10 +1312,12 @@ function GamePageInner() {
                                     characters={opponentCharacters}
                                     currentTurn={engineState?.turnCount}
                                     label="🏰 Opp. Locations"
+                                    onCardClick={handleOpponentCardClick}
                                 />
                                 <PlayArea
                                     cards={opponentCharacters.filter(c => !c.locationId)}
                                     label="⚔️ Opponent Characters"
+                                    onCardClick={handleOpponentCardClick}
                                     currentTurn={engineState?.turnCount}
                                 />
                             </div>
@@ -1319,6 +1327,7 @@ function GamePageInner() {
                                     <GameZone
                                         cards={opponent?.play.filter(c => c.type === 'Item') || []}
                                         label="🎯 Opp. Items"
+                                        onCardClick={card => handleOpponentCardClick(card)}
                                     />
                                 )}
                             </div>
@@ -1572,12 +1581,12 @@ function GamePageInner() {
                         playAreaMenuCard.turnPlayed === engineState.turnCount
                     }
                     allLocations={yourPlayer.play.filter(c => c.type === 'Location')}
-                    questProblem={gameEngine?.turnManager?.questProblem(playAreaMenuCard)}
-                    challengeTargets={opponent.play.filter(c =>
+                    questProblem={menuCardIsOpponents ? 'not your character' : gameEngine?.turnManager?.questProblem(playAreaMenuCard)}
+                    challengeTargets={menuCardIsOpponents ? [] : opponent.play.filter(c =>
                         (c.type === 'Character' || c.type === 'Location') &&
                         (gameEngine?.turnManager?.canChallenge(playAreaMenuCard, c) ?? true)
                     )}
-                    moveTargets={yourPlayer.play
+                    moveTargets={menuCardIsOpponents ? [] : yourPlayer.play
                         .filter(c => c.type === 'Location')
                         .map(location => ({
                             card: location,
@@ -1717,7 +1726,8 @@ function GamePageInner() {
                     abilityProblem={abilityIndex => {
                         // Ask about the engine's own cards: the ones here are copies from the last render
                         const player = gameEngine?.stateManager.getPlayer(gameEngine.humanController.id);
-                        const card = player?.play.find(c => c.instanceId === playAreaMenuCard.instanceId);
+                        const card = gameEngine && Object.values(gameEngine.stateManager.state.players)
+                            .flatMap(p => p.play).find(c => c.instanceId === playAreaMenuCard.instanceId);
                         return gameEngine && player && card ? abilityProblem(gameEngine.turnManager, player, card, abilityIndex) : null;
                     }}
                     onBoost={async () => {
