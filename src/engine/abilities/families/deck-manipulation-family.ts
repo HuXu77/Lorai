@@ -360,7 +360,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'reveal_top_card':
             case 'reveal_top_deck':
                 const revealAmount = effect.amount || 1;
-                const revealed = player.deck.slice(-revealAmount);
+                const revealing: any[] = effect.everyone ? Object.values(this.turnManager.game.state.players) : [player];
+                const revealed = revealing.flatMap(p => p.deck.slice(-revealAmount));
                 recordOutcome(context, 'revealed', revealed);
                 this.turnManager.logger.info(`[DeckManipulation] 👁️ Revealed top ${revealed.length} card(s)`, {
                     effectType: 'reveal_top_card',
@@ -499,8 +500,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
             case 'put_from_hand_to_deck': {
                 // Put X cards from hand to top/bottom of deck
-                const amount = effect.amount || 1;
+                const any = effect.amount === 'any';
+                const amount = any ? player.hand.length : effect.amount || 1;
                 const destination = effect.destination || 'top';
+                recordOutcome(context, 'moved', []);
 
                 // Request choice from hand
                 if (this.turnManager && this.turnManager.requestChoice) {
@@ -520,9 +523,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         id: `put-hand-deck-${Date.now()}`,
                         type: 'choose_card_from_zone' as any, // Usually maps to Hand selection
                         playerId: player.id,
-                        prompt: `Choose ${maxChoice} card(s) to put on ${destination} of your deck.`,
+                        prompt: `Choose ${any ? 'any number of' : maxChoice} card(s) to put on ${destination} of your deck.`,
                         options: options,
-                        min: maxChoice,
+                        min: any ? 0 : maxChoice,
                         max: maxChoice,
                         source: {
                             card: context.card,
@@ -534,6 +537,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     });
 
                     const selectedIds = response.selectedIds || [];
+                    recordOutcome(context, 'moved', player.hand.filter((c: any) => selectedIds.includes(c.instanceId)));
 
                     // Process selected cards
                     selectedIds.forEach((id: string) => {
@@ -664,15 +668,21 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                 let cardsToMove: any[] = [];
                 let cardsRemaining = [...lookedCards];
+                const intoInkwell = (card: any) => {
+                    card.ready = false; // "facedown and exerted", on every card that does this
+                    moveCardToZone(deckOwner, card, ZoneType.Inkwell);
+                    this.turnManager.trackZoneChange(card, 'deck', 'inkwell');
+                };
 
                 if (all) {
                     cardsToMove = lookedCards.filter(c => !filter || this.executor.checkFilter(c, filter, context));
-                } else if (filter || moveAmount < amount) {
+                } else if (filter || effect.optional || moveAmount < amount) {
                     // Choice required
                     // 1. Filtered choice
-                    if (this.turnManager && this.turnManager.requestChoice) {
+                    // "Up to 1 character card and up to 1 item card" is one choice after the other
+                    for (const pick of effect.picks ?? [{ filter, amount: moveAmount }]) {
                         const options = lookedCards.map((c: any) => {
-                            const isValid = filter ? this.executor.checkFilter(c, filter, context) : true;
+                            const isValid = !cardsToMove.includes(c) && (!pick.filter || this.executor.checkFilter(c, pick.filter, context));
                             return {
                                 id: c.instanceId,
                                 display: c.name,
@@ -682,14 +692,19 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             };
                         });
 
+                        if (effect.picks && !options.some(option => option.valid)) continue;
+                        if (!this.turnManager.requestChoice) { // nobody to ask
+                            cardsToMove.push(...options.filter((o: any) => o.valid).slice(0, pick.amount).map((o: any) => o.card));
+                            continue;
+                        }
                         const response = await this.turnManager.requestChoice({
                             id: `look-and-move-${Date.now()}`,
                             type: 'choose_card_from_zone' as any, // ChoiceType.CHOOSE_CARD_FROM_ZONE
                             playerId: player.id,
-                            prompt: `Choose ${moveAmount} card(s) to put into ${destination}`,
+                            prompt: `Choose ${pick.amount} card(s) to put ${destination === 'top' || destination === 'bottom' ? `on the ${destination} of the deck` : `into ${destination}`}`,
                             options: options,
-                            min: (effect as any).optional ? 0 : moveAmount,
-                            max: moveAmount,
+                            min: (effect as any).optional ? 0 : Math.min(pick.amount, options.length),
+                            max: pick.amount,
                             source: {
                                 card: context.card,
                                 abilityName: context.abilityName,
@@ -699,16 +714,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             context: { lookedCards }
                         });
 
-                        if (response && response.selectedIds) {
-                            response.selectedIds.forEach((id: string) => {
-                                const chosen = options.find((o: any) => o.id === id && o.valid);
-                                if (chosen && cardsToMove.length < moveAmount) cardsToMove.push(chosen.card);
-                            });
-                        }
-                    } else {
-                        // Bot/Fallback
-                        const matching = lookedCards.filter((c: any) => filter ? this.executor.checkFilter(c, filter, context) : true);
-                        cardsToMove = matching.slice(0, moveAmount);
+                        const picked = options.filter((o: any) => o.valid && response?.selectedIds?.includes(o.id));
+                        // In the order they were chosen, which is their order on the deck
+                        picked.sort((a: any, b: any) => response.selectedIds.indexOf(a.id) - response.selectedIds.indexOf(b.id));
+                        cardsToMove.push(...picked.slice(0, pick.amount).map((o: any) => o.card));
                     }
                 } else {
                     // No choice (move all?)
@@ -720,9 +729,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 cardsToMove.forEach((card: any) => {
                     cardsRemaining = cardsRemaining.filter((c: any) => c.instanceId !== card.instanceId);
 
-                    card.zone = destination === 'hand' ? ZoneType.Hand : ZoneType.Deck;
                     if (destination === 'hand') {
                         moveCardToZone(deckOwner, card, ZoneType.Hand);
+                    } else if (destination === 'inkwell') {
+                        intoInkwell(card);
                     } else if (destination === 'top') {
                         putCardsOnTop(deckOwner, card);
                     } else if (destination === 'bottom') {
@@ -850,6 +860,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             cardsRemaining.reverse();
                         }
                         putCardsOnTop(deckOwner, ...cardsRemaining);
+                    } else if (restDestination === 'inkwell') {
+                        cardsRemaining.forEach(intoInkwell);
+                    } else if (restDestination === 'discard') {
+                        for (const card of cardsRemaining) {
+                            moveCardToZone(deckOwner, card, ZoneType.Discard);
+                            this.turnManager.trackZoneChange(card, 'deck', 'discard');
+                        }
                     } else if (restDestination === 'deck') {
                         // Shuffle?
                         putCardsOnTop(deckOwner, ...cardsRemaining);
@@ -902,6 +919,20 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.game.state.namedCards.push(effect.name);
                 this.turnManager.logger.info(`[DeckManipulation] 📝 Added name: ${effect.name}`);
                 break;
+
+            case 'draw_from_bottom':
+                if (player.deck.length === 0) break;
+                putCardsOnTop(player, player.deck[0]);
+                await this.drawCards(player, 1);
+                break;
+
+            case 'name_and_return': {
+                const named = await this.nameACard(context);
+                const cards = player.discard.filter((c: any) => c.type === 'Character' && (c.fullName || c.name) === named);
+                for (const card of cards) await returnCardToHand(this.turnManager, player, card);
+                recordOutcome(context, 'returned', cards);
+                break;
+            }
 
             case 'name_and_reveal':
                 await this.nameAndReveal(effect, context);
@@ -1757,15 +1788,14 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
     }
 
     /**
-     * "Name a card, then reveal the top card of your deck. If it's the named card, …". A named card is
-     * named in full, like "Elsa - Snow Queen". The names on offer are those of every card the player
-     * owns, wherever it is, so the list gives nothing away about the deck.
+     * "Name a card." A named card is named in full, like "Elsa - Snow Queen". The names on offer are those
+     * of every card the player owns, wherever it is, so the list gives nothing away about the deck.
      */
-    private async nameAndReveal(effect: any, context: GameContext): Promise<void> {
+    private async nameACard(context: GameContext): Promise<string | undefined> {
         const { player } = context;
         const nameOf = (card: any): string => card.fullName || card.name;
         let named: string | undefined = context.payload?.name;
-        if (!named && player.deck.length > 0) {
+        if (!named) {
             const owned = [player.deck, player.hand, player.discard, player.inkwell, player.play].flat();
             const names = [...new Set(owned.map(nameOf))].sort();
             const response = await this.turnManager.requestChoice({
@@ -1782,6 +1812,14 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             named = response.selectedIds[0];
         }
         this.turnManager.logger.info(`${player.name} Named "${named}"`);
+        return named;
+    }
+
+    /** "Name a card, then reveal the top card of your deck. If it's the named card, …". */
+    private async nameAndReveal(effect: any, context: GameContext): Promise<void> {
+        const { player } = context;
+        const nameOf = (card: any): string => card.fullName || card.name;
+        const named = await this.nameACard(context);
         if (player.deck.length === 0) return;
 
         const top = peekDeckTop(player);

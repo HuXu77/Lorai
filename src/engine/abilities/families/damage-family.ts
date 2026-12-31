@@ -29,6 +29,26 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
         super(executor);
     }
 
+    /** "Remove up to 4 damage total from any number of your characters": chosen one damage at a time, removed at once. */
+    private async healTotal(effect: any, context: GameContext): Promise<void> {
+        const removing = new Map<any, number>();
+        const characters = (Object.values(this.turnManager.game.state.players) as any[]).flatMap(player => player.play)
+            .filter(card => card.type === 'Character' && this.executor.checkFilter(card, effect.filter, context));
+        for (let left = effect.amount; left > 0; left--) {
+            const damaged = characters.filter(card => (card.damage ?? 0) > (removing.get(card) ?? 0));
+            if (damaged.length === 0) break;
+            const [chosen] = await this.executor.requestTargetChoice({
+                type: 'target_character', prompt: `Choose a character to remove 1 damage from (${left} left)`, min: 0, max: 1,
+                options: damaged.map(card => ({ id: card.instanceId, display: card.fullName || card.name, card, valid: true })),
+            }, context);
+            if (!chosen) break;
+            removing.set(chosen.card, (removing.get(chosen.card) ?? 0) + 1);
+        }
+        let removed = 0;
+        for (const [card, amount] of removing) removed += await healCharacter(this.turnManager, card, amount, context.player?.id);
+        recordOutcome(context, 'healed', [...removing.keys()], removed);
+    }
+
     private evaluateCountExpression(expr: any, context: any): number {
         if (!expr || typeof expr !== 'object') {
             return 0;
@@ -126,6 +146,10 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                     count,
                     targets: targets.map((t: any) => t.name)
                 });
+                break;
+
+            case 'heal_total':
+                await this.healTotal(effect, context);
                 break;
 
             case 'heal_and_draw':

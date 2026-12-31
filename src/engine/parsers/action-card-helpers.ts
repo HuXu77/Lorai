@@ -27,18 +27,6 @@ export function parseSimpleBanishAction(text: string, card: Card, abilities: Abi
         target
     });
 
-    // Handle additional effect: "its player gains 2 lore"
-    if (text.match(/its player gains (\d+) lore/i)) {
-        const loreMatch = text.match(/its player gains (\d+) lore/i);
-        if (loreMatch) {
-            effects.push({
-                type: 'gain_lore',
-                amount: parseInt(loreMatch[1]),
-                target: { type: 'controller_of_banished' }
-            });
-        }
-    }
-
     abilities.push({
         id: generateAbilityId(),
         cardId: card.id.toString(),
@@ -211,16 +199,6 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
             type: 'damage',
             amount: parseInt(damageMatch[1]),
             target: { type: 'all_characters', filter: { mine: true } }
-        });
-    }
-
-    // "They gain Reckless this turn. (They can't quest and must challenge if able.)"
-    if (/\bthey gain reckless this turn/i.test(text)) {
-        effects.push({
-            type: 'grant_keyword',
-            keyword: 'Reckless',
-            target: { type: 'all_characters', filter: { mine: true } },
-            duration: 'turn'
         });
     }
 

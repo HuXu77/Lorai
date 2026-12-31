@@ -3,35 +3,6 @@ import { generateAbilityId, GameEvent } from '../../parser-utils';
 import { describeCards, describeQuality } from '../../pattern-matchers';
 
 export const CONTROL_PATTERNS: TriggerPattern[] = [
-    // Pay to Return Opposing with Stats (Finnick - Tiny Terror)
-    {
-        pattern: /^when you play this character, you may pay (\d+) (?:⬡|ink) to return chosen opposing character with (\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) or less to their player's hand/i,
-        handler: (match, card, text) => {
-            const cost = parseInt(match[1]);
-            const statValue = parseInt(match[2]);
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                cost: { ink: cost },
-                optional: true, // "You may pay..." implies top-level optionality
-                effects: [{
-                    type: 'return_to_hand',
-                    target: {
-                        type: 'chosen_character',
-                        filter: {
-                            opponent: true,
-                            maxStrength: statValue // Assuming '¤' maps to Strength usually, or handle mapping if strict
-                        }
-                    },
-                    optional: true // "You may pay... to return" implies the whole sequence is optional.
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Banish Chosen Opposing with Stat Condition
     {
         pattern: /when you play this character, banish chosen opposing character with (\d+) ([^\s]+) or (more|less)/i,
@@ -124,29 +95,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                     target: { type: 'self' },
                     destination: 'hand',
                     optional: text.includes('you may')
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Bounce Opposing with Stats
-    {
-        pattern: /return chosen opposing character with (\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) or less to their player's hand/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'return_to_hand',
-                    target: {
-                        type: 'chosen_character',
-                        filter: {
-                            opponent: true,
-                            maxStrength: parseInt(match[1])
-                        }
-                    }
                 }],
                 rawText: text
             } as any;
@@ -281,36 +229,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Exert up to X chosen characters & Freeze (Elsa - Spirit of Winter)
-    {
-        pattern: /^when you play this character, exert up to (\d+) chosen characters\. they (?:cannot|can't) ready at the start of their next turn/i,
-        handler: (match, card, text) => {
-            const count = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [
-                    {
-                        type: 'exert',
-                        target: {
-                            type: 'chosen_character',
-                            count: count,
-                            upTo: true
-                        }
-                    },
-                    {
-                        type: 'restriction',
-                        restriction: 'cant_ready',
-                        target: { type: 'same_target' }, // Relies on context persistence
-                        duration: 'next_turn'
-                    }
-                ],
-                rawText: text
-            } as any;
-        }
-    },
     // Conditional Banish (Pete - Steamboat Rival)
     {
         pattern: /^when you play this character, if you have (?:another )?character named (.+?) in play, (you may banish chosen opposing character)/i,
@@ -398,28 +316,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Ready Chosen Character at Location
-    {
-        pattern: /ready chosen character of yours at a location\. they can't quest for the rest of this turn/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'ready',
-                    target: { type: 'chosen_character', filter: { mine: true, at_location: true } }
-                }, {
-                    type: 'restriction',
-                    restriction: 'cant_quest',
-                    target: { type: 'same_target' },
-                    duration: 'this_turn'
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // For Each X, Return Y (Maleficent - Formidable Queen)
     {
         pattern: /when you play this character, for each (?:of your )?characters named (.+?) in play, return a chosen (.+?) with cost (\d+) or less to their player's hand/i,
@@ -457,26 +353,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                             }
                         }
                     }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Pay to Ready (Tuk Tuk)
-    {
-        pattern: /when you play this character, you may pay (\d+) (?:⬡|ink) to ready another chosen character/i,
-        handler: (match, card, text) => {
-            const cost = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                cost: { ink: cost },
-                effects: [{
-                    type: 'ready',
-                    target: { type: 'chosen_character', filter: { other: true } },
-                    optional: true
                 }],
                 rawText: text
             } as any;

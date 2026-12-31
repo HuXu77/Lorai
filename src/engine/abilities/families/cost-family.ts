@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
+import { isPerAmount, perAmount } from '../../conditions/for-each';
 
 /**
  * Cost Family Handler
@@ -20,7 +21,10 @@ export class CostFamilyHandler extends BaseFamilyHandler {
 
     async execute(effect: any, context: GameContext): Promise<void> {
         const player = context.player;
-        const amount = effect.amount || 1;
+        // "For each 1 damage removed this way, you pay 1 ⬡ less"
+        const amount = isPerAmount(effect.amount)
+            ? perAmount(effect.amount, { ...context, turnManager: this.turnManager } as any) : effect.amount || 1;
+        if (amount === 0) return;
         const filter = effect.filter;
         const duration = effect.duration || 'permanent';
 

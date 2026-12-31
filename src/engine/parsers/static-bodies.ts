@@ -1,0 +1,41 @@
+import { parseCharacterChanges } from './character-changes';
+import { describeExactly } from './pattern-matchers';
+
+/** What holds while a card is in play, where the wording is one card's or the ordinary parsers read it in part. */
+const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
+    [/^this character enters play exerted and can't ready at the start of your turn$/i, () => [ // Gustav the Giant
+        { type: 'enters_play_exerted', target: { type: 'self' } },
+        { type: 'restriction', restriction: 'cant_ready', target: { type: 'self' } },
+    ]],
+    [/^opposing items can't ready at the start of their players' turns$/i, () => [ // Vincenzo Santorini - On the Run
+        { type: 'restriction', restriction: 'cant_ready', target: { type: 'all_opposing_items' } },
+    ]],
+    [/^this character can't sing songs without Sing Together$/i, () => [ // Meilin Lee - Lead Vocalist
+        { type: 'restriction', restriction: 'cant_sing_alone', target: { type: 'self' } },
+    ]],
+    [/^if this character would be banished, put them into your inkwell facedown and exerted instead$/i, () => [ // Mickey & Minnie
+        { type: 'inkwell_instead_of_banish' },
+    ]],
+    [/^opposing characters can't exert to sing songs and (your .+)$/i, m => { // Pete - Space Pirate
+        const changes = parseCharacterChanges(m[1]);
+        return changes && [{ type: 'restriction', restriction: 'cant_exert_to_sing', target: { type: 'all_opposing_characters' } }, ...changes];
+    }],
+    [/^[Tt]his character can challenge ready ([A-Z]\w+ character)s$/, m => { // Darkwing Duck - Cool Under Pressure
+        const defenderFilter = describeExactly(m[1]);
+        return defenderFilter && [{ type: 'grant_ability', ability: 'can_challenge_ready', defenderFilter, target: { type: 'self' } }];
+    }],
+    // "During opponents' turns, your characters gain Resist +1."
+    [/^during (?:opponents' turns|an opponent's turn), (?!when|if )(.+)$/i, m => {
+        const changes = parseCharacterChanges(m[1]);
+        return changes && changes.map(change => ({ ...change, condition: { type: 'during_opponents_turns' } }));
+    }],
+];
+
+export function parseStaticBody(text: string): any[] | null {
+    const plain = text.trim().replace(/’/g, "'").replace(/\.$/, '');
+    for (const [pattern, build] of STATIC_BODIES) {
+        const m = plain.match(pattern);
+        if (m) return build(m);
+    }
+    return null;
+}

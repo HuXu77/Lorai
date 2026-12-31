@@ -238,7 +238,7 @@ exports[`Parser Coverage Summary > should generate parser snapshots for sample c
   },
   "Shield of Virtue [Item]": {
     "abilityCount": 1,
-    "firstEffect": "ready",
+    "firstEffect": "sequence",
     "types": [
       "activated",
     ],

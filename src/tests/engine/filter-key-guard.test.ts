@@ -35,7 +35,7 @@ const VALUES: Record<string, Set<string>> = {
     type: CARD_TYPES, cardType: CARD_TYPES, cardTypes: CARD_TYPES,
     subtype: SUBTYPES, subtypes: SUBTYPES, classification: SUBTYPES, classifications: SUBTYPES,
     keyword: KEYWORDS, hasKeyword: KEYWORDS, owner: SIDES, controller: SIDES, zone: PLACES,
-    at_location: new Set(['self', 'true', 'false']),
+    at_location: new Set(['self', 'same', 'true', 'false']),
     costComparison: new Set(['less_or_equal', 'greater_or_equal', 'equal']),
 };
 

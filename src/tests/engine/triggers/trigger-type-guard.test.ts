@@ -9,10 +9,7 @@ import { parseToAbilityDefinition } from '../../../engine/ability-parser';
  */
 const KNOWN_STATIC: string[] = [];
 
-const KNOWN_ACTIVATED = [
-    // Triggers from the hand or the deck, and then plays itself from the discard for its cost.
-    'Look What You\'ve Done',
-];
+const KNOWN_ACTIVATED: string[] = [];
 
 const plain = (text = '') => text.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ');
 /** Further on, "At the end of your turn, banish them" is a delayed part of the effect. */
@@ -20,8 +17,11 @@ const firstSentence = (ability: any) => plain(ability.rawText).split(/[.] /)[0];
 /** "Whenever … this turn, …" is part of the effect of an action or an item: it sets up the trigger.
  *  Likewise a quoted ability: its "when" is for the card that gets it. */
 const setsUpTrigger = (ability: any) => ability.effects?.some((e: any) => e.type === 'grant_triggered_ability');
+/** "Whenever he challenges …, he takes no damage from the challenge" holds as long as that challenge does. */
+const lastsForChallenge = (ability: any) => ability.gate?.some((c: any) => c.type === 'gate_challenging')
+    && ability.effects.every((e: any) => e.restriction === 'no_damage_from_challenges');
 const isTrigger = (ability: any) => (/\bwhen(?:ever)?\b/i.test(plain(ability.rawText)) || /\bAt the (?:start|end) of [^,.]+,/.test(firstSentence(ability)))
-    && !setsUpTrigger(ability);
+    && !setsUpTrigger(ability) && !lastsForChallenge(ability);
 
 /** Cards with a trigger read as `type`. An override may repeat a whole card's text on each of its abilities. */
 function misread(cards: any[], type: string, parse: (card: any) => any[]): Set<string> {

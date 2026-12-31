@@ -42,6 +42,9 @@ export class EventBus {
                     return false;
                 }
 
+                // Sent again once a card's player chose that it enters exerted, for those who wait for that
+                if ((context as any).choseExerted && !triggeredAbility.triggerFilter?.exerted) return false;
+
                 if (!triggeredAbility.anywhere && !isListening(this.card, context, triggeredAbility.rawText)) return false;
 
                 // "Whenever … challenges another CHARACTER": a location can be challenged too.
@@ -113,6 +116,9 @@ export class EventBus {
 
                     // "Whenever YOU remove damage": whose effect it was, where the event says.
                     if (filter.by === 'self' && context.byPlayerId && context.byPlayerId !== this.card.ownerId) return false;
+
+                    // "Whenever one of your actions deals damage to …"
+                    if (filter.dealtBy && !dealtBy(filter.dealtBy, context, this.card)) return false;
 
                     if (!sourceMatches(filter.source, context, this.card)) return false;
                     if (!targetMatches(filter, context, this.card)) return false;
@@ -263,7 +269,7 @@ export class EventBus {
                     // card played is worse than not firing, and can loop forever.
                     if (triggeredAbility.event === GameEvent.CARD_PLAYED &&
                         rawText.match(/^(when|whenever|while|during|once|⟳)/) &&
-                        !rawText.replace(/\([^)]*\)/g, '').match(/\bplay(s|ed)?\b/)) {
+                        !rawText.replace(/\([^)]*\)/g, '').match(/\b(play(s|ed)?|shift)\b/)) {
                         return false;
                     }
 
@@ -409,7 +415,16 @@ export const EVENT_FILTER_KEYS: ReadonlySet<string> = new Set([
     'target', 'self', 'notSelf', 'mine', 'opponent', 'opposing', 'source', 'targetOwner', 'condition', 'player',
     'active_turn', 'fromZone', 'toZone', 'destination', 'sourceType', 'destinationType', 'or', 'by', 'exerted',
     'oncePerSong', 'targetDamaged', 'color', 'maxCostPaid', 'isShiftOnSelf', 'playedOn', 'nthThisTurn', 'chosenFor',
+    'dealtBy',
 ]);
+
+/** Is what dealt the damage one of this card's player's own cards of that type? */
+function dealtBy(cardType: string, context: EventContext, card: any): boolean {
+    const owner = context.gameState?.state?.players?.[card.ownerId];
+    const cards = owner ? [owner.discard, owner.play, owner.hand, owner.deck, owner.inkwell].flat() : [];
+    const source = cards.find((c: any) => c.instanceId === (context as any).sourceId);
+    return !!source && matchesFilter(source, { cardType });
+}
 
 const INKS = new Set(['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel']);
 

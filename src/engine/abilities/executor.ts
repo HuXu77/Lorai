@@ -153,7 +153,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     set_strength: 'stat', set_willpower: 'stat', add_counter: 'stat', modify_stats_by_count: 'stat',
 
     // damage
-    damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
+    heal_total: 'damage', damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
     redirect_damage: 'damage', prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
     multi_target_damage: 'damage', damage_on_any_play: 'damage', damage_on_character_play: 'damage',
     deal_damage_each_exerted: 'damage', play_trigger_damage_self: 'damage',
@@ -185,6 +185,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     hand_to_inkwell_all: 'deck_manipulation', inkwell_trigger_debuff: 'deck_manipulation',
     put_into_inkwell: 'deck_manipulation', grant_inkable: 'deck_manipulation', add_name: 'deck_manipulation',
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
+    name_and_return: 'deck_manipulation', draw_from_bottom: 'deck_manipulation',
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
     mill_until: 'deck_manipulation', reveal_until: 'deck_manipulation', return_from_inkwell: 'deck_manipulation', look_at_top: 'deck_manipulation',
     we_know_the_way: 'deck_manipulation',
@@ -388,7 +389,7 @@ export class EffectExecutor {
     async execute(effect: EffectAST, context: GameContext): Promise<boolean | void> {
         // Check optional
         // Skip check for effect types that handle optionality internally with specific prompts
-        const typesWithInternalCheck = ['draw', 'damage', 'banish', 'exert', 'ready', 'ready_card', 'look_and_move', 'play_for_free', 'discard_chosen', 'return_from_discard', 'draw_until_equal_hand_size'];
+        const typesWithInternalCheck = ['draw', 'damage', 'banish', 'exert', 'ready', 'ready_card', 'look_and_move', 'play_for_free', 'discard_chosen', 'return_from_discard', 'draw_until_equal_hand_size', 'play_that_card', 'put_that_card'];
         if ((effect as any).optional && !typesWithInternalCheck.includes(effect.type) && !(await this.checkOptional(effect, context))) {
             return false;
         }
@@ -2188,6 +2189,13 @@ export class EffectExecutor {
                     `no challenger in the event context. The ability did nothing.`
                 );
                 return [];
+
+            // "Play a character for free. They gain Rush.": the cards of an earlier step
+            case 'outcome':
+                return outcomeCards(context, (target as any).step);
+
+            case 'sung_song':
+                return [(context.eventContext as any)?.songCard].filter(Boolean);
 
             case 'trigger_card':
             // Te Kā: "whenever an opposing character is exerted, banish THEM." The exerted

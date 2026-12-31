@@ -58,31 +58,6 @@ export const STATS_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Go Go Tomago - Darting Dynamo: Pay to gain lore equal to damage
-    {
-        pattern: /when you play this character, you may pay (\d+) (?:⬡|ink) to gain lore equal to the damage on chosen opposing character/i,
-        handler: (match, card, text) => {
-            const cost = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                cost: { ink: cost },
-                optional: true, // MOVED: Set at ability level so executeAbility's cost check works
-                effects: [{
-                    type: 'gain_lore',
-                    amount: {
-                        type: 'variable',
-                        source: 'damage_on_target',
-                        target: 'chosen_opposing_character'
-                    }
-                    // REMOVED: optional flag from effect level
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Shift -> Self Stat Boost (Mulan - Elite Archer)
     {
         pattern: /when you play this character, (?:she|he|it|they|this character) (?:gets|gains) ([+-]\d+) ([◊¤⛉]) this turn/i,

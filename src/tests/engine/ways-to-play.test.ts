@@ -81,6 +81,15 @@ describe('Kristoff\'s Lute plays the top card as if it were in your hand', () =>
         expect(singer.ready).toBe(false);
         expect(g.me.hand.length).toBe(hand + 2);
     });
+
+    it('but not by a character who can\'t sing alone', async () => {
+        const meilin = g.board('Meilin Lee - Lead Vocalist');
+        top(FRIENDS);
+        setReadyInk(2);
+        await g.use(g.board("Kristoff's Lute"));
+        expect(g.h.turnManager.getSingingValue(meilin)).toBeGreaterThanOrEqual(3);
+        expect(meilin.ready).toBe(true);
+    });
 });
 
 it('The Black Cauldron: a character under it can be shifted when only that is affordable', async () => {

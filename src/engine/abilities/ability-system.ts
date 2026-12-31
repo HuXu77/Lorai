@@ -266,6 +266,11 @@ export class AbilitySystemManager {
         }
     }
 
+    /** How many more cards "During your turn, you may ink an additional card" lets this player ink. */
+    additionalInks(player: any): number {
+        return [...this.activeStaticEffects(e => e.type === 'additional_ink')].filter(([source]) => source.ownerId === player.id).length;
+    }
+
     /**
      * Give every card in play the abilities others grant it now ("Your characters with Reckless gain
      * “⟳ — Gain 1 lore.”"), and take away those no longer granted. They come after its own, so that the
@@ -504,7 +509,9 @@ export class AbilitySystemManager {
      */
     private cardMoved(player: any, card: any, from: ZoneType): void {
         // "If this card is in your discard" (Stitch - Experiment 626) also counts if it never was in play.
-        if (card.zone === ZoneType.Discard && card.parsedEffects?.some((ability: any) => ability.condition?.type === 'in_discard')) this.registerCard(card);
+        // So does "when you discard this card", and it never was in play.
+        if (card.zone === ZoneType.Discard && card.parsedEffects?.some((ability: any) =>
+            ability.condition?.type === 'in_discard' || ability.event === GameEvent.CARD_DISCARDED && from === ZoneType.Hand)) this.registerCard(card);
         const context: any = { card, player, fromZone: from, toZone: card.zone, timestamp: Date.now() };
         // Moves are synchronous, so nobody can await these.
         const failed = (error: any) => this.turnManager.logger.error(`[AbilitySystem] Error after ${card.name} left ${from}`, error);
@@ -1612,6 +1619,7 @@ export class AbilitySystemManager {
             timestamp: Date.now()
         };
         for (const ability of abilities) {
+            if ((ability as any).event === GameEvent.CARD_DISCARDED) continue; // "when you discard this card"
             if (!gateOpen((ability as any).gate, { turnManager: this.turnManager, player, card })) {
                 this.turnManager.logger.effect(card.name, `had no effect: condition not met`);
                 continue;

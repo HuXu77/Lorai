@@ -229,6 +229,8 @@ export interface Player {
     costReductions?: CostReduction[]; // Active cost reductions
     restrictions?: ContinuousEffect[]; // Active restrictions (e.g. can't play actions)
     inkedThisTurn: boolean;
+    additionalInks?: number; // granted for this turn
+    additionalInksUsed?: number;
     inkDrops?: number; // Not set until the player gets their first
     handRevealed?: boolean; // If true, hand is visible to opponents
 }

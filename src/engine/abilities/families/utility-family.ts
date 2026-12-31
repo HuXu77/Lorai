@@ -149,7 +149,7 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
             // §5/B1 (2026-08-17): migrated verbatim from executor.ts — resource effects.
             case 'additional_ink':
                 // Grant the ability to ink an additional card this turn.
-                context.player.canInkAdditional = true;
+                context.player.additionalInks = (context.player.additionalInks ?? 0) + 1;
                 this.turnManager.logger.info(`[Utility] ${context.player.name} can ink an additional card this turn`);
                 break;
 

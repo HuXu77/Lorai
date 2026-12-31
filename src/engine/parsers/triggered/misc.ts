@@ -823,25 +823,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     },
 
 
-    // 13. Sing Trigger & Replay (Ursula - DoA)
-    // "Whenever this character sings a song, you may play that song again from your discard for free."
-    {
-        pattern: /whenever this character sings a song, you may play that song again from your discard for free/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_SINGS_SONG,
-                effects: [{
-                    type: 'play_from_discard',
-                    target: 'trigger_card',
-                    free: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
 
     // 23. Sing Trigger Buff (Cinderella - Melody Weaver)
     // "Whenever this character sings a song, your other Princess characters get +1 ◊ this turn."
@@ -1307,45 +1288,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 effects: [{
                     type: 'shuffle_into_deck',
                     target: { type: 'self' },
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Zeus - King of the Gods: Banish trigger -> Put card under
-    // "During your turn, when this character is banished, you may put the top card of your deck facedown under one of your characters or locations with Boost."
-    {
-        pattern: /^during your turn, when this character is banished, you may put the top card of your deck facedown under one of your (characters|locations|characters or locations)(?: with (.+))?/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const targetTypeRaw = match[1];
-            const keywordFilter = match[2];
-            let typeFilter: string[] | string = 'character';
-
-            if (targetTypeRaw.includes('characters') && targetTypeRaw.includes('locations')) {
-                typeFilter = ['character', 'location'];
-            } else if (targetTypeRaw.includes('locations')) {
-                typeFilter = 'location';
-            }
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_BANISHED,
-                condition: { type: 'my_turn' },
-                effects: [{
-                    type: 'put_card_under',
-                    source: 'top_of_deck',
-                    target: {
-                        type: 'chosen_permanent',
-                        filter: {
-                            mine: true,
-                            type: typeFilter,
-                            keyword: keywordFilter
-                        }
-                    },
-                    facedown: true,
                     optional: true
                 }],
                 rawText: text

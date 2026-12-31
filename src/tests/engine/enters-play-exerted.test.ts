@@ -32,6 +32,7 @@ describe('"enters play exerted"', () => {
 
     it.each(namesWhere(/This character may enter play exerted\. (?!An opposing)/))('%s only "may", so is not forced to', async name => {
         g = await Game.start();
+        g.answer = () => ['no'];
         expect((await g.play(name)).ready).toBe(true);
     });
 
