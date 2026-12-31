@@ -178,10 +178,11 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Shuffle chosen cards from discard into deck
                 const shuffleTargets = await this.resolveTargets(effect.target, context);
                 if (shuffleTargets.length > 0) {
+                    const owners = new Set<any>(shuffleTargets.map((card: any) => this.turnManager.game.state.players[card.ownerId] ?? player));
                     shuffleTargets.forEach((card: any) => {
                         moveCardToZone(player, card, ZoneType.Deck);
                     });
-                    this.shuffleArray(player.deck);
+                    owners.forEach(owner => this.shuffleArray(owner.deck)); // "any discard … into its player's deck"
                     this.turnManager.logger.info(`[DeckManipulation] 🔀 shuffled ${shuffleTargets.length} card(s) from discard into deck`, {
                         effectType: 'shuffle_from_discard',
                         count: shuffleTargets.length
@@ -374,70 +375,15 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'search_deck':
-                // Search deck for card matching filter
-                const filter = effect.filter || {};
-                const searchAmount = effect.amount || 1; // Number of cards to find
+                await this.searchDeck(effect, context);
+                break;
 
-                // Filter deck
-                const matches = player.deck.filter((c: any) => {
-                    if (filter.name && c.name !== filter.name) return false;
-                    if (filter.cardType && c.type.toLowerCase() !== filter.cardType.toLowerCase()) return false;
-                    if (filter.subtype && !c.subtypes?.includes(filter.subtype)) return false;
-                    return true;
-                });
+            case 'reveal_until':
+                this.revealUntil(effect, context);
+                break;
 
-                if (matches.length > 0) {
-                    let found: any[] = [];
-
-                    if (this.turnManager) {
-                        // Request choice
-                        const options = matches.map((c: any) => ({
-                            id: c.instanceId,
-                            display: c.name,
-                            card: c,
-                            valid: true
-                        }));
-
-                        const response = await this.turnManager.requestChoice({
-                            id: `search-${Date.now()}`,
-                            type: 'choose_card_from_zone' as any,
-                            playerId: player.id,
-                            prompt: `Search deck found ${matches.length} cards matching ${filter.name || 'criteria'}. Choose up to ${searchAmount} to reveal.`,
-                            options: options,
-                            min: 1, // Usually optional? "Search... and you may..."
-                            // Let's assume min=0 if text says "may", but without that info, 1 is safe default if matches found.
-                            // Actually search usually requires finding if possible.
-                            max: searchAmount,
-                            timestamp: Date.now()
-                        });
-
-                        const selectedIds = response.selectedIds || [];
-                        found = matches.filter((c: any) => selectedIds.includes(c.instanceId));
-
-                    } else {
-                        // Bot/Test logic: take first N matches
-                        found = matches.slice(0, searchAmount);
-                    }
-
-                    found.forEach((card: any) => {
-                        // Move to destination
-                        const destination = effect.destination || 'hand';
-                        if (destination === 'hand') {
-                            moveCardToZone(player, card, ZoneType.Hand);
-                        } else if (destination === 'play') {
-                            moveCardToZone(player, card, ZoneType.Play);
-                        }
-                    });
-
-                    this.turnManager.logger.info(`[DeckManipulation] 🔍 Searched deck for ${filter.name || 'card'}, found and chose ${found.length}`, {
-                        effectType: 'search_deck',
-                        found: found.map((c: any) => c.name)
-                    });
-                }
-
-                if (effect.shuffle !== false) {
-                    this.shuffleArray(player.deck);
-                }
+            case 'return_from_inkwell':
+                await this.returnFromInkwell(effect, context);
                 break;
 
             case 'reveal_top_card':
@@ -532,6 +478,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'play_from_discard':
+                recordOutcome(context, 'played', []);
                 // Play card from discard (paying cost or free). Always YOUR discard, which most
                 // parsers leave out of the target.
                 let playTargets = await this.executor.resolveTargets(
@@ -578,6 +525,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         const options = effect.free ? { free: true } : undefined;
                         const success = await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, options);
 
+                        if (success) recordOutcome(context, 'played', [cardToPlay]);
                         if (success && effect.enters_exerted) {
                             const playedCard = player.play.find((c: any) => c.instanceId === cardToPlay.instanceId);
                             if (playedCard) {
@@ -718,10 +666,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                         const originalZone = card.zone || 'play';
 
-                        // Before the move: the cards under this one enter the inkwell the same way.
-                        if (exerted || this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', owner)) {
-                            card.ready = false;
-                        }
+                        // Before the move: the cards under this one enter the inkwell the same way. A card
+                        // that was exerted in play enters it ready, unless the text says "exerted".
+                        card.ready = !exerted && !this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', owner);
 
                         moveCardToZone(owner, card, ZoneType.Inkwell);
 
@@ -741,16 +688,19 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
             case 'look_and_move': {
                 // Ported logic from executeLookAndMove
+                // "Look at the top 4 cards of chosen player's deck": you choose, their cards move.
+                const [deckOwner] = effect.deckOf ? await this.executor.resolvePlayerTargets(effect.deckOf, context) : [player];
+                recordOutcome(context, 'moved', []);
                 const amount = effect.amount;
                 const filter = effect.filter;
                 const destination = effect.destination;
                 const moveAmount = effect.moveAmount || 1;
                 const restDestination = effect.restDestination || 'bottom';
 
-                if (player.deck.length === 0) return;
+                if (!deckOwner || deckOwner.deck.length === 0) return;
 
-                const lookAmount = Math.min(amount, player.deck.length);
-                const lookedCards: any[] = peekCardsFromTop(player, lookAmount).reverse(); // top first
+                const lookAmount = Math.min(amount, deckOwner.deck.length);
+                const lookedCards: any[] = peekCardsFromTop(deckOwner, lookAmount).reverse(); // top first
 
                 if (this.turnManager) {
                     this.turnManager.logger.info(`[DeckManipulation] ${player.name} looks at top ${lookedCards.length} cards`);
@@ -793,8 +743,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                         if (response && response.selectedIds) {
                             response.selectedIds.forEach((id: string) => {
-                                const card = lookedCards.find((c: any) => c.instanceId === id);
-                                if (card) cardsToMove.push(card);
+                                const chosen = options.find((o: any) => o.id === id && o.valid);
+                                if (chosen && cardsToMove.length < moveAmount) cardsToMove.push(chosen.card);
                             });
                         }
                     } else {
@@ -814,15 +764,20 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                     card.zone = destination === 'hand' ? ZoneType.Hand : ZoneType.Deck;
                     if (destination === 'hand') {
-                        moveCardToZone(player, card, ZoneType.Hand);
+                        moveCardToZone(deckOwner, card, ZoneType.Hand);
                     } else if (destination === 'top') {
-                        putCardsOnTop(player, card);
+                        putCardsOnTop(deckOwner, card);
                     } else if (destination === 'bottom') {
-                        putCardsOnBottom(player, card);
+                        putCardsOnBottom(deckOwner, card);
                     }
 
                     this.turnManager.logger.info(`[DeckManipulation] Moved ${card.name} to ${destination}`);
                 });
+
+                recordOutcome(context, 'moved', cardsToMove);
+                if (effect.reveal) {
+                    this.turnManager.logger.effect(player.name, 'Revealed', cardsToMove.map((c: any) => c.fullName || c.name).join(', ') || 'no card');
+                }
 
                 // Process Remaining Cards (Rest Destination)
                 if (cardsRemaining.length > 0) {
@@ -919,7 +874,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             cardsRemaining.reverse();
                         }
 
-                        putCardsOnBottom(player, ...cardsRemaining);
+                        putCardsOnBottom(deckOwner, ...cardsRemaining);
                     } else if (restDestination === 'top') {
                         // For top: Push adds to end.
                         // List [A, B] (A Top, B Bottom).
@@ -936,11 +891,11 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         if (cardsRemaining.length > 1) {
                             cardsRemaining.reverse();
                         }
-                        putCardsOnTop(player, ...cardsRemaining);
+                        putCardsOnTop(deckOwner, ...cardsRemaining);
                     } else if (restDestination === 'deck') {
                         // Shuffle?
-                        putCardsOnTop(player, ...cardsRemaining);
-                        this.shuffleArray(player.deck);
+                        putCardsOnTop(deckOwner, ...cardsRemaining);
+                        this.shuffleArray(deckOwner.deck);
                     }
                 }
                 break;
@@ -994,36 +949,11 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 await this.nameAndReveal(effect, context);
                 break;
 
-            case 'look_at_top_and_choose_placement': {
-                const targetPlayers = await this.resolveTargets(effect.target, context);
-                for (const targetPlayer of targetPlayers) {
-                    if (targetPlayer && targetPlayer.deck && targetPlayer.deck.length > 0) {
-                        const topCard = peekDeckTop(targetPlayer);
-                        
-                        const response = await this.turnManager.requestChoice({
-                            id: `scry-placement-${Date.now()}`,
-                            type: 'choose_one',
-                            playerId: player.id,
-                            prompt: `Looked at top card of ${targetPlayer.name}'s deck: ${topCard.name}. Where do you want to place it?`,
-                            options: [
-                                { id: 'top', display: 'Put on Top', valid: true },
-                                { id: 'bottom', display: 'Put on Bottom', valid: true }
-                            ],
-                            min: 1,
-                            max: 1
-                        });
-
-                        if (response?.selectedIds?.[0] === 'bottom') {
-                            // Bottom of deck is index 0
-                            putCardsOnBottom(targetPlayer, topCard);
-                        } else {
-                            // Top of deck is end of array
-                            putCardsOnTop(targetPlayer, topCard);
-                        }
-                    }
+            case 'look_at_top_and_choose_placement':
+                for (const owner of await this.executor.resolvePlayerTargets(effect.target, context)) {
+                    await this.chooseTopCardPlacement(owner, effect.destinations ?? ['top', 'bottom'], context);
                 }
                 break;
-            }
 
             case 'tutor_specific':
                 await this.executeTutorSpecific(effect, context);
@@ -1041,7 +971,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         }
     }
 
-    // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.
     /** "Look at the top N cards. You may reveal a <card> and play it for free. Put the rest on the bottom in any order." */
     private async lookAndPlay(effect: any, context: GameContext): Promise<void> {
         const { player } = context;
@@ -1078,6 +1007,90 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (card.zone === ZoneType.Deck) putCardsOnBottom(player, card); // it could not be played
     }
 
+    /** "Look at the top card of chosen player's deck. Put it on top of their deck or into their discard." */
+    private async chooseTopCardPlacement(owner: any, destinations: string[], context: GameContext): Promise<void> {
+        const card = peekDeckTop(owner);
+        if (!card) return;
+        const places: Record<string, [string, () => unknown]> = {
+            top: ['Put on Top', () => {}], // it is there already
+            bottom: ['Put on Bottom', () => putCardsOnBottom(owner, card)],
+            discard: ['Put into Discard', () => this.executeMill({ amount: 1 }, { ...context, player: owner })],
+        };
+        const response = await this.turnManager.requestChoice({
+            id: `scry-placement-${Date.now()}`,
+            type: 'choose_one',
+            playerId: context.player.id,
+            prompt: `Looked at top card of ${owner.name}'s deck: ${card.fullName || card.name}. Where do you want to place it?`,
+            options: destinations.map(id => ({ id, display: places[id][0], valid: true })),
+            min: 1,
+            max: 1,
+            source: { card: context.card, abilityName: context.abilityName, abilityText: context.abilityText, player: context.player },
+            timestamp: Date.now(),
+        });
+        const chosen = response?.selectedIds?.[0];
+        await places[destinations.includes(chosen) ? chosen : destinations[0]][1]();
+    }
+
+    /** "Search your deck for a <card>": into your hand, or on top of the deck once it is shuffled. */
+    private async searchDeck(effect: any, context: GameContext): Promise<void> {
+        const { player } = context;
+        const amount = effect.amount ?? 1;
+        const matches = player.deck.filter((card: any) => this.executor.checkFilter(card, effect.filter ?? {}, context));
+        let found: any[] = [];
+        if (matches.length > 0) {
+            const response = await this.turnManager.requestChoice({
+                id: `search-${Date.now()}`,
+                type: 'choose_card_from_zone' as any,
+                playerId: player.id,
+                prompt: `Choose ${amount === 1 ? 'a card' : `up to ${amount} cards`} from your deck${effect.reveal ? ' to reveal' : ''}`,
+                options: matches.map((card: any) => ({ id: card.instanceId, display: card.fullName || card.name, card, valid: true })),
+                min: 1,
+                max: amount,
+                source: { card: context.card, abilityName: context.abilityName, abilityText: context.abilityText, player },
+                timestamp: Date.now(),
+            });
+            const ids: string[] = response?.selectedIds ?? [];
+            found = matches.filter((card: any) => ids.includes(card.instanceId)).slice(0, amount);
+        }
+
+        const onTop = effect.destination === 'top_of_deck';
+        const zone = effect.destination === 'play' ? ZoneType.Play : ZoneType.Hand;
+        if (!onTop) found.forEach(card => moveCardToZone(player, card, zone));
+        if (effect.shuffle !== false) this.shuffleArray(player.deck);
+        if (onTop) putCardsOnTop(player, ...found);
+
+        const what = effect.reveal ? found.map(card => card.fullName || card.name).join(', ') || 'no card' : `${found.length} card(s)`;
+        this.turnManager.logger.info(`[DeckManipulation] 🔍 ${player.name} searched their deck and found ${what}`);
+    }
+
+    /** "Reveal cards from the top of your deck until you reveal a <card>. Put it into your hand and shuffle the rest into your deck." */
+    private revealUntil(effect: any, context: GameContext): void {
+        const { player } = context;
+        const topFirst = [...player.deck].reverse();
+        const at = topFirst.findIndex(card => this.executor.checkFilter(card, effect.filter, context));
+        const revealed = at < 0 ? topFirst : topFirst.slice(0, at + 1);
+        recordOutcome(context, 'revealed', revealed);
+        this.turnManager.logger.info(`[DeckManipulation] ${player.name} reveals ${revealed.map(card => card.fullName || card.name).join(', ')}`);
+        if (at >= 0) moveCardToZone(player, topFirst[at], ZoneType.Hand);
+        this.shuffleArray(player.deck);
+    }
+
+    /** "Return 2 cards at random from your inkwell to your hand", or as many as leave `downTo` there. */
+    private async returnFromInkwell(effect: { amount?: number, downTo?: number }, context: GameContext): Promise<void> {
+        const { player } = context;
+        const cards = [...player.inkwell];
+        this.shuffleArray(cards);
+        const count = effect.downTo === undefined ? effect.amount ?? 1 : Math.max(0, cards.length - effect.downTo);
+        const returned = cards.slice(0, count);
+        for (const card of returned) {
+            card.ready = true;
+            await returnCardToHand(this.turnManager, player, card);
+        }
+        recordOutcome(context, 'returned', returned);
+        this.turnManager.logger.info(`[DeckManipulation] ${player.name} returned ${returned.length} card(s) from their inkwell to their hand`);
+    }
+
+    // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.
     private async executeTutorSpecific(effect: { type: 'tutor_specific', filter: any }, context: GameContext): Promise<void> {
         const player = context.player;
 

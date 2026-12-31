@@ -1,8 +1,10 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
+import { GameEvent } from '../abilities/events';
 import { Card } from '../models';
 import { GateCondition, parseClause } from '../conditions';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
+import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, Condition, Effect, outcome, when } from './whole-bodies';
 
 /**
  * Abilities with a clause about their own outcome: "<do something>. If <what happened>, <reward>."
@@ -12,13 +14,6 @@ import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions
  * an ability that pays out unconditionally.
  */
 
-type Effect = any;
-type Condition = OutcomeCondition | { type: 'gate'; gate: GateCondition[] };
-
-const outcome = (step: OutcomeStep, rest: Partial<OutcomeCondition> = {}): OutcomeCondition =>
-    ({ type: 'outcome', step, ...rest });
-const when = (condition: Condition, ...effects: Effect[]): Effect =>
-    ({ type: 'conditional', condition, effect: effects.length === 1 ? effects[0] : { type: 'sequence', effects } });
 const strength = (amount: number, target: any): Effect =>
     ({ type: 'modify_stats', stat: 'strength', amount, target, duration: 'this_turn' });
 
@@ -117,6 +112,13 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
     },
 ];
 
+/** Triggers the ordinary parsers only know together with one effect. */
+const TRIGGERS: [RegExp, { event: GameEvent; triggerFilter?: any }][] = [
+    [/^when you play this location, $/i, { event: GameEvent.CARD_PLAYED }],
+    [/^whenever one of your characters is chosen for Support, $/i,
+        { event: GameEvent.CHARACTER_CHOSEN_FOR_SUPPORT, triggerFilter: { mine: true } }],
+];
+
 /** What a met clause adds. */
 const REWARDS: { pattern: RegExp; build: (m: RegExpMatchArray, step?: OutcomeStep) => Effect }[] = [
     { pattern: /^draw (a|\d+) cards?$/i, build: m => ({ type: 'draw', amount: m[1] === 'a' ? 1 : Number(m[1]) }) },
@@ -211,7 +213,8 @@ function parseStepThenClause(body: string): Effect[] | null {
 }
 
 /** Abilities with more than one clause, or an "Otherwise". */
-const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
+const WHOLE_BODIES: Body[] = [
+    ...ABILITY_BODIES,
     {
         // Doc - Bold Knight
         pattern: /^you may discard your hand to draw (\d+) cards\.?$/i,
@@ -318,7 +321,8 @@ const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] 
 ];
 
 /** Whole texts of actions, which have no trigger or cost in front. */
-const ACTION_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
+const ACTION_BODIES: Body[] = [
+    ...WHOLE_ACTIONS,
     {
         // You Broke My Smolder
         pattern: /^discard your hand\. Draw (\d+) cards\.?$/i,
@@ -408,11 +412,14 @@ export function parseOutcomeAbility(
         /^((?:During (?:your|an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
     if (!m) return false;
     const [, head, body] = m;
+    // The shell would lose whose exertion this is (The Glass Slipper): its own parser knows the cost.
+    if (/⟳ one of your /.test(head)) return false;
 
     let effects = parseStepThenClause(body);
-    for (const { pattern, build } of WHOLE_BODIES) {
+    let started: Body['trigger'];
+    for (const { pattern, build, trigger } of WHOLE_BODIES) {
         const whole = !effects && body.match(pattern);
-        if (whole) effects = build(whole);
+        if (whole) [effects, started] = [build(whole), trigger];
     }
     // "You may choose and discard a [Princess] card to <effect>": the ordinary parsers read the effect.
     const toEffect = !effects && body.match(/^you may choose and discard (an? (?:[^.]+? )?card) to ([^.]+\.)$/i);
@@ -444,11 +451,14 @@ export function parseOutcomeAbility(
     // Every activated ability can be used once per turn, so "Once per turn, you may pay 2 ⬡ to" is a cost.
     const shellHead = head.replace(/^Once .+ you may pay (\d+ ⬡) to $/i, '$1 — ');
     const shell: AbilityDefinition[] = [];
-    if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
+    const trigger = TRIGGERS.find(([pattern]) => pattern.test(head))?.[1];
+    if (trigger) shell.push({ id: generateAbilityId(), cardId: card.id?.toString(), type: 'triggered', ...trigger } as any);
+    else if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
     const ability: any = shell[0];
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,
     // which is what the outcome belongs to.
     ability.effects = ability.type === 'activated' && effects.length > 1 ? [{ type: 'sequence', effects }] : effects;
+    Object.assign(ability, started);
     ability.rawText = text;
     abilities.push(ability);
     return true;

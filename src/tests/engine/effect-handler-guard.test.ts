@@ -24,23 +24,11 @@ const read = (file: string) => fs.readFileSync(path.join(ENGINE, file), 'utf8');
 
 /** ⚠️ Reach the executor, which logs a warning and does nothing. */
 const UNHANDLED: string[] = [
-    'add_subtype', 'apply_effect', 'banish_same_name_as_chosen', 'choose_and_lock', 'choose_destination',
-    'choose_then_grant', 'cost_reduction_per_character', 'damage_to_mill', 'deal_damage_multi', 'draw_for_each',
-    'each_opponent_chooses_character_to_damage', 'each_player_exert_inkwell_with_return',
-    'each_player_puts_into_inkwell', 'each_player_reveal_and_play', 'exert_character_to_draw_lore',
-    'gain_lore_for_each', 'gain_stat_equal_to_chosen', 'grant_ability_to_location', 'invulnerable',
-    'look_at_top_and_arrange', 'look_at_top_of_deck', 'look_reveal_hand_bottom', 'look_reveal_put_hand_or_play',
-    'mass_banish_choice', 'mass_discard', 'modify_sing_cost', 'move_cards_under', 'next_character_modifier',
-    'opponent_chooses_and_exerts', 'opponent_deck_to_inkwell', 'opponent_distribute_characters',
-    'play_action_from_discard_then_bottom_deck', 'play_from_under_card', 'put_cards_under_to_inkwell',
-    'put_under_card', 'ramp', 'return_from_inkwell', 'return_to_hand_to_reduce_cost', 'reveal_and_put_filtered',
-    'reveal_until', 'rule_modification', 'shuffle_from_discard_to_deck', 'stat_modification_unless_pay',
-    'steal_card', 'tutor_card', 'tutor_reveal_shuffle_on_top',
+    'invulnerable', 'steal_card',
 ];
 
 /** ⚠️ Have a branch, but it only logs "(stub)". */
 const STUBS: string[] = [
-    'choice', 'reveal_and_conditional',
 ];
 
 /** ⚠️ On static abilities, and no engine code outside the parsers knows the type. */
@@ -55,8 +43,8 @@ const UNREAD_STATIC: string[] = [
     'wildcard_shift_target',
 ];
 
-/** Not things to do: who can sing the song. valid-actions.ts and actions.ts read them. */
-const METADATA = new Set(['sing_cost', 'alternate_sing_cost', 'sing_together']);
+/** Not things to do: who can sing the song, and what the card itself costs (getModifiedCost). */
+const METADATA = new Set(['sing_cost', 'alternate_sing_cost', 'sing_together', 'cost_reduction_per_character']);
 
 /** The body of `execute()`, up to the closing brace of the method. */
 function executeBody(source: string): string {

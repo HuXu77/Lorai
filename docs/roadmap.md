@@ -80,7 +80,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 | 2.23a | Common effect types that did nothing: into the inkwell, lore loss with a gain, "⟳ — chosen character gains …", can't quest / be challenged, damage counters, random discards | effect handlers and their emitters | ✅ 2026-12-30 (66 types on 93 cards → 46 on 48) |
-| 2.23b | The remaining one-card types: 46 types on 48 cards (`PRINT_UNHANDLED=1`) | effect handlers and their emitters | 🔄 |
+| 2.23b | The remaining one-card types: 46 types on 48 cards. Two are left: `invulnerable` (Noi - Acrobatic Baby, Mulan - Standing Her Ground) and `steal_card` (needs The Reforged Crown, which is not in the card data) | `parsers/whole-bodies.ts`, `families/*` | ✅ 2026-12-30 |
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
 | 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
@@ -133,12 +133,18 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
 - From the 2.23a agent, by reading: `matchesFilter` ignores unknown keys (I'm Stuck! can probably hit ready characters); Yzma - Above It All listens
   to the wrong side of the banish; We Could Be Immortals does nothing; Nothing We Won't Do lacks "take no damage from challenges".
-- From the 2.18 agent, by reading: Deepwell Labyrinth's `mass_discard` has no handler; `optional` on a triggered ability (not on its effect) is only
+- From the 2.18 agent, by reading: `optional` on a triggered ability (not on its effect) is only
   asked when it has an ink cost.
 - From the 2.28 agent, by reading: the card menu reads `cost`, not `costs`, so ~191 cards show no ability cost and their button looks usable (the engine
   refuses); the bot is not offered Combo, Duo and similar Shifts; Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread; The Sultan
   uses `all_players`. Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
   Created by the Vine, Lilo - Escape Artist.
+- From the 2.23b agent, by reading: The Glass Slipper doesn't exert a Prince (`use-ability.ts` ignores `exertCharacter`); "once during your turn" isn't
+  enforced on activated abilities (Magical Hunny Staff); a card put under another from the deck uses up its Boost in the UI (Recovered Page); the
+  opponent's choice is made for them on Be King Undisputed, Tamatoa, Daisy Duck, Metal Scorpion and Cataclysmic Cyclone; `play_that_card` exerts a
+  card only after its "when you play" abilities; `look_and_move_to_top_or_bottom` always goes to the bottom; `executePlayRevealedCardForFree`
+  bypasses `playCard`; The Black Cauldron's characters must be played as the ability resolves, not later in the turn. `choose` and `choose_target`
+  do nearly the same thing and could be one effect.
 - From the 2.29 agent, by reading: the filter key `status` is unknown to `card-filter.ts` and so matches everything (Sand Wave, Genie - Towering
   Phantasm, `on-quest.ts`, `on-play/control.ts`); Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
   abilities with wrong field names; the bot stops after 50 actions without ending its turn; `hexproof` and `unexertable` never end.
@@ -263,3 +269,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.18 and 2.27 merged. Deployed `f1f4e22` (2.18, 2.26, 2.27 and the readying fix): 6,019 unit tests, 521 browser tests, clean build and 1,200 random games passed.
 - **2026-12-30** — Next wave started: 2.28, 2.29 and 2.23b.
 - **2026-12-30** — 2.28 and 2.29 merged. Not yet deployed.
+- **2026-12-30** — 2.23b merged. Also fixed: Next Stop, Olympus made every later card cost 2 less, Seeking the Half Crown never drew, and cards put
+  into the inkwell from play kept their ready state. Not yet deployed.

@@ -32,24 +32,6 @@ export const restrictionPatterns: PatternHandler[] = [
         priority: 100
     },
 
-    // "Each opponent chooses and exerts one of their characters. Those characters can't ready at the start of their next turn."
-    {
-        name: 'opponent_exert_cant_ready',
-        pattern: /^each opponent chooses and exerts one of their characters\. those characters can't ready at the start of their next turn/i,
-        handle: () => [
-            {
-                type: 'opponent_chooses_and_exerts',
-                target: { type: 'each_opponent' }
-            },
-            {
-                type: 'cant_ready',
-                target: { type: 'exerted_characters' },
-                duration: 'next_turn_start'
-            }
-        ],
-        priority: 95
-    },
-
     // "Opposing players can't use battleground abilities."
     {
         name: 'cant_use_battleground',

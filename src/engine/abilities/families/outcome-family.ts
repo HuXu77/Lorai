@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop } from '../../state';
 import { outcomeCards, recordOutcome } from '../../conditions/outcome';
+import { putCardUnder } from '../../effects/put-card-under';
 
 /**
  * Effects that act on what an earlier step of the same ability did ("play THAT card for free"),
@@ -31,12 +32,26 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
                 // "The Illumineers may choose and banish …": the opponent makes the choices.
                 const opponent = this.getOpponent(context.player.id);
                 context.outcomes ??= {}; // Shared: "If they don't, you gain 2 lore" asks what they did.
-                if (opponent) await this.executor.execute(effect.effect, { ...context, player: opponent });
+                if (opponent) await this.executor.execute(effect.effect, this.asPlayer(context, opponent));
                 break;
             }
             case 'choose_target':
                 // Only chooses. What follows reads the 'chosen' outcome or `same_target`.
                 await this.executor.resolveTargets(effect.target, context);
+                break;
+            case 'choose': {
+                // "Choose a character.": later steps ask who. It is not whoever the event is about.
+                context.outcomes ??= {};
+                const own = this.asPlayer(context, context.player);
+                await this.resolveTargets(effect.target, own);
+                (context as any).lastResolvedTargets = (own as any).lastResolvedTargets;
+                break;
+            }
+            case 'unless':
+                await this.unless(effect, context);
+                break;
+            case 'play_from_under_card':
+                await this.playFromUnderCard(effect, context);
                 break;
             case 'repeat_while':
                 await this.repeatWhile(effect, context);
@@ -58,6 +73,26 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         card.ready = false;
         this.turnManager.logger.info(`Exerted ${card.fullName || card.name}`);
         await this.executor.execute(effect, context);
+    }
+
+    /**
+     * "… unless their player pays 3 ⬡", "… unless that character's player puts that card on the
+     * bottom of their deck": the owner of the card may do that instead.
+     */
+    private async unless(effect: any, context: GameContext): Promise<void> {
+        const [card] = await this.resolveTargets(effect.ownerOf, context);
+        const player = card && this.turnManager.game.getPlayer(card.ownerId);
+        const ink = player?.inkwell.filter((c: any) => c.ready) ?? [];
+        if (player && (!effect.ink || ink.length >= effect.ink)) {
+            const theirs = this.asPlayer(context, player);
+            const question = effect.question ?? `Pay ${effect.ink} ⬡? If you don't: ${context.abilityText ?? 'the effect happens'}`;
+            if (await this.mayI({ optional: true }, theirs, question)) {
+                ink.slice(0, effect.ink ?? 0).forEach((c: any) => { c.ready = false; });
+                if (effect.avoidBy) await this.executor.execute(effect.avoidBy, theirs);
+                return;
+            }
+        }
+        await this.executor.execute(effect.effect, context);
     }
 
     private mayI(effect: any, context: GameContext, question: string): Promise<boolean> {
@@ -89,12 +124,34 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         }
     }
 
+    /**
+     * "This turn, you may play characters from under this item" (The Black Cauldron), paying for each.
+     * Known gap: they are chosen as the ability resolves, not at any later moment of the turn.
+     */
+    private async playFromUnderCard(effect: any, context: GameContext): Promise<void> {
+        const { player, card: host } = context;
+        const ink = () => player.inkwell.filter((c: any) => c.ready).length;
+        for (;;) {
+            const tooExpensive = (host?.meta?.cardsUnder ?? [])
+                .filter((c: any) => this.turnManager.abilitySystem.getModifiedCost(c, player) > ink())
+                .map((c: any) => c.instanceId);
+            const [card] = await this.resolveTargets({
+                type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, excludeIds: tooExpensive }, upTo: true,
+            } as any, context);
+            if (!card) return;
+            moveCardToZone(player, card, ZoneType.Hand); // playCard only plays cards from hand
+            if (await this.turnManager.playCard(player, card.instanceId)) continue;
+            await putCardUnder(this.turnManager, host, card, { facedown: false });
+            return;
+        }
+    }
+
     /** "Put it into your hand", "put it on the bottom of your deck". Records 'moved' if it was. */
     private async putThatCard(effect: any, context: GameContext): Promise<void> {
         const { player } = context;
         const card = outcomeCards(context, effect.step)[0];
         recordOutcome(context, 'moved', []);
-        if (!card) return;
+        if (!card || (effect.from && String(card.zone).toLowerCase() !== effect.from)) return;
         const hand = effect.destination === 'hand';
         const place = hand ? 'into your hand' : 'on the bottom of your deck';
         if (!await this.mayI(effect, context, `Put ${card.fullName || card.name} ${place}?`)) return;
@@ -118,7 +175,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
     private async forOwnerOf(effect: any, context: GameContext): Promise<void> {
         const card = outcomeCards(context, effect.step)[0];
         const player = card && this.turnManager.game.getPlayer(card.ownerId);
-        if (player) await this.executor.execute(effect.effect, { ...context, player });
+        if (player) await this.executor.execute(effect.effect, this.asPlayer(context, player));
     }
 
     /**

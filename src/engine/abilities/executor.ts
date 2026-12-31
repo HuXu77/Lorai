@@ -72,7 +72,7 @@ import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
 import { DamageCounterFamilyHandler } from './families/damage-counter-family';
 import { singersOf } from '../conditions';
-import { recordOutcome, type Outcomes } from '../conditions/outcome';
+import { outcomeCards, recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
 import { putCardUnder } from '../effects/put-card-under';
@@ -164,7 +164,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // deck_manipulation
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
-    look_at_cards: 'deck_manipulation', look_at_top_of_deck: 'deck_manipulation',
+    look_at_cards: 'deck_manipulation',
     discard_hand_draw: 'deck_manipulation', shuffle_into_deck: 'deck_manipulation',
     shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation', discard_random: 'deck_manipulation',
     play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
@@ -172,7 +172,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
     look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation', look_and_play: 'deck_manipulation',
     look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
-    play_from_discard: 'deck_manipulation', play_action_from_discard_then_bottom_deck: 'deck_manipulation',
+    play_from_discard: 'deck_manipulation',
     play_card: 'deck_manipulation', // APP-612 b25: play a specific hand card (Hades) — delegates to executor.executePlayCard
     look_and_distribute: 'deck_manipulation', look_and_rearrange: 'deck_manipulation',
     play_with_top_card_revealed: 'deck_manipulation', reveal_hand_opponent_choice_discard: 'deck_manipulation',
@@ -181,7 +181,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     put_into_inkwell: 'deck_manipulation', grant_inkable: 'deck_manipulation', add_name: 'deck_manipulation',
     add_name_for_shift: 'deck_manipulation', name_and_reveal: 'deck_manipulation', scry: 'deck_manipulation',
     put_on_top: 'deck_manipulation', put_on_bottom: 'deck_manipulation', mill: 'deck_manipulation',
-    mill_until: 'deck_manipulation', look_at_top: 'deck_manipulation',
+    mill_until: 'deck_manipulation', reveal_until: 'deck_manipulation', return_from_inkwell: 'deck_manipulation', look_at_top: 'deck_manipulation',
     we_know_the_way: 'deck_manipulation',
     tutor_specific: 'deck_manipulation', reveal_and_draw: 'deck_manipulation',
     discard_to_hand_size: 'deck_manipulation',
@@ -278,7 +278,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
     for_owner_of: 'outcome', opponent_does: 'outcome', choose_target: 'outcome', remove_keyword: 'stat',
-    cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
+    cost_to_effect: 'outcome', modify_sing_cost: 'stat', modify_next_card: 'stat', add_subtype: 'stat', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', play_from_under_card: 'outcome', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', choose: 'outcome', unless: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -1911,8 +1911,8 @@ export class EffectExecutor {
                     return players.filter(p => picked.some((option: any) => option.id === p.id));
                 }
                 const chosenPlayers = await this._resolveTargetsInternal(target, context);
-                // The resolved targets are mock cards with instanceId = player.id
-                return chosenPlayers.map(pMock => this.turnManager.game.state.players[pMock.instanceId]).filter(p => p);
+                // The resolved targets are mock cards with instanceId = player.id, or the player the action was aimed at
+                return chosenPlayers.map(p => this.turnManager.game.state.players[p.instanceId ?? p.id]).filter(p => p);
         }
 
         return [context.player];
@@ -1934,12 +1934,20 @@ export class EffectExecutor {
             target = { ...target, filter: { ...(target as any).filter, excludeIds } } as TargetAST;
         }
 
+        // "All other characters with the same name as that character"
+        const { sameNameAs, ...filter } = (target as any).filter ?? {};
+        if (sameNameAs) {
+            const cards = outcomeCards(context, sameNameAs);
+            if (cards.length === 0) return [];
+            target = { ...target, filter: { ...filter, name: cards[0].name, excludeIds: cards.map((c: any) => c.instanceId) } } as any;
+        }
+
         // Resolve new targets
-        const targets = await this._resolveTargetsInternal(target, context);
+        const targets = await this._resolveTargetsInternal(target!, context);
 
         // Cache them
         (context as any).lastResolvedTargets = targets;
-        if (target.type.startsWith('chosen')) recordOutcome(context, 'chosen', targets);
+        if (target!.type.startsWith('chosen')) recordOutcome(context, 'chosen', targets);
 
         return targets;
     }
@@ -2354,6 +2362,21 @@ export class EffectExecutor {
                 const host: any = context.card;
                 const under = host?.meta?.cardsUnder ?? host?.cardsUnder ?? [];
                 return [...under]; // copy — the consumer mutates cardsUnder as it moves each card
+            }
+            // Cards from under this one (`of: 'self'`) or under any of your cards in play: one, or any number.
+            case 'chosen_card_under': {
+                const { of, count, filter, upTo } = target as any;
+                const hosts = of === 'self' ? [context.card] : context.player.play;
+                const cards = hosts.flatMap((host: any) => (host?.meta?.cardsUnder ?? host?.cardsUnder ?? [])
+                    .filter((card: any) => this.checkFilter(card, filter, context))
+                    .map((card: any) => ({ id: card.instanceId, display: `${card.name} (under ${host.name})`, card, valid: true })));
+                if (cards.length === 0) return [];
+                const chosen = await this.requestTargetChoice({
+                    type: 'target_card',
+                    prompt: count === 'any' ? 'Choose any number of cards' : 'Choose a card',
+                    options: cards, min: upTo || count === 'any' ? 0 : 1, max: count === 'any' ? cards.length : 1,
+                }, context);
+                return chosen.map((option: any) => option.card);
             }
             // ---- APP-612 cost-superlatives, batch 6 (2026-08-14) ----
             // "the opposing character with the lowest cost" (Gaston) / "the character with the

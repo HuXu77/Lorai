@@ -8,13 +8,9 @@ export const chunk2Overrides: Record<string, any[]> = {
       type: "resolution",
       effects: [
         {
-          type: "put_cards_under_to_inkwell",
-          source: "under_characters_and_locations",
-          amount: "any",
-          destination: "inkwell",
-          facedown: true,
+          type: "put_into_inkwell",
           exerted: true,
-          target: { type: "player" }
+          target: { type: "chosen_card_under", count: "any" }
         } as any
       ]
     }
@@ -291,21 +287,6 @@ export const chunk2Overrides: Record<string, any[]> = {
           amount: 1,
           target: { type: "chosen_opposing_character", filter: { damaged: true } } as any
         }
-      ]
-    }
-  ],
-
-  // 15. The Family Scattered
-  "The Family Scattered": [
-    {
-      type: "resolution" as any,
-      effects: [
-        {
-          type: "opponent_distribute_characters",
-          target: { type: "chosen_opponent" },
-          amount: 3,
-          destinations: ["hand", "bottom_deck", "top_deck"]
-        } as any
       ]
     }
   ],

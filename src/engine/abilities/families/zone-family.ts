@@ -18,7 +18,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
-import { moveCardToZone, peekDeckTop, putCardsOnTop, takeCardFromTop } from '../../state';
+import { moveCardToZone, peekDeckTop, putCardsOnTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { putCardUnder } from '../../effects/put-card-under';
 import { recordOutcome } from '../../conditions/outcome';
@@ -56,9 +56,6 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 break;
             case 'put_into_inkwell':
                 await this.executePutIntoInkwell(effect, context);
-                break;
-            case 'opponent_deck_to_inkwell':
-                await this.executeOpponentDeckToInkwell(effect, context);
                 break;
             case 'return_multiple_with_cost_filter':
                 await this.executeReturnMultipleWithCostFilter(effect, context);
@@ -138,6 +135,20 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         this.turnManager.recalculateEffects();
     }
 
+    /** Put this card, all the cards from under it, or a chosen card from your discard under another card. */
+    private async putCardsUnder(effect: any, context: GameContext): Promise<void> {
+        const { card, player } = context;
+        const cards: any[] = effect.source === 'self' ? [card]
+            : effect.source === 'under_self' ? [...(card?.meta?.cardsUnder ?? card?.cardsUnder ?? [])]
+                : await this.resolveTargets({ type: 'chosen_card_in_discard', filter: { ...effect.filter, mine: true } } as any, context);
+        if (cards.length === 0) return;
+        const [host] = await this.resolveTargets(effect.target, context);
+        if (!host) return;
+        for (const under of cards) await putCardUnder(this.turnManager, host, under, { facedown: effect.facedown !== false });
+        this.turnManager.logger.action(player.name, `Put ${cards.length} card(s) under ${host.fullName || host.name}`);
+        this.turnManager.recalculateEffects();
+    }
+
     // §5/B1 (2026-08-17): migrated verbatim from executor.ts. "Put a card under a chosen character"
     // (currently source: top_of_deck). Also stamps the boost usage marker so the UI hides the button.
     private async executePutCardUnder(effect: any, context: GameContext): Promise<void> {
@@ -146,6 +157,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         const source = effect.source; // e.g. 'top_of_deck'
         const facedown = effect.facedown !== false;
         const optional = effect.optional || false;
+        if (source !== 'top_of_deck') return this.putCardsUnder(effect, context);
 
         const targets = await this.resolveTargets(effect.target, context);
         if (targets.length === 0) {
@@ -155,15 +167,10 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         const targetCharacter = targets[0];
 
         let cardToPlace: any = null;
-        if (source === 'top_of_deck') {
-            if (player.deck.length > 0) {
-                cardToPlace = peekDeckTop(player);
-            } else if (!optional) {
-                this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
-                return;
-            }
-        } else {
-            this.turnManager.logger.warn(`[executePutCardUnder] Unsupported source: ${source}`);
+        if (player.deck.length > 0) {
+            cardToPlace = peekDeckTop(player);
+        } else if (!optional) {
+            this.turnManager.logger.debug(`[${player.name}] No cards in deck to place under ${targetCharacter.name}.`);
             return;
         }
 
@@ -388,64 +395,6 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`${card.name} put into inkwell${exerted ? ' (exerted)' : ''}`);
             }
         });
-    }
-
-    /**
-     * Opponent puts top card of their deck into inkwell (Sudden Scare chained effect)
-     * The "opponent" is determined by the target owner from the previous put_into_inkwell effect.
-     */
-    private async executeOpponentDeckToInkwell(effect: any, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-
-        // Determine which player to affect
-        // For Sudden Scare, the target is the owner of the character that was just moved
-        // This is passed via the 'target_owner' target type, but we can also determine from context
-        // The context.targetCard should be set from the previous effect's target
-
-        let targetPlayerId: string | undefined;
-
-        // Try to get from context (the character that was moved belongs to this player)
-        const ctx = context as any;
-        if (ctx.targetCard) {
-            targetPlayerId = ctx.targetCard.ownerId;
-        }
-
-        // Fallback: If targeting is 'target_owner', use the opponent of the active player
-        if (!targetPlayerId && effect.target?.type === 'target_owner') {
-            // Find opponent of context.player
-            const allPlayers = Object.values(this.turnManager.game.state.players) as any[];
-            const opponent = allPlayers.find((p: any) => p.id !== context.player.id);
-            if (opponent) {
-                targetPlayerId = opponent.id;
-            }
-        }
-
-        if (!targetPlayerId) {
-            this.turnManager.logger.warn('[ZoneFamily] Could not determine target player for opponent_deck_to_inkwell');
-            return;
-        }
-
-        const targetPlayer = this.turnManager.game.getPlayer(targetPlayerId);
-        if (!targetPlayer || targetPlayer.deck.length === 0) {
-            this.turnManager.logger.info(`[ZoneFamily] ${targetPlayer?.name || 'Target player'} has no cards in deck`);
-            return;
-        }
-
-        const amount = effect.amount || 1;
-
-        for (let i = 0; i < amount; i++) {
-            if (targetPlayer.deck.length === 0) break;
-
-            // Take from top of deck (end of array)
-            const card = takeCardFromTop(targetPlayer);
-            if (card) {
-                card.ready = !effect.exerted && !this.turnManager.abilitySystem?.isRestricted?.('enter_inkwell_ready', targetPlayer); // Facedown is visual only; ready/exerted is functional
-                moveCardToZone(targetPlayer, card, ZoneType.Inkwell);
-
-                this.turnManager.trackZoneChange(card, 'deck', 'inkwell');
-                this.turnManager.logger.info(`[ZoneFamily] ${targetPlayer.name} puts ${card.name} from deck into inkwell (facedown)`);
-            }
-        }
     }
 
     /**

@@ -174,22 +174,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Ursula's Plan: "Each opponent chooses and exerts one of their characters. Those characters can't ready at the start of their next turn."
-    if (text.match(/^each opponent chooses and exerts one of their characters\. those characters can't ready at the start of their next turn/i)) {
-        effects.push(
-            {
-                type: 'opponent_chooses_and_exerts',
-                target: { type: 'each_opponent' }
-            },
-            {
-                type: 'cant_ready',
-                target: { type: 'exerted_characters' },
-                duration: 'next_turn_start'
-            }
-        );
-        return effects;
-    }
-
     // Ursula's Contract: "Opposing players can't use battleground abilities."
     if (text.match(/^opposing players can't use battleground abilities/i)) {
         effects.push({
@@ -1154,34 +1138,6 @@ export function parseStaticEffects(text: string): any[] {
         text = text.replace(/look at the top (\d+) cards of your deck\. put them back on the top of your deck in any order/i, "look at the top $1 cards of your deck and put them back on the top of your deck in any order");
     }
 
-    // BATCH 17: Television Set - Look, Reveal, Hand/Bottom
-    // "Look at the top card of your deck. If it's a Puppy character card, you may reveal it and put it into your hand. Otherwise, put it on the bottom of your deck."
-    const televisionSetMatch = text.match(/look at the top (?:card|(\d+) cards?) of your deck\. if (.+?), you may reveal (?:it|them) and put (?:it|them) into your hand\. otherwise, put (?:it|them) on the bottom of your deck/i);
-    if (televisionSetMatch) {
-        const count = televisionSetMatch[1] ? parseInt(televisionSetMatch[1]) : 1;
-        const conditionText = televisionSetMatch[2]; // "it's a Puppy character card"
-
-        // Extract subtype from condition text
-        let subtype: string | undefined;
-        const typeMatch = conditionText.match(/it's a (.+?) character card/i);
-        if (typeMatch) {
-            subtype = typeMatch[1];
-        }
-
-        effects.push({
-            type: 'look_reveal_hand_bottom',
-            amount: count,
-            destination: 'hand',
-            restDestination: 'bottom_deck',
-            reveal: true,
-            optional: true,
-            filter: {
-                subtype: subtype?.toLowerCase()
-            }
-        });
-        return effects;
-    }
-
     // Merge "Exert... Can't ready..."
     if (text.match(/exert (?:up to )?(\d+) chosen (?:opposing )?characters\. they can't ready at the start of their next turn/i)) {
         text = text.replace(/exert (?:up to )?(\d+) chosen (opposing )?characters\. they can't ready at the start of their next turn/i, "exert up to $1 chosen $2characters and they can't ready at the start of their next turn");
@@ -2127,42 +2083,6 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'steal_card',
             cardName
-        });
-        return effects;
-    }
-
-    // "each Illumineer chooses and discards a card"
-    const massDiscardMatch = text.match(/each illumineer chooses and discards (?:a )?(.+?)(?:\.|$)/i);
-    if (massDiscardMatch) {
-        const targetText = massDiscardMatch[1];
-        const amount = targetText.match(/(\d+)/) ? parseInt(targetText.match(/(\d+)/)![1]) : 1;
-
-        effects.push({
-            type: 'mass_discard',
-            amount,
-            target: {
-                type: 'all_players',
-                chooses: true
-            }
-        });
-        return effects;
-    }
-
-    // "each Illumineer chooses and banishes one of their characters/items/locations"
-    const massBanishMatch = text.match(/each illumineer chooses and banishes one of their (.+?)(?:,|\.|\band\b)/i);
-    if (massBanishMatch) {
-        const targetText = massBanishMatch[1].toLowerCase();
-        const targets = [];
-
-        if (targetText.includes('character')) targets.push('character');
-        if (targetText.includes('item')) targets.push('item');
-        if (targetText.includes('location')) targets.push('location');
-
-        effects.push({
-            type: 'mass_banish_choice',
-            targets,
-            amount: 1,
-            eachPlayer: true
         });
         return effects;
     }
@@ -3704,7 +3624,6 @@ export function parseStaticEffects(text: string): any[] {
     // Put Chosen into Inkwell (Pleakley - Scientific Expert, Hades - King of Olympus)
     // "put chosen character of yours into your inkwell facedown and exerted"
     // "put chosen opposing character into their player's inkwell facedown"
-    // Sudden Scare: "Put chosen opposing character into their player's inkwell facedown. That player puts the top card of their deck into their inkwell facedown."
     const putChosenInkwellMatch2 = text.match(/put ((?:chosen|another) (?:[a-z]+ )?(?:character|item)(?: of yours)?) into (?:your|their player'?s?) inkwell/i);
     if (putChosenInkwellMatch2) {
         const targetText = putChosenInkwellMatch2[1];
@@ -3717,17 +3636,6 @@ export function parseStaticEffects(text: string): any[] {
             exerted: text.match(/exerted/i) ? true : false,
             optional: text.match(/you may/i) ? true : false
         });
-
-        // Check for chained effect: "That player puts the top card of their deck into their inkwell"
-        // This occurs in Sudden Scare where the opponent also adds a card from their deck
-        if (text.match(/that player puts the top card of their deck into their inkwell/i)) {
-            effects.push({
-                type: 'opponent_deck_to_inkwell',
-                target: { type: 'target_owner' }, // The owner of the character that was moved
-                amount: 1,
-                facedown: true
-            });
-        }
 
         return effects;
     }
@@ -4032,14 +3940,6 @@ export function parseStaticEffects(text: string): any[] {
             type: 'look_and_rearrange',
             amount,
             destination: 'top_deck'
-        });
-        return effects;
-    }
-    // Shuffle from discard to deck (Magic Broom)
-    if (text.match(/shuffle a card from any discard into its player's deck/i)) {
-        effects.push({
-            type: 'shuffle_from_discard_to_deck',
-            optional: text.match(/you may/i) ? true : false
         });
         return effects;
     }

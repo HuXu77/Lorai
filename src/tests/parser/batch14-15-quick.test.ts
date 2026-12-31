@@ -60,7 +60,8 @@ describe('Batches 14-15: Quick High-Impact Patterns', () => {
 
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
-            expect((abilities[0] as any).effects[0].type).toBe('mill_to_inkwell');
+            expect((abilities[0] as any).effects[0]).toEqual(
+                { type: 'put_into_inkwell', target: { type: 'top_card_of_deck' }, exerted: true, optional: true });
         });
     });
 

@@ -389,7 +389,7 @@ describe('legacy conditions on triggered abilities', () => {
 
         // "if an opponent has more cards in their inkwell than you, …"
         it('opponent_has_more_ink: HeiHei', async () => {
-            const resolved = (theirs: number) => count('ramp', () => {
+            const resolved = (theirs: number) => count('put_into_inkwell', () => {
                 h.setInk(h.p1Id, 10);
                 h.setInk(h.p2Id, theirs);
             }, () => play('HeiHei - Bumbling Rooster'));

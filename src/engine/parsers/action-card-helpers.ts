@@ -493,7 +493,6 @@ export function parsePutIntoInkwellAction(text: string, card: Card, abilities: A
     }
 
     // "Put chosen item or location into its player's inkwell facedown and exerted."
-    // Sudden Scare: "Put chosen opposing character into their player's inkwell facedown. That player puts the top card of their deck into their inkwell facedown."
     if (!text.match(/put chosen (?:opposing )?(item|location|character|card).*into.*inkwell/i)) return false;
 
     const target: any = { type: 'chosen_card', filter: { zone: 'play' } };
@@ -510,19 +509,9 @@ export function parsePutIntoInkwellAction(text: string, card: Card, abilities: A
 
     const effects: any[] = [{
         type: 'put_into_inkwell',
-        target
+        target,
+        exerted: /inkwell facedown and exerted/i.test(text)
     }];
-
-    // Check for chained effect: "That player puts the top card of their deck into their inkwell"
-    // This occurs in Sudden Scare where the opponent also adds a card from their deck
-    if (text.match(/that player puts the top card of their deck into their inkwell/i)) {
-        effects.push({
-            type: 'opponent_deck_to_inkwell',
-            target: { type: 'target_owner' }, // The owner of the character that was moved
-            amount: 1,
-            facedown: true
-        });
-    }
 
     abilities.push({
         id: generateAbilityId(),
@@ -683,20 +672,16 @@ export function parseMoveCharactersAction(text: string, card: Card, abilities: A
         const amount = parseInt(moveMatch[1]);
         const effects: any[] = [{
             type: 'move_characters',
-            amount,
-            destination: 'same_location',
-            cost: 'free',
-            target: { type: 'your_characters', count: amount }
+            destination: { type: 'chosen_location', filter: { mine: true } },
+            target: { type: 'chosen_own_character', count: amount, upTo: true }
         }];
 
-        // Handle secondary effect: "That location gains..."
-        if (text.match(/that location gains (.+) until the start of your next turn/i)) {
-            const buffMatch = text.match(/that location gains (.+) until the start of your next turn/i)!;
-            // e.g. "Resist +2"
+        // "That location" is the last thing chosen: the destination.
+        const resist = text.match(/that location gains Resist \+(\d+) until the start of your next turn/i);
+        if (resist) {
             effects.push({
-                type: 'grant_ability_to_location',
-                abilityText: buffMatch[1],
-                duration: 'next_turn'
+                type: 'grant_keyword', keyword: 'Resist', amount: parseInt(resist[1]),
+                target: { type: 'same_target' }, duration: 'next_turn_start'
             });
         }
 
@@ -706,55 +691,6 @@ export function parseMoveCharactersAction(text: string, card: Card, abilities: A
             type: 'activated',
             costs: [],
             effects,
-            rawText: text
-        } as any);
-        return true;
-    }
-    return false;
-}
-
-export function parsePutUnderItemAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "Put a character card from your discard under this item faceup."
-    const match = text.match(/^put a (?:(\w+) )?card from your discard under this (item|character|location)(?: faceup)?/i);
-    if (match) {
-        const cardType = match[1] || 'card';
-        const targetType = match[2].toLowerCase();
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'put_under_card',
-                source: 'discard',
-                destination: 'self',
-                filter: { type: cardType },
-                faceup: true
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-    return false;
-}
-
-export function parsePlayFromUnderItemAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "This turn, you may play characters from under this item."
-    const match = text.match(/^this turn, you may play (\w+)s? from under this (item|character|location)/i);
-    if (match) {
-        const cardType = match[1]; // e.g. "character"
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'play_from_under_card',
-                filter: { type: cardType },
-                duration: 'turn'
-            }],
             rawText: text
         } as any);
         return true;

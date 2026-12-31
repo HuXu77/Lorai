@@ -135,6 +135,7 @@ function takeStack(card: any, from: ZoneType, to: ZoneType): any[] {
         }
     }
     if (from !== ZoneType.Play || to === ZoneType.Play) return [];
+    if (card.baseSubtypes) card.subtypes = card.baseSubtypes; // without what an effect gave it
     const stack = [...new Set([...underArrays(card).flat(), ...shiftedUnder(card)])];
     for (const under of stack) {
         under.zone = UNDER;

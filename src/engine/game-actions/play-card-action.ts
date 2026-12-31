@@ -8,6 +8,7 @@
  * - Triggered abilities through the event bus
  */
 
+import { matchesFilter } from '../abilities/card-filter';
 import { costReductionCovers } from '../cost-reductions';
 import { recordSingers } from '../conditions';
 import { keepLocationOnShift } from './move-to-location';
@@ -198,6 +199,25 @@ function preparePlay(
     };
 }
 
+/** "The next character you play this turn enters play exerted and gains Bodyguard until …": this is the one. */
+function useNextCardModifiers(turnManager: TurnManager, player: PlayerState, card: CardInstance): void {
+    const { state } = turnManager.game;
+    const applies = (e: any) => e.modificationType === 'modify_next_card' && e.targetPlayerIds?.includes(player.id)
+        && matchesFilter(card, e.params.filter);
+    const modifiers = (state.activeEffects as any[]).filter(applies);
+    state.activeEffects = state.activeEffects.filter(e => !modifiers.includes(e));
+    for (const { params, sourceCardId } of modifiers) {
+        if (params.exerted) card.ready = false;
+        if (params.keyword) {
+            turnManager.addActiveEffect({
+                id: `next_card_${card.instanceId}_${Date.now()}`, type: 'modification', modificationType: 'grant_keyword',
+                params: { keyword: params.keyword }, targetCardIds: [card.instanceId], targetPlayerIds: [player.id],
+                duration: params.duration, sourceCardId, sourcePlayerId: player.id, timestamp: Date.now(),
+            } as any);
+        }
+    }
+}
+
 /**
  * Handle Shift: Play card onto existing character with reduced cost
  */
@@ -245,6 +265,7 @@ async function handleShift(
     card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
     keepLocationOnShift(card, shiftTarget);
     card.meta = { ...shiftTarget.meta, shiftedUnder: shiftTarget };
+    useNextCardModifiers(turnManager, player, card);
 
     // CRITICAL FIX: Update ability system
     // 1. Unregister the old card (remove its listeners)
@@ -515,6 +536,8 @@ async function handlePermanentCard(
 
     card.ready = !entersExerted && !bodyguardExerted;
     card.turnPlayed = game.state.turnCount;
+    useNextCardModifiers(turnManager, player, card);
+    card.damage = 0; // it may have left play damaged, by way of a deck or an inkwell
 
     // Register abilities
     if (abilitySystem) {

@@ -49,7 +49,7 @@ const KNOWN_KEYS = new Set([
     // ownership / exclusion
     'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds',
     // state
-    'damaged', 'at_location', 'inkable',
+    'damaged', 'at_location', 'inkable', 'exerted', 'ready',
     // numeric
     'cost', 'costComparison', 'strength', 'maxCost', 'minCost',
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
@@ -201,6 +201,9 @@ export function matchesFilter(
 
     // "a card with ◉"
     if (filter.inkable !== undefined && Boolean(card.inkwell) !== Boolean(filter.inkable)) return false;
+    // "chosen exerted character", "chosen ready character of yours"
+    if (filter.exerted !== undefined && Boolean(filter.exerted) === Boolean(card.ready)) return false;
+    if (filter.ready !== undefined && Boolean(filter.ready) !== Boolean(card.ready)) return false;
 
     // "one of your Knight characters is at a location" (any location)
     if (filter.at_location === 'self') { // "chosen character here": at the location that asks

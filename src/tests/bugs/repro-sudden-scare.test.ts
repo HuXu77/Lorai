@@ -50,6 +50,6 @@ describe('Sudden Scare Parser Debug', () => {
 
         // Verify both effects are present
         expect(effectTypes).toContain('put_into_inkwell');
-        expect(effectTypes).toContain('opponent_deck_to_inkwell');
+        expect(effectTypes).toContain('for_owner_of');
     });
 });

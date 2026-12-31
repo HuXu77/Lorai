@@ -133,32 +133,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Mad Hatter: "Whenever this character quests, you may look at the top card of chosen player's deck. Put it on top of their deck or into their discard."
-        {
-            pattern: /^whenever this character quests, you may look at the top card of chosen player[''']s deck\. put it on top of their deck or into their discard/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [
-                        {
-                            type: 'look_at_top_of_deck',
-                            target: { type: 'chosen_player' }
-                        },
-                        {
-                            type: 'choose_destination',
-                            card: { type: 'looked_at_card' },
-                            destinations: ['top_of_deck', 'discard']
-                        }
-                    ],
-                    optional: true,
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Aladdin: "Whenever this character quests, you may play an Ally character with cost 3 or less for free."
         {
             pattern: /^whenever this character quests, you may play an? (.+?) character with cost (\d+) or less for free/i,
@@ -193,27 +167,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                         type: 'discard_random',
                         amount: 1,
                         target: { type: 'chosen_opponent' }
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
-        // Fred: "Whenever this character quests, reveal cards from the top of your deck until you reveal a Floodborn character card. Put that card into your hand and shuffle the rest into your deck."
-        {
-            pattern: /^whenever this character quests, reveal cards from the top of your deck until you reveal a (.+?) character card\. put that card into your hand and shuffle the rest into your deck/i,
-            handler: (match, card, text) => {
-                const classification = match[1];
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'reveal_until',
-                        filter: { type: 'character', classification },
-                        destination: 'hand',
-                        restDestination: 'deck_shuffle'
                     }],
                     rawText: text
                 } as any;
@@ -260,25 +213,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     } as any;
                 }
                 return null;
-            }
-        },
-
-        // Yokai: Quest and draw for each opposing character with 0 strength
-        // "Whenever this character quests, draw a card for each opposing character with 0 ¤."
-        {
-            pattern: /^whenever this character quests, draw a card for each opposing character with 0 (?:strength|¤)/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'draw_for_each',
-                        filter: { opposing: true, strength: 0 }
-                    }],
-                    rawText: text
-                } as any;
             }
         },
 
@@ -521,38 +455,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                             ? { excludeCardType: 'character' }
                             : { cardType: match[1].toLowerCase() },
                         chooser: 'you'
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
-        // Madame Medusa - Diamond Lover: quest with damage cost to mill
-        {
-            pattern: /^whenever this character quests, you may deal (\d+) damage to another chosen character of yours to put the top (\d+) cards of chosen player's deck into their discard/i,
-            handler: (match, card, text) => {
-                const damageAmount = parseInt(match[1]);
-                const cardCount = parseInt(match[2]);
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    triggerFilter: { self: true },
-                    effects: [{
-                        type: 'damage_to_mill',
-                        cost: {
-                            type: 'damage',
-                            amount: damageAmount,
-                            target: { type: 'chosen_character', filter: { mine: true, other: true } }
-                        },
-                        effect: {
-                            type: 'mill',
-                            amount: cardCount,
-                            target: { type: 'chosen_player' }
-                        },
-                        optional: true
                     }],
                     rawText: text
                 } as any;
@@ -936,27 +838,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // 33. Lady Tremaine - Sinister Socialite
-        // "Whenever this character quests, if you've put a card under her this turn, you may pay an action with cost 5 or less from your discard for free, then put that action card on the bottom of your deck instead of into your discard."
-        {
-            pattern: /whenever this character quests, if you've put a card under her this turn/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    condition: { type: 'card_put_under_this_turn' },
-                    effects: [{
-                        type: 'play_action_from_discard_then_bottom_deck',
-                        costLimit: 5,
-                        free: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Generic "Whenever this character quests"
         {
             pattern: /^whenever (?:this character|he|she) quests, (.+)/i,
@@ -1217,6 +1098,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                             type: 'chosen_card',
                             filter: { type: 'item' }
                         },
+                        exerted: true,
                         optional: true
                     }],
                     rawText: text
@@ -1297,34 +1179,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     } as any;
                 }
                 return null;
-            }
-        },
-        // Yokai - Enigmatic Inventor
-        // "Whenever this character quests, you may return one of your items to your hand to pay 2 ⬡ less for the next item you play this turn."
-        {
-            pattern: /whenever this character quests, you may return one of your items to your hand to pay (\d+) (?:⬡|ink) less for the next item you play this turn/i,
-            handler: (match, card, text) => {
-                const amount = parseInt(match[1]);
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'return_to_hand_to_reduce_cost',
-                        target: {
-                            type: 'chosen_item',
-                            filter: { mine: true }
-                        },
-                        reduction: {
-                            amount,
-                            targetType: 'item',
-                            duration: 'next_play'
-                        },
-                        optional: true
-                    }],
-                    rawText: text
-                } as any;
             }
         },
         // Goldie O'Gilt - Cunning Prospector: Quest to move card and gain lore

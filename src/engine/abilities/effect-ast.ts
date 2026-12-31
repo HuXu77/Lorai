@@ -68,6 +68,7 @@ export type TargetAST =
     | { type: 'chosen_opposing_location', filter?: any }
     | { type: 'card_in_discard', filter?: any, mockChoices?: string[] }
     | { type: 'chosen_card_in_discard', filter?: any }
+    | { type: 'chosen_card_under', of?: 'self', filter?: any, count?: 'any', upTo?: boolean }
     // The controller's characters in play. `other_characters` always excludes the source
     // card; `your_characters` excludes it when the card text said "other" (filter.other).
     | { type: 'your_characters', filter?: any }
@@ -289,12 +290,10 @@ export type EffectAST =
 
     // Batch 5 Search types
     | { type: 'reveal_top_deck', amount?: number }
-    | { type: 'look_at_top_of_deck', amount?: number }
     | { type: 'tutor_specific', filter: any }
     | { type: 'look_at_top_and_choose_placement', target: TargetAST }
 
     // Batch 7 Recursion types
-    | { type: 'play_action_from_discard_then_bottom_deck', target: TargetAST }
     | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number } // Ensure play_from_discard has properties
 
     // Batch 4: Remaining trigger variations
@@ -311,7 +310,7 @@ export type EffectAST =
 
     // Boost mechanic - Place cards under characters
     | { type: 'boost', cost: number } // Activated ability: pay ink to put top deck card under character
-    | { type: 'put_card_under', source: string, facedown?: boolean, target?: TargetAST, optional?: boolean }
+    | { type: 'put_card_under', source: 'top_of_deck' | 'self' | 'under_self' | 'discard', filter?: any, facedown?: boolean, target?: TargetAST, optional?: boolean }
 
     // Tier 1 critical effects
     | { type: 'exert_self' }
@@ -579,6 +578,7 @@ export type EffectAST =
 
     // Acting on what an earlier step of the same ability did (conditions/outcome.ts)
     | { type: 'look_at_top_card' }
+    | { type: 'play_from_under_card', filter?: any }
     | { type: 'play_that_card', step: OutcomeStep, optional?: boolean, exerted?: boolean }
     | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
     | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"
@@ -600,4 +600,5 @@ export type EffectAST =
     // Metadata effects (not executable, just informational)
     | { type: 'alternate_sing_cost', cost?: any }
     | { type: 'sing_cost', minCost?: number }
+    | { type: 'cost_reduction_per_character', reductionPerCharacter: number, filter?: any, appliesTo?: string }
     | { type: 'keyword', keyword: string, keywordValue?: string, keywordValueNumber?: number };

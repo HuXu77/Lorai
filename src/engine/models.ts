@@ -195,6 +195,7 @@ export interface CardInstance extends Card {
     lostKeywords?: string[];  // Lower case; those it currently has lost, printed or not (set by recalculateEffects)
 
     // Additional tracking properties
+    baseSubtypes?: string[]; // What `subtypes` was before an effect added to it
     classifications?: string[];  // Card classifications (e.g., ['Hero', 'Villain', 'Ally'])
     damageDealtThisTurn?: number;  // Damage dealt by this card this turn (for tracking effects)
     locationId?: string; // If this is a character, instanceId of location it is at
