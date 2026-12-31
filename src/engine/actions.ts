@@ -1,3 +1,4 @@
+import { isUnharmedNow } from './abilities/static-restrictions';
 import { moveEffect, shiftedUnder } from './cards-under';
 import { expireCostReductions } from './cost-reductions';
 import { GameStateManager, PlayerState, drawCard, putCardsOnBottom } from './state';
@@ -735,7 +736,7 @@ export class TurnManager {
      * @returns the damage actually dealt.
      */
     public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string): number {
-        if (!(amount > 0) || this.abilitySystem.isRestricted('be_dealt_damage', card)) return 0;
+        if (!(amount > 0) || this.abilitySystem.isRestricted('be_dealt_damage', card) || isUnharmedNow(this.game.state, card)) return 0;
 
         let finalAmount = amount;
 

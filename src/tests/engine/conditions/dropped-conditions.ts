@@ -98,6 +98,8 @@ function representedOtherwise(kind: string, clause: string, defs: any[]): boolea
         || replacesEvent(clause, defs);
     if (/\bhere$/.test(clause)) return /"location(?:Id)?":|"at_location":"self"|characters_here|characters_at_location|"usableWhile"/.test(shape);
     if (/^this (?:item|location) is in play$/.test(clause)) return defs.some(d => /while_(?:source_)?in_play|"whileCondition"/.test(JSON.stringify(d)));
+    // Checked against the running challenge when the damage is dealt (Pushing Boundaries)
+    if (/^challenging\b/.test(clause) && /"no_damage_while_challenging"/.test(shape)) return true;
     return /"whileCondition"|"at_location":true|selfExerted/.test(shape);
 }
 

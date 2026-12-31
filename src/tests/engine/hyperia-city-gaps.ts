@@ -11,29 +11,7 @@ export type Guard = 'unparseable' | 'unread ability' | 'inert action' | 'cost' |
 export interface Gap { why: string; guards: Guard[] }
 
 export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
-    // ink drops
-    'Mickey Mouse - Best in Town': { why: 'at the end of your turn, if exerted, each player gets one', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Port Authority - Center Hub': { why: 'each player gets one and gains 1 lore when a character moves here', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Madam Mim - Bauble Chaser': { why: '"while you have an ink drop" is ignored: always Evasive', guards: ['ink drop', 'clause'] },
-    'Madam Mim - Resourceful Trickster': { why: 'always draws 2, ink drop removed or not; "whenever you remove an ink drop" is unread', guards: ['ink drop', 'condition', 'unread ability'] },
-    'Molly Cunningham - Remembers to Share': { why: 'you and another chosen player each get one', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Kit Cloudkicker - Irrepressible Bear': { why: 'you and another chosen player each get one', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Bobby Zimuruski - Soundboard Whiz': { why: 'gives items an ability that gets one', guards: ['ink drop', 'cost', 'unread ability'] },
-    'Honey Lemon - Testing the Limits': { why: 'draws without the ink drop, and can banish an item of the opponent', guards: ['ink drop'] },
-    'Another Tale to Spin': { why: 'draws, but nobody gets one', guards: ['ink drop'] },
-    'This Is Business': { why: 'you choose instead of the opponent; the first option is empty, the second has no ink drops', guards: ['ink drop'] },
-    'Yama - Notorious Criminal': { why: 'get one for each challenge this turn', guards: ['ink drop', 'unparseable', 'cost', 'unread ability'] },
-    'Wasabi - Called into Battle': { why: '"while you have an ink drop" is ignored: always +2 ¤; TWIN BLADES is unread', guards: ['ink drop', 'clause', 'unread ability'] },
-    'Pushing Boundaries': { why: 'nothing is read', guards: ['inert action', 'ink drop', 'unparseable', 'unread ability'] },
-    'Wasabi - Future Thinker': { why: '"if you removed an ink drop to play him"', guards: ['ink drop', 'unparseable', 'unread ability'] },
-    'Baymax - Amped Up': { why: 'shifts for nothing instead of 2 ink drops; SUPERCHARGE replaces getting one', guards: ['ink drop', 'condition'] },
-    'Intense Research': { why: 'always 2 cards, ink drop removed or not', guards: ['ink drop', 'clause'] },
-    'Blinding Chem Ball': { why: 'cannot be used, and gets none when banished', guards: ['ink drop', 'cost', 'unread ability'] },
-    'Prototype Chem Ball': { why: 'cannot be used, and gets none when banished', guards: ['ink drop', 'cost', 'unread ability'] },
     'Arthur - Merlin\'s Assistant': { why: 'he does not move to a location for free when played', guards: ['unread ability'] },
-    'Sir Kay - Determined to Win': { why: '"while you have an ink drop" is ignored: always Challenger +3', guards: ['ink drop', 'clause'] },
-    'Baloo - Delivery Pilot': { why: '"unless you got an ink drop this turn"', guards: ['ink drop', 'clause'] },
-    'Jousting Match': { why: 'always 2 damage, ink drop removed or not', guards: ['ink drop', 'clause'] },
     // Adventurous
     'Nick Wilde - Inquisitive Harbormaster': { why: 'giving Adventurous to a character is unread (as a printed keyword it works)', guards: ['adventurous', 'unread ability'] },
     // wording that is new, or read wrongly
