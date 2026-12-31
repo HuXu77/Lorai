@@ -242,7 +242,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     cards_in_hand: 'utility', cards_in_opponent_hand: 'utility', attribute_of_target: 'utility',
     deck_copy_limit: 'utility', deck_limit_increase: 'utility', deck_limit_override: 'utility',
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'stat',
-    additional_ink: 'utility', ink_from_hand: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch
+    additional_ink: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch
     keyword: 'zone', // §5/B1: Boost keyword-as-effect (put top card under) migrated to the zone family
     get_ink_drops: 'utility',
     boost: 'zone', put_card_under: 'zone', // §5/B1: put-under effects migrated to the zone family

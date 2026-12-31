@@ -271,7 +271,6 @@ export type EffectAST =
     | { type: 'reveal_top_card', amount?: number }
     | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }
     | { type: 'cost_reduction', amount: number, filter?: { cardType?: string }, duration?: string, condition?: any }
-    | { type: 'ink_from_hand', optional?: boolean }
     | { type: 'discard_hand_draw', amount: number, target?: TargetAST }
     | { type: 'heal_and_draw', amount: number, target: TargetAST }
 

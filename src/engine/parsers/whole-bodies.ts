@@ -194,6 +194,14 @@ export const CARD_BODIES: Body[] = [
         build: m => [{ type: 'exert_inkwell', target: { type: 'all_inkwell_cards' }, ...(m[1] && { optional: true }) }],
     },
     {
+        pattern: /^(you may )?put (?:(?:a|any) card|(all) cards) from your hand into your inkwell facedown( and exerted)?\.?$/i, // Tipo, Fishbone Quill, HeiHei
+        build: m => [{
+            type: 'put_into_inkwell', exerted: !!m[3],
+            target: m[2] ? { type: 'all_cards', filter: { zone: 'hand', mine: true } }
+                : { type: 'chosen_card', filter: { zone: 'hand', mine: true }, ...(m[1] && { upTo: true }) },
+        }],
+    },
+    {
         // Jiminy Cricket - Ghost of Christmas Past
         pattern: /^you may put a card from your discard into your inkwell facedown and exerted\.?$/i,
         build: () => [{ type: 'put_into_inkwell', target: mineUpTo('chosen_card_in_discard'), exerted: true }],

@@ -99,7 +99,6 @@ export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
     'Hyperia City Express': { why: 'Hyperia City locations get no ⛉', guards: ['unread ability', 'effect'] },
     // bugs that old cards have too
     'Priya Mangal - Immovable Fan': { why: '"until the start of your next turn" on a stat change ends with this turn', guards: [] },
-    'Daisy Duck - Savvy Investor': { why: 'the card from the hand enters the inkwell ready', guards: [] },
 };
 
 /** The Great Hunny Rescue is a co-op quest against "the Vine", with a boss deck. The game has no such player. */

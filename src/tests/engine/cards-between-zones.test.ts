@@ -36,3 +36,32 @@ describe('an action goes into the discard once it is over', () => {
         expect([g.me.hand.length, g.me.discard.length]).toEqual([2, 10]);
     });
 });
+
+describe('from the hand into the inkwell', () => {
+    it.each(['Tipo - Growing Son', 'Daisy Duck - Savvy Investor'])('%s: exerted, if you want', async name => {
+        const [first, second] = [g.hand(VANILLA), g.hand(SONG)];
+        const ink = g.me.inkwell.length;
+        g.prefer.add(second.instanceId);
+        await g.play(name);
+        expect([second.zone, second.ready, first.zone, g.me.inkwell.length]).toEqual([ZoneType.Inkwell, false, ZoneType.Hand, ink + 1]);
+        g.answer = () => [];
+        await g.play(name);
+        expect(first.zone).toBe(ZoneType.Hand);
+    });
+
+    it('Winnie the Pooh and Fishbone Quill: ready', async () => {
+        const [a, b] = [g.hand(SONG), g.hand(SONG)];
+        g.prefer.add(a.instanceId);
+        await g.quest(g.board('Winnie the Pooh - Having a Think'));
+        expect([a.zone, a.ready, b.zone]).toEqual([ZoneType.Inkwell, true, ZoneType.Hand]);
+        await g.use(g.board('Fishbone Quill'));
+        expect([b.zone, b.ready]).toEqual([ZoneType.Inkwell, true]);
+    });
+
+    it('HeiHei - Expanded Consciousness: the whole hand, exerted', async () => {
+        const hand = [g.hand(SONG), g.hand(VANILLA), g.hand(SONG)];
+        await g.play('HeiHei - Expanded Consciousness');
+        expect(hand.map(card => [card.zone, card.ready])).toEqual(hand.map(() => [ZoneType.Inkwell, false]));
+        expect(g.me.hand).toEqual([]);
+    });
+});

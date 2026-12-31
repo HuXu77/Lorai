@@ -51,7 +51,7 @@ describe('TDD Batch 13: Conditional Effects & Special Triggers', () => {
     });
 
     describe('Effect: Ink from Hand', () => {
-        it('should execute "ink_from_hand" by moving a card from hand to inkwell', async () => {
+        it('should execute "put_into_inkwell" by moving a card from hand to inkwell', async () => {
             const cardToInk = {
                 instanceId: 'c1',
                 name: 'Card to Ink',
@@ -61,8 +61,8 @@ describe('TDD Batch 13: Conditional Effects & Special Triggers', () => {
             player.hand = [cardToInk];
 
             const effect = {
-                type: 'ink_from_hand',
-                optional: true
+                type: 'put_into_inkwell',
+                target: { type: 'chosen_card', filter: { zone: 'hand' }, upTo: true }
             };
 
             const context = {
@@ -78,14 +78,15 @@ describe('TDD Batch 13: Conditional Effects & Special Triggers', () => {
             expect(player.hand.length).toBe(0);
             expect(player.inkwell.length).toBe(1);
             expect(player.inkwell[0].instanceId).toBe('c1');
-            expect(turnManager.trackZoneChange).toHaveBeenCalledWith(cardToInk, 'hand', 'inkwell');
+            expect(turnManager.trackZoneChange).toHaveBeenCalledWith(cardToInk, 'hand', 'Inkwell');
         });
 
         it('should handle empty hand gracefully', async () => {
             player.hand = [];
 
             const effect = {
-                type: 'ink_from_hand'
+                type: 'put_into_inkwell',
+                target: { type: 'chosen_card', filter: { zone: 'hand' } }
             };
 
             const context = {
