@@ -5,6 +5,7 @@ import { GateCondition, parseClause } from '../conditions';
 import { parseChosenCards } from './chosen-cards';
 import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
+import { parseSteps } from './steps';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
 import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, CARD_BODIES, Condition, Effect, outcome, when } from './whole-bodies';
 
@@ -355,20 +356,6 @@ const ACTION_BODIES: Body[] = [
         },
     },
     {
-        // What Else Can I Do? Known gap: `one_to_hand_rest_bottom` puts the other card on the bottom
-        // of the deck, not into the inkwell.
-        pattern: /^look at the top (\d+) cards of your deck\. Put one into your hand and the other into your inkwell facedown and exerted\. If ([^,.]+), your characters gain Ward until the start of your next turn\.?$/i,
-        build: m => {
-            const gate = parseClause(m[2]);
-            return gate && [
-                { type: 'one_to_hand_rest_bottom', amount: Number(m[1]) },
-                when({ type: 'gate', gate }, {
-                    type: 'grant_keyword', keyword: 'Ward', target: { type: 'your_characters' }, duration: 'next_turn_start',
-                }),
-            ];
-        },
-    },
-    {
         // Prophetic Vision. Declining to play the action counts as "Otherwise", as for Fairy Godmother.
         pattern: /^shuffle your deck, then reveal the top card\. If ([^,.]+), you may play it for free\. Otherwise, put it on the bottom of your deck, then each opponent loses (\d+) lore and you gain (\d+) lore\.?$/i,
         build: m => {
@@ -394,7 +381,7 @@ export function parseOutcomeAction(text: string, card: Card, abilities: AbilityD
         const whole = !effects && text.match(pattern);
         if (whole) effects = build(whole);
     }
-    effects ??= parseOpponentChoice(text) ?? parseDiscardText(text) ?? parseChosenCards(text);
+    effects ??= parseOpponentChoice(text) ?? parseDiscardText(text) ?? parseChosenCards(text) ?? parseSteps(text);
     if (!effects) return false;
     abilities.push({
         id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [], effects, rawText: text,
@@ -412,6 +399,27 @@ export function parseOutcomeAbility(
     abilities: AbilityDefinition[],
     parseShell: (text: string, card: Card, abilities: AbilityDefinition[]) => boolean
 ): boolean {
+    const mayExert = text.match(/^this character may enter play exerted(?: to (.+?))?\.?$/i);
+    if (mayExert) {
+        const effects = mayExert[1] ? parseSteps(`Exert this character. ${mayExert[1][0].toUpperCase()}${mayExert[1].slice(1)}`)?.slice(1) : [];
+        if (!effects) return false;
+        abilities.push({
+            id: generateAbilityId(), cardId: card.id?.toString(), type: 'triggered', event: GameEvent.CARD_ENTERS_PLAY,
+            // The rest follows only if they say yes
+            effects: [{ type: 'exert_self', optional: true }, ...effects], rawText: text,
+        } as any);
+        return true;
+    }
+    // "Whenever he challenges a Pirate character, this character takes no damage from the challenge."
+    const unhurt = text.match(/^whenever (?:this character|s?he|they) challenges?(?: (an? [^,]+))?,(?: if ([^,]+),)? (?:this character|s?he|they) takes? no damage from the challenge\.?$/i);
+    const clauses = unhurt && [`challenging ${unhurt[1] ?? 'a character'}`, unhurt[2]?.replace(/^s?he['’]s /i, 'this character is ')].filter(Boolean).map(clause => parseClause(clause));
+    if (clauses?.every(Boolean)) {
+        abilities.push({
+            id: generateAbilityId(), cardId: card.id?.toString(), type: 'static', gate: clauses.flat(),
+            effects: [{ type: 'restriction', restriction: 'no_damage_from_challenges', target: { type: 'self' } }], rawText: text,
+        } as any);
+        return true;
+    }
     const m = text.match(
         /^((?:(?:(?:Once |Twice )?during your|During an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
     if (!m) return false;
@@ -441,7 +449,10 @@ export function parseOutcomeAbility(
     }
     // Not for an ability with a cost: the ordinary parsers read those, and pay the cost.
     if (!effects && !/ — $/.test(head)) effects = parseDiscardText(body);
-    effects ??= parseChosenCards(body);
+    // What "them" is in "Whenever this character quests, you may banish them"
+    const subject = /challenge|banishes/i.test(head) ? null
+        : { type: /\bthis |\b(?:he|she|they)\b|^At the|—/i.test(head) ? 'self' : 'trigger_card' };
+    effects ??= parseChosenCards(body) ?? parseSteps(body, subject);
     if (!effects) return false;
 
     // "When you play this character and whenever she's challenged, …" is one ability for each trigger.

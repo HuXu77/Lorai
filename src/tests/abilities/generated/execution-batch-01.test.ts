@@ -1,3 +1,4 @@
+import { ZoneType } from '../../../engine/models';
 import { TestHarness } from '../../engine-test-utils';
 
 describe('Generated Execution Tests Batch 1', () => {
@@ -135,6 +136,8 @@ describe('Generated Execution Tests Batch 1', () => {
             // Setup
             test.setHand('Player 1', ['Cinderella - The Right One']);
             test.setInk('Player 1', 10); // sufficient ink
+            // The lore is for putting The Glass Slipper from the discard on the bottom of the deck
+            player.addCardToZone(test.getCard('The Glass Slipper') as any, ZoneType.Discard);
             
             const initialLore = player.lore;
             

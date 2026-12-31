@@ -63,6 +63,10 @@ const playFromDiscard = (filter: any, may: unknown): Effect => ({
 /** Texts that say which cards they are about, with any description. On an ability or an action. */
 export const CARD_BODIES: Body[] = [
     {
+        pattern: /^chosen opposing character can't ready at the start of their next turn\.?$/i, // Hamish, Hubert & Harris
+        build: () => [{ type: 'restriction', restriction: 'cant_ready', target: { type: 'chosen_opposing_character' }, duration: 'next_turn' }],
+    },
+    {
         pattern: /^look at the top (\d+) cards of your deck\. You may reveal (an?|any number of|up to (\d+)) (.+?) and put (?:it|them) in(?:to)? your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
         build: m => {
             const filter = describeExactly(m[4]);
@@ -81,7 +85,7 @@ export const CARD_BODIES: Body[] = [
         },
     },
     {
-        pattern: /^(you may )?return (?:up to (\d+) )?(.+?) from your discard to your hand\.?$/i,
+        pattern: /^(you may )?return (?:up to (\d+) )?(.+?) from your discard (?:to|into) your hand\.?$/i,
         build: m => {
             const filter = /^chosen |^this /i.test(m[3]) ? null : describeExactly(m[3]);
             return filter && [{
@@ -92,6 +96,232 @@ export const CARD_BODIES: Body[] = [
                 },
             }];
         },
+    },
+    {
+        // Might Solve a Mystery, The Family Madrigal
+        pattern: /^look at the top (\d+) cards of your deck\. You may reveal up to (\d+) (.+?) and up to (\d+) (.+?) and put them into your hand\. Put the rest on the (top|bottom) of your deck in any order\.?$/i,
+        build: m => {
+            const picks = [{ filter: describeExactly(m[3]), amount: Number(m[2]) }, { filter: describeExactly(m[5]), amount: Number(m[4]) }];
+            return picks.every(pick => pick.filter) ? [{
+                type: 'look_and_move', amount: Number(m[1]), picks, optional: true, reveal: true,
+                destination: 'hand', restDestination: m[6].toLowerCase(),
+            }] : null;
+        },
+    },
+    {
+        // The Cold Never Bothered Me
+        pattern: /^look at the top (\d+) cards of your deck\. You may reveal (an? .+?) and put it into your hand\. Put the rest into your discard\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[2]);
+            return filter && [{
+                type: 'look_and_move', amount: Number(m[1]), optional: true, reveal: true, filter, destination: 'hand', restDestination: 'discard',
+            }];
+        },
+    },
+    {
+        // The Boss is on a Roll
+        pattern: /^look at the top (\d+) cards of your deck\. Put any number of them on the top or the bottom of your deck in any order\.?$/i,
+        build: m => [{
+            type: 'look_and_move', amount: Number(m[1]), moveAmount: Number(m[1]), optional: true, destination: 'bottom', restDestination: 'top',
+        }],
+    },
+    {
+        // How Far I'll Go, What Else Can I Do?
+        pattern: /^look at the top 2 cards of your deck\. Put one into your hand and the other into your inkwell facedown and exerted\.?$/i,
+        build: () => [{ type: 'look_and_move', amount: 2, destination: 'hand', restDestination: 'inkwell' }],
+    },
+    {
+        // Kida - Creative Thinker
+        pattern: /^look at the top 2 cards of your deck\. Put one into your inkwell facedown and exerted and the other on the top of your deck\.?$/i,
+        build: () => [{ type: 'look_and_move', amount: 2, destination: 'inkwell', restDestination: 'top' }],
+    },
+    {
+        // Pete - Ghost of Christmas Future
+        pattern: /^look at a number of cards from the top of your deck equal to the number of cards under (?:him|her)\. Put one into your hand and put the rest on the bottom of your deck in any order\.?$/i,
+        build: () => [{
+            type: 'look_and_move', amount: { type: 'per', each: 1, count: { of: 'cards_under' } }, destination: 'hand', restDestination: 'bottom',
+        }],
+    },
+    {
+        // Shepherd's Journal
+        pattern: /^(you may )?look at the top card of your deck\. Put it on either the top of your deck or into your discard\.?$/i,
+        build: m => [{ type: 'look_at_top_and_choose_placement', destinations: ['top', 'discard'], ...(m[1] && { optional: true }) }],
+    },
+    {
+        // The Islands I Pulled From the Sea, Don't Be Nervous
+        pattern: /^(you may )?search your deck for (.+?), reveal that card to all players, and put it into your hand\. Then, shuffle your deck\.?$/i,
+        build: m => search(m, 'hand'),
+    },
+    {
+        // Dash Parr - Super Fast
+        pattern: /^you may reveal the top card of your deck\. If you do, you may play it\. Otherwise, put it into your discard\.?$/i,
+        build: () => [{
+            type: 'sequence', optional: true,
+            effects: [
+                { type: 'reveal_top_card' },
+                { type: 'play_that_card', step: 'revealed', pay: true, optional: true },
+                when(outcome('played', { none: true }), { type: 'put_that_card', step: 'revealed', destination: 'discard' }),
+            ],
+        }],
+    },
+    {
+        pattern: /^(you may )?put the top (?:(\d+) cards|card) of your deck into your discard\.?$/i, // Dale, Remote Inklands
+        build: m => [{ type: 'mill', amount: Number(m[2] ?? 1), ...(m[1] && { optional: true }) }],
+    },
+    {
+        pattern: /^(you may )?exert all cards in your inkwell\.?$/i, // Sulley - Protective Monster
+        build: m => [{ type: 'exert_inkwell', target: { type: 'all_inkwell_cards' }, ...(m[1] && { optional: true }) }],
+    },
+    {
+        // Jiminy Cricket - Ghost of Christmas Past
+        pattern: /^you may put a card from your discard into your inkwell facedown and exerted\.?$/i,
+        build: () => [{ type: 'put_into_inkwell', target: mineUpTo('chosen_card_in_discard'), exerted: true }],
+    },
+    {
+        // Kida - Crystal Scion
+        pattern: /^each player may put up to (\d+) cards from their discard into their inkwell facedown and exerted\.?$/i,
+        build: m => [eachPlayer({
+            type: 'put_into_inkwell', target: { ...mineUpTo('chosen_card_in_discard'), count: Number(m[1]) }, exerted: true,
+        })],
+    },
+    {
+        pattern: /^put this card from your discard on the bottom of your deck\.?$/i, // Merlin - Envisioning the Future
+        build: () => [{ type: 'put_that_card', step: 'self', from: 'discard', destination: 'bottom' }],
+    },
+    {
+        pattern: /^you may draw a card from the bottom of your deck\.?$/i, // Merlin - Envisioning the Future
+        build: () => [{ type: 'draw_from_bottom', optional: true }],
+    },
+    {
+        // Bouncing Ducky - Sid's Toy
+        pattern: /^put all (.+? cards) from your discard on the bottom of your deck in any order\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[1]);
+            return filter && [{ type: 'discard_to_deck_bottom', amount: 'all', filter: { ...filter, mine: true } }];
+        },
+    },
+    {
+        // Kristoff - Icy Explorer
+        pattern: /^you may put a card from chosen player['’]s discard on the bottom of their deck\.?$/i,
+        build: () => [{ type: 'discard_to_deck_bottom' }],
+    },
+    {
+        // It Calls Me
+        pattern: /^choose up to (\d+) cards from chosen opponent['’]s discard and shuffle them into their deck\.?$/i,
+        build: m => [{ type: 'opponent_discard_to_deck_bottom', amount: Number(m[1]), upTo: true, shuffle: true }],
+    },
+    {
+        // Blast from Your Past
+        pattern: /^name a card\. Return all character cards with that name from your discard to your hand\.?$/i,
+        build: () => [{ type: 'name_and_return' }],
+    },
+    {
+        // Can't Hold It Back Anymore
+        pattern: /^exert chosen opposing character\. Move all damage counters from all other characters to that character\.?$/i,
+        build: () => [
+            { type: 'exert', target: { type: 'chosen_opposing_character' } },
+            {
+                type: 'move_damage', amount: 'all', to: { type: 'outcome', step: 'chosen' },
+                from: { type: 'all_characters', filter: { damaged: true } },
+            },
+        ],
+    },
+    {
+        // Bibbidi Bobbidi Boo
+        pattern: /^return chosen character of yours to your hand to play a character with the same cost or less for free\.?$/i,
+        build: () => [
+            { type: 'return_to_hand', target: { type: 'chosen_character', filter: { mine: true } } },
+            { type: 'play_up_to_cost_of', step: 'returned', filter: { cardType: 'character' } },
+        ],
+    },
+    {
+        // Vine Pod
+        pattern: /^banish chosen character of yours\. You may play a character with the same name as that character for free\.?$/i,
+        build: () => [
+            { type: 'banish', target: { type: 'chosen_character', filter: { mine: true } } },
+            { type: 'play_up_to_cost_of', step: 'banished', sameName: true, filter: { cardType: 'character' }, may: true },
+        ],
+    },
+    {
+        // The Robot Queen
+        pattern: /^you may pay (\d+) ⬡ and banish this item to deal (\d+) damage to chosen character\.?$/i,
+        build: m => [{
+            type: 'pay_to_resolve', cost: Number(m[1]), optional: true,
+            effect: {
+                type: 'sequence',
+                effects: [
+                    { type: 'banish', target: { type: 'self' } },
+                    when(outcome('banished'), { type: 'damage', amount: Number(m[2]), target: { type: 'chosen_character' } }),
+                ],
+            },
+        }],
+    },
+    {
+        // Belle - Mechanic Extraordinaire
+        pattern: /^you may put up to (\d+) item cards from your discard on the bottom of your deck to gain (\d+) lore for each item card moved this way\.?$/i,
+        build: m => [
+            { type: 'put_on_bottom', target: { ...mineUpTo('chosen_card_in_discard', { cardType: 'item' }), count: Number(m[1]) } },
+            { type: 'gain_lore', amount: { type: 'per', each: Number(m[2]), count: { of: 'outcome', step: 'chosen' } } },
+        ],
+    },
+    {
+        // Aladdin & Genie - Mischievous Pals
+        pattern: /^you may put any number of cards from your hand on the bottom of your deck in any order\. If you do, draw that number of cards plus (\d+)\.?$/i,
+        build: m => [
+            { type: 'put_from_hand_to_deck', amount: 'any', destination: 'bottom' },
+            when(outcome('moved'),
+                { type: 'draw', amount: { type: 'outcome_amount', step: 'moved' } }, { type: 'draw', amount: Number(m[1]) }),
+        ],
+    },
+    {
+        // Containment Unit
+        pattern: /^choose a character\. They can['’]t challenge or quest while this item is in play\.?$/i,
+        build: () => [
+            { type: 'choose', target: { type: 'chosen_character' } },
+            { type: 'restriction', restriction: 'cant_challenge_or_quest', target: { type: 'same_target' }, duration: 'while_source_in_play' },
+        ],
+    },
+    {
+        // Eeyore - In the Way. There is one opposing player.
+        pattern: /^for each opposing player, you may choose a character of theirs\. They can['’]t ready at the start of their next turn\.?$/i,
+        build: () => [{ type: 'cant_ready', target: { type: 'chosen_opposing_character', upTo: true }, duration: 'next_turn_start' }],
+    },
+    {
+        // Kuzco - Impulsive Llama
+        pattern: /^each opponent chooses one of their characters and puts that card on the bottom of their deck\. Then, each opponent may draw a card\.?$/i,
+        build: () => [
+            opponentDoes({ type: 'put_on_bottom', target: { type: 'chosen_own_character' } }),
+            opponentDoes({ type: 'draw', amount: 1, optional: true }),
+        ],
+    },
+    {
+        // Goofy - Groundbreaking Chef
+        pattern: /^you may remove up to (\d+) damage from each of your other characters\. Ready each character you removed damage from this way\.?$/i,
+        build: m => [{
+            type: 'sequence', optional: true,
+            effects: [
+                { type: 'heal', amount: Number(m[1]), target: { type: 'all_characters', filter: { mine: true, other: true, damaged: true } } },
+                { type: 'ready', target: { type: 'outcome', step: 'healed' } },
+            ],
+        }],
+    },
+    {
+        // Scrooge McDuck - Reformed Ebenezer
+        pattern: /^you may put a card from the top of your deck facedown under each of your other characters\. If you do, those characters gain Ward until the start of your next turn\.?$/i,
+        build: () => [{
+            type: 'sequence', optional: true,
+            effects: [
+                { type: 'put_top_card_under', target: { type: 'all_characters', filter: { mine: true, other: true } } },
+                { type: 'grant_keyword', keyword: 'Ward', target: { type: 'same_target' }, duration: 'until_next_turn_start' },
+            ],
+        }],
+    },
+    {
+        // Ursula - Deceiver of All
+        pattern: /^you may play that song again from your discard for free\. If you do, put that card on the bottom of your deck instead of into your discard\.?$/i,
+        build: () => [
+            { type: 'play_from_discard', target: { type: 'sung_song' }, free: true, optional: true, destination: 'bottom' },
+        ],
     },
     {
         pattern: /^(you may )?play (an? .+?) from your discard for free\.?$/i,
@@ -517,6 +747,78 @@ export const ABILITY_BODIES: Body[] = [
 
 /** Whole texts of actions. */
 export const ACTION_BODIES: Body[] = [
+    {
+        // Do You Want to Build A Snowman? "You" is whoever plays it: the opponent's opponent.
+        pattern: /^chosen opponent chooses (YES!) or (NO!): • YES! You gain (\d+) lore\. • NO! They choose a character of theirs and put that card on the bottom of their deck\.?$/i,
+        build: m => [opponentDoes({
+            type: 'choose_one',
+            options: [
+                { text: `${m[1]} Your opponent gains ${m[3]} lore.`, effects: [opponentDoes({ type: 'gain_lore', amount: Number(m[3]) })] },
+                {
+                    text: `${m[2]} Put a character of yours on the bottom of your deck.`,
+                    effects: [{ type: 'put_on_bottom', target: { type: 'chosen_own_character' } }],
+                },
+            ],
+        })],
+    },
+    {
+        // Colors of the Wind
+        pattern: /^each player reveals the top card of their deck\. Draw a card for each (different ink (?:type of|symbol on) cards revealed this way)\.?$/i,
+        build: m => [
+            { type: 'reveal_top_card', everyone: true },
+            { type: 'draw', amount: { type: 'per', each: 1, count: parseCount(m[1]) } },
+        ],
+    },
+    {
+        pattern: /^each player puts the top (\d+) cards of their deck into their inkwell facedown and exerted\.?$/i, // Friend Like Me
+        build: m => [eachPlayer({ type: 'put_into_inkwell', target: 'top_of_deck', amount: Number(m[1]), exerted: true })],
+    },
+    {
+        // Fantastical and Magical
+        pattern: /^for each character that sang this song, draw a card and gain (\d+) lore\.?$/i,
+        build: m => [{
+            type: 'for_each', variable: 'singer', in: { type: 'singing_characters' },
+            effect: { type: 'sequence', effects: [{ type: 'draw', amount: 1 }, { type: 'gain_lore', amount: Number(m[1]) }] },
+        }],
+    },
+    {
+        // Heads Held High
+        pattern: /^remove up to (\d+) damage from any number of chosen characters\. All opposing characters get -(\d+) ¤ this turn\.?$/i,
+        build: m => [
+            { type: 'heal', amount: Number(m[1]), target: { type: 'chosen_character', filter: { damaged: true }, count: 99, upTo: true } },
+            { type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), target: { type: 'all_opposing_characters' }, duration: 'turn' },
+        ],
+    },
+    {
+        // I'm Never Not by Your Side
+        pattern: /^remove up to (\d+) damage total from any number of your characters\. You gain 1 lore for each 1 damage removed this way\.?$/i,
+        build: m => [
+            { type: 'heal_total', amount: Number(m[1]), filter: { mine: true } },
+            { type: 'gain_lore', amount: { type: 'per', each: 1, count: parseCount('1 damage removed this way') } },
+        ],
+    },
+    {
+        // I've Got a Dream
+        pattern: /^ready chosen character of yours at a location\. They can['’]t quest for the rest of this turn\. Gain lore equal to that location['’]s ◊\.?$/i,
+        build: () => [
+            { type: 'ready', target: { type: 'chosen_character', filter: { mine: true, at_location: true } } },
+            { type: 'restriction', restriction: 'cant_quest', target: { type: 'same_target' }, duration: 'turn' },
+            { type: 'gain_lore', amount: { type: 'outcome_stat', step: 'chosen', stat: 'lore', of: 'location' } },
+        ],
+    },
+    {
+        // Keep the Ancient Ways
+        pattern: /^opponents can['’]t play actions or items until the start of your next turn\.?$/i,
+        build: () => ['cant_play_actions', 'cant_play_items'].map(restriction =>
+            ({ type: 'restriction', restriction, target: { type: 'all_opponents' }, duration: 'until_source_next_start' })),
+    },
+    {
+        // We'll Save Our Village
+        pattern: /^your characters and locations gain Resist \+(\d+) until the start of your next turn\.?$/i,
+        build: m => ['all_characters', 'your_locations'].map(type => ({
+            type: 'grant_keyword', keyword: 'Resist', amount: Number(m[1]), target: { type, filter: { mine: true } }, duration: 'until_next_turn_start',
+        })),
+    },
     {
         // Everybody's Got a Weakness
         pattern: /^move (\d+) damage counter from each damaged character you have in play to chosen opposing character\. Draw a card for each damage counter moved this way\.?$/i,

@@ -281,36 +281,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Exert up to X chosen characters & Freeze (Elsa - Spirit of Winter)
-    {
-        pattern: /^when you play this character, exert up to (\d+) chosen characters\. they (?:cannot|can't) ready at the start of their next turn/i,
-        handler: (match, card, text) => {
-            const count = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [
-                    {
-                        type: 'exert',
-                        target: {
-                            type: 'chosen_character',
-                            count: count,
-                            upTo: true
-                        }
-                    },
-                    {
-                        type: 'restriction',
-                        restriction: 'cant_ready',
-                        target: { type: 'same_target' }, // Relies on context persistence
-                        duration: 'next_turn'
-                    }
-                ],
-                rawText: text
-            } as any;
-        }
-    },
     // Conditional Banish (Pete - Steamboat Rival)
     {
         pattern: /^when you play this character, if you have (?:another )?character named (.+?) in play, (you may banish chosen opposing character)/i,
@@ -393,28 +363,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                         filter: text.match(/exerted/i) ? { exerted: true } : undefined
                     },
                     duration: 'next_turn'
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Ready Chosen Character at Location
-    {
-        pattern: /ready chosen character of yours at a location\. they can't quest for the rest of this turn/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'ready',
-                    target: { type: 'chosen_character', filter: { mine: true, at_location: true } }
-                }, {
-                    type: 'restriction',
-                    restriction: 'cant_quest',
-                    target: { type: 'same_target' },
-                    duration: 'this_turn'
                 }],
                 rawText: text
             } as any;

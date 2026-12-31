@@ -547,26 +547,6 @@ export function getCombatPatterns(): TriggerPattern[] {
             }
         },
 
-        // 7. Challenge Damage Prevention (Raya)
-        // "Whenever this character challenges a damaged character, she takes no damage from the challenge."
-        {
-            pattern: /whenever this character challenges a damaged character, she takes no damage from the challenge/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_CHALLENGES,
-                    triggerFilter: { target: { damaged: true } },
-                    effects: [{
-                        type: 'prevent_damage',
-                        source: 'challenge'
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // 15. Location Banished Trigger (Kuzco's Palace)
         // "Whenever a character is challenged and banished while here, banish the challenging character."
         {
@@ -690,28 +670,6 @@ export function getCombatPatterns(): TriggerPattern[] {
                             type: 'chosen_character',
                             filter: { opponent: true }
                         }
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
-        // 21. Specific Challenge Immunity (Rafiki)
-        // "Whenever he challenges a Hyena character, this character takes no damage from the challenge."
-        {
-            pattern: /whenever he challenges a (.+) character, this character takes no damage from the challenge/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_CHALLENGES,
-                    triggerFilter: {
-                        target: { subtype: match[1].toLowerCase() }
-                    },
-                    effects: [{
-                        type: 'prevent_damage',
-                        source: 'challenge'
                     }],
                     rawText: text
                 } as any;

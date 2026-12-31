@@ -823,25 +823,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     },
 
 
-    // 13. Sing Trigger & Replay (Ursula - DoA)
-    // "Whenever this character sings a song, you may play that song again from your discard for free."
-    {
-        pattern: /whenever this character sings a song, you may play that song again from your discard for free/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_SINGS_SONG,
-                effects: [{
-                    type: 'play_from_discard',
-                    target: 'trigger_card',
-                    free: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
 
     // 23. Sing Trigger Buff (Cinderella - Melody Weaver)
     // "Whenever this character sings a song, your other Princess characters get +1 ◊ this turn."

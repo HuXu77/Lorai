@@ -34,14 +34,15 @@ const executor: Evaluator = c => EXECUTOR_TYPES.has(c?.type) || knowsLegacyCondi
 /** AbilitySystemManager.isRestricted / canChallengeReady, which say which card or player they ask about. */
 const withSubject: Evaluator = c => knowsLegacyCondition(c, false, true);
 /** What a card or an ability costs, from where it can be played, and what it grants. AbilitySystemManager asks staticApplies about each. */
-const ASKED = ['cost_reduction', 'shift_cost_reduction', 'play_for_free', 'ability_cost_reduction', 'play_from_discard_permission', 'grant_activated_ability'];
+const ASKED = ['cost_reduction', 'shift_cost_reduction', 'play_for_free', 'ability_cost_reduction', 'play_from_discard_permission', 'grant_activated_ability', 'additional_ink'];
 const isEnforced = (effect: any) => forbiddenActions(effect).length > 0 || allowsChallengingReady(effect);
 const nobody: Evaluator = () => false;
 
 /** Which code reads a condition written on the ability itself? */
 function abilityEvaluator(ability: any, card: any): Evaluator {
-    // executeActionCard: a triggered ability on an action resolves at once, without its condition.
-    if (card.type === 'Action') return ability.type === 'triggered' ? nobody : withoutEvent;
+    // executeActionCard: a triggered ability on an action resolves at once, without its condition,
+    // except "when you discard this card", which waits for that event like any other trigger.
+    if (card.type === 'Action' && ability.event !== 'card_discarded') return ability.type === 'triggered' ? nobody : withoutEvent;
     if (ability.type === 'triggered') return withEvent;
     if (ability.type === 'activated') return withoutEvent; // executeResolveEffect
     const continuous = ability.type === 'static'

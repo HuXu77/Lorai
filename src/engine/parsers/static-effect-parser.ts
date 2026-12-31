@@ -1,6 +1,7 @@
 import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseChosenCards } from './chosen-cards';
 import { parseCardBody } from './whole-bodies';
+import { parseStaticBody } from './static-bodies';
 import { parseCount } from '../conditions/for-each';
 import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget, describeCards, describeExactly, describeDiscount, describeQuality } from './pattern-matchers';
 import { StaticAbility } from './parser-utils';
@@ -21,6 +22,9 @@ export function parseStaticEffects(text: string): any[] {
     if (opponentChoice) return opponentChoice;
 
     const effects: any[] = [];
+
+    const known = parseStaticBody(text);
+    if (known) return known;
 
     // Choose one modal (moved to top to avoid sentence splitting)
     // "choose one: • Each player draws a card. • Each player chooses and discards a card."
@@ -53,7 +57,7 @@ export function parseStaticEffects(text: string): any[] {
 
     // Plain stat changes are read further down, except for the parts nothing there understands
     const changes = parseCharacterChanges(text);
-    if (changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name)) return changes;
+    if ((changes?.length ?? 0) > 1 || changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name || e.target.filter?.at_location)) return changes!;
 
     const forbidden = parseTemporaryRestrictions(text);
     if (forbidden) return forbidden;
@@ -513,8 +517,8 @@ export function parseStaticEffects(text: string): any[] {
     }
 
     // BATCH 12: Time/State-based Effects
-    // "you may put an additional card from your hand into your inkwell facedown"
-    if (text.match(/you may put an additional card from your hand into your inkwell facedown/i)) {
+    // "you may put an additional card from your hand into your inkwell facedown", "you may ink an additional card"
+    if (text.match(/you may (?:put an additional card from your hand into your inkwell facedown|ink an additional card)/i)) {
         effects.push({
             type: 'additional_ink'
         });
@@ -1803,17 +1807,6 @@ export function parseStaticEffects(text: string): any[] {
         }
     }
 
-    // Opposing can't sing (Pete - Space Pirate)
-    // "opposing characters can't exert to sing songs"
-    if (text.match(/^opposing characters can't exert to sing songs?/i)) {
-        effects.push({
-            type: 'restriction',
-            restriction: 'cant_sing',
-            target: { type: 'opposing_characters' }
-        });
-        return effects;
-    }
-
     // Subtype keyword conditional grant (Pete - Space Pirate)
     // "your Pirate characters gain Resist +1"
     const subtypeKeywordGrantMatch = text.match(/^your ([A-Za-z]+) characters gain (resist|challenger) \\+(\\d+)/i);
@@ -2927,37 +2920,6 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'exert',
             target: { type: 'chosen_character' }
-        });
-        return effects;
-    }
-
-    // Ready Subtype (Moana)
-    // "ready your other Princess characters"
-    // "you may ready your other Princess characters"
-    const readySubtypeMatch = text.match(/(?:you may )?ready your (other )?(.+?) characters/i);
-    if (readySubtypeMatch) {
-        const isOther = !!readySubtypeMatch[1];
-        const subtype = readySubtypeMatch[2];
-
-        effects.push({
-            type: 'ready',
-            target: {
-                type: 'all_characters',
-                filter: { mine: true, ...describeCards(subtype), ...(isOther && { other: true }) }
-            },
-            optional: text.match(/you may/i) ? true : false
-        });
-        return effects;
-    }
-
-    // Can't Quest
-    // "this character can't quest for the rest of this turn"
-    if (text.match(/this character can't quest/i)) {
-        effects.push({
-            type: 'restriction',
-            restriction: 'cant_quest',
-            target: { type: 'self' },
-            duration: 'turn'
         });
         return effects;
     }
