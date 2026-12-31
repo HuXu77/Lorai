@@ -1,7 +1,7 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
-import { abilityProblem, isActivated } from '../game-actions/use-ability';
+import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
 import { shiftOptions } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
@@ -176,8 +176,9 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     }
 
     // 6. Use Ability
+    // A player may repeat an ability while they can pay for it. A bot doesn't: it would spend its whole hand on one.
     player.play.forEach(card => card.parsedEffects?.forEach((ability, abilityIndex) => {
-        if (isActivated(ability) && !abilityProblem(manager, player, card, abilityIndex)) {
+        if (isActivated(ability) && !usedThisTurn(manager, card, abilityIndex) && !abilityProblem(manager, player, card, abilityIndex)) {
             actions.push({ type: ActionType.UseAbility, playerId, cardId: card.instanceId, abilityIndex });
         }
     }));

@@ -88,7 +88,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.27 | Swapped stat symbols, "loses <keyword>", all "for each" amounts counted in one place, temporary keywords read whole, durations | `parsers/{character-changes,for-each-parser}.ts`, `conditions/for-each.ts` | ✅ 2026-12-30 |
 | 2.28 | Discards read whole or not at all: who discards, what, "may", "or banish", "if they don't"; "Shift: Discard …" is paid; one cost check for the engine and the bot | `parsers/discard-parser.ts`, `use-ability.ts` | ✅ 2026-12-30 (Containment Unit's first ability needs a restriction that lasts while the item is in play) |
 | 2.29 | "Must quest" and "must challenge" (Reckless) are enforced before a turn can end, in the engine, bot and UI; "can't quest during their next turn" works | `game-actions/must-act.ts`, `static-restrictions.ts` | ✅ 2026-12-30 |
-| 2.30 | What a player and the bot are offered matches what the engine allows: ability costs in the card menu (~191 cards), "once during your turn", exerting a Prince for The Glass Slipper, Boost after another card was put under, Combo/Duo Shift for the bot, the bot always ends its turn, `server/game-session.ts` | `use-ability.ts`, `ai/valid-actions.ts`, `utils/ability-helpers.ts`, menus, controllers, `server/` | 🔄 |
+| 2.30 | What a player and the bot are offered matches what the engine allows: ability costs and reasons in the card menu, "⟳ one of your …" as a cost, every Shift variant for the bot, the bot always ends its turn. Abilities without "once" can be repeated (~20 cards); a bot still uses each once a turn | `use-ability.ts` `abilityProblem`, `card-play-helpers.ts` `shiftOptions`, `ai/bot-turn.ts` | ✅ 2026-12-31 |
 | 2.31 | Unknown filter keys match everything (`status`, I'm Stuck!, `racer character`): fix them and add a guard; the opponent makes their own choices (Be King Undisputed, Tamatoa, Daisy Duck, Metal Scorpion, Cataclysmic Cyclone) | `card-filter.ts` and its emitters, `families/opponent-interaction-family.ts` | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
@@ -137,19 +137,22 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   to the wrong side of the banish; We Could Be Immortals does nothing; Nothing We Won't Do lacks "take no damage from challenges".
 - From the 2.18 agent, by reading: `optional` on a triggered ability (not on its effect) is only
   asked when it has an ink cost.
-- From the 2.28 agent, by reading: the card menu reads `cost`, not `costs`, so ~191 cards show no ability cost and their button looks usable (the engine
-  refuses); the bot is not offered Combo, Duo and similar Shifts; Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread; The Sultan
+- From the 2.28 agent, by reading: Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread; The Sultan
   uses `all_players`. Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
   Created by the Vine, Lilo - Escape Artist.
-- From the 2.23b agent, by reading: The Glass Slipper doesn't exert a Prince (`use-ability.ts` ignores `exertCharacter`); "once during your turn" isn't
-  enforced on activated abilities (Magical Hunny Staff); a card put under another from the deck uses up its Boost in the UI (Recovered Page); the
+- From the 2.23b agent, by reading: the
   opponent's choice is made for them on Be King Undisputed, Tamatoa, Daisy Duck, Metal Scorpion and Cataclysmic Cyclone; `play_that_card` exerts a
   card only after its "when you play" abilities; `look_and_move_to_top_or_bottom` always goes to the bottom; `executePlayRevealedCardForFree`
   bypasses `playCard`; The Black Cauldron's characters must be played as the ability resolves, not later in the turn. `choose` and `choose_target`
   do nearly the same thing and could be one effect.
+- From the 2.30 agent, costs still misread: Prince John - Gold Lover (⟳ lost), Beast - Frustrated Designer (doesn't banish 2 items), Lonely Grave and The
+  Claw (don't banish a character), Hades - Strong Arm (can't banish himself), Sugar Rush Speedway - Starting Line (usable with no character there).
+  Retro Evolution Device and Carl's House - Flying High have no usable ability. Combo and Duo Shift put only one of the two characters underneath
+  (see 4.4). The player isn't asked which of their other characters to banish as a cost; the cheapest is taken. By reading: a shifted character can
+  look as if it had used its ability when the one beneath did. The bot is never offered moves to a location.
 - From the 2.29 agent, by reading: the filter key `status` is unknown to `card-filter.ts` and so matches everything (Sand Wave, Genie - Towering
   Phantasm, `on-quest.ts`, `on-play/control.ts`); Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
-  abilities with wrong field names; the bot stops after 50 actions without ending its turn; `hexproof` and `unexertable` never end.
+  abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`); `hexproof` and `unexertable` never end.
 - From the 2.27 agent. Seen in play: Tuk Tuk moves nobody; an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort).
   From reading: Louie - One Cool Duck, The Game's Afoot! (location Resist), Donald Duck - Coin Collector (garbage keyword); "for each" still wrong on Moana -
   Kakamora Leader, Royal Tantrum, I'm Never Not by Your Side, Dash & Violet, Yokai; stats lost on Beast - Gracious Prince, Prince Eric - Ursula's Groom,
@@ -275,3 +278,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   into the inkwell from play kept their ready state. A card picker that accepts no card now says "Optional" and has a Cancel button. Not yet deployed.
 - **2026-12-31** — Deployed `56ee9c7` (2.23b, 2.28, 2.29): 6,222 unit tests, 523 browser tests, clean build and 1,200 random games passed.
 - **2026-12-31** — Next wave started: 2.8, 2.30 and 2.31.
+- **2026-12-31** — 2.30 merged. Also fixed: abilities that aren't limited to once a turn can be repeated, and singing together works for the bot. Not yet deployed.

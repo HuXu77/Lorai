@@ -65,17 +65,24 @@ const usedKey = (ability: any, abilityIndex: number) =>
 export const isActivated = (ability: any): boolean =>
     ability.trigger === 'activated' || ability.type === 'activated' || !!(ability.keyword === 'boost' && ability.costs);
 
+export const usedThisTurn = (turnManager: TurnManager, card: CardInstance, abilityIndex: number): boolean =>
+    card.meta?.usedAbilities?.[usedKey(card.parsedEffects?.[abilityIndex] ?? {}, abilityIndex)] === turnManager.game.state.turnCount;
+
+/** Boost and "Once during your turn, …". One read as costing nothing is limited too: its cost was probably misread. */
+const isOncePerTurn = (ability: any): boolean =>
+    usedKey(ability, 0) === 'boost' || /\bonce\b/i.test(ability.rawText ?? '')
+    || !Object.values(activationCost(ability)).some(Boolean);
+
 /**
  * Why the player can't use this ability of a card in play now, or null if they can. The engine, the
- * bots' valid actions and the card menu all ask here. Every ability, not only a "once during your
- * turn" one, works once per turn: that keeps a bot from repeating one forever.
+ * bots' valid actions and the card menu all ask here.
  */
 export function abilityProblem(turnManager: TurnManager, player: PlayerState, card: CardInstance, abilityIndex: number): string | null {
     const ability = card.parsedEffects?.[abilityIndex] as any;
     if (!ability) return 'there is no such ability';
     // 'on_start_turn' is for optional triggers handled manually
     if (!isActivated(ability) && ability.trigger !== 'on_start_turn') return 'it is not an activated ability';
-    if (card.meta?.usedAbilities?.[usedKey(ability, abilityIndex)] === turnManager.game.state.turnCount) return 'already used this turn';
+    if (isOncePerTurn(ability) && usedThisTurn(turnManager, card, abilityIndex)) return 'already used this turn';
     return whyUnpayable(turnManager, player, card, activationCost(ability));
 }
 

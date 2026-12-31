@@ -113,6 +113,26 @@ describe('abilities used this turn', () => {
         await g.use(card);
     });
 
+    it('without "once", an ability works for as long as it can be paid for', async () => {
+        const [mim, stitch] = [g.board('Madam Mim - Truly Marvelous'), g.board('Stitch - Little Trickster')];
+        const [lore, strength] = [g.me.lore, stitch.strength!];
+        for (let i = 0; i < 2; i++) g.hand(VANILLA);
+        await g.use(mim);
+        await g.use(mim);
+        expect(g.me.lore).toBe(lore + 2);
+        await expect(g.use(mim)).rejects.toThrow(); // no card left to discard
+        await g.use(stitch);
+        await g.use(stitch);
+        expect(stitch.strength).toBe(strength + 2);
+    });
+
+    it('a bot is offered such an ability only once a turn', async () => {
+        const stitch = g.board('Stitch - Little Trickster');
+        expect(offersAbility(stitch)).toBe(true);
+        await g.use(stitch);
+        expect(offersAbility(stitch)).toBe(false);
+    });
+
     it('Boost: not offered again', async () => {
         const card = g.board('Genie - Magical Researcher');
         expect(offersAbility(card)).toBe(true);
