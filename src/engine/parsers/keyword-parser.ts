@@ -1,3 +1,4 @@
+import { parseDiscardedCards } from './discard-parser';
 import { AbilityDefinition, Card, generateAbilityId } from './parser-utils';
 
 export function parseKeywords(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
@@ -188,7 +189,7 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
             const shiftType = variantPrefix ? `${variantPrefix}_shift` : 'shift';
             
             let costNum = match[2] ? parseInt(match[2]) : undefined;
-            const costText = match[4] ? match[4].trim() : undefined;
+            const costText = match[3] ? match[3].trim() : undefined;
 
             // If no cost yet, try to extract from reminder text if present
             if (!costNum && !costText) {
@@ -198,7 +199,9 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
                 }
             }
 
-            const cost = costNum !== undefined ? costNum : costText;
+            const cost = costNum;
+            // "Shift: Discard a song card": no ink, but not free (see shiftDiscard)
+            const discard = parseDiscardedCards(costText?.match(/^discard (.+?)\.?$/i)?.[1] ?? '');
             
             console.error(`[SHIFT PARSER] Matched: ${match[0]}, variantPrefix: ${variantPrefix}, shiftType: ${shiftType}, cost: ${cost}`);
 
@@ -208,6 +211,7 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
                 type: 'static',
                 keyword: shiftType,
                 value: cost,
+                ...(discard && { discard }),
                 effects: [{
                     type: shiftType,
                     cost

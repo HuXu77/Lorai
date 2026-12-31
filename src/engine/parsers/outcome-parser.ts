@@ -1,6 +1,7 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { Card } from '../models';
 import { GateCondition, parseClause } from '../conditions';
+import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
 
 /**
@@ -385,6 +386,7 @@ export function parseOutcomeAction(text: string, card: Card, abilities: AbilityD
         const whole = !effects && text.match(pattern);
         if (whole) effects = build(whole);
     }
+    effects ??= parseDiscardText(text);
     if (!effects) return false;
     abilities.push({
         id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [], effects, rawText: text,
@@ -412,19 +414,32 @@ export function parseOutcomeAbility(
         const whole = !effects && body.match(pattern);
         if (whole) effects = build(whole);
     }
-    // "You may choose and discard a card to <effect>": the ordinary parsers read the effect.
-    const toEffect = !effects && body.match(/^you may choose and discard a card to ([^.]+\.)$/i);
-    if (toEffect) {
+    // "You may choose and discard a [Princess] card to <effect>": the ordinary parsers read the effect.
+    const toEffect = !effects && body.match(/^you may choose and discard (an? (?:[^.]+? )?card) to ([^.]+\.)$/i);
+    const price = toEffect && parseDiscardedCards(toEffect[1]);
+    if (toEffect && price) {
         const paidFor: AbilityDefinition[] = [];
-        if (!parseShell(`${head}${toEffect[1]}`, card, paidFor) || paidFor.length !== 1 || !paidFor[0].effects?.length) return false;
+        if (!parseShell(`${head}${toEffect[2]}`, card, paidFor) || paidFor.length !== 1 || !paidFor[0].effects?.length) return false;
         // The parsers leave this duration on the ability (Calhoun - Battle-Tested), where nothing reads it.
         const lasting = /until the start of your next turn\.$/i.test(body) ? 'until_next_turn_start' : undefined;
         effects = [
-            { type: 'choose_and_discard', amount: 1, asCost: true, optional: true },
+            { type: 'choose_and_discard', ...price, asCost: true, optional: true },
             when(outcome('discarded'), ...paidFor[0].effects.map((e: any) => ({ ...e, duration: e.duration ?? lasting }))),
         ];
     }
+    // Not for an ability with a cost: the ordinary parsers read those, and pay the cost.
+    if (!effects && !/ — $/.test(head)) effects = parseDiscardText(body);
     if (!effects) return false;
+
+    // "When you play this character and whenever she's challenged, …" is one ability for each trigger.
+    const both = head.match(/^(When .+) and (whenever .+), $/);
+    if (both) {
+        const heads = [both[1], both[2].replace(/^w/, 'W').replace(/ (?:he|she|it)['’]s /, ' this character is ')];
+        const parts: AbilityDefinition[] = [];
+        if (!heads.every(one => parseOutcomeAbility(`${one}, ${body}`, card, parts, parseShell))) return false;
+        abilities.push(...parts.map(part => ({ ...part, rawText: text })));
+        return true;
+    }
 
     // Every activated ability can be used once per turn, so "Once per turn, you may pay 2 ⬡ to" is a cost.
     const shellHead = head.replace(/^Once .+ you may pay (\d+ ⬡) to $/i, '$1 — ');

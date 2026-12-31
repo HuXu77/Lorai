@@ -388,37 +388,11 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 }
                 const cost = effect.cost || 0;
 
-                // 1. Check if player has enough ready ink
+                // 1. Check if player has enough ready ink. If it is optional, execute() has asked already.
                 const readyInk = player.inkwell.filter((c: any) => c.ready);
                 if (readyInk.length < cost) {
                     this.turnManager.logger.info(`[Specialized] 💰 Not enough ready ink to pay ${cost}.Available: ${readyInk.length} `);
                     return;
-                }
-
-                // Optional Check
-                if (effect.optional) {
-                    const prompt = `Pay ${cost} ⬡ to resolve effect?\n\n${context.abilityText || ''}`;
-                    const response = await this.turnManager.requestChoice({
-                        id: `optional-${Date.now()}`,
-                        type: 'yes_no' as any,
-                        playerId: player.id,
-                        prompt: prompt,
-                        options: [
-                            { id: 'yes', display: 'Yes', valid: true },
-                            { id: 'no', display: 'No', valid: true }
-                        ],
-                        source: {
-                            card: context.card,
-                            abilityName: context.abilityName,
-                            player: context.player
-                        },
-                        timestamp: Date.now()
-                    });
-
-                    if (response.selectedIds[0] !== 'yes') {
-                        this.turnManager.logger.info(`[Specialized] ↩️ Declined optional payment of ${cost} `);
-                        return;
-                    }
                 }
 
                 // 2. Exert ink

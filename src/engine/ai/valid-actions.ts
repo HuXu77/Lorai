@@ -1,8 +1,8 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
-import { CardInstance, ZoneType, ActivationCost, GameAction, ActionType, CardType } from '../models';
-import { banishable, discardable } from '../game-actions/use-ability';
-import { canShift } from '../turn-manager/card-play-helpers';
+import { CardInstance, GameAction, ActionType, CardType } from '../models';
+import { activationCost, whyUnpayable } from '../game-actions/use-ability';
+import { canShift, shiftDiscard } from '../turn-manager/card-play-helpers';
 import { hasAbilityKeyword } from '../../utils/ability-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
@@ -99,7 +99,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             const baseShiftCost = (shiftEffect.amount !== undefined) ? shiftEffect.amount : (shiftEffect.value || 0);
             const shiftCost = manager.abilitySystem ? manager.abilitySystem.getModifiedShiftCost(card, player, baseShiftCost) : baseShiftCost;
 
-            if (shiftCost <= readyInk) {
+            const discard = shiftDiscard(player, card);
+            if (shiftCost <= readyInk && (!discard || discard.payable.length >= discard.amount)) {
                 // Find valid shift targets (characters with same name in play, or matching shift variant)
                 const shiftTargets = player.play.filter(c => {
                     if (isUniversalShift) {
@@ -264,31 +265,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
                         return; // Skip - already used this turn
                     }
 
-                    // Check Costs
-                    let canPay = true;
-                    // Fix: ActivationCost type import or usage
-                    // effect.cost is 'any' or ActivationCost.
-                    // Assuming ActivationCost is imported.
-                    const cost: ActivationCost = effect.cost || {};
-
-                    if (cost.exert) {
-                        // Card must be ready (not exerted) AND dry (not played this turn)
-                        if (!card.ready) {
-                            canPay = false;
-                        } else if (card.turnPlayed === manager.game.state.turnCount) {
-                            canPay = false;
-                        }
-                    }
-
-                    if (cost.ink) {
-                        const readyInk = player.inkwell.filter(i => i.ready).length;
-                        if (readyInk < cost.ink) {
-                            canPay = false;
-                        }
-                    }
-
-                    if (cost.discard && discardable(player, cost).length < cost.discard) canPay = false;
-                    if (cost.banishTarget && banishable(player, card, cost).length === 0) canPay = false;
+                    const canPay = !whyUnpayable(manager, player, card, activationCost(effect));
 
                     if (canPay) {
                         actions.push({

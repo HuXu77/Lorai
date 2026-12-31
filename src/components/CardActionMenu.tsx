@@ -18,6 +18,8 @@ interface CardActionMenuProps {
     modifiedCost?: number;
     /** Characters that can be shifted onto (same name, in play) */
     shiftTargets?: CardInstance[];
+    /** "Shift: Discard 2 cards": how many cards Shift takes, and how many in hand can pay it */
+    shiftDiscard?: { amount: number; payable: unknown[] } | null;
     /** Characters that can sing this song (ready, not drying, cost >= song cost) */
     eligibleSingers?: CardInstance[];
     /** Original base cost (before modifications) */
@@ -40,6 +42,7 @@ export default function CardActionMenu({
     modifiedCost,
     originalCost,
     shiftTargets = [],
+    shiftDiscard,
     eligibleSingers = [],
     onInk,
     onPlay,
@@ -57,7 +60,9 @@ export default function CardActionMenu({
     const [showSingerSelection, setShowSingerSelection] = useState(false);
 
     const shiftCost = getShiftCost(card);
-    const canShift = shiftCost !== null && shiftTargets.length > 0 && availableInk >= shiftCost && isYourTurn && !isBlocked;
+    const shiftPrice = shiftDiscard ? `discard ${shiftDiscard.amount}` : `${shiftCost}◆`;
+    const canDiscardToShift = !shiftDiscard || shiftDiscard.payable.length >= shiftDiscard.amount;
+    const canShift = shiftCost !== null && shiftTargets.length > 0 && availableInk >= shiftCost && canDiscardToShift && isYourTurn && !isBlocked;
     const canInk = card.inkwell && !hasInkedThisTurn && isYourTurn;
     const canPlay = availableInk >= effectiveCost && isYourTurn && !isBlocked;
     const inkNeeded = Math.max(0, effectiveCost - availableInk);
@@ -82,7 +87,7 @@ export default function CardActionMenu({
             id: 'shift-selection',
             type: 'target_character' as any, // Cast to any to satisfy strict enum matching if needed
             playerId: card.ownerId,
-            prompt: `Shift ${card.name} (${shiftCost}◆) onto one of these characters:`,
+            prompt: `Shift ${card.name} (${shiftPrice}) onto one of these characters:`,
             options: shiftTargets.map(target => ({
                 id: target.instanceId,
                 display: target.fullName || target.name,
@@ -213,7 +218,7 @@ export default function CardActionMenu({
                                 <span className="ml-2 text-purple-400">• Inkable</span>
                             )}
                             {shiftCost !== null && (
-                                <span className="ml-2 text-cyan-400">• Shift {shiftCost}◆</span>
+                                <span className="ml-2 text-cyan-400">• Shift {shiftPrice}</span>
                             )}
                         </div>
 
@@ -227,7 +232,7 @@ export default function CardActionMenu({
                                         className="w-full px-4 py-3 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                                     >
                                         <span className="text-xl">⬆️</span>
-                                        Shift ({shiftCost}◆) - {shiftTargets.length} target{shiftTargets.length !== 1 ? 's' : ''}
+                                        Shift ({shiftPrice}) - {shiftTargets.length} target{shiftTargets.length !== 1 ? 's' : ''}
                                     </button>
                                 ) : (
                                     <button
@@ -239,7 +244,9 @@ export default function CardActionMenu({
                                             ? `Blocked: ${isBlocked.reason}`
                                             : shiftTargets.length === 0
                                                 ? `No ${card.name} in play to shift onto`
-                                                : `Need ${shiftCost - availableInk} more ◆ to shift`
+                                                : !canDiscardToShift
+                                                    ? `Not enough matching cards to discard`
+                                                    : `Need ${shiftCost - availableInk} more ◆ to shift`
                                         }
                                     </button>
                                 )

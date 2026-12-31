@@ -40,6 +40,18 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // Use normalizedText for all pattern matching below
     text = normalizedText;
 
+    // "Once during your turn, you may <pay> to <effect>": what is paid is the ability's cost, and every
+    // activated ability can be used once per turn. (Angel - Experiment 624, Kronk - Meat Hut Cook)
+    const once = text.match(/^Once during your turn, you may (pay (\d+ ⬡)|choose and discard a card) to (.+)$/i);
+    if (once) {
+        const found: AbilityDefinition[] = [];
+        const effect = once[3].charAt(0).toUpperCase() + once[3].slice(1);
+        if (parseActivated(`${once[2] ?? 'Choose and discard a card'} — ${effect}`, card, found)) {
+            abilities.push(...found.map(ability => ({ ...ability, rawText: text })));
+            return true;
+        }
+    }
+
     // "<do something>. If <what happened>, <reward>": before the patterns below, which match the
     // first sentence and drop the condition. Triggered abilities included, as some match here too.
     if (parseOutcomeAbility(text, card, abilities, (t, c, found) => parseActivated(t, c, found) || parseTriggered(t, c, found))) {
@@ -714,6 +726,10 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 costs.push({ type: 'discard', amount: 1, ...(cardType && { cardType }) });
                 cost.discard = 1;
                 if (cardType) cost.discardType = cardType;
+            } else if (part.match(/^deal \d+ damage to this character$/i)) {
+                const amount = Number(part.match(/\d+/)![0]);
+                costs.push({ type: 'damage_self', amount });
+                cost.damageSelf = amount;
             } else if (part.match(/(?:exert|⟳) one of your items/i)) {
                 costs.push({ type: 'exert_item', target: 'my_item' });
                 cost.exert_item = true;

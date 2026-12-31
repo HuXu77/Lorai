@@ -3,7 +3,7 @@ import { moveCardToZone } from '../../state';
 import { dealDamage, returnCardToHand } from '../../combat';
 import { matchesCardFilter } from '../filters';
 import type { GameContext } from '../executor';
-import type { EffectAST, TargetAST } from '../effect-ast';
+import type { EffectAST, Expression, TargetAST } from '../effect-ast';
 import type { ChoiceOption } from '../../models';
 import type { ChoiceRequest } from '../../models';
 import { ChoiceType, ZoneType } from '../../models';
@@ -187,7 +187,11 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
     }
 
     private async executeChooseAndDiscard(effect: any, context: GameContext): Promise<void> {
-        await chooseAndDiscard(this.turnManager, context.player, effect.amount || 1, { context, asCost: effect.asCost });
+        await chooseAndDiscard(this.turnManager, context.player, effect.amount || 1, {
+            context,
+            asCost: effect.asCost,
+            only: effect.filter ? card => this.executor.checkFilter(card, effect.filter, context) : undefined,
+        });
     }
 
     private async executeChooseCardFromDiscard(effect: { type: 'choose_card_from_discard', filter?: any }, context: GameContext): Promise<void> {
@@ -469,14 +473,17 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
     }
 
     /** "Each opponent chooses and discards 2 cards", "… either 2 cards or 1 action card" (Lucifer). */
-    private async executeOpponentDiscardChoice(effect: { type: 'opponent_discard_choice', amount?: number, target?: any, choices?: { amount: number, type: string }[] }, context: GameContext): Promise<void> {
+    private async executeOpponentDiscardChoice(effect: { type: 'opponent_discard_choice', amount?: number | Expression, target?: any, choices?: { amount: number, type: string }[] }, context: GameContext): Promise<void> {
         const opponents = (Object.values(this.turnManager?.game?.state?.players || {}) as any[])
             .filter(p => p.id !== context.player.id);
         const soFar: any[] = [];
         for (const opponent of opponents) {
             const mode = effect.choices?.length ? await this.chooseDiscardMode(opponent, effect.choices, context) : effect;
             const type = 'type' in mode && mode !== effect && mode.type !== 'card' ? mode.type : undefined;
-            await chooseAndDiscard(this.turnManager, opponent, mode.amount ?? 1, {
+            // "… a card for each card that was under him"
+            const amount = typeof mode.amount === 'object'
+                ? this.executor.conditionEvaluator.evaluateExpression(mode.amount, context) : mode.amount ?? 1;
+            await chooseAndDiscard(this.turnManager, opponent, amount, {
                 context, soFar, only: type ? card => card.type?.toLowerCase() === type : undefined,
             });
         }

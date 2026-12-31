@@ -15,7 +15,8 @@ import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
-import { canPlayCard } from '../turn-manager/card-play-helpers';
+import { chooseAndDiscard } from '../effects/discard';
+import { canPlayCard, shiftDiscard } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -210,6 +211,19 @@ async function handleShift(
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
+
+    // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
+    const discard = shiftDiscard(player, card);
+    if (discard) {
+        await chooseAndDiscard(turnManager, player, discard.amount, {
+            source: card, asCost: true, only: other => discard.payable.includes(other),
+        });
+        // A "whenever you discard" trigger can take the character away meanwhile.
+        if (!player.play.includes(shiftTarget)) {
+            logger.debug(`${shiftTarget.name} left play while the Shift cost of ${card.name} was paid`);
+            return false;
+        }
+    }
 
     // Pay ink
     let paid = 0;
