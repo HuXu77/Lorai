@@ -67,6 +67,9 @@ export async function executeQuest(
 
     await payInk(turnManager, player, abilitySystem.priceOf('quest', card), { card });
 
+    // Printed or gained. Asked now: what follows may remove the character.
+    const supports = abilitySystem.hasKeyword(card, 'support');
+
     // Exert
     card.ready = false;
 
@@ -128,19 +131,12 @@ export async function executeQuest(
         logger.action(player.name, `Quested with ${card.name}`, `Lore: ${totalLore}. Total: ${player.lore}`);
     }
 
-    // Handle Support
+    if (supports) await handleSupport(turnManager, player, card, cardId);
+
     if (card.parsedEffects) {
         for (const effect of card.parsedEffects) {
-            const effectAny = effect as any;
-            const isSupport = effect.action === 'keyword_support' ||
-                effectAny.keyword === 'support' ||
-                (effectAny.type === 'static' && effectAny.effects?.some((e: any) => e.type === 'support'));
-
-            if (isSupport) {
-                await handleSupport(turnManager, player, card, cardId);
-            }
             // Handle on_quest triggers (e.g., Lady Tremaine)
-            else if (effect.trigger === 'on_quest') {
+            if (effect.trigger === 'on_quest') {
                 // Check if conditional
                 const condition = effect.params?.condition;
                 if (condition) {
