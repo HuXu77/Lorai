@@ -35,8 +35,8 @@ const STUBS: string[] = [
 const UNREAD_STATIC: string[] = [
     'allow_ink_from_discard', 'alternative_name', 'cant_lose_lore',
     'cant_use_battleground_abilities', 'combo_shift', 'conditional_activated_ability',
-    'conditional_stat_modification', 'cost_increase', 'cost_modification',
-    'deal_damage_with_willpower_instead_of_strength', 'deck_building_ignore_ink_restriction',
+    'cost_increase', 'cost_modification',
+    'deck_building_ignore_ink_restriction',
     'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'duo_shift', 'enter_play_exerted',
     'grant_classification', 'grant_inkwell', 'granted_ability_to_opponent',
     'madrigal_shift', 'play_from_discard_permission', 'potato_shift', 'rule_modification',

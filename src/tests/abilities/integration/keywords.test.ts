@@ -131,7 +131,7 @@ describe('Keyword Abilities Integration', () => {
                 willpower: 5,
                 damage: 0,
                 ready: false,
-                meta: { resist: 2 }
+                parsedEffects: [{ type: 'static', keyword: 'resist', value: 2, effects: [] }]
             } as any;
             player2.play.push(resistChar);
 
@@ -173,7 +173,7 @@ describe('Keyword Abilities Integration', () => {
                 willpower: 5,
                 damage: 0,
                 ready: false,
-                meta: { resist: 5 }
+                parsedEffects: [{ type: 'static', keyword: 'resist', value: 5, effects: [] }]
             } as any;
             player2.play.push(highResist);
 

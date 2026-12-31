@@ -258,18 +258,20 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             }
 
             let effectType: string;
+            // Olympus Would Be That Way: "… while challenging a location this turn", asked by recalculateEffects
+            const now = effect.whileCondition ? 0 : amount;
             if (effect.stat === 'strength') {
                 effectType = 'modify_strength';
-                target.strength = (target.strength || 0) + amount;
+                target.strength = (target.strength || 0) + now;
             } else if (effect.stat === 'willpower') {
                 effectType = 'modify_willpower';
-                target.willpower = (target.willpower || 0) + amount;
+                target.willpower = (target.willpower || 0) + now;
             } else if (effect.stat === 'lore') {
                 effectType = 'modify_lore';
-                target.lore = (target.lore || 0) + amount;
+                target.lore = (target.lore || 0) + now;
             } else if (effect.stat === 'damage') {
                 effectType = 'modify_damage';
-                target.damage = (target.damage || 0) + amount;
+                target.damage = (target.damage || 0) + now;
             } else {
                 return;
             }
@@ -280,6 +282,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                 targetCardId: target.instanceId,
                 type: effectType,
                 value: amount,
+                ...(effect.whileCondition && { whileCondition: effect.whileCondition }),
                 duration: expiry(effect.duration),
                 sourcePlayerId: context.player?.id,
                 timestamp: Date.now()

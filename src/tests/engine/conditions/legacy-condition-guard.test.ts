@@ -28,13 +28,6 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | cost_reduction | first_per_turn',
         'static | cost_reduction | once_per_turn',
     ],
-    'Combat-time conditions: the damage step would have to ask, and doesn\'t': [
-        'activated | modify_stats | while_challenging_location', // Olympus Would Be That Way, an action
-        'static | conditional_stat_modification | self_being_challenged',
-        'static | deal_damage_with_willpower_instead_of_strength | in_challenge',
-        'static | grant_keyword | while_being_challenged',
-        'static | prevent_damage | <none>',
-    ],
     'Static permissions and alternative costs that the play/activate/sing paths don\'t consult': [
         'static | ability_cost_reduction | presence',
         'static | activated | opponents_turn',
@@ -49,7 +42,7 @@ const KNOWN_BROKEN: Record<string, string[]> = {
     ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 19;
+const MAX_BROKEN_CARDS = 14;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(

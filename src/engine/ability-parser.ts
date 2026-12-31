@@ -372,10 +372,12 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
         return;
     }
 
+    // "While this character is exerted, your other Hero characters … unless they're being challenged"
+    const second = extractGate(extracted.strippedText);
     const stripped: AbilityDefinition[] = [];
-    parseAbilityPart(extracted.strippedText, card, stripped);
+    parseAbilityPart((second ?? extracted).strippedText, card, stripped);
     for (const ability of stripped.length > 0 ? stripped : asWritten) {
-        ability.gate = extracted.conditions;
+        ability.gate = [...extracted.conditions, ...(second?.conditions ?? [])];
         // "If you discarded a card this turn, this character gains … this turn": the clause ends it.
         // An effect with a duration is taken for a one-shot, which a static ability never carries out.
         if (ability.type === 'static' && / this turn, /.test(text)) {

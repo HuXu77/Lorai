@@ -116,26 +116,6 @@ export const statModificationPatterns: PatternHandler[] = [
         priority: 70
     },
 
-    // "While this character is being challenged, the challenging character gets -1 ¤."
-    {
-        name: 'while_being_challenged_buff',
-        pattern: /^while this character is being challenged, the challenging character gets ([+\-]\d+) ([¤◊⛉])/i,
-        handle: (text, match) => {
-            const amount = parseInt(match[1]);
-            const statSymbol = match[2];
-            const stat = statSymbol === '¤' ? 'strength' : statSymbol === '◊' ? 'lore' : 'willpower';
-
-            return [{
-                type: 'conditional_stat_modification',
-                condition: { type: 'self_being_challenged' },
-                stat,
-                amount,
-                target: { type: 'challenging_character' }
-            }];
-        },
-        priority: 65
-    },
-
     // "Your other characters with Support get +1 ¤."
     {
         name: 'keyword_synergy_buff',

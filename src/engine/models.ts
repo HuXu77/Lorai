@@ -301,6 +301,7 @@ export interface GameState {
     winnerId?: string;
     turnHistory?: TurnHistory; // Track zone changes and events this turn
     turnLog?: TurnLog; // Every event emitted this turn (engine/conditions/turn-log)
+    challenge?: { attackerId: string; targetId: string }; // The challenge being resolved right now
 }
 
 // =============================================================================

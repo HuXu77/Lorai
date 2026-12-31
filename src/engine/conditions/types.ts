@@ -21,6 +21,8 @@ export interface GateContext {
     card?: any;
     /** The triggering event, for triggered abilities. */
     eventContext?: any;
+    /** For a continuous effect: the card or player it would apply to, when the caller asks per target. */
+    subject?: any;
 }
 
 export interface ConditionRule {

@@ -16,8 +16,6 @@ import { gateOpen } from './index';
 export interface LegacyContext extends GateContext {
     /** The event the ability listens for. Event contexts don't reliably carry it themselves. */
     triggerEvent?: string;
-    /** For static abilities: the card or player the effect would apply to, when the caller asks per target. */
-    subject?: any;
 }
 
 type Evaluate = (condition: any, ctx: LegacyContext) => boolean;

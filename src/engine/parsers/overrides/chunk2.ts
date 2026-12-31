@@ -152,20 +152,6 @@ export const chunk2Overrides: Record<string, any[]> = {
   ],
 
   // 8. Dale - Ready for His Shot
-  "Dale - Ready for His Shot": [
-    {
-      type: "static",
-      abilityName: "SPIKE SUIT",
-      effects: [
-        {
-          type: "deal_damage_with_willpower_instead_of_strength",
-          target: { type: "all_friendly_characters" },
-          condition: "in_challenge"
-        } as any
-      ]
-    }
-  ],
-
   // 9. Ranger Team-Up
   "Ranger Team-Up": [
     {

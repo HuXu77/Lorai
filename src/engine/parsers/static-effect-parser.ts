@@ -334,19 +334,18 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Louie: "While this character is being challenged, the challenging character gets -1 ¤."
-    const whileBeingChallengedMatch = text.match(/^while this character is being challenged, the challenging character gets ([+\-]\d+) ([¤◊⛉])/i);
-    if (whileBeingChallengedMatch) {
-        const amount = parseInt(whileBeingChallengedMatch[1]);
-        const statSymbol = whileBeingChallengedMatch[2];
-        const stat = statSymbol === '¤' ? 'strength' : statSymbol === '◊' ? 'lore' : 'willpower';
-        effects.push({
-            type: 'conditional_stat_modification',
-            condition: { type: 'self_being_challenged' },
-            stat,
-            amount,
-            target: { type: 'challenging_character' }
-        });
+    // Louie: "[While this character is being challenged,] the challenging character gets -1 ¤."
+    const challengingCharacter = text.match(/^the challenging character gets ([+\-]\d+) ([¤◊⛉])/i);
+    if (challengingCharacter) {
+        const [, amount, symbol] = challengingCharacter;
+        const stat = symbol === '¤' ? 'strength' : symbol === '◊' ? 'lore' : 'willpower';
+        effects.push({ type: 'modify_stats', stat, amount: Number(amount), target: { type: 'challenging_character' } });
+        return effects;
+    }
+
+    // Dale - Ready for His Shot
+    if (/^during challenges, your characters deal damage with their ⛉ instead of their ¤/i.test(text)) {
+        effects.push({ type: 'deal_damage_with_willpower', target: { type: 'your_characters' } });
         return effects;
     }
 
@@ -1071,7 +1070,7 @@ export function parseStaticEffects(text: string): any[] {
             stat,
             amount,
             target: { type: 'all_characters', filter: { mine: true } },
-            condition: { type: 'while_challenging_location' }
+            whileCondition: parseClause('challenging a location')
         });
         return effects;
     }
@@ -1344,31 +1343,6 @@ export function parseStaticEffects(text: string): any[] {
         });
         return effects;
     }
-
-    // PHASE 7C: While being challenged, grant keyword (Captain Amelia)
-    // "While being challenged, your other characters gain Resist +1"
-    const whileBeingChallengedGrantMatch = text.match(/^while being challenged, your other characters gain (.+)/i);
-    if (whileBeingChallengedGrantMatch) {
-        const keyword = whileBeingChallengedGrantMatch[1].trim().replace(/\.$/, '');
-        effects.push({
-            type: 'grant_keyword',
-            keyword,
-            target: {
-                type: 'other_characters',
-                filter: { mine: true }
-            },
-            condition: { type: 'while_being_challenged' }
-        });
-        return effects;
-    }
-
-    // While Challenging Location (Olympus Would Be That Way)
-    // "Your characters get +3 ¤ while challenging a location this turn."
-
-
-
-
-
 
     // While you have a character named X in play (Chief Bogo)
     // "While you have a character named Gazelle in play, this character gains Singer 6."
@@ -1659,13 +1633,13 @@ export function parseStaticEffects(text: string): any[] {
     // PHASE 4: Turn-based Static Conditionals (Chief Bogo - My Jurisdiction)
     // "During your turn, this character can't be dealt damage."
     // Relaxed regex: handle optional prefix (due to STATIC_PATTERNS stripping) and apostrophe
-    const duringTurnCantBeDealtDamageMatch = text.match(/(?:during your turn, )?this character can.?t be dealt damage/i);
+    const duringTurnCantBeDealtDamageMatch = text.match(/(during your turn, )?this character can.?t be dealt damage/i);
     if (duringTurnCantBeDealtDamageMatch) {
         const ret = [{
             type: 'restriction',
             restriction: 'cant_be_dealt_damage',
             target: { type: 'self' },
-            condition: { type: 'during_your_turn' }
+            ...(duringTurnCantBeDealtDamageMatch[1] && { condition: { type: 'during_your_turn' } })
         }];
         effects.push(...ret);
         return effects;
@@ -3538,32 +3512,15 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Hercules: Conditional damage prevention (unless being challenged)
-    // "This character can't be dealt damage unless he's being challenged."
-    // "Your other Hero characters can't be dealt damage unless they're being challenged."
-    const conditionalDamagePreventMatch = text.match(/^(this character|your other (.+?) characters) can't be dealt damage unless (?:he's|she's|they're) being challenged/i);
-    if (conditionalDamagePreventMatch) {
-        const targetText = conditionalDamagePreventMatch[1].toLowerCase();
-        const subtype = conditionalDamagePreventMatch[2]?.toLowerCase();
-
-        let target: any;
-        if (targetText === 'this character') {
-            target = { type: 'self' };
-        } else {
-            target = {
-                type: 'other_characters',
-                filter: { mine: true }
-            };
-            if (subtype) {
-                target.filter.subtype = subtype;
-            }
-        }
-
+    // Hercules - Mighty Leader: "[While this character is exerted,] your other Hero characters can't be
+    // dealt damage [unless they're being challenged]."
+    const othersCantBeDamaged = text.match(/^[Yy]our other (?:([A-Z][\w ]*) )?characters can['’]t be dealt damage\.?$/);
+    if (othersCantBeDamaged) {
+        const [, subtype] = othersCantBeDamaged;
         effects.push({
-            type: 'prevent_damage',
-            source: 'any',
-            target,
-            condition: { unless: 'being_challenged' }
+            type: 'restriction',
+            restriction: 'cant_be_dealt_damage',
+            target: { type: 'other_characters', filter: { mine: true, ...(subtype && { subtype }) } },
         });
         return effects;
     }

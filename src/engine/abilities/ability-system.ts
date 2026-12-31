@@ -194,10 +194,10 @@ export class AbilitySystemManager {
     }
 
     /** Is an ability's "if …" gate satisfied, from its controller's point of view? */
-    isGateOpen(ability: AbilityDefinition, card: any, eventContext?: any): boolean {
+    isGateOpen(ability: AbilityDefinition, card: any, eventContext?: any, subject?: any): boolean {
         if (!ability.gate?.length) return true;
         const player = this.turnManager.game.getPlayer(card.ownerId);
-        return gateOpen(ability.gate, { turnManager: this.turnManager, player, card, eventContext });
+        return gateOpen(ability.gate, { turnManager: this.turnManager, player, card, eventContext, subject });
     }
 
     /** Do a triggered ability's gate and legacy conditions hold right now? */
@@ -233,7 +233,7 @@ export class AbilitySystemManager {
      * else. `subject` is the card or player being asked about, for conditions such as "while here".
      */
     private staticApplies(ability: any, effect: any, sourceCard: any, subject?: any): boolean {
-        if (!this.isGateOpen(ability, sourceCard)) return false;
+        if (!this.isGateOpen(ability, sourceCard, undefined, subject)) return false;
         const conditions = [ability.condition, effect?.condition].filter(Boolean);
         if (conditions.length === 0) return true;
         const player = this.turnManager.game.getPlayer(sourceCard.ownerId);
@@ -321,6 +321,12 @@ export class AbilitySystemManager {
                 && this.cardMatchesFilter(subject, effect.filter, ctxOf(source));
         }
         return this.staticEffectTargets(subject, effect.target, source);
+    }
+
+    /** "During challenges, your characters deal damage with their ⛉ instead of their ¤." */
+    dealsDamageWithWillpower(card: any): boolean {
+        return [...this.activeStaticEffects(e => e.type === 'deal_damage_with_willpower', card)]
+            .some(([source, effect]) => this.staticEffectTargets(card, effect.target, source));
     }
 
     /** May this character challenge that one even though it is ready? */
@@ -1402,6 +1408,8 @@ export class AbilitySystemManager {
             case 'opposing_characters':
                 inScope = !sameOwner;
                 break;
+            case 'challenging_character':
+                return card.instanceId === this.turnManager.game.state.challenge?.attackerId;
             case 'your_locations':
             case 'other_locations':
                 return sameOwner && card.type === 'Location'
