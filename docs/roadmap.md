@@ -83,8 +83,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.23b | The remaining one-card types (~45 cards) | split again after 2.23a | ☐ |
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
-| 2.25 | **Losing willpower never banishes** (confirmed: a character with 5 damage that leaves Pride Rock stays in play). Also direct-damage handlers that never check (Mulan - Elite Archer, `opponent_choice_damage`) | `combat/`, `effects/recalculate.ts` | ◐ |
-| 2.26 | 22 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler. (Exert events from effects and "until the start of your next turn" are done) | `activated-parser.ts` | ☐ |
+| 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
+| 2.26 | 21 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler. (Exert events from effects and "until the start of your next turn" are done) | `activated-parser.ts` | ☐ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -105,7 +105,6 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 
 **2.10 list** (reported by the 2.3 agent; confirm each before fixing):
 - Bestow a Gift and Making Magic do nothing: parser writes `source`/`destination`, handler reads `from`/`to`.
-- Triton's Decree, Unfortunate Situation, Dinky: `opponent_choice_damage` picks from your characters, not the opponent's.
 - Some "play from discard / revealed card" paths never emit `CARD_PLAYED`, so "when you play" triggers don't fire.
 - `passTurn` does not wait for end-of-turn triggers. Conditions are now decided up front, but the effects still overlap the next turn.
 - These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
@@ -114,15 +113,12 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Seafarer, Little John - Sir Reginald). Same for "At the start of your turn … choose one".
 - `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
 - Red Alert's lore loss does nothing and its "3 ¤ or less" limit is missing; The Terror That Flaps in the Night can target your own characters.
-- `executeChallenge` ignores temporary "can't be challenged" effects, though `canChallenge` refuses them.
-- `canChallenge` refuses every ready location, so the UI and bot never offer it.
 - `getModifiedKeywords` treats a card's own triggered or activated keyword grants as always on (up to 9 cards, e.g. Raya - Guidance Seeker, Royal Guard).
 - From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
   Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
   for a restricted character (the engine refuses it).
 - Start-of-turn triggers are not awaited, so the turn's draw happens before Jack-Jack Parr's "top card" step.
-- Confirmed by play: Figaro - Tuxedo Cat does nothing (opposing items enter ready); Mulan - Elite Archer's splash damage never banishes
-  and may skip Resist; We Don't Talk About Bruno returns two characters and discards nothing (parsed twice, like the double heals);
+- Confirmed by play: Figaro - Tuxedo Cat does nothing (opposing items enter ready); We Don't Talk About Bruno returns two characters and discards nothing (parsed twice, like the double heals);
   Cinderella - Gentle and Kind can heal a non-Princess; Baymax - Personal Healthcare Companion can heal himself despite "another".
 - `play_that_card` with "enters play exerted" exerts the card just after its own "when you play" abilities have run. The bot always picks
   exactly one card for "any number".
@@ -132,7 +128,12 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   a flat +1 instead of one per other location.
 - Confirmed by play: "exert chosen opposing character" on play does nothing for Elsa - The Fifth Spirit (~13 cards share the parse); And Then Along
   Came Zeus can't target a location; Heal What Has Been Hurt never draws.
-- From the 2.23a agent, by reading: `restriction` with duration `next_turn` never expires (18 cards); `matchesFilter` ignores unknown keys (I'm Stuck!
+- Confirmed by play: Safe and Sound, Mother Will Protect You, Winterspell and This Growing Pressure create no effect when played (re-check Safe and
+  Sound after 2.23a).
+- From the 2.25 agent, by reading: "+1 ◊ this turn" parsed as willpower (Chip - Friend Indeed, Darling Dear, Donald Duck - Musketeer Soldier,
+  Pocahontas - Finding the Way, Sneezy - Startlingly Loud); Fix-It Felix, Jr. - Niceland Steward's location buff is read by nothing; older move-damage
+  code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
+- From the 2.23a agent, by reading: `matchesFilter` ignores unknown keys (I'm Stuck!
   can probably hit ready characters); `discard` in `choice-family.ts` takes the last card instead of asking; Doc - Bold Knight, You Broke My Smolder and
   Beyond the Horizon draw without discarding; Goldie O'Gilt and LeFou - Cake Thief skip a cost; Yzma - Above It All listens to the wrong side of the
   banish; granted Bodyguard is ignored (`challenge.ts` reads only the printed one); Detective's Badge and We Could Be Immortals do nothing; amounts
@@ -141,7 +142,7 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - From parses only: triggers not parsed at all on Bambi - Ethereal Fawn, Tod - Knows All the Tricks, Morty Fieldmouse, Alien - True Believer, Fergus
   (JUST THE SPOT), Rapunzel & Flynn Rider, Syndrome's Remote, Source of the Vine; half lost on Mr. Litwak, Abby Park, Goofy - Set for Adventure,
   Captain Hook - The Pirate King.
-- From reading: `opponent_choice_damage` and other handlers that add damage directly never check for banishment; Morgana Macawber - Reformed
+- From reading: Morgana Macawber - Reformed
   Spellcaster and Everybody's Got a Weakness move damage from one character, not each; Can't Hold It Back Anymore moves none; Mystical Tree
   - Mama Odie's Home ignores "here"; Casa Madrigal - Courtyard heals chosen characters.
 - Asks twice for one target: Translation Collar (confirmed); Ice Spikes parses the same way.
@@ -169,6 +170,8 @@ With no opposing characters, "more ¤ than each opposing character" is true. "N 
 as "Otherwise". A character is banished for moved damage after the whole ability finishes, not midway (Luisa Madrigal - Confident Climber).
 Declining to play or take a revealed card counts as "Otherwise" (Oswald, Simba - King in the Making). Desperate Plan may discard zero cards.
 "Put a damage counter" is not dealing damage (no Resist) but can be lethal. On Jafar cards, whoever plays the card is Jafar.
+Lethal damage from lost willpower is checked after the whole action. Bodyguard doesn't protect locations, and doesn't count if the attacker can't
+challenge that Bodyguard. Mulan - Elite Archer splashes what she dealt after Resist.
 Declining an optional "once per turn" ability uses it up for the turn; an unmet "if" does not. When a card is banished as a cost, its own triggers
 resolve before the ability's effect.
 
@@ -241,3 +244,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
   2.24 (with the triggers misread as "a card is played") and 2.25.
 - **2026-12-30** — 2.24 merged. A guard now fails when a "when/whenever" ability isn't read as a trigger. Not yet deployed.
 - **2026-12-30** — 2.23a merged, with two follow-ups from 2.24. Not yet deployed.
+- **2026-12-30** — 2.25 merged. Not yet deployed.

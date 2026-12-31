@@ -16,7 +16,7 @@ const KNOWN_STATIC = [
 
 const KNOWN_ACTIVATED = [
     'Anna - Diplomatic Queen', 'Baloo - Carefree Bear', 'Cogsworth - Illuminary Watchman',
-    'David Xanatos - Charismatic Leader', 'Dinky - Has the Brains', 'HeiHei - Not-So-Tricky Chicken',
+    'David Xanatos - Charismatic Leader', 'HeiHei - Not-So-Tricky Chicken',
     'Jasmine - Royal Seafarer', 'Little John - Sir Reginald', 'Look What You\'ve Done', 'Maui - Stubborn Trickster',
     'Medallion Weights', 'Merlin - Clever Clairvoyant', 'Mickey Mouse - Inspirational Warrior',
     'Mickey Mouse - Leader of the Band', 'Mushu\'s Rocket', 'Olaf - Helping Hand',
