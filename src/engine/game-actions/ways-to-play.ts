@@ -1,9 +1,10 @@
 import type { TurnManager } from '../actions';
 import type { PlayerState } from '../state';
 import { CardInstance, ChoiceRequest, ChoiceType } from '../models';
-import { eligibleSingers, isSingTogether, shiftOptions, singingRequirement } from '../turn-manager/card-play-helpers';
+import { canPayShift, eligibleSingers, isSingTogether, shiftOptions, singingRequirement } from '../turn-manager/card-play-helpers';
 import { alternativeCost } from './alternative-cost';
-import { payableInk } from './pay-ink';
+import { payableInk, payableNow } from './pay-ink';
+import { describeInkDrops } from '../effects/ink-drops';
 import type { PlayOptions } from './play-card-action';
 
 interface WayToPlay {
@@ -33,11 +34,11 @@ export function waysToPlay(turnManager: TurnManager, player: PlayerState, card: 
     }
     const shifting = (!free || shift) && shiftOptions(turnManager, player, card);
     if (shifting) {
-        const { costOnto, discard, targets } = shifting;
+        const { costOnto, discard, drops, targets } = shifting;
         for (const target of targets) {
-            const cost = free ? 0 : costOnto(target);
-            if (cost > ink || (!free && discard && discard.payable.length < discard.amount)) continue;
-            const price = free ? 'for free' : discard ? `by discarding ${discard.amount}` : `for ${cost} ⬡`;
+            if (!free && !canPayShift(shifting, payableNow(player), target)) continue;
+            const price = free ? 'for free' : discard ? `by discarding ${discard.amount}`
+                : drops ? `by removing ${describeInkDrops(drops)}` : `for ${costOnto(target)} ⬡`;
             ways.push({ id: target.instanceId, display: `Shift it onto ${target.fullName || target.name}${state(target)} ${price}`, shiftTargetId: target.instanceId });
         }
     }

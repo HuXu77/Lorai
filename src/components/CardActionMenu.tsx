@@ -1,11 +1,12 @@
 
 import React, { useState } from 'react';
 import { CardInstance } from '../engine/models';
+import { describeInkDrops } from '../engine/effects/ink-drops';
 import { describePayment, type Payment } from '../engine/game-actions/pay-ink';
 import ZoomableCard from './ZoomableCard';
 import CardSelectionChoice from './CardSelectionChoice';
 
-import type { shiftOptions } from '../engine/turn-manager/card-play-helpers';
+import { canPayShift, type shiftOptions } from '../engine/turn-manager/card-play-helpers';
 import { isSong } from '../utils/ability-helpers';
 
 interface CardActionMenuProps {
@@ -59,10 +60,11 @@ export default function CardActionMenu({
     const [showShiftTargets, setShowShiftTargets] = useState(false);
     const [showSingerSelection, setShowSingerSelection] = useState(false);
 
-    const { cost: shiftCost = null, targets: shiftTargets = [], discard: shiftDiscard = null } = shift ?? {};
-    const shiftPrice = shiftDiscard ? `discard ${shiftDiscard.amount}` : `${shiftCost}◆`;
+    const { cost: shiftCost = null, targets: shiftTargets = [], discard: shiftDiscard = null, drops: shiftDrops = 0 } = shift ?? {};
+    const shiftPrice = shiftDiscard ? `discard ${shiftDiscard.amount}`
+        : shiftDrops ? `remove ${describeInkDrops(shiftDrops)}` : `${shiftCost}◆`;
     const canDiscardToShift = !shiftDiscard || shiftDiscard.payable.length >= shiftDiscard.amount;
-    const canShift = shiftCost !== null && shiftTargets.length > 0 && budget >= shiftCost && canDiscardToShift && isYourTurn && !isBlocked;
+    const canShift = shiftTargets.some(target => canPayShift(shift!, payable, target)) && isYourTurn && !isBlocked;
     const inkable = card.inkwell && card.zone !== 'Discard'; // some cards can be played from there, none inked
     const canInk = inkable && !hasInkedThisTurn && isYourTurn;
     const canPlay = budget >= effectiveCost && isYourTurn && !isBlocked;
@@ -95,7 +97,7 @@ export default function CardActionMenu({
                 label: target.fullName || target.name,
                 value: target.instanceId,
                 card: target,
-                valid: shift!.costOnto(target) <= budget,
+                valid: canPayShift(shift!, payable, target),
                 invalidReason: `Costs ${shift!.costOnto(target)}◆`
             })),
             min: 1,
@@ -251,7 +253,9 @@ export default function CardActionMenu({
                                                 ? 'Nothing in play to shift onto'
                                                 : !canDiscardToShift
                                                     ? `Not enough matching cards to discard`
-                                                    : `Need ${shiftCost - budget} more ◆ to shift`
+                                                    : payable.drops < shiftDrops
+                                                        ? `Need ${describeInkDrops(shiftDrops - payable.drops)} more to shift`
+                                                        : `Need ${shiftCost - budget} more ◆ to shift`
                                         }
                                     </button>
                                 )

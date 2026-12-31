@@ -10,7 +10,9 @@ import type { CardInstance } from '../models';
 import { matchesFilter } from '../abilities/card-filter';
 import { gateOpen } from '../conditions';
 import { alternativeCost } from '../game-actions/alternative-cost';
+import { inkDrops } from '../effects/ink-drops';
 import { payableInk } from '../game-actions/pay-ink';
+import type { Payment } from '../game-actions/pay-ink';
 
 export interface PlayValidation {
     valid: boolean;
@@ -102,7 +104,11 @@ export function canPlayCard(
             return { valid: false, reason: `Not enough cards to discard (need ${discard.amount}, have ${discard.payable.length})` };
         }
 
-        return canAffordCard(options.effectiveCost, payableInk(player));
+        const drops = options.free ? 0 : shiftDrops(card);
+        if (inkDrops(player) < drops) {
+            return { valid: false, reason: `Not enough ink drops (need ${drops}, have ${inkDrops(player)})` };
+        }
+        return canAffordCard(options.effectiveCost, payableInk(player) - drops);
     }
 
     if (!card.subtypes?.includes('Song')) {
@@ -182,6 +188,10 @@ export function shiftDiscard(player: any, card: any): { amount: number; payable:
     };
 }
 
+/** "Shift Remove 2 ink drops": how many it takes, whatever is paid in ⬡. 0 for any other Shift. */
+export const shiftDrops = (card: any): number =>
+    card.parsedEffects?.find((effect: any) => effect.inkDrops && /shift$/.test(effect.keyword ?? ''))?.inkDrops ?? 0;
+
 /** "Flotsam & Jetsam" counts as being named both Flotsam and Jetsam. */
 const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0].split(' & ');
 
@@ -217,9 +227,16 @@ export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
         cost: targets.length ? Math.min(...targets.map(costOnto)) : costOnto(),
         costOnto,
         discard: shiftDiscard(player, card),
+        drops: shiftDrops(card),
         targets,
     };
 }
+
+/** Can the player who has `payable` pay for this Shift onto that character? */
+export const canPayShift = (
+    { costOnto, discard, drops = 0 }: NonNullable<ReturnType<typeof shiftOptions>>, payable: Payment, onto: CardInstance,
+): boolean => drops <= payable.drops && costOnto(onto) <= payable.ink + payable.drops - drops
+    && (!discard || discard.payable.length >= discard.amount);
 
 const hasShiftVariant = (card: any, variant: string) =>
     !!card.parsedEffects?.some((ability: any) => ability.keyword === variant);
