@@ -11,7 +11,7 @@ import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
 import { alternativeCost } from '../../engine/game-actions/alternative-cost';
-import { shiftOptions } from '../../engine/turn-manager/card-play-helpers';
+import { eligibleSingers as singersInPlay, isSingTogether, shiftOptions, singingRequirement } from '../../engine/turn-manager/card-play-helpers';
 import { abilityProblem } from '../../engine/game-actions/use-ability';
     import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
@@ -557,18 +557,6 @@ function GamePageInner() {
                                         delete card.meta.resist;
                                     }
                                 }
-                            });
-                            // Update cards in hand (primarily cost)
-                            player.hand.forEach((card: any) => {
-                                // Store original cost only if not already stored (to preserve true base cost)
-                                if (card.baseCost === undefined) {
-                                    card.baseCost = card.cost;
-                                } else {
-                                    // Reset cost to base before recalculating to avoid recursive verification
-                                    card.cost = card.baseCost;
-                                }
-
-                                card.cost = turnManager.abilitySystem.getModifiedCost(card, player);
                             });
                         });
                     }
@@ -1239,6 +1227,9 @@ function GamePageInner() {
     const handleOpponentCardClick = useCallback((card: CardInstance, position = { x: 0, y: 0 }) => {
         if (card.parsedEffects?.some((ability: any) => ability.usableBy === 'opponents')) handlePlayAreaCardClick(card, position);
     }, [handlePlayAreaCardClick]);
+    /** The engine's own card: the ones on screen are copies from the last render. */
+    const engineCard = (card: CardInstance) => gameEngine && Object.values(gameEngine.stateManager.state.players)
+        .flatMap(p => p.play).find(c => c.instanceId === card.instanceId) || card;
     const menuCardIsOpponents = !!opponent?.play.some(c => c.instanceId === playAreaMenuCard?.instanceId);
 
     const opponentLocations = opponent?.play.filter(c => c.type === 'Location') || [];
@@ -1377,9 +1368,11 @@ function GamePageInner() {
                     <div className="absolute bottom-0 left-0 right-0 pointer-events-none z-50">
                         <div className="pointer-events-auto">
                             <PlayerHand
-                                cards={yourPlayer?.hand || []}
+                                // What each costs now; the engine's card keeps its printed cost, which singing goes by
+                                cards={(yourPlayer?.hand || []).map(card => !gameEngine ? card
+                                    : { ...card, cost: gameEngine.turnManager.abilitySystem.getModifiedCost(card, yourPlayer) })}
                                 handRef={handRef as any}
-                                onCardClick={(card) => setActionMenuCard(card)}
+                                onCardClick={(card) => setActionMenuCard(yourPlayer?.hand.find(c => c.instanceId === card.instanceId) ?? card)}
                                 canPlayCard={canPlayCard}
                                 onPlayCard={handlePlayCard}
                             />
@@ -1449,47 +1442,9 @@ function GamePageInner() {
                     originalCost={(actionMenuCard as any).baseCost}
                     shift={gameEngine ? shiftOptions(gameEngine.turnManager, yourPlayer, actionMenuCard) : null}
                     eligibleSingers={
-                        // Songs can be sung by characters with cost >= song cost
-                        (actionMenuCard.subtypes || []).some((s: string) => s.toLowerCase() === 'song')
-                            ? yourPlayer.play.filter(c => {
-                                if (c.type !== 'Character') return false;
-                                if (!c.ready) return false;
-                                // Characters can't sing the turn they are played (unless they have Haste? No, singing uses Exert so drying applies)
-                                if (c.turnPlayed === engineState?.turnCount) return false;
-
-                                // Check for Sing Together
-                                const hasSingTogether = 
-                                    actionMenuCard.keywordAbilities?.some((k: string) => k === 'Sing Together') ||
-                                    actionMenuCard.parsedEffects?.some((e: any) =>
-                                        e.keyword === 'Sing Together' ||
-                                        e.keyword === 'sing_together' ||
-                                        e.action === 'sing_together' ||
-                                        (e.fullText && e.fullText.includes('Sing Together'))
-                                    );
-
-                                if (hasSingTogether) {
-                                    // For Sing Together, ANY ready/non-drying character can participate
-                                    // Total value is checked by engine or UI during selection (engine check is robust)
-                                    return true;
-                                }
-
-                                // Standard Singing: Individual cost/value check
-                                // Calculate singing value (max of cost or Singer ability)
-                                let singingValue = c.cost;
-                                if (c.parsedEffects) {
-                                    const singerEffect = c.parsedEffects.find((e: any) =>
-                                        e.keyword === 'singer' ||
-                                        (e.type === 'static' && e.keyword === 'singer')
-                                    );
-                                    if (singerEffect) {
-                                        const val = (singerEffect as any).value || (singerEffect as any).amount || parseInt((singerEffect as any).keywordValue);
-                                        if (val) singingValue = Math.max(singingValue, val);
-                                    }
-                                }
-
-                                return singingValue >= actionMenuCard.cost;
-                            })
-                            : []
+                        !gameEngine || !actionMenuCard.subtypes?.includes('Song') ? []
+                            : singersInPlay(gameEngine.turnManager, yourPlayer).filter(c => isSingTogether(actionMenuCard)
+                                || gameEngine.turnManager.getSingingValue(c) >= singingRequirement(actionMenuCard))
                     }
                     onInk={handleInkCardAction}
                     onPlay={handlePlayCardAction}
@@ -1572,16 +1527,17 @@ function GamePageInner() {
                     }
                     allLocations={yourPlayer.play.filter(c => c.type === 'Location')}
                     questProblem={menuCardIsOpponents ? 'not your character' : gameEngine?.turnManager?.questProblem(playAreaMenuCard)}
+                    priceOf={action => gameEngine?.turnManager.abilitySystem.priceOf(action, engineCard(playAreaMenuCard)) ?? 0}
                     challengeTargets={menuCardIsOpponents ? [] : opponent.play.filter(c =>
                         (c.type === 'Character' || c.type === 'Location') &&
                         (gameEngine?.turnManager?.canChallenge(playAreaMenuCard, c) ?? true)
                     )}
                     moveTargets={menuCardIsOpponents ? [] : yourPlayer.play
-                        .filter(c => c.type === 'Location')
+                        .filter(c => c.type === 'Location' && c.instanceId !== playAreaMenuCard.locationId)
                         .map(location => ({
                             card: location,
                             cost: gameEngine?.turnManager?.abilitySystem
-                                ? gameEngine.turnManager.abilitySystem.getModifiedMoveCost(playAreaMenuCard, location)
+                                ? gameEngine.turnManager.abilitySystem.getModifiedMoveCost(engineCard(playAreaMenuCard), engineCard(location))
                                 : (location.moveCost || 0)
                         }))}
                     onMove={async (locationId) => {
@@ -1714,11 +1670,8 @@ function GamePageInner() {
                     }}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
                     abilityProblem={abilityIndex => {
-                        // Ask about the engine's own cards: the ones here are copies from the last render
                         const player = gameEngine?.stateManager.getPlayer(gameEngine.humanController.id);
-                        const card = gameEngine && Object.values(gameEngine.stateManager.state.players)
-                            .flatMap(p => p.play).find(c => c.instanceId === playAreaMenuCard.instanceId);
-                        return gameEngine && player && card ? abilityProblem(gameEngine.turnManager, player, card, abilityIndex) : null;
+                        return gameEngine && player ? abilityProblem(gameEngine.turnManager, player, engineCard(playAreaMenuCard), abilityIndex) : null;
                     }}
                     onBoost={async () => {
                         if (gameEngine && playAreaMenuCard) {

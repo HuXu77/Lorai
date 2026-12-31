@@ -229,12 +229,8 @@ export class EventBus {
                         }
                     }
 
-                    // Check isShiftOnSelf filter (e.g. Meilin Lee, Ming Lee)
-                    if (filter.isShiftOnSelf) {
-                        if (!context.wasShifted || context.card !== this.card) {
-                            return false;
-                        }
-                    }
+                    // "When you shift a character on top of this character" (Meilin Lee, Ming Lee)
+                    if (filter.isShiftOnSelf && !context.shiftedOnto?.includes(this.card)) return false;
                 }
 
                 // "At the start/end of YOUR turn": these events fire for both players' turns, and many
@@ -331,6 +327,13 @@ export class EventBus {
             const toRemove = Array.from(listeners).filter(l => l.card === card);
             toRemove.forEach(l => listeners.delete(l));
         });
+    }
+
+    /** Hand the abilities that an effect gave to one card (`grant_triggered_ability`) to another. */
+    moveGranted(from: any, to: any): void {
+        this.listeners.forEach(listeners => listeners.forEach(listener => {
+            if (listener.card === from && (listener.ability as any).granted) listener.card = to;
+        }));
     }
 
     /**

@@ -89,4 +89,46 @@ test.describe('Where cards are played from, what it costs, and when', () => {
         await modal(gamePage).getByRole('button', { name: /\bNo\b/ }).first().click();
         await expect.poll(async () => (await gamePage.getEngineState()).turnCount).toBeGreaterThan(1);
     });
+
+    test('Metamorphosis: the player picks a character from the discard and what to shift it onto', async ({ gamePage }) => {
+        const [star, dog, surfer] = ['Stitch - Rock Star', 'Stitch - New Dog', 'Stitch - Carefree Surfer'];
+        await gamePage.loadTestGame();
+        await gamePage.injectState({
+            player1: { hand: ['Metamorphosis'], play: ready(dog, surfer), discard: [star, 'Goofy - Musketeer'], inkwell: Array(3).fill('Ink'), deck: DECK },
+            player2: { play: [], deck: DECK },
+            turnPlayer: 'player1'
+        });
+        await gamePage.page.waitForTimeout(1000);
+
+        await gamePage.clickCardInHand('Metamorphosis');
+        await gamePage.clickAction('Play Card');
+        await gamePage.selectTarget(star);
+        const onto = gamePage.page.getByRole('button', { name: `Shift it onto ${dog} for free` });
+        await expect(onto).toBeVisible();
+        await shot(gamePage, 'metamorphosis');
+        await onto.click();
+
+        await gamePage.expectCardInPlayState(star, 1);
+        await gamePage.expectCardInPlayState(surfer, 1);
+        await gamePage.expectCardNotInPlay(dog, 1);
+        await expect(gamePage.page.getByTitle('1 card under')).toBeVisible();
+    });
+
+    test('the menu says what it costs RC - Remote-Controlled Car to quest and to challenge', async ({ gamePage }) => {
+        const [rc, target] = ['RC - Remote-Controlled Car', 'Stitch - Rock Star'];
+        await gamePage.loadTestGame();
+        await gamePage.injectState({
+            player1: { play: ready(rc), inkwell: Array(2).fill('Ink'), deck: DECK },
+            player2: { play: [{ name: target, ready: false, turnPlayed: 0 }], deck: DECK },
+            turnPlayer: 'player1'
+        });
+        await gamePage.page.waitForTimeout(1000);
+
+        await gamePage.clickCardInPlay(rc);
+        await expect(gamePage.page.getByRole('button', { name: /Challenge .* pay 1 ⬡/ })).toBeEnabled();
+        const quest = gamePage.page.getByRole('button', { name: /Quest for .* pay 1 ⬡/ });
+        await shot(gamePage, 'rc');
+        await quest.click();
+        await expect.poll(async () => (await gamePage.getEngineState()).players.player1.inkwell.filter((c: any) => c.ready).length).toBe(1);
+    });
 });

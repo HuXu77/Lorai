@@ -73,6 +73,8 @@ export interface EventContext {
 
     // Event-specific context
     target?: any; // Target of an action (e.g., challenged card)
+    /** `targetCard` was named for a card's first choice: has that been made? Undefined where it isn't such a target. */
+    presetTargetUsed?: boolean;
     amount?: number; // Amount (e.g., damage dealt)
     source?: any; // Source of an effect
 

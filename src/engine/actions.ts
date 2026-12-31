@@ -1,3 +1,4 @@
+import { moveEffect, shiftedUnder } from './cards-under';
 import { expireCostReductions } from './cost-reductions';
 import { GameStateManager, PlayerState, drawCard, putCardsOnBottom } from './state';
 import { CardInstance, ZoneType, ContinuousEffect, ActionType, GameAction, ChoiceRequest } from './models';
@@ -353,35 +354,6 @@ export class TurnManager {
         // Reset turn flags
         player.inkedThisTurn = false;
 
-        // Cleanup expired effects (until_source_next_start AND aliases)
-        this.game.state.activeEffects = this.game.state.activeEffects.filter(e => {
-            const isNextTurnEffect = e.duration === 'until_source_next_start' ||
-                e.duration === 'next_turn_start' ||
-                e.duration === 'until_next_turn' ||
-                e.duration === 'until_next_turn_start' ||
-                (e.duration as string) === 'until_start_of_next_turn';
-
-            if (isNextTurnEffect && e.sourcePlayerId === playerId) {
-                return false; // Expire
-            }
-            return true;
-        });
-
-        // Cleanup expired Damage Shields (until_source_next_start)
-        Object.values(this.game.state.players).forEach(p => {
-            p.play.forEach(card => {
-                if (card.damageShields) {
-                    card.damageShields = card.damageShields.filter(shield => {
-                        if (shield.duration === 'until_source_next_start') {
-                            // If source owner is current player, expire
-                            if (shield.sourcePlayerId === playerId) return false;
-                        }
-                        return true;
-                    });
-                }
-            });
-        });
-
         await this.settle();
 
         for (const step of [executeReadyPhase, executeSetPhase, executeDrawPhase]) {
@@ -422,9 +394,12 @@ export class TurnManager {
      * Use this instead of modifying activeEffects directly to prevent sync bugs.
      */
     public addActiveEffect(effect: ContinuousEffect) {
+        // "When you shift a character on top of her, this character gains …": the one on top has it
+        const inPlay = Object.values(this.game.state.players).flatMap(p => p.play);
+        for (const top of inPlay) moveEffect(effect, shiftedUnder(top), top);
         // Needed to know when it ends; most handlers leave them out
         effect.sourcePlayerId ??= Object.values(this.game.state.players).find(p =>
-            [p.play, p.discard, p.hand, p.inkwell, p.deck].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
+            [p.play, p.play.flatMap(shiftedUnder), p.discard, p.hand, p.inkwell, p.deck].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
         effect.addedOnTurn ??= this.game.state.turnCount;
         this.game.state.activeEffects.push(effect);
         this.recalculateEffects();

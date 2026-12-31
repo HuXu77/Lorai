@@ -263,7 +263,7 @@ export type EffectAST =
     | { type: 'look_and_rearrange', amount: number }
     | { type: 'scry', amount: number, mode?: string }
     | { type: 'exert_characters', amount: number, optional?: boolean }
-    | { type: 'play_for_free', filter: any, optional?: boolean }
+    | { type: 'play_for_free', filter: any, optional?: boolean, shift?: 'may' | 'must' }
     | { type: 'play_card', target?: TargetAST, filter?: any, free?: boolean } // APP-612 b25: play a specific hand card (Hades)
     | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, free?: false, otherwise?: 'bottom' | 'discard' }
     | { type: 'reveal_top_card', amount?: number }
@@ -286,7 +286,7 @@ export type EffectAST =
     | { type: 'look_at_top_and_choose_placement', target: TargetAST }
 
     // Batch 7 Recursion types
-    | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number } // Ensure play_from_discard has properties
+    | { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number, shift?: 'may' | 'must' } // Ensure play_from_discard has properties
 
     // Batch 4: Remaining trigger variations
 

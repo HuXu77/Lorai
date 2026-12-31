@@ -1,3 +1,5 @@
+import { cardsUnder } from '../../cards-under';
+import { waysToPlay } from '../../game-actions/ways-to-play';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
@@ -137,10 +139,9 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
      */
     private async playFromUnderCard(effect: any, context: GameContext): Promise<void> {
         const { player, card: host } = context;
-        const ink = () => player.inkwell.filter((c: any) => c.ready).length;
         for (;;) {
-            const tooExpensive = (host?.meta?.cardsUnder ?? [])
-                .filter((c: any) => this.turnManager.abilitySystem.getModifiedCost(c, player) > ink())
+            const tooExpensive = cardsUnder(host)
+                .filter((c: any) => waysToPlay(this.turnManager, player, c, {}).length === 0)
                 .map((c: any) => c.instanceId);
             const [card] = await this.resolveTargets({
                 type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, excludeIds: tooExpensive }, upTo: true,

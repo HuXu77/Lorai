@@ -13,6 +13,8 @@ interface PlayAreaActionMenuProps {
     isDrying?: boolean;
     /** Why this character can't quest right now (TurnManager.questProblem). */
     questProblem?: string;
+    /** The ink it costs this character to quest or challenge: "unless you pay 1 ⬡". */
+    priceOf?: (action: 'quest' | 'challenge') => number;
     /** Opponent's exerted characters that can be challenged */
     challengeTargets: CardInstance[];
     /** Available ink (ready inkwell cards) */
@@ -36,6 +38,7 @@ export default function PlayAreaActionMenu({
     isYourTurn,
     isDrying = false,
     questProblem,
+    priceOf = () => 0,
     challengeTargets,
     availableInk = 0,
     abilityProblem = () => null,
@@ -48,6 +51,7 @@ export default function PlayAreaActionMenu({
     moveTargets = [],
     onCancel,
 }: PlayAreaActionMenuProps) {
+    const price = (action: 'quest' | 'challenge') => priceOf(action) > 0 ? ` – pay ${priceOf(action)} ⬡` : '';
     const [showTargetSelection, setShowTargetSelection] = useState(false);
     const [showMoveSelection, setShowMoveSelection] = useState(false);
 
@@ -139,7 +143,7 @@ export default function PlayAreaActionMenu({
                     onClick={(e) => e.stopPropagation()}
                 >
                     <h3 className="text-xl font-bold text-white mb-4">
-                        Challenge with {card.name}...
+                        Challenge with {card.name}{price('challenge')}...
                     </h3>
 
                     <div className="flex flex-wrap gap-4 justify-center mb-4">
@@ -250,7 +254,7 @@ export default function PlayAreaActionMenu({
                                         className="w-full px-4 py-3 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                                     >
                                         <span className="text-xl">◆</span>
-                                        Quest for {card.lore} Lore
+                                        Quest for {card.lore} Lore{price('quest')}
                                     </button>
                                 ) : (
                                     <button
@@ -279,7 +283,7 @@ export default function PlayAreaActionMenu({
                                         className="w-full px-4 py-3 bg-red-600 hover:bg-red-500 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                                     >
                                         <span className="text-xl">⚔️</span>
-                                        Challenge ({challengeTargets.length} targets)
+                                        Challenge ({challengeTargets.length} targets){price('challenge')}
                                     </button>
                                 ) : (
                                     <button
