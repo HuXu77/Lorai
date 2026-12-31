@@ -1712,7 +1712,10 @@ function GamePageInner() {
                 label="Your Discard Pile"
                 isOpen={playerDiscardModalOpen}
                 onClose={() => setPlayerDiscardModalOpen(false)}
-                canPlay={card => isYourTurn && !!gameEngine?.turnManager.abilitySystem.playFromDiscard(card)}
+                canPlay={card => {
+                    const abilities = gameEngine?.turnManager.abilitySystem;
+                    return isYourTurn && !!abilities?.playFromDiscard(card) && !abilities.isRestricted('play', card);
+                }}
                 onPlay={card => { setPlayerDiscardModalOpen(false); setActionMenuCard(card); }}
             />
             <DiscardPileModal
