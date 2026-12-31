@@ -531,11 +531,13 @@ export class GameController {
             ...this.stateManager.getPlayer(this.player1Id).hand,
             ...this.stateManager.getPlayer(this.player1Id).play,
             ...this.stateManager.getPlayer(this.player1Id).discard,
+            ...this.stateManager.getPlayer(this.player1Id).resolving,
             ...this.stateManager.getPlayer(this.player1Id).inkwell,
 
             ...this.stateManager.getPlayer(this.player2Id).hand,
             ...this.stateManager.getPlayer(this.player2Id).play,
             ...this.stateManager.getPlayer(this.player2Id).discard,
+            ...this.stateManager.getPlayer(this.player2Id).resolving,
             ...this.stateManager.getPlayer(this.player2Id).inkwell
         ];
 

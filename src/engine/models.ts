@@ -33,6 +33,7 @@ export enum ZoneType {
     Play = 'Play',           // In play area (characters, items, locations)
     Discard = 'Discard',     // Discard pile (faceup, visible)
     Inkwell = 'Inkwell',     // Ink resources (facedown)
+    Resolving = 'Resolving', // An action that was played, until it is over
     Bag = 'Bag'             // Temporary zone for pending triggers
 }
 
@@ -226,6 +227,8 @@ export interface Player {
     play: CardInstance[];
     discard: CardInstance[];
     inkwell: CardInstance[];
+    /** Actions being played. They go into the discard once they are over (rule 4.3.3.2). */
+    resolving?: CardInstance[];
     costReductions?: CostReduction[]; // Active cost reductions
     restrictions?: ContinuousEffect[]; // Active restrictions (e.g. can't play actions)
     inkedThisTurn: boolean;

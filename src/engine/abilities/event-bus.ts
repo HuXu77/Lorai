@@ -421,7 +421,7 @@ export const EVENT_FILTER_KEYS: ReadonlySet<string> = new Set([
 /** Is what dealt the damage one of this card's player's own cards of that type? */
 function dealtBy(cardType: string, context: EventContext, card: any): boolean {
     const owner = context.gameState?.state?.players?.[card.ownerId];
-    const cards = owner ? [owner.discard, owner.play, owner.hand, owner.deck, owner.inkwell].flat() : [];
+    const cards = owner ? [owner.resolving ?? [], owner.discard, owner.play, owner.hand, owner.deck, owner.inkwell].flat() : [];
     const source = cards.find((c: any) => c.instanceId === (context as any).sourceId);
     return !!source && matchesFilter(source, { cardType });
 }

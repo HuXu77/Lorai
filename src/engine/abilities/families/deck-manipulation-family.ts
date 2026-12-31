@@ -1,4 +1,4 @@
-import { isResolving, PlayOptions } from '../../game-actions/play-card-action';
+import type { PlayOptions } from '../../game-actions/play-card-action';
 import { waysToPlay } from '../../game-actions/ways-to-play';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
@@ -489,7 +489,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 }
 
                 const playedCards: any[] = [];
-                for (const card of playTargets.filter((c: any) => !isResolving(c))) {
+                for (const card of playTargets) {
                     if (!await this.executor.playCard(card, context, options)) continue;
                     playedCards.push(card);
                     // "… then put it on the bottom of your deck instead of into your discard."
@@ -1312,7 +1312,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
         // Step 1: shuffle a chosen card from the discard into the deck; remember its name.
         let chosenName: string | undefined;
-        const inDiscard = player.discard.filter((c: any) => !isResolving(c));
+        const inDiscard = player.discard;
         if (inDiscard.length > 0) {
             let chosen: any;
             try {

@@ -99,7 +99,6 @@ export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
     'Hyperia City Express': { why: 'Hyperia City locations get no ⛉', guards: ['unread ability', 'effect'] },
     // bugs that old cards have too
     'Priya Mangal - Immovable Fan': { why: '"until the start of your next turn" on a stat change ends with this turn', guards: [] },
-    'Everyone Knows Juanita': { why: 'the song is already in the discard when it counts to 10', guards: [] },
     'Daisy Duck - Savvy Investor': { why: 'the card from the hand enters the inkwell ready', guards: [] },
 };
 
