@@ -156,7 +156,7 @@ export async function executeUseAbility(
             }
         } else {
             // Banish self (default).
-            moveCardToZone(player, card, ZoneType.Discard);
+            await banishCard(turnManager, player, card, card);
             turnManager.trackZoneChange(card, ZoneType.Play, ZoneType.Discard);
             turnManager.logger.action(player.name, `Banished ${card.name} to pay cost`);
         }
@@ -196,6 +196,12 @@ export async function executeUseAbility(
 
     // Execute Effect
     await executeResolveEffect(turnManager, player, effect, card, targetCard, payload);
+
+    if (cost.exert) {
+        await turnManager.abilitySystem.emitEvent(GameEvent.CARD_EXERTED, {
+            event: GameEvent.CARD_EXERTED, card, sourceCard: card, player, reason: 'ability', timestamp: Date.now()
+        });
+    }
 
     return true;
 }

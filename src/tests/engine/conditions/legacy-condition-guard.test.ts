@@ -45,14 +45,12 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | play_for_free | presence',
     ],
     'Condition on a static ability with no effect that anything enforces: mostly "During your turn, whenever …" triggers misparsed as static, and play permissions': [
-        'static | condition | at_any_location',
         'static | condition | during_illumineers_turn',
         'static | condition | during_your_turn',
         'static | condition | event_occurred',
         'static | condition | self_exerted',
     ],
     'Static effect types whose consumers ignore the condition, if they have a consumer at all': [
-        'static | draw | self_exerted',
         'static | prevention | during_opponents_turn',
     ],
 };

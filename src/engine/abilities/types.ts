@@ -41,6 +41,8 @@ export interface AbilityDefinition {
     events?: GameEvent[]; // Multiple trigger events (compound abilities like "When X and whenever Y")
     triggerFilter?: any; // For filtering trigger events (e.g., "play an action")
     eventConditions?: ConditionAST[];
+    /** "Once during your turn, whenever …": enforced by the event bus. */
+    oncePerTurn?: boolean;
 
     /** "If …" clauses that must all hold for the ability to do anything. See engine/conditions. */
     gate?: GateCondition[];

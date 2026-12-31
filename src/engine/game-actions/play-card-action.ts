@@ -312,6 +312,9 @@ async function handleSing(
     }
 
     for (const singer of singers) {
+        await abilitySystem.emitEvent(GameEvent.CARD_EXERTED, {
+            card: singer, sourceCard: singer, player, reason: 'sing', timestamp: Date.now()
+        });
         await abilitySystem.emitEvent(GameEvent.CARD_SINGS_SONG, {
             card: singer,
             sourceCard: singer,

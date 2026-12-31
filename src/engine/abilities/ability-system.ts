@@ -5,7 +5,7 @@
  * Registers abilities when cards enter play, executes them when triggered.
  */
 
-import { gateOpen, recordTurnEvent } from '../conditions';
+import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { costReductionCovers } from '../cost-reductions';
@@ -46,6 +46,7 @@ export class AbilitySystemManager {
         this.turnManager = turnManager;
         this.eventBus = new EventBus();
         this.executor = new EffectExecutor(turnManager);
+        onCardMoved(turnManager.game?.state, (player, card, from) => this.cardMoved(player, card, from));
 
         // Subscribe to execute triggered abilities
         this.setupExecutionHandler();
@@ -357,6 +358,14 @@ export class AbilitySystemManager {
         }
     }
 
+    /** Cards leave the discard along many paths, so this event comes from the one place they all move through. */
+    private cardMoved(player: any, card: any, from: ZoneType): void {
+        if (from !== ZoneType.Discard) return;
+        // Moves are synchronous, so nobody can await this, as for CARD_LEAVES_PLAY.
+        this.emitEvent(GameEvent.CARD_LEFT_DISCARD, { event: GameEvent.CARD_LEFT_DISCARD, card, player, timestamp: Date.now() })
+            .catch(error => this.turnManager.logger.error('[AbilitySystem] Error emitting CARD_LEFT_DISCARD', error));
+    }
+
     /**
      * Execute a triggered ability
      */
@@ -409,7 +418,10 @@ export class AbilitySystemManager {
             abilityName: ability.abilityName,
             abilityText: ability.rawText,
             variables: {
-                damage_dealt: (eventContext as any).amount || 0
+                damage_dealt: (eventContext as any).amount || 0,
+                damage_removed: eventContext.amountHealed || 0,
+                // A card that left play keeps its list of the cards that were under it.
+                cards_under: (eventContext.card?.meta?.cardsUnder ?? eventContext.card?.cardsUnder ?? []).length
             }
         };
 
