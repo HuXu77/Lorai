@@ -74,7 +74,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
-| 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | ☐ |
+| 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | 🔄 |
 | 2.19 | **Duplicated and lost cards**: every zone move goes through one function that uses the owner's zones; random full games are now part of the test suite (`random-games.test.ts`) | `state.ts`, zone moves | ✅ 2026-12-30 (105 of 500 games affected → 0 of 4,500) |
 | 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
@@ -84,7 +84,8 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
 | 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
-| 2.26 | 21 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler. (Exert events from effects and "until the start of your next turn" are done) | `activated-parser.ts` | ☐ |
+| 2.26 | 21 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler. (Exert events from effects and "until the start of your next turn" are done) | `activated-parser.ts` | 🔄 |
+| 2.27 | Stat and keyword changes read wrongly: "+1 ◊ this turn" as willpower, "loses Reckless" as a gain, granted Bodyguard, location buffs, lost "for each" amounts (cards in the 2.10 list) | `static-effect-parser.ts`, `stat-family.ts`, `recalculate.ts` | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -243,5 +244,6 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — Deployed `cb043bc` after 5,624 unit tests, 521 browser tests, a clean build and 1,200 random games. Next wave started: 2.23a,
   2.24 (with the triggers misread as "a card is played") and 2.25.
 - **2026-12-30** — 2.24 merged. A guard now fails when a "when/whenever" ability isn't read as a trigger. Not yet deployed.
-- **2026-12-30** — 2.23a merged, with two follow-ups from 2.24. Not yet deployed.
-- **2026-12-30** — 2.25 merged. Not yet deployed.
+- **2026-12-30** — 2.23a merged, with two follow-ups from 2.24.
+- **2026-12-30** — 2.25 merged. Deployed `86ad0e6` (2.23a, 2.24, 2.25): unit tests, 521 browser tests, clean build and 1,200 random games passed.
+- **2026-12-30** — Next wave started: 2.26, 2.18 and 2.27.
