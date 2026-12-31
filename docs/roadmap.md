@@ -94,7 +94,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.33 | Order of play: each turn step finishes before the next, no second action meanwhile; every card is played through `playCard`; every card put into an inkwell is announced; one Shift price for engine, bot and menu; Combo and Duo Shift cover both characters | `phases/`, `actions.ts`, `play-card-action.ts`, `card-play-helpers.ts` | ✅ 2026-12-31 |
 | 2.34 | Activated abilities given to other characters (7 cards) | `parsers/granted-ability.ts`, `ability-system.ts` | ✅ 2026-12-31 (done with 2.21) |
 | 2.35 | Cards that lose part or all of their text (the lists below: "half the text lost", "nothing parsed", 2.32 and 2.33 notes), with a guard that finds unread sentences | `parsers/*`, new guard | 🔄 |
-| 2.36 | Characters covered by Shift: "cards under" counts them, effects on them carry over; effects that say "shift" really shift; "until the start of your next turn" ends at the right moment; the bot moves to locations | `play-card-action.ts`, `phases/`, `ai/` | 🔄 |
+| 2.36 | Characters covered by Shift: "cards under" counts them, effects on them carry over; effects that say "shift" really shift; "until the start of your next turn" ends at the right moment; the bot moves to locations | `play-card-action.ts`, `phases/`, `ai/` | ✅ |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -130,13 +130,15 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   choose a character already at that location and still draw. About 45 cards changed in parsing but were not played (list in the merge commit).
 - From the 2.31 agent, by reading the parses: Most of the 218 cards were
   checked by comparing parses, not played (24 were).
-- From the 2.33 agent. Seen: Sulley & Boo's banish ability and Dash & Violet's draw aren't parsed; "cards under" ignores characters covered by Shift;
-  Metamorphosis plays instead of shifting; Bambi - Little Prince returns to hand when his own player plays him; Safety Rope draws without banishing itself;
-  Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced; Kristoff's Lute can't shift or sing the card. By
-  reading: effects on a covered character are probably lost (rule 8.10.5); "until the start of your next turn" ends before readying, the rules say after.
-- From the 2.15/2.16 agent: the menu doesn't show RC's 1 ⬡ price unless you can't pay it; `preparePlay` may compare the discounted cost with what a
-  singer needs; a `targetId` sent with an action answers every choice on it. I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
+- From the 2.33 agent. Seen: Sulley & Boo's banish ability and Dash & Violet's draw aren't parsed;
+  Bambi - Little Prince returns to hand when his own player plays him; Safety Rope draws without banishing itself;
+  Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced;
+- From the 2.15/2.16 agent: I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
   Aggressive Lord, Negaduck, Little John, Revive and Circle of Life changed in parsing but were not played.
+- From the 2.36 agent. By reading: nothing returns a character played with Temporary Shift to hand at the end of the turn (Grandma Wu, Meilin Lee,
+  Ming Lee). Lost text: Omnidroid - Ultimate Iteration's RETURN ON INVESTMENT, Mickey Mouse - Brave Little Prince's +3 ⛉ and +3 ◊, Sulley & Boo, Dash
+  & Violet Parr and Alice - Well-Read Whisper's under-card abilities, Grandma Wu's shift trigger, Magical Maneuvers' "exert". `hooks/useGameEngine.ts`
+  looks unused. The bot's worth of a location is an estimate from its text (`ai/location-worth.ts`).
 - From the 2.32 agent, by reading the parses: Syndrome's Robot can be played but not shifted; Sugar Rush Speedway - Finish Line draws without banishing
   itself or giving lore; Cinderella - The Right One gives lore without putting The Glass Slipper back; Stegmutt and Max Goof - Rebellious Teen lose
   their cost; Belle - Mechanic Extraordinaire loses "up to 3"; Chernabog's Followers unchecked. Part or all of the text is lost on The Cold Never
@@ -164,7 +166,8 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
 
-**Assumptions to confirm:** Maui's Fish Hook "for free" also skips ⟳, so it can be repeated (least certain); Raksha's discount is spent on her first move
+**Assumptions to confirm:** shifting onto a character isn't "putting a card under" it; a free shift skips its discard cost too; an effect that lets you play a card
+at its cost also lets you shift or sing it; Maui's Fish Hook "for free" also skips ⟳, so it can be repeated (least certain); Raksha's discount is spent on her first move
 even if that was free; Grandmother Willow's discount covers the first character played after she enters; RC never has to pay for "must quest"; an alternative
 cost can be declined, and then the ink is paid; damage on two characters under a Duo or Combo Shift is added; the new card is where the first chosen one was; a drying character can't pay Sugar Rush Speedway's ⟳, and if the damage banishes it, nothing moves; "another location" means one
 of yours; with only one card that can pay a cost, it is taken without asking; "chosen damaged character or location" means either must be damaged; Pocahontas - Peacekeeper also stops characters
@@ -290,3 +293,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   `/debug/ui` is not in git, so `complex-scenarios.spec.ts` fails in a fresh worktree until it is copied there.
 - **2026-12-31** — Next wave started: 3.1, 2.35 and 2.36.
 - **2026-12-31** — 3.1 merged: 6,625 unit tests, 300 random games and a clean build passed. Not deployed: 111 new cards don't work yet. 3.2 and 3.5 split.
+- **2026-12-31** — 2.36 merged on top of 3.1: 6,661 unit tests and 300 random games passed on the combination, 42 browser tests on the branch alone.
+  Not deployed (see Phase 3).
