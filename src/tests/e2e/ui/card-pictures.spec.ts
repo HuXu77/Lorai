@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 const cards: any[] = require('../../../../allCards.json').cards;
 
 /** Sets whose pictures are all in public/images/cards. */
-for (const set of ['14']) {
+for (const set of ['11', '12', '13', '14']) {
     test(`every card of set ${set} has a picture`, async ({ request }) => {
         const numbers = [...new Set(cards.filter(card => card.setCode === set).map(card => card.number))];
         const missing: number[] = [];

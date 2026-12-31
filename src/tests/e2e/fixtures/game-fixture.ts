@@ -51,23 +51,12 @@ export class GamePage {
      * Wait for game to be fully loaded and ready
      */
     async waitForGameReady() {
-        // Wait for the page to settle
-        await this.page.waitForLoadState('networkidle', { timeout: 30000 });
+        // Not 'networkidle': on a busy machine the pictures keep the network going for too long
+        await this.page.waitForFunction(() => (window as any).lorcanaDebug !== undefined, { timeout: 25_000 });
 
         // Disable all CSS animations and transitions for stable testing
         await this.disableAnimations();
-
-        // Give React time to hydrate and initialize game engine
-        await this.page.waitForTimeout(2000);
-        // Try to wait for lorcanaDebug - fallback if not available
-        try {
-            await this.page.waitForFunction(
-                () => (window as any).lorcanaDebug !== undefined,
-                { timeout: 10000, polling: 500 }
-            );
-        } catch {
-            // Debug API may not be available - continue anyway
-        }
+        await this.page.waitForTimeout(500);
     }
 
     /**

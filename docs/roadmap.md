@@ -99,18 +99,13 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
 **2.10 list** (rechecked 2026-12-31; what was fixed or never a bug is gone from it):
-1. Wrong when played: Carl Fredricksen draws 0 at a location with 1 ◊; Red Alert's lore loss does nothing (same wording: Thievery, LeFou - Cake Thief).
-2. "May" is forced: Robin's Bow, Motunui, Magic Broom - Swift Cleaner, Camilo - Family Copycat, Razoul - Menacing Guard; check Leviathan.
-3. Wrong player or target: The Thunderquack gives Villain to your own characters (4.1); Donald - Perfect Gentleman and Amethyst Chromicon draw only for you;
-   Support offers only your own characters; Ursula - Deal Maker can choose herself; Goofy - Set for Adventure offers someone already there.
-4. Text not read: Dash Parr - Lava Runner "can quest the turn he's played"; Mirabel - Curious Child gains lore without revealing.
-5. Unchecked: `cant_quest`/`cant_challenge` effects, readying a "can't ready" character, the action menu showing Quest for a restricted character, the bot taking one card
+1. Unchecked: `cant_quest`/`cant_challenge` effects, readying a "can't ready" character, the action menu showing Quest for a restricted character, the bot taking one card
    for "any number", `challenge_banish_both` triggers, Winner Take All, "pay N ⬡ to" cards.
-6. Read but not played one by one: most cards of 2.31 (218), 2.35 (85), 2.8 (45), and about 120 more whose "may" is now declined by choosing nobody.
-7. Cleanup: merge `choose` and `choose_target`; `meta.singer` is never read; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
-8. Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype.
+2. Read but not played one by one: most cards of 2.31 (218), 2.35 (85), 2.8 (45), and about 120 more whose "may" is now declined by choosing nobody.
+3. Cleanup: merge `choose` and `choose_target`; `meta.singer` is never read; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
+4. Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype.
 
-**Assumptions to confirm:** Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
+**Assumptions to confirm:** Mirabel - Curious Child's player chooses which song to reveal; Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
 discard has fewer than 3 cards; Un Poco Loco with one character chooses just that one; Minnie Mouse - Urban Visionary: looking exerts the inkwell even if no card is taken;
 Remember Me: only names played from the discard are blocked, but then from the hand too; Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
 removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
@@ -165,7 +160,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Static effects on "opposing characters" (old C1). Known: The Thunderquack. Play the others once | ☐ |
+| 4.1 | Static effects on "opposing characters" (old C1). The Thunderquack is fixed. Play the others once | ☐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
 | 4.3 | Execution tests for sets 11–13: set 13 done (every card with an ability is in a test); sets 11 and 12 left | ◐ |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
@@ -263,3 +258,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — The bug list (2.10) rechecked and shortened to what is open; about 25 fixes merged, `KNOWN_LOST` is empty. An optional effect on a chosen card is one question now.
   Checked for the deploy: 7,275 unit tests, 300 random games, a clean build, and the full browser suite against that build (four tests that expected the old behaviour updated, two that
   need a development build run there). Next: items 1 to 4 of the bug list, one agent at a time.
+- **2026-12-31** — Items 1 to 4 of the bug list merged, with three more cards that gained no lore. Pictures of sets 11, 12 and 13 added (622, 179 MB): only the quest cards (Q3)
+  have none. Checked for the deploy: 7,300 unit tests, 300 random games, a clean build and the full browser suite against it (`scripts/e2e-build.sh`), 5 of its tests on the dev server.
