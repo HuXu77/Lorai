@@ -19,7 +19,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | imported; 173 of 204 cards work, 31 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| 14 Hyperia City | 2026-10-23 | imported; all 204 cards work (`src/tests/engine/hyperia-city-gaps.ts`) |
 | Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
@@ -135,9 +135,11 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced;
 - From the 2.15/2.16 agent: I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
   Aggressive Lord, Negaduck, Little John, Revive and Circle of Life changed in parsing but were not played.
-- **Lost text:** `printed-effects-guard.test.ts` lists what is still lost: moving to a location as an effect (I Will Find My Way, Moana - Kakamora Leader,
-  The Game's Afoot!, Touch the Sky, Tuk Tuk) and cards under a card (Omnidroid - Ultimate Iteration, Sulley & Boo, Alice - Well-Read Whisper, Donald
-  Duck - Fred Honeywell). It doesn't check that an effect reaches the right cards. 85 cards changed by 2.35 were read, not played.
+- **Lost text:** `printed-effects-guard.test.ts` lists what is still lost: cards under a card (Omnidroid - Ultimate Iteration, Sulley & Boo, Alice - Well-Read
+  Whisper, Donald Duck - Fred Honeywell). It doesn't check that an effect reaches the right cards. 85 cards changed by 2.35 were read, not played.
+- From the 3.5b/c agent: Jessie - Lively Cowgirl's second ability has no filter for what was paid; Restoring Atlantis doesn't cover characters played later;
+  `meta.singer` is written but never read; Support may add a negative ¤ (not checked in play); Carl Fredricksen - On the Move depends on an override.
+  Flippant Taunt's "can't challenge yours" is read but not enforced (it needs a third player). About a dozen "pay N ⬡ to" cards were not played.
 - From the 2.35 agent: the heuristic bot and the CLI player look at `inkedThisTurn`, so they never use an additional ink. By reading (3.2a agent):
   Roller Bob - Sid's Toy gives Rush without its cost.
 - From the 2.36 agent: `hooks/useGameEngine.ts` looks unused. The bot's worth of a location is an estimate from its text (`ai/location-worth.ts`).
@@ -157,7 +159,7 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
 
-**Assumptions to confirm:** a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
+**Assumptions to confirm:** "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
 discard has fewer than 3 cards; Un Poco Loco with one character chooses just that one; Minnie Mouse - Urban Visionary: looking exerts the inkwell even if no card is taken;
 Remember Me: only names played from the discard are blocked, but then from the hand too; Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
 removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
@@ -198,12 +200,12 @@ Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with 
 | 3.2b | Ink drops, wiring: the player chooses how to pay for playing, Shift, moving, singing alternatives; the bot; "removed to play" remembered on the card | `play-card-action.ts`, `ways-to-play.ts`, `move-action.ts`, `ai/`; needs 3.2a and 2.36 | ✅ |
 | 3.2c | Ink drops, remaining "get" texts: each player, another chosen player, given abilities, "may get. If you do", Yama, This Is Business, Pushing Boundaries | `parsers/`; needs 3.2a and 2.35 | ✅ |
 | 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | ✅ |
-| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | 🔄 |
+| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | ✅ |
 | 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | ✅ |
-| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | 🔄 |
-| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | 🔄 |
+| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | ✅ |
+| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | ✅ |
 | 3.6 | Re-check conditions on the new cards | the guards do this since 3.1 | ✅ |
-| 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | 🔄 |
+| 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | ✅ |
 
 Rules read on a secondary page, to confirm in the official text: drops don't expire, have no limit, can be mixed with ink and pay any ⬡ cost. Open: does Baymax's
 Shift count as "removed an ink drop to play him", and does removing 2 at once trigger "whenever you remove an ink drop" once or twice?
@@ -301,3 +303,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   6,955 unit tests, 300 random games, the browser tests of the mechanics and a clean build passed. Not deployed.
 - **2026-12-31** — 3.5a merged: 32 cards, all played in tests. An action is in its own zone (`ZoneType.Resolving`) until it is over. 7,021 unit tests, 300 random
   games, 44 browser tests of the mechanics (3 new) and a clean build passed. Not deployed. Left in Phase 3: 3.4, 3.5b, 3.5c and the rest of 3.7, all in one branch.
+- **2026-12-31** — 3.4, 3.5b, 3.5c and 3.7 merged: Phase 3 is done, all of Hyperia City works. Decks can't contain cards of The Great Hunny Rescue. Checked for the
+  deploy: unit tests, 300 random games, a clean build and the full browser suite on the final code, and 1,200 random games just before the last wording fix. Pushed.
