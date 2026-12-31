@@ -11,7 +11,7 @@ import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as draw
 import { executeRecalculateEffects, evaluateCondition, executeResolveEffect } from './effects';
 import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
 import { getValidActions as getValidActionsHelper } from './ai/valid-actions';
-import { executeChallenge, isChallengeForbidden, canChallenge as canChallengeHelper, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
+import { executeChallenge, isChallengeForbidden, canChallenge as canChallengeHelper, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, banishLethallyDamaged, whileResolving, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
 
 // Conditional import for Node.js environment only
 let GameLogger: any, LogLevel: any, LogColor: any;
@@ -381,7 +381,7 @@ export class TurnManager {
             });
         });
 
-        this.recalculateEffects();
+        this.banishAfterDuration();
 
         // 1. Ready
         this.readyPhase(player);
@@ -435,7 +435,21 @@ export class TurnManager {
         this.recalculateEffects();
     }
 
+    /**
+     * Banish what the end of an effect's duration left with lethal damage. The cards leave play right
+     * away; passTurn and startTurn can't wait for what that triggers, but resolveAction does.
+     */
+    private banishAfterDuration() {
+        this.durationBanishes = Promise.all([this.durationBanishes, banishLethallyDamaged(this)])
+            .then(() => {}, e => this.logger.error('Error banishing after an effect ended', e));
+    }
+    private durationBanishes: Promise<void> = Promise.resolve();
+
     public async resolveAction(action: GameAction): Promise<boolean> {
+        return whileResolving(this, () => this.takeAction(action));
+    }
+
+    private async takeAction(action: GameAction): Promise<boolean> {
         console.log(`[DEBUG-SERVER] resolveAction called: ${action.type} from ${action.playerId}`);
         if (this.game.state.phase !== Phase.Main) {
             this.logger.debug('Actions can only be taken during Main Phase');
@@ -502,6 +516,7 @@ export class TurnManager {
 
             case ActionType.PassTurn:
                 result = this.passTurn(player.id, action.payload);
+                await this.durationBanishes;
                 break;
             default:
                 this.logger.debug('Action not implemented yet:', action.type);
@@ -546,11 +561,11 @@ export class TurnManager {
      * @returns True if card was successfully played, false otherwise
      */
     public async playCard(player: PlayerState, cardId: string, singerId?: string, shiftTargetId?: string, targetId?: string, payload?: any, singerIds?: string[], options?: { free?: boolean }): Promise<boolean> {
-        return executePlayCard(this, player, cardId, singerId, shiftTargetId, targetId, payload, singerIds, options);
+        return whileResolving(this, () => executePlayCard(this, player, cardId, singerId, shiftTargetId, targetId, payload, singerIds, options));
     }
 
     public async quest(player: PlayerState, cardId: string, payload?: any): Promise<boolean> {
-        return executeQuest(this, player, cardId, payload);
+        return whileResolving(this, () => executeQuest(this, player, cardId, payload));
     }
 
     /**
@@ -579,7 +594,7 @@ export class TurnManager {
      * @returns True if challenge was successful, false if invalid
      */
     public async challenge(player: PlayerState, attackerId: string, targetId: string, payload?: any): Promise<boolean> {
-        return executeChallenge(this, player, attackerId, targetId, payload);
+        return whileResolving(this, () => executeChallenge(this, player, attackerId, targetId, payload));
     }
 
     public async checkBanishment(player: PlayerState, card: CardInstance, banisher?: CardInstance) {
@@ -611,7 +626,7 @@ export class TurnManager {
      * @returns True if ability was successfully activated, false if invalid or costs couldn't be paid
      */
     public async useAbility(player: PlayerState, cardId: string, abilityIndex: number, payload?: any): Promise<boolean> {
-        return await executeUseAbility(this, player, cardId, abilityIndex, payload);
+        return whileResolving(this, () => executeUseAbility(this, player, cardId, abilityIndex, payload));
     }
     /*
         const card = player.play.find(c => c.instanceId === cardId);
@@ -783,7 +798,7 @@ export class TurnManager {
      * Sing a song using a character
      */
     public async singSong(player: PlayerState, songId: string, singerId: string, payload?: any): Promise<boolean> {
-        return await executeSingSong(this, player, songId, singerId, payload);
+        return whileResolving(this, () => executeSingSong(this, player, songId, singerId, payload));
     }
     /*
         // Find the song card in hand
@@ -4087,7 +4102,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             (e.duration as string) !== 'turn' &&
             (e.duration as string) !== 'this_turn'
         );
-        this.recalculateEffects();
+        this.banishAfterDuration();
 
         // Reset revealed hands
         Object.values(this.game.state.players).forEach(p => {

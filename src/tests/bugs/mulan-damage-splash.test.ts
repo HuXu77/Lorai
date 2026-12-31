@@ -42,8 +42,8 @@ describe('Mulan - Elite Archer Bug Reproduction', () => {
         // 2. Setup P2 board: Target + Bystanders
         // Use simpler definitions to avoid lints
         const goofyDef = { name: 'Goofy', fullName: 'Goofy - Musketeer', type: CardType.Character, strength: 2, willpower: 7, lore: 1 };
-        const minnieDef = { name: 'Minnie', fullName: 'Minnie Mouse', type: CardType.Character, strength: 1, willpower: 3, lore: 1 };
-        const donaldDef = { name: 'Donald', fullName: 'Donald Duck', type: CardType.Character, strength: 2, willpower: 3, lore: 1 };
+        const minnieDef = { name: 'Minnie', fullName: 'Minnie Mouse', type: CardType.Character, strength: 1, willpower: 4, lore: 1 };
+        const donaldDef = { name: 'Donald', fullName: 'Donald Duck', type: CardType.Character, strength: 2, willpower: 4, lore: 1 };
 
         harness.setPlay(harness.p2Id, [goofyDef, minnieDef, donaldDef]);
 

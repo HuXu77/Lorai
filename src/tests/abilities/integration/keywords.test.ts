@@ -228,6 +228,7 @@ describe('Keyword Abilities Integration', () => {
                 zone: ZoneType.Play,
                 ownerId: p1Id,
                 strength: 2,
+                baseStrength: 2, // real cards have it; without it every recalculation adds the bonus again
                 willpower: 3,
                 ready: true,
                 turnPlayed: 0

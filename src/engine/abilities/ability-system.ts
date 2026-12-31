@@ -8,6 +8,7 @@
 import { gateOpen, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
+import { whileResolving } from '../combat/lethal-damage';
 import { costReductionCovers } from '../cost-reductions';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
@@ -365,6 +366,15 @@ export class AbilitySystemManager {
         card: any,
         eventContext: Partial<EventContext>,
         conditionsChecked = false
+    ): Promise<void> {
+        return whileResolving(this.turnManager, () => this.resolveAbility(ability, card, eventContext, conditionsChecked));
+    }
+
+    private async resolveAbility(
+        ability: AbilityDefinition,
+        card: any,
+        eventContext: Partial<EventContext>,
+        conditionsChecked: boolean
     ): Promise<void> {
         this.turnManager.logger.debug(`[AbilitySystem] Executing ability: ${ability.rawText}`);
         const triggeredAbility = ability as TriggeredAbility;
