@@ -136,8 +136,9 @@ describe('Kronk - Laid Back: "If an effect would cause you to discard, you don\'
         const g = await Game.start();
         const kronk = g.board(KRONK);
         fill(g, g.me, 1);
-        await g.play('Ransack'); // yours: "Draw 2 cards, then choose and discard 2 cards"
+        await g.play('Strike a Good Match'); // yours: "Draw 2 cards, then choose and discard a card"
         const held = g.me.hand.length;
+        expect(held).toBe(3);
         await g.pass();
         await g.play('Sudden Chill');
         expect(g.me.hand.length).toBe(held);
