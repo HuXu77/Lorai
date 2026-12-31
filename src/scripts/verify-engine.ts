@@ -53,7 +53,7 @@ async function main() {
     bot1.onGameStart(p1Id, game.state);
     bot2.onGameStart(p2Id, game.state);
 
-    turnManager.startGame(p1Id);
+    await turnManager.startGame(p1Id);
 
     // 4. Game Loop
     let turnCount = 0;
@@ -138,7 +138,7 @@ async function main() {
                 try {
                     const action = await activeBot.decideAction(game.state);
                     console.log(`Bot Action: ${action.type} ${action.cardId ? 'on ' + action.cardId : ''}`);
-                    const success = turnManager.resolveAction(action);
+                    const success = await turnManager.resolveAction(action);
                     if (!success) {
                         console.warn('Bot attempted invalid action (should be filtered by getValidActions):', action);
                         actionTaken = false; // Stop if bot fails
@@ -149,7 +149,7 @@ async function main() {
                 } catch (e) {
                     console.log('Bot has no more valid actions or passed.');
                     actionTaken = false;
-                    turnManager.resolveAction({ type: ActionType.PassTurn, playerId: activePlayerId });
+                    await turnManager.resolveAction({ type: ActionType.PassTurn, playerId: activePlayerId });
                 }
             }
         } catch (e) {

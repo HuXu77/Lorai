@@ -280,7 +280,7 @@ export function useGameEngine(options: GameOptions): UseGameEngineReturn {
     /**
      * Handle mulligan selection
      */
-    const handleMulligan = useCallback((selectedIds: string[]) => {
+    const handleMulligan = useCallback(async (selectedIds: string[]) => {
         if (!engine) return;
         const { turnManager, stateManager, botController } = engine;
 
@@ -296,7 +296,7 @@ export function useGameEngine(options: GameOptions): UseGameEngineReturn {
         turnManager.mulligan(player2, botMulliganIds);
 
         // Start game
-        turnManager.startGame('player1');
+        await turnManager.startGame('player1');
 
         // Apply forced starting hand (for testing)
         if (forcedStartingHand.length > 0) {

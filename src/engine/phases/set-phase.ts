@@ -2,8 +2,8 @@
  * Set Phase Handler
  * 
  * Executes the Set Phase of a player's turn:
- * - Emits TURN_START event
- * - Triggers "At the start of your turn" effects
+ * - Gains lore from locations
+ * - Resolves "At the start of your turn" effects
  */
 
 import { PlayerState } from '../state';
@@ -16,21 +16,13 @@ import type { TurnManager } from '../actions';
  * @param turnManager - The TurnManager instance
  * @param player - The player whose turn is starting
  */
-export function executeSetPhase(turnManager: TurnManager, player: PlayerState): void {
+export async function executeSetPhase(turnManager: TurnManager, player: PlayerState): Promise<void> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
 
     logger.debug(`[${player.name}] Set Phase.`);
 
-    // Emit TURN_START event for triggered abilities (New System)
-    abilitySystem.emitEvent(GameEvent.TURN_START, {
-        player,
-        event: GameEvent.TURN_START,
-        gameState: turnManager.game,
-        timestamp: Date.now()
-    });
-
-    // NEW: Locations gain lore at start of turn
+    // Locations give their lore before anything that happens at the start of the turn (rule 3.2.2)
     player.play.forEach(card => {
         if (card.type === 'Location') {
             // Use card.lore directly as it is the source of truth after recalculateEffects
@@ -41,10 +33,18 @@ export function executeSetPhase(turnManager: TurnManager, player: PlayerState): 
             }
         }
     });
+    if (turnManager.checkWinCondition(player)) return;
 
-    player.play.forEach(card => {
+    await abilitySystem.emitEvent(GameEvent.TURN_START, {
+        player,
+        event: GameEvent.TURN_START,
+        gameState: turnManager.game,
+        timestamp: Date.now()
+    });
+
+    for (const card of [...player.play]) {
         if (card.parsedEffects) {
-            card.parsedEffects.forEach((effect, index) => {
+            for (const [index, effect] of card.parsedEffects.entries()) {
                 if (effect.trigger === 'on_start_turn') {
                     logger.debug(`[${player.name}] Trigger available: ${card.name} (Index: ${index}) - ${effect.rawText}`);
 
@@ -53,11 +53,11 @@ export function executeSetPhase(turnManager: TurnManager, player: PlayerState): 
 
                     if (!isOptional) {
                         logger.action(player.name, 'Auto-triggering mandatory start of turn effect', card.name);
-                        turnManager.resolveEffect(player, effect, card);
+                        await turnManager.resolveEffect(player, effect, card);
                     }
                     // If optional, we rely on the user (or test) to send a UseAbility action.
                 }
-            });
+            }
         }
-    });
+    }
 }

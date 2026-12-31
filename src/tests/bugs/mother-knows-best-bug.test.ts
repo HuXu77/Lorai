@@ -57,7 +57,7 @@ describe('Mother Knows Best Bug', () => {
         p1.addCardToZone({ id: 'ink-2', name: 'Ink', type: CardType.Character, cost: 1 } as any, ZoneType.Inkwell).ready = true;
         p1.addCardToZone({ id: 'ink-3', name: 'Ink', type: CardType.Character, cost: 1 } as any, ZoneType.Inkwell).ready = true;
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         // Spy on choice request to auto-select target
         const requestChoiceSpy = vi.spyOn(harness.turnManager, 'requestChoice');

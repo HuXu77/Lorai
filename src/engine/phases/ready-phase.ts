@@ -8,6 +8,7 @@
  */
 
 import { PlayerState } from '../state';
+import type { CardInstance } from '../models';
 import { GameEvent } from '../abilities/events';
 import { forbiddenActions } from '../abilities/static-restrictions';
 import { gateOpen } from '../conditions';
@@ -19,7 +20,7 @@ import type { TurnManager } from '../actions';
  * @param turnManager - The TurnManager instance
  * @param player - The player whose turn is starting
  */
-export function executeReadyPhase(turnManager: TurnManager, player: PlayerState): void {
+export async function executeReadyPhase(turnManager: TurnManager, player: PlayerState): Promise<void> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
 
@@ -30,7 +31,8 @@ export function executeReadyPhase(turnManager: TurnManager, player: PlayerState)
         }
     });
 
-    // Ready all cards in Play and Inkwell
+    // Ready all cards in Play and Inkwell, together: what that triggers comes after
+    const readied: CardInstance[] = [];
     [...player.play, ...player.inkwell].forEach(card => {
         // Check for "can't ready" effects
         let canReady = true;
@@ -68,15 +70,14 @@ export function executeReadyPhase(turnManager: TurnManager, player: PlayerState)
 
         if (canReady) {
             card.ready = true;
-
-            // Emit CARD_READIED event
-            abilitySystem.emitEvent(GameEvent.CARD_READIED, {
-                card: card,
-                player: player,
-                timestamp: Date.now(),
-                source: 'ready_phase'
-            });
+            readied.push(card);
         }
     });
     logger.debug(`[${player.name}] Ready Phase: Cards readied.`);
+
+    for (const card of readied) {
+        await abilitySystem.emitEvent(GameEvent.CARD_READIED, {
+            card, player, timestamp: Date.now(), source: 'ready_phase',
+        });
+    }
 }

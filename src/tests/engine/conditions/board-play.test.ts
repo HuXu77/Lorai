@@ -32,7 +32,7 @@ describe('board conditions: real cards', () => {
         await h.initialize();
         p1 = h.getPlayer(h.p1Id);
         p2 = h.getPlayer(h.p2Id);
-        h.setTurn(h.p1Id);
+        await h.setTurn(h.p1Id);
     });
 
     function setUp({ mine = [], theirs = [], hand = [], theirHand = [], discard = [], prepare }: Board) {
@@ -182,7 +182,7 @@ describe('board conditions: real cards', () => {
                 });
                 h.game.state.turnPlayerId = h.p1Id;
                 const target = p2.play[0];
-                h.turnManager.passTurn(h.p1Id);
+                await h.turnManager.passTurn(h.p1Id);
                 await settle();
                 return target.damage;
             };
@@ -288,7 +288,7 @@ describe('board conditions: real cards', () => {
                 setUp({ mine: ['Scrooge McDuck - Ebenezer Scrooge'] });
                 h.game.state.turnPlayerId = h.p1Id;
                 p2.lore = theirLore;
-                h.turnManager.passTurn(h.p1Id);
+                await h.turnManager.passTurn(h.p1Id);
                 await settle();
                 return p1.lore;
             };
@@ -324,7 +324,7 @@ describe('board conditions: real cards', () => {
             setUp({ mine: ['Randall Boggs - Scary Smart'] });
             h.game.state.turnPlayerId = h.p1Id;
             p1.inkwell.forEach((c: any, i: number) => { c.ready = i < ready; });
-            h.turnManager.passTurn(h.p1Id);
+            await h.turnManager.passTurn(h.p1Id);
             await settle();
             return p1.lore;
         };

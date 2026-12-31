@@ -8,7 +8,7 @@
  *
  * It is not checked inside `recalculateEffects`, which runs halfway through abilities and resets
  * every stat before reapplying the bonuses. It is checked once nothing is resolving any more (see
- * `whileResolving`), and by passTurn/startTurn where an effect's duration ends.
+ * `whileResolving`), and by passTurn/startTurn between the steps of a turn.
  */
 import { CardInstance, CardType } from '../models';
 import type { TurnManager } from '../actions';

@@ -90,8 +90,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
         // 2b. Shift
         const shift = shiftOptions(manager, player, card);
-        if (shift && shift.cost <= readyInk && (!shift.discard || shift.discard.payable.length >= shift.discard.amount)) {
-            shift.targets.forEach(target => actions.push({
+        if (shift && (!shift.discard || shift.discard.payable.length >= shift.discard.amount)) {
+            shift.targets.filter(target => shift.costOnto(target) <= readyInk).forEach(target => actions.push({
                 type: ActionType.PlayCard, playerId, cardId: card.instanceId, shiftTargetId: target.instanceId,
             }));
         }

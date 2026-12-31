@@ -64,7 +64,7 @@ describe('Static Keywords: Ward, Evasive, Resist', () => {
             // Verify NO damage on warded (Expected to fail until Ward is implemented in executor)
 
             // Start P2 turn to ensure action is valid
-            harness.turnManager.startTurn(harness.p2Id);
+            await harness.turnManager.startTurn(harness.p2Id);
             harness.game.state.turnPlayerId = harness.p2Id; // Force state sync
 
             (harness.turnManager as any).mockPendingChoice = [warded.instanceId];
@@ -82,7 +82,7 @@ describe('Static Keywords: Ward, Evasive, Resist', () => {
 
 
             // Reset P2 turn for clean state
-            harness.turnManager.startTurn(harness.p2Id);
+            await harness.turnManager.startTurn(harness.p2Id);
 
             // Create FRESH Dragon Fire to avoid state issues
             const fire2 = harness.createCard(p2, {
@@ -160,7 +160,7 @@ describe('Static Keywords: Ward, Evasive, Resist', () => {
             harness.turnManager.abilitySystem.registerCard(jetsam);
 
             // P2 Turn
-            harness.turnManager.startTurn(harness.p2Id);
+            await harness.turnManager.startTurn(harness.p2Id);
 
             // 1. Normal attacks Evasive -> EXPECT FAIL
             let challengeFailed = false;
@@ -239,7 +239,7 @@ describe('Static Keywords: Ward, Evasive, Resist', () => {
             expect(cinderella.meta?.resist).toBe(1);
 
             // Challenge
-            harness.turnManager.startTurn(harness.p2Id);
+            await harness.turnManager.startTurn(harness.p2Id);
 
             await harness.turnManager.resolveAction({
                 type: ActionType.Challenge,
@@ -283,7 +283,7 @@ describe('Static Keywords: Ward, Evasive, Resist', () => {
             p2.hand.push(smash);
 
             // Trigger P2 turn
-            harness.turnManager.startTurn(harness.p2Id);
+            await harness.turnManager.startTurn(harness.p2Id);
 
             (harness.turnManager as any).mockPendingChoice = [hercules.instanceId];
             await harness.turnManager.resolveAction({

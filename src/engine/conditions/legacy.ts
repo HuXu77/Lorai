@@ -183,7 +183,9 @@ const RULES: Record<string, Evaluate> = {
     card_put_under_this_turn: (_c, ctx) =>
         turnEntries(ctx.turnManager, 'card_put_under').some(e => e.card?.instanceId === ctx.card?.instanceId),
     no_ink_this_turn: (_c, ctx) => cardsInkedThisTurn(ctx) === 0,
-    second_card_inkwell_this_turn: (_c, ctx) => cardsInkedThisTurn(ctx) === 2,
+    // An effect can put several there at once: ask about the card of this event, not how many there are now
+    second_card_inkwell_this_turn: (_c, ctx) => !!ctx.eventContext?.card && turnEntries(ctx.turnManager, 'card_inked')
+        .filter(e => e.card?.ownerId === ctx.player?.id)[1]?.card?.instanceId === ctx.eventContext.card.instanceId,
     played_song_this_turn: (_c, ctx) => songPlayedThisTurn(ctx),
     not_played_song_this_turn: (_c, ctx) => !songPlayedThisTurn(ctx),
     drawn_cards_count_check: (condition, ctx) => {

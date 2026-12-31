@@ -24,6 +24,8 @@ export interface SingerValidationCandidate {
 
 interface BasePlayValidationOptions {
     phase: string;
+    /** An effect plays the card, which it can do in any phase and from any zone. */
+    byEffect?: boolean;
     activeEffects?: any[];
     /** An effect lets this card be played from the discard. */
     fromDiscard?: boolean;
@@ -61,14 +63,14 @@ export function canPlayCard(
     card: any | undefined,
     options: PlayCardValidationOptions
 ): PlayValidation {
-    if (options.phase !== 'Main') {
+    if (options.phase !== 'Main' && !options.byEffect) {
         return {
             valid: false,
             reason: `Cards can only be played during Main Phase. Current: ${options.phase}`,
         };
     }
 
-    if (!card || !(options.fromDiscard || player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId))) {
+    if (!card || !(options.byEffect || options.fromDiscard || player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId))) {
         return { valid: false, reason: 'Card not found in hand' };
     }
 
@@ -197,16 +199,42 @@ export const shiftAbility = (turnManager: TurnManager, player: any, card: any): 
         || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')))
     && gateOpen(ability.gate, { turnManager, player, card }));
 
-/** What it takes to shift this card and what it can go on, for the bots and the UI; null if it has no Shift. */
-export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
+/** The ink it takes to shift this card onto that one; Belle - Always Reading makes only the shift onto her cheaper. */
+export function shiftCost(turnManager: TurnManager, player: any, card: any, onto?: any): number {
     const ability = shiftAbility(turnManager, player, card);
-    if (!ability) return null;
+    return turnManager.abilitySystem.getModifiedShiftCost(card, player, ability?.amount ?? ability?.value ?? 0, onto);
+}
+
+/**
+ * What it takes to shift this card and what it can go on, for the bots and the UI; null if it has no
+ * Shift. `cost` is the lowest there is, `costOnto` that of one target.
+ */
+export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
+    if (!shiftAbility(turnManager, player, card)) return null;
+    const alternative = alternativeCost(turnManager, player, card, 'shift');
+    const costOnto = (target?: any) => alternative ? 0 : shiftCost(turnManager, player, card, target);
+    const targets: CardInstance[] = player.play.filter((target: any) => canShift(card, target, player.play).valid);
     return {
-        cost: alternativeCost(turnManager, player, card, 'shift') ? 0
-            : turnManager.abilitySystem.getModifiedShiftCost(card, player, ability.amount ?? ability.value ?? 0),
+        cost: targets.length ? Math.min(...targets.map(costOnto)) : costOnto(),
+        costOnto,
         discard: shiftDiscard(player, card),
-        targets: player.play.filter((target: any) => canShift(card, target, player.play).valid) as CardInstance[],
+        targets,
     };
+}
+
+const hasShiftVariant = (card: any, variant: string) =>
+    !!card.parsedEffects?.some((ability: any) => ability.keyword === variant);
+export const isDuoShift = (card: any) => hasShiftVariant(card, 'duo_shift');
+
+/**
+ * Duo and Combo Shift go on top of two characters, one with each name on the card: those that can go
+ * along with `target`. Empty for every other Shift.
+ */
+export function shiftPartners(card: any, target: any, inPlay: any[]): CardInstance[] {
+    if (!isDuoShift(card) && !hasShiftVariant(card, 'combo_shift')) return [];
+    const names = characterNames(card);
+    return inPlay.filter(other => other !== target && names.some(name =>
+        isNamed(target, [name]) && isNamed(other, names.filter(n => n !== name))));
 }
 
 /**
@@ -269,9 +297,7 @@ export function canShift(
         if (!isNamed(targetCard, names)) {
             return { valid: false, reason: `Target must be named ${names.join(' or ')}` };
         }
-        const hasPartner = () => names.some(name => isNamed(targetCard, [name])
-            && inPlay.some(other => other !== targetCard && isNamed(other, names.filter(n => n !== name))));
-        if (hasKeyword('duo shift') && !hasPartner()) {
+        if (hasKeyword('duo shift') && !shiftPartners(shiftingCard, targetCard, inPlay).length) {
             return { valid: false, reason: `You need characters named ${names.join(' and ')} in play` };
         }
         return { valid: true };

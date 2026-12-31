@@ -741,7 +741,7 @@ const drawn = drawCard(player)!;
             const card = player.hand.find(c => c.instanceId === targetCardId);
             if (card) {
                 turnManager.logger.effect(player.name, `Playing ${card.name} for free.`);
-                await turnManager.playCard(player, card.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
+                await turnManager.playCard(player, card.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true, byEffect: true });
             } else {
                 turnManager.logger.warn(`[play_free_card] Target card ${targetCardId} not found in hand.`);
             }
@@ -973,26 +973,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         // Play the card (Free?) - Usually yes
         turnManager.logger.action(player.name, `Playing ${cardToPlay.name} from discard (Cost <= ${costLimit})`);
 
-        // Remove from discard first? playCard usually expects card in hand or just handles logic.
-        // Actually playCard handles playing from hand. If from discard, we might need special handling.
-        // TurnManager.playCard expects valid card.
-        // Let's manually move to hand first then play normally, OR use specific logic.
-        // If we move to hand, playCard will work.
-        // But we want it to be free?
-        // playCard checks costs.
-        // We should start a "free play" transaction.
-
-        // Simulating free play:
-        player.costReductions = player.costReductions || [];
-        player.costReductions.push({ amount: 99, filter: 'all', duration: 'one_use', sourceId: 'effect' });
-
-        // Move to hand temp so playCard can find it?
-        // Or play directly.
-        // Lorcana rules: from discard -> enter play.
-        // We need to remove from discard.
-        moveCardToZone(player, cardToPlay, ZoneType.Hand); // Temp, so playCard can find it in hand
-        turnManager.playCard(player, cardToPlay.instanceId);
-        // Note: playCard handles entering play
+        await turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true, byEffect: true });
     }
 
     // Discard to Deal Damage (Simba - Returned King)

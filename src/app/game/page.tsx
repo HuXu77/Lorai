@@ -32,6 +32,7 @@ import { CardInstance, ZoneType, ChoiceRequest, ChoiceResponse, ChoiceType, Game
 import { LogEntry, LogCategory } from '../../types/log'
 import { TurnPhase } from '../../types/turn'
 import { TurnManager, Phase, ActionType } from '../../engine/actions'
+import type { GameAction } from '../../engine/models'
 import { parseToAbilityDefinition } from '../../engine/ability-parser'
 import { GameStateManager } from '../../engine/state'
 import { HumanController } from '../../controllers/HumanController'
@@ -244,7 +245,7 @@ function GamePageInner() {
                 const realPlayer = gameEngine.stateManager.state.players[yourPlayer.id];
                 if (realPlayer) {
 
-                    const success = await gameEngine.turnManager.playCard(realPlayer as any, card.instanceId);
+                    const success = await takeAction({ type: ActionType.PlayCard, cardId: card.instanceId });
 
                     if (!success) {
                         console.error("Engine returned failure for playCard");
@@ -267,15 +268,19 @@ function GamePageInner() {
         console.log('Card played:', card);
     };
 
+    // Everything the player does goes through here: the engine refuses an action while another one still resolves
+    const takeAction = async (action: Omit<GameAction, 'playerId'>) =>
+        gameEngine!.turnManager.resolveAction({ ...action, playerId: gameEngine!.humanController.id });
+
     // Handle inking a card from the action menu
-    const handleInkCardAction = () => {
+    const handleInkCardAction = async () => {
         if (!gameEngine || !actionMenuCard || !engineState) return;
         setActionMenuCard(null); // Dismiss menu first
 
         const player = gameEngine.stateManager.state.players[gameEngine.humanController.id];
         if (!player) return;
 
-        const success = gameEngine.turnManager.inkCard(player as any, actionMenuCard.instanceId);
+        const success = await takeAction({ type: ActionType.InkCard, cardId: actionMenuCard.instanceId });
         if (success) {
             // Note: Logging is handled by engine
             gameEngine.humanController.updateState(gameEngine.stateManager.state);
@@ -294,8 +299,7 @@ function GamePageInner() {
         setPlayAreaMenuCard(null); // Dismiss menu first
 
         try {
-            const player = gameEngine.stateManager.getPlayer(gameEngine.humanController.id);
-            await gameEngine.turnManager.useAbility(player, playAreaMenuCard.instanceId, abilityIndex);
+            await takeAction({ type: ActionType.UseAbility, cardId: playAreaMenuCard.instanceId, abilityIndex });
 
             // Note: Logging is handled by engine
             setEngineState(gameEngine.stateManager.clone().state);
@@ -328,7 +332,7 @@ function GamePageInner() {
 
         try {
 
-            const success = await gameEngine.turnManager.playCard(player as any, cardToPlay.instanceId);
+            const success = await takeAction({ type: ActionType.PlayCard, cardId: cardToPlay.instanceId });
 
 
             addLogEntry({
@@ -772,8 +776,9 @@ function GamePageInner() {
         }
     };
 
-    const handleMulligan = (selectedIds: string[]) => {
+    const handleMulligan = async (selectedIds: string[]) => {
         if (!gameEngine) return;
+        setMulliganOpen(false); // First: a choice at the start of the turn needs the screen
         const { turnManager, stateManager, botController } = gameEngine;
 
         console.log('[GamePage] Processing Mulligan...', selectedIds);
@@ -788,7 +793,7 @@ function GamePageInner() {
         turnManager.mulligan(player2, botMulliganIds);
 
         // 3. Start Game
-        turnManager.startGame('player1');
+        await turnManager.startGame('player1');
 
         // 4. Apply forced starting hand if specified (for testing)
         // These cards are ADDED to the hand (moved from deck), keeping other cards for inking
@@ -828,7 +833,6 @@ function GamePageInner() {
 
         // 5. Update UI
         setEngineState(stateManager.clone().state);
-        setMulliganOpen(false);
         setGameInitialized(true);
 
         console.log('[GamePage] Game engine initialized and started!');
@@ -1011,7 +1015,7 @@ function GamePageInner() {
         const timer = setTimeout(performBotTurn, 1000);
 
         return () => clearTimeout(timer);
-    }, [gameEngine, engineState?.turnPlayerId, isYourTurn]); // Trigger on turn change
+    }, [gameEngine, engineState?.turnPlayerId, engineState?.phase, isYourTurn]); // Trigger on turn change
 
     // Test log functions
     const testCardPlayed = () => {
@@ -1076,9 +1080,10 @@ function GamePageInner() {
     // Set when the player tried to end the turn too early; the reason itself comes from the engine
     const [endTurnRefused, setEndTurnRefused] = useState(false);
 
-    const handleEndTurn = () => {
+    const handleEndTurn = async () => {
         if (!gameEngine || !isYourTurn) return;
         const { turnManager, humanController, stateManager } = gameEngine;
+        if (stateManager.state.phase !== Phase.Main) return; // It is already ending, or has not begun
 
         const problem = turnManager.passProblem(humanController.id);
         setEndTurnRefused(!!problem);
@@ -1094,7 +1099,7 @@ function GamePageInner() {
             details: { turn: engineState?.turnCount }
         });
 
-        turnManager.passTurn(humanController.id);
+        await takeAction({ type: ActionType.PassTurn });
 
         // Force state update with new object reference to trigger re-render
         setEngineState({ ...stateManager.state });
@@ -1434,7 +1439,7 @@ function GamePageInner() {
             {actionMenuCard && yourPlayer && (
                 <CardActionMenu
                     card={actionMenuCard}
-                    hasInkedThisTurn={yourPlayer.inkedThisTurn || actionMenuCard.zone === ZoneType.Discard}
+                    hasInkedThisTurn={yourPlayer.inkedThisTurn || false}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
                     isYourTurn={isYourTurn}
                     modifiedCost={!gameEngine ? actionMenuCard.cost
@@ -1498,13 +1503,7 @@ function GamePageInner() {
                             setActionMenuCard(null); // Dismiss first
 
                             try {
-                                const player = gameEngine.stateManager.getPlayer(gameEngine.humanController.id);
-                                await gameEngine.turnManager.playCard(
-                                    player,
-                                    cardToShift.instanceId,
-                                    undefined, // singerId
-                                    targetId   // shiftTargetId
-                                );
+                                await takeAction({ type: ActionType.PlayCard, cardId: cardToShift.instanceId, shiftTargetId: targetId });
                                 addLogEntry({
                                     category: LogCategory.CARD,
                                     message: `${cardToShift.fullName || cardToShift.name} shifted!`,
@@ -1524,8 +1523,6 @@ function GamePageInner() {
                             setActionMenuCard(null); // Dismiss first
 
                             try {
-                                const player = gameEngine.stateManager.getPlayer(gameEngine.humanController.id);
-
                                 // Handle single or multiple singers
                                 let singerId: string | undefined;
                                 let singerIds: string[] | undefined;
@@ -1539,15 +1536,7 @@ function GamePageInner() {
 
                                 console.log('[SING DEBUG] Song:', songCard.name, 'Singer(s):', singerId || singerIds);
 
-                                await gameEngine.turnManager.playCard(
-                                    player,
-                                    songCard.instanceId,
-                                    singerId, // singerId (for single)
-                                    undefined, // shiftTargetId
-                                    undefined, // targetId
-                                    undefined, // payload
-                                    singerIds  // singerIds (for multiple)
-                                );
+                                await takeAction({ type: ActionType.PlayCard, cardId: songCard.instanceId, singerId, singerIds });
 
                                 const singerNames = Array.isArray(singerIdOrIds)
                                     ? `${singerIdOrIds.length} characters`
@@ -1648,7 +1637,7 @@ function GamePageInner() {
                             setPlayAreaMenuCard(null);
                         }
                     }}
-                    onChallenge={(targetId) => {
+                    onChallenge={async (targetId) => {
                         if (gameEngine && playAreaMenuCard.ready) {
                             const challenger = playAreaMenuCard;
                             setPlayAreaMenuCard(null); // Dismiss first
@@ -1702,7 +1691,7 @@ function GamePageInner() {
                                     }, 1900); // Wait for challenge animation (1800ms) + buffer
                                 } else {
                                     // Fallback if positions can't be found
-                                    gameEngine.turnManager.resolveAction({
+                                    await gameEngine.turnManager.resolveAction({
                                         type: ActionType.Challenge,
                                         playerId: gameEngine.humanController.id,
                                         cardId: challenger.instanceId,
@@ -1736,19 +1725,15 @@ function GamePageInner() {
                             setPlayAreaMenuCard(null); // Dismiss first
 
                             try {
-                                const player = gameEngine.stateManager.getPlayer(gameEngine.humanController.id);
-
                                 // Find the boost ability index in parsedEffects
                                 const boostAbilityIndex = booster.parsedEffects?.findIndex((e: any) =>
                                     e.effects?.some((eff: any) => eff.type === 'boost')
                                 ) ?? -1;
 
                                 if (boostAbilityIndex >= 0) {
-                                    const success = await gameEngine.turnManager.useAbility(
-                                        player,
-                                        booster.instanceId,
-                                        boostAbilityIndex
-                                    );
+                                    const success = await takeAction({
+                                        type: ActionType.UseAbility, cardId: booster.instanceId, abilityIndex: boostAbilityIndex,
+                                    });
 
                                     if (success) {
                                         addLogEntry({

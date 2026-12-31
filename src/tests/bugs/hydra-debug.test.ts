@@ -14,13 +14,13 @@ describe('Hydra - Deadly Serpent Bug', () => {
     let enemy: CardInstance;
     let attacker: CardInstance;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         game = new GameStateManager();
         turnManager = new TurnManager(game);
         p1 = game.getPlayer(game.addPlayer('Player 1')); // Hydra Controller
         p2 = game.getPlayer(game.addPlayer('Player 2')); // Enemy Controller
 
-        turnManager.startGame('Player 1');
+        await turnManager.startGame('Player 1');
 
         const hydraDef = {
             id: 'hydra-1',

@@ -11,7 +11,7 @@ describe('Callback Choice System', () => {
     let p1Id: string;
     let p2Id: string;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         logger = new GameLogger();
         gameState = new GameStateManager();
         turnManager = new TurnManager(gameState, logger);
@@ -37,7 +37,7 @@ describe('Callback Choice System', () => {
         turnManager.registerChoiceHandler(p1Id, mockHandler);
         turnManager.registerChoiceHandler(p2Id, mockHandler);
 
-        turnManager.startGame(p1Id);
+        await turnManager.startGame(p1Id);
     });
 
     test('Optional effect prompts with yes/no', async () => {

@@ -14,7 +14,7 @@ describe('legacy conditions outside triggered abilities', () => {
         await h.initialize();
         p1 = h.getPlayer(h.p1Id);
         h.setInk(h.p1Id, 20);
-        h.setTurn(h.p1Id);
+        await h.setTurn(h.p1Id);
         h.setHand(h.p1Id, []);
     });
 
@@ -93,7 +93,7 @@ describe('legacy conditions outside triggered abilities', () => {
     // character card with cost 3 or less or named Pocahontas, you may put it into your hand."
     it("check_revealed_card with alternatives: John Smith's Compass", async () => {
         const kept = async (top: object) => {
-            h.setTurn(h.p1Id);
+            await h.setTurn(h.p1Id);
             h.setPlay(h.p1Id, ["John Smith's Compass"]);
             h.setHand(h.p1Id, []);
             h.setDeck(h.p1Id, [FILLER, FILLER]);

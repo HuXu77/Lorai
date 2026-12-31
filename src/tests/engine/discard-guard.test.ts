@@ -17,11 +17,10 @@ const NOT_DISCARDS: Record<string, [number, string]> = {
     'effects/discard.ts': [1, 'the one discard'],
     'game-actions/play-card-action.ts': [1, 'an action that is played'],
     'combat/banishment.ts': [1, 'banished'],
-    'abilities/executor.ts': [1, 'banished'],
     'abilities/families/challenge-family.ts': [2, 'banished'],
     'abilities/families/ready-exert-family.ts': [2, 'banished'],
     'abilities/families/zone-family.ts': [1, 'banished'],
-    'abilities/families/deck-manipulation-family.ts': [3, 'milled twice; a play that is undone'],
+    'abilities/families/deck-manipulation-family.ts': [2, 'milled twice'],
     'abilities/families/specialized-effects-family.ts': [1, 'revealed from the deck'],
 };
 

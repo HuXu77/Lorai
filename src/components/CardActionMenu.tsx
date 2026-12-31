@@ -61,7 +61,8 @@ export default function CardActionMenu({
     const shiftPrice = shiftDiscard ? `discard ${shiftDiscard.amount}` : `${shiftCost}◆`;
     const canDiscardToShift = !shiftDiscard || shiftDiscard.payable.length >= shiftDiscard.amount;
     const canShift = shiftCost !== null && shiftTargets.length > 0 && availableInk >= shiftCost && canDiscardToShift && isYourTurn && !isBlocked;
-    const canInk = card.inkwell && !hasInkedThisTurn && isYourTurn;
+    const inkable = card.inkwell && card.zone !== 'Discard'; // some cards can be played from there, none inked
+    const canInk = inkable && !hasInkedThisTurn && isYourTurn;
     const canPlay = availableInk >= effectiveCost && isYourTurn && !isBlocked;
     const inkNeeded = Math.max(0, effectiveCost - availableInk);
 
@@ -92,7 +93,8 @@ export default function CardActionMenu({
                 label: target.fullName || target.name,
                 value: target.instanceId,
                 card: target,
-                valid: true
+                valid: shift!.costOnto(target) <= availableInk,
+                invalidReason: `Costs ${shift!.costOnto(target)}◆`
             })),
             min: 1,
             max: 1,
@@ -287,7 +289,7 @@ export default function CardActionMenu({
                                     <span className="text-xl">🔵</span>
                                     Ink This Card
                                 </button>
-                            ) : card.inkwell && hasInkedThisTurn ? (
+                            ) : inkable && hasInkedThisTurn ? (
                                 <button
                                     disabled
                                     className="w-full px-4 py-3 bg-gray-700 text-gray-400 rounded-lg font-semibold cursor-not-allowed flex items-center justify-center gap-2"

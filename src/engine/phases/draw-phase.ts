@@ -18,7 +18,7 @@ import type { TurnManager } from '../actions';
  * @param turnManager - The TurnManager instance
  * @param player - The player whose turn is starting
  */
-export function executeDrawPhase(turnManager: TurnManager, player: PlayerState): void {
+export async function executeDrawPhase(turnManager: TurnManager, player: PlayerState): Promise<void> {
     const logger = turnManager.logger;
     const game = turnManager.game;
 
@@ -33,14 +33,13 @@ export function executeDrawPhase(turnManager: TurnManager, player: PlayerState):
         if (card) {
             logger.action(player.name, 'Drew a card');
 
-            // Emit CARD_DRAWN event (fire-and-forget to preserve sync behavior)
-            turnManager.abilitySystem.emitEvent(GameEvent.CARD_DRAWN, {
+            await turnManager.abilitySystem.emitEvent(GameEvent.CARD_DRAWN, {
                 event: GameEvent.CARD_DRAWN,
                 card: card,
                 sourceCard: card,
                 player: player,
                 timestamp: Date.now()
-            }).catch(e => logger.error('Error emitting CARD_DRAWN', e));
+            });
         }
     } else {
         logger.info(`[${player.name}] Deck empty! Cannot draw.`);

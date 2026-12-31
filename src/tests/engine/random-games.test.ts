@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { TestHarness } from '../engine-test-utils';
 import { ActionType, ZoneType } from '../../engine/models';
 import { getValidActions } from '../../engine/ai/valid-actions';
+import { GameEvent } from '../../engine/abilities/events';
 
 const GAMES = Number(process.env.RANDOM_GAMES ?? 40);
 const FIRST_SEED = Number(process.env.RANDOM_GAMES_SEED ?? 1);
@@ -142,6 +143,13 @@ async function playGame(seed: number) {
         return executeAbility(ability, card, ...rest);
     };
 
+    const inked = new Set<any>();
+    const emitEvent = abilities.emitEvent.bind(abilities);
+    abilities.emitEvent = (event: any, context: any) => {
+        if (event === GameEvent.CARD_INKED) inked.add(context.card);
+        return emitEvent(event, context);
+    };
+
     const onError = (error: any) => { problems.push(`error: ${error?.stack ?? error}`); };
     process.on('unhandledRejection', onError);
     let actions = 0;
@@ -160,9 +168,13 @@ async function playGame(seed: number) {
                 + (action.targetId ? ` -> ${cards.get(action.targetId)?.fullName ?? action.targetId}` : ''));
             actions++;
             executed = 0;
+            inked.clear();
+            const inkwells = new Set(players.flatMap(player => [...player.inkwell]));
             let settled = false;
             let done: boolean | void = false;
             harness.turnManager.resolveAction(action).then(ok => { done = ok; }).catch(onError).finally(() => { settled = true; });
+            harness.turnManager.resolveAction({ type: ActionType.PassTurn, playerId })
+                .then(ok => { if (ok) problems.push(`a second action was taken during ${trail[trail.length - 1]}`); }).catch(onError);
             // The engine uses no timers, so everything an action sets off, awaited or not, is over
             // once the microtasks have run.
             for (let i = 0; i < 3 || (!settled && i < 100); i++) await new Promise(resolve => setImmediate(resolve));
@@ -174,6 +186,10 @@ async function playGame(seed: number) {
             }
             if (!mayPass && !options.some(option => [ActionType.Quest, ActionType.Challenge].includes(option.type))) {
                 problems.push(`stuck: the turn can't end and there is nothing to do about it`);
+            }
+            if (!state.winnerId && state.phase !== 'Main') problems.push(`${trail[trail.length - 1]} ended in the ${state.phase} phase`);
+            for (const card of players.flatMap(player => [...player.inkwell])) {
+                if (!inkwells.has(card) && !inked.has(card)) problems.push(`${card.fullName} was put into an inkwell unannounced`);
             }
             problems.push(...findProblems(players, cards));
         }

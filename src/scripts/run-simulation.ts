@@ -220,7 +220,6 @@ try {
     logGameState('After Mulligan');
 
     // Start Game
-    turnManager.startGame(player1Id);
     logger.info('');
     logger.info('🎮 GAME START!');
     logger.info('═'.repeat(80));
@@ -232,6 +231,7 @@ try {
     let actionsThisTurn = 0;
 
     (async () => {
+        await turnManager.startGame(player1Id);
         while (!gameStateManager.state.winnerId && turns < MAX_TURNS) {
             const currentPlayerId = gameStateManager.state.turnPlayerId;
             const currentBot = bots[currentPlayerId];
@@ -249,34 +249,34 @@ try {
                         if (action.cardId) {
                             const card = currentPlayer.hand.find(c => c.instanceId === action.cardId);
                             logger.info(`   Playing: ${card?.name || action.cardId}`);
-                            turnManager.playCard(currentPlayer, action.cardId, action.targetId, action.payload);
+                            await turnManager.playCard(currentPlayer, action.cardId, action.targetId, action.payload);
                         }
                         break;
                     case ActionType.Quest:
                         if (action.cardId) {
                             const card = currentPlayer.play.find(c => c.instanceId === action.cardId);
                             logger.info(`   Questing with: ${card?.name || action.cardId}`);
-                            turnManager.quest(currentPlayer, action.cardId);
+                            await turnManager.quest(currentPlayer, action.cardId);
                         }
                         break;
                     case ActionType.Challenge:
                         if (action.cardId && action.targetId) {
                             const attacker = currentPlayer.play.find(c => c.instanceId === action.cardId);
                             logger.info(`   ${attacker?.name || action.cardId} challenges ${action.targetId}`);
-                            turnManager.challenge(currentPlayer, action.cardId, action.targetId);
+                            await turnManager.challenge(currentPlayer, action.cardId, action.targetId);
                         }
                         break;
                     case ActionType.UseAbility:
                         if (action.cardId) {
                             const card = currentPlayer.play.find(c => c.instanceId === action.cardId);
                             logger.info(`   Using ability on: ${card?.name || action.cardId} (ability ${action.abilityIndex})`);
-                            turnManager.useAbility(currentPlayer, action.cardId!, action.abilityIndex!);
+                            await turnManager.useAbility(currentPlayer, action.cardId!, action.abilityIndex!);
                         }
                         break;
                     case ActionType.SingSong:
                         if (action.cardId && action.singerId) {
                             logger.info(`   Singing: ${action.cardId} with ${action.singerId}`);
-                            turnManager.singSong(currentPlayer, action.cardId, action.singerId);
+                            await turnManager.singSong(currentPlayer, action.cardId, action.singerId);
                         }
                         break;
                     case ActionType.InkCard:
@@ -289,7 +289,7 @@ try {
                     case ActionType.PassTurn:
                         logger.info(`   ${currentPlayer.name} passes turn`);
                         logGameState(`End of Turn ${turns + 1}`);
-                        turnManager.passTurn(currentPlayerId);
+                        await turnManager.passTurn(currentPlayerId);
                         turns++;
                         actionsThisTurn = 0;
                         break;
@@ -306,7 +306,7 @@ try {
                 logger.error(`❌ Error executing action ${action.type}: ${e}`);
                 logger.error(`   Stack: ${(e as Error).stack}`);
                 // Pass turn on error
-                turnManager.passTurn(currentPlayerId);
+                await turnManager.passTurn(currentPlayerId);
                 turns++;
                 actionsThisTurn = 0;
             }

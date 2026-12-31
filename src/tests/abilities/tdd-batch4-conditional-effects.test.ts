@@ -96,7 +96,7 @@ describe('TDD Batch 4: Conditional Effects', () => {
             p1.addCardToZone({ name: 'Deck Card 1', type: 'Action' as CardType } as any, ZoneType.Deck);
             p1.addCardToZone({ name: 'Deck Card 2', type: 'Action' as CardType } as any, ZoneType.Deck);
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
             const initialHandSize = p1.hand.length; // 1 (Belle)
 
             await harness.turnManager.resolveAction({
@@ -134,7 +134,7 @@ describe('TDD Batch 4: Conditional Effects', () => {
                 p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             }
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             await harness.turnManager.resolveAction({
                 type: ActionType.PlayCard,
@@ -166,7 +166,7 @@ describe('TDD Batch 4: Conditional Effects', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
             const initialLore = p1.lore;
 
             await harness.turnManager.resolveAction({
@@ -212,7 +212,7 @@ describe('TDD Batch 4: Conditional Effects', () => {
 
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
             const initialLore = p1.lore;
 
             await harness.turnManager.resolveAction({

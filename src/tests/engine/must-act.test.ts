@@ -43,7 +43,7 @@ describe('Reckless: must challenge if able', () => {
         const gaston = g.board(RECKLESS);
         const target = g.board(PLAIN, g.opp, { exerted: true });
         expect(tm().passProblem(g.me.id)).toBe(`${RECKLESS} has Reckless and must challenge before you can end your turn.`);
-        expect(tm().passTurn(g.me.id)).toBe(false);
+        expect(await tm().passTurn(g.me.id)).toBe(false);
         expect(await ends()).toBe(false);
         expect(offers(ActionType.Challenge, gaston)).toBe(true);
         await g.challenge(gaston, target);

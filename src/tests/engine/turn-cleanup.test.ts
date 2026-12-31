@@ -107,7 +107,7 @@ describe('Turn-Based Ability Cleanup', () => {
             ink1.ready = true;
 
             // Start game
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Play Lady
             // Play Lady
@@ -172,7 +172,7 @@ describe('Turn-Based Ability Cleanup', () => {
             const ink = p1.addCardToZone({ id: 3003, name: 'Ink', inkwell: true } as any, ZoneType.Inkwell);
             ink.ready = true;
 
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Play Mowgli - should trigger Lady's ability
             await harness.turnManager.resolveAction({
@@ -240,10 +240,10 @@ describe('Turn-Based Ability Cleanup', () => {
             const abilities = parseToAbilityDefinition(ariel);
             expect(abilities[0].duration).toBe('permanent');
 
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Pass turn
-            harness.turnManager.resolveAction({
+            await harness.turnManager.resolveAction({
                 type: ActionType.PassTurn,
                 playerId: harness.p1Id
             });
@@ -286,10 +286,10 @@ describe('Turn-Based Ability Cleanup', () => {
 
             // Abilities will be auto-registered
 
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Pass turn - both temporary abilities should be cleaned up
-            harness.turnManager.resolveAction({
+            await harness.turnManager.resolveAction({
                 type: ActionType.PassTurn,
                 playerId: harness.p1Id
             });

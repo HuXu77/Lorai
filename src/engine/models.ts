@@ -238,6 +238,8 @@ export interface CostReduction {
     filter: string; // e.g., 'character', 'action', 'all'
     duration: 'one_use' | 'until_end_of_turn';
     sourceId: string;
+    /** "…for the next character you shift" */
+    shiftOnly?: boolean;
 }
 
 export interface CardModification {

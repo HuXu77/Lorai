@@ -8,12 +8,12 @@ describe('Quick Wins Verification', () => {
     let player1: string;
     let player2: string;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         game = new GameStateManager();
         player1 = game.addPlayer('Player 1');
         player2 = game.addPlayer('Player 2');
         turnManager = new TurnManager(game);
-        turnManager.startGame(player1);
+        await turnManager.startGame(player1);
     });
 
     it('should reduce damage with Resist', () => {

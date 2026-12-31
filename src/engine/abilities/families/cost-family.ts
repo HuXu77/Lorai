@@ -48,7 +48,8 @@ export class CostFamilyHandler extends BaseFamilyHandler {
                 amount,
                 filter: effFilter,
                 duration: effDuration,
-                source: context.abilityName || 'Effect'
+                source: context.abilityName || 'Effect',
+                ...(effect.target?.shiftOnly && { shiftOnly: true }),
             });
             this.turnManager.logger.info(`[CostFamily] Added cost reduction for ${player.name}: -${amount} (filter: ${JSON.stringify(effFilter)}, duration: ${effDuration})`);
             return;

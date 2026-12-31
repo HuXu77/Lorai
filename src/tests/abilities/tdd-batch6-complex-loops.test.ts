@@ -69,7 +69,7 @@ describe('TDD Batch 6: Complex Loops', () => {
                 p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             }
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             await harness.turnManager.resolveAction({
                 type: ActionType.PlayCard,

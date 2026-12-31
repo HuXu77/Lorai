@@ -17,10 +17,8 @@ export const CARD_MOVED = 'card_moved';
 
 /**
  * Why a card moved, where the zones alone are ambiguous. 'played': an action goes Hand → Discard
- * just like a discard does, and a permanent put into play was not played. 'undo': puts back a card
- * whose play failed, so nothing happened.
- */
-export type MoveReason = 'played' | 'undo';
+ * just like a discard does, and a permanent put into play was not played. */
+export type MoveReason = 'played';
 
 export interface TurnLogCard {
     instanceId: string;
@@ -82,8 +80,7 @@ export function gameOf(player: object): GameState | undefined {
 }
 
 /**
- * The log of the turn each event happened in. passTurn does not wait for end-of-turn triggers, so
- * the second of them is checked after the next turn has begun and must still see its own turn.
+ * The log of the turn each event happened in, so that an ability checked late still sees its own turn.
  */
 const logOfEvent = new WeakMap<object, TurnLog>();
 
@@ -113,7 +110,7 @@ export function recordTurnEvent(turnManager: any, event: string, context: any): 
 }
 
 export function recordMove(player: any, card: any, from: ZoneType, to: ZoneType, reason?: MoveReason): void {
-    if (from === to || reason === 'undo') return;
+    if (from === to && !reason) return; // an action played from the discard ends up there again
     currentLog(gameOfPlayer.get(player))?.entries.push({
         event: CARD_MOVED, playerId: player.id, card: snapshot(card), from, to, reason,
     });

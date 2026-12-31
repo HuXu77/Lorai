@@ -82,14 +82,14 @@ async function main() {
         });
     });
 
-    turnManager.startGame(p1Id);
+    await turnManager.startGame(p1Id);
 
     logger.info('\n--- Welcome to Lorcana CLI ---');
     logger.info('Commands: ink <idx>, play <idx>, quest <idx>, challenge <atkIdx> <defIdx>, pass, quit');
 
     const prompt = () => {
         renderState(game, p1Id);
-        rl.question('> ', (line) => {
+        rl.question('> ', async (line) => {
             const args = line.trim().split(' ');
             const cmd = args[0].toLowerCase();
 
@@ -99,7 +99,7 @@ async function main() {
             }
 
             try {
-                handleCommand(cmd, args.slice(1), turnManager, game, p1Id, logger);
+                await handleCommand(cmd, args.slice(1), turnManager, game, p1Id, logger);
             } catch (e) {
                 logger.error('Error:', e);
             }
@@ -110,18 +110,18 @@ async function main() {
                 // Simple AI: Ink first card, Play first playable, Pass
                 const ai = game.getPlayer(p2Id);
                 if (ai.hand.length > 0 && ai.hand[0].inkwell) {
-                    turnManager.resolveAction({ type: ActionType.InkCard, playerId: p2Id, cardId: ai.hand[0].instanceId });
+                    await turnManager.resolveAction({ type: ActionType.InkCard, playerId: p2Id, cardId: ai.hand[0].instanceId });
                 }
                 const playable = ai.hand.find(c => c.cost <= ai.inkwell.filter(i => i.ready).length);
                 if (playable) {
-                    turnManager.resolveAction({ type: ActionType.PlayCard, playerId: p2Id, cardId: playable.instanceId });
+                    await turnManager.resolveAction({ type: ActionType.PlayCard, playerId: p2Id, cardId: playable.instanceId });
                 }
                 // Quest with everyone
-                ai.play.filter(c => c.ready).forEach(c => {
-                    turnManager.resolveAction({ type: ActionType.Quest, playerId: p2Id, cardId: c.instanceId });
-                });
+                for (const c of ai.play.filter(c => c.ready)) {
+                    await turnManager.resolveAction({ type: ActionType.Quest, playerId: p2Id, cardId: c.instanceId });
+                }
 
-                turnManager.resolveAction({ type: ActionType.PassTurn, playerId: p2Id });
+                await turnManager.resolveAction({ type: ActionType.PassTurn, playerId: p2Id });
             }
 
             prompt();
@@ -174,13 +174,13 @@ function renderState(game: GameStateManager, playerId: string) {
     console.log('='.repeat(40));
 }
 
-function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameStateManager, playerId: string, logger: GameLogger) {
+async function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameStateManager, playerId: string, logger: GameLogger) {
     const p = game.getPlayer(playerId);
     const oppId = Object.keys(game.state.players).find(id => id !== playerId)!;
     const opp = game.getPlayer(oppId);
 
     if (cmd === 'pass') {
-        tm.resolveAction({ type: ActionType.PassTurn, playerId });
+        await tm.resolveAction({ type: ActionType.PassTurn, playerId });
         return;
     }
 
@@ -190,7 +190,7 @@ function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameS
             logger.warn('Invalid index');
             return;
         }
-        tm.resolveAction({ type: ActionType.InkCard, playerId, cardId: p.hand[idx].instanceId });
+        await tm.resolveAction({ type: ActionType.InkCard, playerId, cardId: p.hand[idx].instanceId });
         return;
     }
 
@@ -200,7 +200,7 @@ function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameS
             logger.warn('Invalid index');
             return;
         }
-        tm.resolveAction({ type: ActionType.PlayCard, playerId, cardId: p.hand[idx].instanceId });
+        await tm.resolveAction({ type: ActionType.PlayCard, playerId, cardId: p.hand[idx].instanceId });
         return;
     }
 
@@ -210,7 +210,7 @@ function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameS
             logger.warn('Invalid index');
             return;
         }
-        tm.resolveAction({ type: ActionType.Quest, playerId, cardId: p.play[idx].instanceId });
+        await tm.resolveAction({ type: ActionType.Quest, playerId, cardId: p.play[idx].instanceId });
         return;
     }
 
@@ -227,7 +227,7 @@ function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameS
             return;
         }
 
-        tm.resolveAction({
+        await tm.resolveAction({
             type: ActionType.Challenge,
             playerId,
             cardId: p.play[atkIdx].instanceId,
@@ -237,7 +237,7 @@ function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameS
     }
 
     if (cmd === 'concede') {
-        tm.resolveAction({ type: ActionType.Concede, playerId });
+        await tm.resolveAction({ type: ActionType.Concede, playerId });
         return;
     }
 
@@ -254,7 +254,7 @@ function handleCommand(cmd: string, args: string[], tm: TurnManager, game: GameS
             return;
         }
 
-        tm.resolveAction({
+        await tm.resolveAction({
             type: ActionType.UseAbility,
             playerId,
             cardId: p.play[idx].instanceId,

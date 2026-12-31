@@ -12,12 +12,12 @@ describe('Maleficent - Biding Her Time', () => {
     let turnManager: TurnManager;
     let card: CardInstance;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         game = new GameStateManager();
         player = game.getPlayer(game.addPlayer('Player 1'));
         opponent = game.getPlayer(game.addPlayer('Player 2'));
         turnManager = new TurnManager(game);
-        turnManager.startGame(player.id);
+        await turnManager.startGame(player.id);
         
         // Setup card
         card = player.addCardToZone({

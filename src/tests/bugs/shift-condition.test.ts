@@ -31,7 +31,7 @@ describe('APP-608: Shift Condition Silently Dropped', () => {
             harness.createCard(harness.p1Id, { name: 'Deck Card 2', type: CardType.Character, cost: 1 })
         ];
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         // 1. Play bouncer1 NORMALLY (not shifted)
         // Starts with 2 cards in hand (bouncer1, bouncer2).

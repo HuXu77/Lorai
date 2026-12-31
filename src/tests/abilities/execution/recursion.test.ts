@@ -1,5 +1,5 @@
 import { EffectExecutor } from '../../../engine/abilities/executor';
-import { GameStateManager } from '../../../engine/state';
+import { GameStateManager, moveCardToZone } from '../../../engine/state';
 import { TurnManager } from '../../../engine/actions';
 import { Player, ZoneType } from '../../../engine/models';
 import { GameEvent } from '../../../engine/abilities/events';
@@ -136,6 +136,7 @@ describe('Executor: Recursion & Zone Transitions', () => {
                 free: true
             } as any;
 
+            (executor as any).turnManager.playCard = async (p: any, id: string) => moveCardToZone(p, p.discard.find((c: any) => c.instanceId === id), ZoneType.Play);
             await executor.execute(effect, {
                 player: p1,
                 card: card,  // Pass the card in discard as context.card

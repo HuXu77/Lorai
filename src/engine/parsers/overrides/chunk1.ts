@@ -280,7 +280,7 @@ export const chunk1Overrides: Record<string, any[]> = {
           options: [
             {
               label: "Play top card as if in hand",
-              effects: [{ type: "play_revealed_card_for_free" }]
+              effects: [{ type: "play_revealed_card_for_free", free: false, otherwise: "discard" }]
             },
             {
               label: "Put in discard",

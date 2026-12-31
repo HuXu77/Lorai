@@ -11,14 +11,14 @@ describe('Heuristic Bot Scenarios', () => {
     let playerId: string;
     let opponentId: string;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         game = new GameStateManager();
         turnManager = new TurnManager(game);
         playerId = game.addPlayer('Bot');
         opponentId = game.addPlayer('Opponent');
         bot = new HeuristicBot(turnManager);
         bot.onGameStart(playerId, game.state);
-        turnManager.startGame(playerId);
+        await turnManager.startGame(playerId);
     });
 
     it('Puzzle 1: Lethal - Should quest for win instead of trading', async () => {

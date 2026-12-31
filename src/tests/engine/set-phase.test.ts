@@ -17,7 +17,7 @@ describe('Turn Phase: Set', () => {
         
         const emitSpy = vi.spyOn(harness.turnManager.abilitySystem, 'emitEvent');
 
-        executeSetPhase(harness.turnManager, p1);
+        await executeSetPhase(harness.turnManager, p1);
 
         expect(emitSpy).toHaveBeenCalledWith(GameEvent.TURN_START, expect.objectContaining({
             player: p1,
@@ -35,7 +35,7 @@ describe('Turn Phase: Set', () => {
             { id: 3, name: 'Character 1', type: CardType.Character, lore: 1 } as any // Characters do NOT generate lore automatically
         ];
 
-        executeSetPhase(harness.turnManager, p1);
+        await executeSetPhase(harness.turnManager, p1);
 
         expect(p1.lore).toBe(3); // 1 + 2 (from locations only)
     });
@@ -63,7 +63,7 @@ describe('Turn Phase: Set', () => {
         
         p1.play = [card];
 
-        executeSetPhase(harness.turnManager, p1);
+        await executeSetPhase(harness.turnManager, p1);
 
         // Should resolve the mandatory damage effect
         expect(resolveSpy).toHaveBeenCalledWith(p1, card.parsedEffects[0], card);

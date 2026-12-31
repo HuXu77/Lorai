@@ -48,6 +48,9 @@ export class EventBus {
                 if (context.event === GameEvent.CARD_CHALLENGES && (context as any).target?.type === 'Location'
                     && /\bchallenges? an?(?:other)? [^.,]*character/i.test(triggeredAbility.rawText ?? '')) return false;
 
+                // "Whenever a card is put into YOUR inkwell": every such card says so.
+                if (context.event === GameEvent.CARD_INKED && context.player && context.player.id !== this.card.ownerId) return false;
+
                 // Check trigger filter
                 if (triggeredAbility.triggerFilter) {
                     const filter = triggeredAbility.triggerFilter;
@@ -117,7 +120,7 @@ export class EventBus {
                     if (filter.exerted && (context.card?.ready ?? true)) return false;
 
                     // "When you play a Floodborn character on this card" (Hiro Hamada - Future Champion)
-                    if (filter.playedOn === 'self' && context.shiftedOnto !== this.card) return false;
+                    if (filter.playedOn === 'self' && !context.shiftedOnto?.includes(this.card)) return false;
 
                     // "Whenever you play a second action in a turn"
                     if (filter.nthThisTurn && turnEntries({ game: context.gameState }, context.event, context)

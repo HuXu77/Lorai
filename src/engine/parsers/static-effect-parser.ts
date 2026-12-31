@@ -226,7 +226,8 @@ export function parseStaticEffects(text: string): any[] {
             reductionPerCard: reduction,
             filter: describeCards(forEachDiscardCostReductionMatch[1]),
             location: 'discard',
-            appliesTo: 'self'
+            appliesTo: 'self',
+            ...(/using (?:his|her|their|its) shift ability/i.test(text) && { shiftOnly: true }), // Belle - Mechanic Extraordinaire
         });
         return effects;
     }

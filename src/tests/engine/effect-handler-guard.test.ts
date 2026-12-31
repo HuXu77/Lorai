@@ -34,12 +34,8 @@ const STUBS: string[] = [
 /** ⚠️ On static abilities, and no engine code outside the parsers knows the type. */
 const UNREAD_STATIC: string[] = [
     'allow_ink_from_discard', 'alternative_name', 'cant_lose_lore',
-    'cant_use_battleground_abilities', 'combo_shift',
-    'cost_increase',
-    'deck_building_ignore_ink_restriction',
-    'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'duo_shift', 'enter_play_exerted',
-    'grant_classification', 'grant_inkwell',
-    'madrigal_shift', 'potato_shift', 'rule_modification',
+    'cant_use_battleground_abilities', 'cost_increase', 'deck_building_ignore_ink_restriction',
+    'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'enter_play_exerted', 'grant_classification', 'grant_inkwell', 'rule_modification',
 ];
 
 /** Not things to do: who can sing the song, and what the card itself costs (getModifiedCost). */
@@ -97,7 +93,8 @@ const CONSUMERS = (function readAll(dir: string): string {
             ? fs.readFileSync(file, 'utf8') : '';
     }).join('\n');
 })(ENGINE);
-const isMentioned = (type: string) => METADATA.has(type) || CONSUMERS.includes(`'${type}'`) || CONSUMERS.includes(`"${type}"`);
+/** canShift recognizes every variant of Shift by its ending. */
+const isMentioned = (type: string) => METADATA.has(type) || type.endsWith('_shift') || CONSUMERS.includes(`'${type}'`) || CONSUMERS.includes(`"${type}"`);
 
 /** Where an effect holds other effects. Targets, filters, costs and conditions have types too. */
 const NESTED = ['effects', 'effect', 'else', 'then', 'otherwise', 'options', 'choices', 'action', 'base_action',

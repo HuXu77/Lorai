@@ -28,15 +28,15 @@ describe('Full Game Flow Integration', () => {
             expect(p2.lore).toBe(0);
         });
 
-        it('should start with correct phase', () => {
-            harness.turnManager.startGame(harness.p1Id);
+        it('should start with correct phase', async () => {
+            await harness.turnManager.startGame(harness.p1Id);
             expect(harness.game.state.phase).toBe(Phase.Main);
         });
     });
 
     describe('Turn Sequence', () => {
-        it('should progress through turn phases correctly', () => {
-            harness.turnManager.startGame(harness.p1Id);
+        it('should progress through turn phases correctly', async () => {
+            await harness.turnManager.startGame(harness.p1Id);
 
             // First turn player should skip draw (first turn rule)
             // Verify we're in Main phase after startTurn
@@ -44,29 +44,29 @@ describe('Full Game Flow Integration', () => {
             expect(harness.game.state.turnPlayerId).toBe(harness.p1Id);
         });
 
-        it('should switch players on pass turn', () => {
-            harness.turnManager.startGame(harness.p1Id);
-            harness.turnManager.passTurn(harness.p1Id);
+        it('should switch players on pass turn', async () => {
+            await harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.passTurn(harness.p1Id);
 
             expect(harness.game.state.turnPlayerId).toBe(harness.p2Id);
         });
 
-        it('should increment turn count correctly', () => {
-            harness.turnManager.startGame(harness.p1Id);
+        it('should increment turn count correctly', async () => {
+            await harness.turnManager.startGame(harness.p1Id);
             expect(harness.game.state.turnCount).toBe(1);
 
-            harness.turnManager.passTurn(harness.p1Id);
+            await harness.turnManager.passTurn(harness.p1Id);
             // Turn count increments when turn passes
             expect(harness.game.state.turnCount).toBe(2);
 
-            harness.turnManager.passTurn(harness.p2Id);
+            await harness.turnManager.passTurn(harness.p2Id);
             expect(harness.game.state.turnCount).toBe(3);
         });
     });
 
     describe('Basic Actions', () => {
-        beforeEach(() => {
-            harness.turnManager.startGame(harness.p1Id);
+        beforeEach(async () => {
+            await harness.turnManager.startGame(harness.p1Id);
         });
 
         it('should ink a card successfully', () => {
@@ -163,7 +163,7 @@ describe('Full Game Flow Integration', () => {
     describe('Quest and Lore', () => {
         it('should gain lore when questing', async () => {
             const p1 = harness.game.getPlayer(harness.p1Id);
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Add ready character from previous turn
             const char = p1.addCardToZone({
@@ -189,7 +189,7 @@ describe('Full Game Flow Integration', () => {
         it('should apply damage in challenge', async () => {
             const p1 = harness.game.getPlayer(harness.p1Id);
             const p2 = harness.game.getPlayer(harness.p2Id);
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // P1 attacker - ready
             const attacker = p1.addCardToZone({
@@ -227,7 +227,7 @@ describe('Full Game Flow Integration', () => {
     describe('Win Condition', () => {
         it('should set winner when reaching 20 lore', async () => {
             const p1 = harness.game.getPlayer(harness.p1Id);
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Set lore close to win
             p1.lore = 19;

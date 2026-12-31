@@ -30,7 +30,7 @@ describe('legacy conditions on triggered abilities', () => {
         h.setDeck(h.p2Id, Array(10).fill(FILLER));
         h.setHand(h.p1Id, []);
         h.setHand(h.p2Id, []);
-        h.setTurn(h.p1Id);
+        await h.setTurn(h.p1Id);
         p1.hand = [];
     }
 

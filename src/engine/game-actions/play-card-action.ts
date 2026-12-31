@@ -1,7 +1,7 @@
 /**
  * Play Card Action Handler
  * 
- * Handles playing cards from hand:
+ * Every card that is played goes through here, whether a player takes the action or an effect plays it:
  * - Shift: Play onto existing character with reduced cost
  * - Sing: Use characters to pay for Song cards
  * - Normal Play: Pay ink cost and put into play/discard
@@ -9,7 +9,7 @@
  */
 
 import { matchesFilter } from '../abilities/card-filter';
-import { costReductionCovers } from '../cost-reductions';
+import { spendCostReductions } from '../cost-reductions';
 import { recordSingers } from '../conditions';
 import { keepLocationOnShift } from './move-to-location';
 import { moveCardToZone, PlayerState } from '../state';
@@ -18,7 +18,7 @@ import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 import { chooseAndDiscard } from '../effects/discard';
 import { alternativeCost, payAlternativeCost } from './alternative-cost';
-import { canPlayCard, shiftAbility, shiftDiscard } from '../turn-manager/card-play-helpers';
+import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -34,6 +34,39 @@ type PreparedPlay =
         requiredSingingValue: number;
     };
 
+export interface PlayOptions {
+    /** Without paying its cost. */
+    free?: boolean;
+    /** An effect plays the card: from wherever it is, and in any phase. */
+    byEffect?: boolean;
+    /** "… and it enters play exerted." */
+    exerted?: boolean;
+}
+
+/**
+ * Actions still resolving. The engine puts an action into the discard first, but by the rules it gets
+ * there only when it is over: it can't choose itself (We Know the Way would play itself for ever).
+ */
+const resolving = new WeakSet<object>();
+export const isResolving = (card: object) => resolving.has(card);
+
+async function resolveActionCard(turnManager: TurnManager, card: CardInstance, player: PlayerState, target?: any, payload?: any) {
+    resolving.add(card);
+    try {
+        await turnManager.abilitySystem.executeActionCard(card, player, target, payload);
+    } finally {
+        resolving.delete(card);
+    }
+}
+
+/** The card a player can play: from their hand, and by an effect from any of their zones or under one of their cards. */
+function findPlayable(player: PlayerState, cardId: string, byEffect?: boolean): CardInstance | undefined {
+    const zones = byEffect
+        ? [player.hand, player.discard, player.deck, player.inkwell, player.play.flatMap(host => host.meta?.cardsUnder ?? [])]
+        : [player.hand];
+    return zones.flat().find(c => c.instanceId === cardId);
+}
+
 /**
  * Execute play card action
  * 
@@ -45,7 +78,6 @@ type PreparedPlay =
  * @param targetId - Optional: ID of target for the card's effect
  * @param payload - Optional: Additional data for effects
  * @param singerIds - Optional: Array of singer IDs for multi-singer Songs
- * @param options - Optional: { free?: boolean } for playing without cost
  * @returns True if card was played successfully
  */
 export async function executePlayCard(
@@ -57,11 +89,11 @@ export async function executePlayCard(
     targetId?: string,
     payload?: any,
     singerIds?: string[],
-    options?: { free?: boolean }
+    options?: PlayOptions
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
-    const card = player.hand.find(c => c.instanceId === cardId)
+    const card = findPlayable(player, cardId, options?.byEffect)
         ?? player.discard.find(c => c.instanceId === cardId && turnManager.abilitySystem.playFromDiscard(c));
     const fromDiscard = card?.zone === ZoneType.Discard;
     const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
@@ -74,6 +106,7 @@ export async function executePlayCard(
     const validationOptions: PlayCardValidationOptions = prepared.mode === 'normal'
         ? {
             mode: 'normal',
+            byEffect: options?.byEffect,
             phase: game.state.phase,
             activeEffects: game.state.activeEffects,
             fromDiscard,
@@ -150,24 +183,19 @@ function preparePlay(
     card: CardInstance,
     shiftTargetId: string | undefined,
     singerIds: string[],
-    options?: { free?: boolean }
+    options?: PlayOptions
 ): PreparedPlay {
     const abilitySystem = turnManager.abilitySystem;
 
     if (shiftTargetId) {
         const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
         const shiftEffect = shiftAbility(turnManager, player, card);
-        const baseShiftCost = shiftEffect
-            ? (shiftEffect.amount !== undefined ? shiftEffect.amount : (shiftEffect.value || 0))
-            : 0;
 
         return {
             mode: 'shift',
             shiftTarget,
             shiftEffect,
-            effectiveCost: shiftEffect
-                ? abilitySystem.getModifiedShiftCost(card, player, baseShiftCost, shiftTarget)
-                : baseShiftCost,
+            effectiveCost: shiftEffect ? shiftCost(turnManager, player, card, shiftTarget) : 0,
         };
     }
 
@@ -226,6 +254,37 @@ function applyNextCardModifiers(turnManager: TurnManager, player: PlayerState, c
     }
 }
 
+/** The second character a Duo or Combo Shift goes on top of. Duo needs both, Combo may go on one of them alone. */
+async function chooseShiftPartner(turnManager: TurnManager, player: PlayerState, card: CardInstance, target: CardInstance): Promise<CardInstance | undefined> {
+    const partners = shiftPartners(card, target, player.play);
+    const needed = isDuoShift(card);
+    if (partners.length === 0 || (needed && partners.length === 1)) return partners[0];
+    const response = await turnManager.requestChoice({
+        id: `shift_partner_${card.instanceId}_${Date.now()}`,
+        type: ChoiceType.TARGET_CHARACTER,
+        playerId: player.id,
+        prompt: needed
+            ? `Choose the other character to put ${card.name} on top of`
+            : `You may also put ${card.name} on top of a second character`,
+        options: partners.map(partner => ({
+            id: partner.instanceId, display: partner.fullName || partner.name, card: partner, valid: true,
+        })),
+        min: needed ? 1 : 0,
+        max: 1,
+        optional: !needed,
+        source: { card, player, abilityName: 'Shift' },
+        timestamp: Date.now(),
+    } as ChoiceRequest);
+    return partners.find(partner => partner.instanceId === response?.selectedIds?.[0]) ?? (needed ? partners[0] : undefined);
+}
+
+/** `top` with `below` at the bottom of its stack. */
+function stackOnto(top: CardInstance, below: CardInstance): void {
+    let last = top;
+    while (last.meta?.shiftedUnder) last = last.meta.shiftedUnder;
+    last.meta = { ...last.meta, shiftedUnder: below };
+}
+
 /**
  * Handle Shift: Play card onto existing character with reduced cost
  */
@@ -234,11 +293,14 @@ async function handleShift(
     player: PlayerState,
     card: CardInstance,
     shiftTarget: CardInstance,
-    shiftCost: number,
+    inkCost: number,
     payload?: any
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
+
+    const partner = await chooseShiftPartner(turnManager, player, card, shiftTarget);
+    const covered = partner ? [shiftTarget, partner] : [shiftTarget];
 
     // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
     const discard = shiftDiscard(player, card);
@@ -253,10 +315,12 @@ async function handleShift(
         }
     }
 
+    spendCostReductions(player, card, true);
+
     // Pay ink
     let paid = 0;
     for (const ink of player.inkwell) {
-        if (ink.ready && paid < shiftCost) {
+        if (ink.ready && paid < inkCost) {
             ink.ready = false;
             paid++;
         }
@@ -268,18 +332,26 @@ async function handleShift(
     player.play[targetIndex] = card;
     moveCardToZone(player, card, ZoneType.Play, 'played');
 
-    // Inherit state
-    card.ready = shiftTarget.ready && !entersExerted;
-    card.damage = shiftTarget.damage;
-    card.turnPlayed = shiftTarget.turnPlayed; // Inherit drying status
+    // Inherit state: of two characters, exerted and drying win (rule 8.10.4.2)
+    card.ready = covered.every(c => c.ready) && !entersExerted;
+    card.damage = covered.reduce((sum, c) => sum + c.damage, 0);
+    card.turnPlayed = Math.max(...covered.map(c => c.turnPlayed));
     keepLocationOnShift(card, shiftTarget);
-    card.meta = { ...shiftTarget.meta, shiftedUnder: shiftTarget };
+    // What the covered character did with its own abilities says nothing about the new card's
+    const { usedAbilities, triggeredThisTurn, lastBanishedForCost, ...kept } = (shiftTarget.meta ?? {}) as any;
+    card.meta = { ...kept, shiftedUnder: shiftTarget };
+    if (partner) {
+        player.play = player.play.filter(c => c !== partner);
+        const under = covered.flatMap(c => c.meta?.cardsUnder ?? []);
+        if (under.length) card.meta!.cardsUnder = under;
+        stackOnto(shiftTarget, partner);
+    }
     applyNextCardModifiers(turnManager, player, card);
 
     // CRITICAL FIX: Update ability system
     // 1. Unregister the old card (remove its listeners)
     if (abilitySystem) {
-        abilitySystem.unregisterCard(shiftTarget);
+        covered.forEach(c => abilitySystem.unregisterCard(c));
     }
 
     // 2. Register the new card (add its listeners)
@@ -287,7 +359,7 @@ async function handleShift(
         abilitySystem.registerCard(card);
     }
 
-    logger.action(player.name, `Shifted ${card.name} onto ${shiftTarget.name}`, {
+    logger.action(player.name, `Shifted ${card.name} onto ${covered.map(c => c.name).join(' and ')}`, {
         card,
         cost: paid,
         shiftTarget: shiftTarget,
@@ -295,17 +367,17 @@ async function handleShift(
     });
 
     // "When you play a Floodborn character on this card": all the covered card still listens for
-    shiftTarget.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
-        .forEach((ability: any) => abilitySystem.registerAbility(shiftTarget, ability));
+    covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
+        .forEach((ability: any) => abilitySystem.registerAbility(c, ability)));
 
     // Emit CARD_PLAYED event (triggers abilities registered via event system)
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
         card,
         player,
         wasShifted: true,
-        shiftedOnto: shiftTarget
+        shiftedOnto: covered
     });
-    abilitySystem.unregisterCard(shiftTarget);
+    covered.forEach(c => abilitySystem.unregisterCard(c));
 
     // A shifted character also enters play (self-gated in the bus).
     await abilitySystem.emitEvent(GameEvent.CARD_ENTERS_PLAY, {
@@ -331,6 +403,8 @@ async function handleSing(
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
 
+    spendCostReductions(player, card);
+
     // Exert all singers
     singers.forEach(s => {
         s.ready = false;
@@ -344,7 +418,7 @@ async function handleSing(
     const targetCard = await resolveTarget(turnManager, targetId);
 
     // Execute action card abilities
-    await abilitySystem.executeActionCard(card, player, targetCard, payload);
+    await resolveActionCard(turnManager, card, player, targetCard, payload);
 
     // Emit event
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
@@ -390,7 +464,7 @@ async function handleNormalPlay(
     effectiveCost: number,
     targetId?: string,
     payload?: any,
-    options?: { free?: boolean }
+    options?: PlayOptions
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
@@ -399,20 +473,7 @@ async function handleNormalPlay(
         logger.debug(`Playing ${card.name} for free.`);
     }
 
-    // Consume one-use cost reductions
-    if (player.costReductions && player.costReductions.length > 0) {
-        const applicableReductions = player.costReductions.filter(r => costReductionCovers(r, card));
-
-        if (applicableReductions.length > 0) {
-            player.costReductions = player.costReductions.filter(r => {
-                if (applicableReductions.includes(r) && r.duration === 'one_use') {
-                    return false;
-                }
-                return true;
-            });
-            logger.debug(`[${player.name}] Consumed ${applicableReductions.length} cost reductions.`);
-        }
-    }
+    spendCostReductions(player, card);
 
     // Pay cost
     let paid = 0;
@@ -423,8 +484,8 @@ async function handleNormalPlay(
         }
     }
 
-    // Move card from hand to its destination before resolving targets.
-    const entersExerted = turnManager.abilitySystem.playFromDiscard(card)?.entersExerted;
+    // Move card to its destination before resolving targets.
+    const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
 
@@ -435,7 +496,7 @@ async function handleNormalPlay(
     if (card.type === CardType.Action) {
         return handleActionCard(turnManager, player, card, targetCard, targetPlayer, payload);
     } else {
-        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, payload, entersExerted);
+        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, entersExerted);
     }
 }
 
@@ -461,7 +522,7 @@ async function handleActionCard(
     });
 
     // Execute Action Card Abilities
-    await abilitySystem.executeActionCard(card, player, targetCard || targetPlayer, payload);
+    await resolveActionCard(turnManager, card, player, targetCard || targetPlayer, payload);
 
     // Emit CARD_PLAYED event
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
@@ -497,14 +558,13 @@ async function handlePermanentCard(
     card: CardInstance,
     targetCard?: CardInstance,
     targetPlayer?: any,
-    payload?: any,
-    playedExerted = false
+    exerted?: boolean
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
     const abilitySystem = turnManager.abilitySystem;
 
-    const entersExerted = playedExerted || card.parsedEffects?.some((e: any) => e.action === 'enters_play_exerted' || e.type === 'enters_play_exerted'
+    const entersExerted = exerted || card.parsedEffects?.some((e: any) => e.action === 'enters_play_exerted' || e.type === 'enters_play_exerted'
         || (e.effects?.some(exertsItselfOnEntry) && abilitySystem.isGateOpen(e, card)))
         || abilitySystem.isRestricted('enter_play_ready', card);
 

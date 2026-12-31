@@ -2,12 +2,12 @@
  * Ink Action Handler
  * 
  * Moves a card from hand to inkwell, providing resources for playing cards.
- * Players may ink one card per turn.
+ * Players may ink one card per turn; what effects put there does not count (rule 4.2.3.2).
+ * The ability system announces every card that enters an inkwell (`cardMoved`).
  */
 
 import { moveCardToZone, PlayerState } from '../state';
 import { ZoneType } from '../models';
-import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 
 /**
@@ -48,15 +48,6 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
         cardId: card.instanceId,
         // UI can resolve image path from card name/ID
     });
-
-    // Emit CARD_INKED event (fire-and-forget to preserve sync behavior)
-    turnManager.abilitySystem.emitEvent(GameEvent.CARD_INKED, {
-        event: GameEvent.CARD_INKED,
-        card: card,
-        sourceCard: card,
-        player: player,
-        timestamp: Date.now()
-    }).catch(e => logger.error('Error emitting CARD_INKED', e));
 
     return true;
 }

@@ -53,7 +53,7 @@ describe('Finnick Log Verbosity', () => {
         }
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
         logEntries.length = 0;
         gameState = new GameStateManager();
         turnManager = new TurnManager(gameState, mockLogger as any);
@@ -61,7 +61,7 @@ describe('Finnick Log Verbosity', () => {
         const p2Id = gameState.addPlayer('Player 2');
         player1 = gameState.getPlayer(p1Id);
         player2 = gameState.getPlayer(p2Id);
-        turnManager.startGame(p1Id);
+        await turnManager.startGame(p1Id);
     });
 
     it('should log ability trigger and return to hand action for Finnick', async () => {

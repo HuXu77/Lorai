@@ -80,7 +80,7 @@ describe('TDD Batch 5: Variable Logic', () => {
                 p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             }
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
             const initialLore = p1.lore;
 
             await harness.turnManager.resolveAction({
@@ -126,7 +126,7 @@ describe('TDD Batch 5: Variable Logic', () => {
                 p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             }
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             // Mock choice
             harness.mockChoice(p1.id, [target.instanceId]);

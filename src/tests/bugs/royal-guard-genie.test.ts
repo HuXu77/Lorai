@@ -20,7 +20,7 @@ describe("Royal Guard & Genie Bugs", () => {
 
         expect(guardInstance.name).toContain("Royal Guard");
 
-        harness.turnManager.startTurn(harness.p1Id);
+        await harness.turnManager.startTurn(harness.p1Id);
 
         const initialChallenger = (guardInstance as any).challenger || 0;
         expect(initialChallenger).toBe(0);
@@ -48,7 +48,7 @@ describe("Royal Guard & Genie Bugs", () => {
         const initialHandSize = p1.hand.length; // 0
 
         // Start turn
-        harness.turnManager.startTurn(harness.p1Id);
+        await harness.turnManager.startTurn(harness.p1Id);
 
         // Quest
         await harness.turnManager.quest(p1, genie.instanceId);

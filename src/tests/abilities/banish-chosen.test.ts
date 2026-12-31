@@ -60,7 +60,7 @@ describe('Banish Chosen Effects', () => {
             ink.ready = true;
         }
 
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Play Dragon Fire targeting Victim
         await turnManager.resolveAction({
@@ -76,8 +76,7 @@ describe('Banish Chosen Effects', () => {
     });
 
     it('should banish chosen character with cost 2 or less', async () => {
-        // "When you play this character, banish chosen opposing character with cost 3 or less."
-        const abilityText = "When you play this character, banish chosen opposing character with cost 3 or less.";
+        const abilityText = "When you play this character, banish chosen character with cost 2 or less.";
         const abilities = [{ type: 'ability', fullText: abilityText }];
 
         const banisher: any = {
@@ -106,12 +105,12 @@ describe('Banish Chosen Effects', () => {
             ink.ready = true;
         }
 
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Try to banish expensive card (Should fail/log error and not banish)
         // Note: In real game, UI filters valid targets. Here we try to force it.
         // The effect logic should check cost limit.
-        turnManager.resolveAction({
+        await turnManager.resolveAction({
             type: ActionType.PlayCard,
             playerId: player1.id,
             cardId: banisherCard.instanceId,
@@ -127,7 +126,7 @@ describe('Banish Chosen Effects', () => {
         // Refill ink (since we spent it)
         player1.inkwell.forEach((c: any) => c.ready = true);
 
-        turnManager.resolveAction({
+        await turnManager.resolveAction({
             type: ActionType.PlayCard,
             playerId: player1.id,
             cardId: banisherCard2.instanceId,

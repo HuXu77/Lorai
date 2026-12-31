@@ -12,7 +12,7 @@ describe('Group 3: Banishment Triggers', () => {
     describe('Draw on Banish (Bruni)', () => {
         it('should draw a card when banished', async () => {
             const player = testHarness.createPlayer('Player 1');
-            testHarness.setTurn(player.id);
+            await testHarness.setTurn(player.id);
 
             // Setup Bruni
             const bruni = testHarness.createCard(player, {
@@ -60,7 +60,7 @@ describe('Group 3: Banishment Triggers', () => {
     describe('Return to Inkwell on Banish (Ludwig Von Drake)', () => {
         it('should put card into inkwell when banished', async () => {
             const player = testHarness.createPlayer('Player 1');
-            testHarness.setTurn(player.id);
+            await testHarness.setTurn(player.id);
 
             // Setup Ludwig
             // Ludwig has "When this character is banished, you may put this card into your inkwell facedown and exerted."
@@ -111,7 +111,7 @@ describe('Group 3: Banishment Triggers', () => {
     describe('Generic Banishment Trigger (Cheshire Cat)', () => {
         it('should trigger generic effect when banished', async () => {
             const player = testHarness.createPlayer('Player 1');
-            testHarness.setTurn(player.id);
+            await testHarness.setTurn(player.id);
 
             // Setup Generic Card
             const generic = testHarness.createCard(player, {

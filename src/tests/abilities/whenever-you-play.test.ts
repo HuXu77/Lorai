@@ -55,7 +55,7 @@ describe('Global Triggers (Whenever you play)', () => {
         // Add card to deck to draw
         player1.addCardToZone({ name: 'Card to Draw' }, ZoneType.Deck);
 
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Play Played Char
         await turnManager.resolveAction({
@@ -100,7 +100,7 @@ describe('Global Triggers (Whenever you play)', () => {
             ink.ready = true;
         }
 
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Play Action targeting Observer (for the buff)
         // Note: Action card itself might need a target, but here it's generic.

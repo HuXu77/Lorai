@@ -465,30 +465,36 @@ export class AbilitySystemManager {
             // Log as EFFECT so it shows in Ability tab
             this.turnManager.logger.effect('AbilitySystem', `🎭 ${triggered.length} ability(ies) triggered by ${event}`, undefined, { triggeredCount: triggered.length, event });
 
-            // passTurn emits TURN_END without awaiting it, so by the time a second ability resolves
-            // the next turn has begun and "this turn" / "your turn" mean something else. Decide all
-            // of them now. Every other event checks conditions as each ability resolves.
-            const checkUpFront = event === GameEvent.TURN_END && !this.useQueue;
-            const filteredTriggers = checkUpFront
-                ? triggered.filter(l => this.conditionsHold(l.ability, l.card, context))
-                : triggered;
-
             if (this.useQueue) {
                 // QUEUED MODE: Add to queue for later resolution
-                for (const listener of filteredTriggers) {
+                for (const listener of triggered) {
                     this.addToQueue(listener.ability, listener.card, context);
                 }
             } else {
                 // IMMEDIATE MODE: Execute right away (current behavior)
-                for (const listener of filteredTriggers) {
-                    this.turnManager.logger.effect(listener.card.name, `triggered ability: "${listener.ability.abilityName || listener.ability.rawText || 'Ability'}"`);
-                    await this.executeAbility(listener.ability, listener.card, context, checkUpFront);
-                }
+                const resolving = (async () => {
+                    for (const listener of triggered) {
+                        this.turnManager.logger.effect(listener.card.name, `triggered ability: "${listener.ability.abilityName || listener.ability.rawText || 'Ability'}"`);
+                        await this.executeAbility(listener.ability, listener.card, context);
+                    }
+                })();
+                this.resolving.add(resolving);
+                await resolving.finally(() => this.resolving.delete(resolving));
             }
         }
     }
 
-    /** Cards leave play and the discard along many paths, so these events come from the one place they all move through. */
+    private resolving = new Set<Promise<void>>();
+
+    /** Wait for every ability still resolving, also those whose event nobody awaited. Never call it from within one. */
+    async settled(): Promise<void> {
+        while (this.resolving.size) await Promise.allSettled([...this.resolving]);
+    }
+
+    /**
+     * Cards leave play and the discard, and enter an inkwell, along many paths, so these events come from
+     * the one place they all move through.
+     */
     private cardMoved(player: any, card: any, from: ZoneType): void {
         // "If this card is in your discard" (Stitch - Experiment 626) also counts if it never was in play.
         if (card.zone === ZoneType.Discard && card.parsedEffects?.some((ability: any) => ability.condition?.type === 'in_discard')) this.registerCard(card);
@@ -497,6 +503,10 @@ export class AbilitySystemManager {
         const failed = (error: any) => this.turnManager.logger.error(`[AbilitySystem] Error after ${card.name} left ${from}`, error);
         if (from === ZoneType.Discard) this.emitEvent(GameEvent.CARD_LEFT_DISCARD, { ...context, event: GameEvent.CARD_LEFT_DISCARD }).catch(failed);
         if (from === ZoneType.Play) this.emitEvent(GameEvent.CARD_LEAVES_PLAY, { ...context, event: GameEvent.CARD_LEAVES_PLAY }).catch(failed);
+        // Whether inked or put there by an effect: no card asks which of the two it was.
+        if (card.zone === ZoneType.Inkwell && from !== ZoneType.Inkwell) {
+            this.emitEvent(GameEvent.CARD_INKED, { ...context, sourceCard: card, event: GameEvent.CARD_INKED }).catch(failed);
+        }
     }
 
     /**
@@ -505,22 +515,20 @@ export class AbilitySystemManager {
     private async executeAbility(
         ability: AbilityDefinition,
         card: any,
-        eventContext: Partial<EventContext>,
-        conditionsChecked = false
+        eventContext: Partial<EventContext>
     ): Promise<void> {
-        return whileResolving(this.turnManager, () => this.resolveAbility(ability, card, eventContext, conditionsChecked));
+        return whileResolving(this.turnManager, () => this.resolveAbility(ability, card, eventContext));
     }
 
     private async resolveAbility(
         ability: AbilityDefinition,
         card: any,
-        eventContext: Partial<EventContext>,
-        conditionsChecked: boolean
+        eventContext: Partial<EventContext>
     ): Promise<void> {
         this.turnManager.logger.debug(`[AbilitySystem] Executing ability: ${ability.rawText}`);
         const triggeredAbility = ability as TriggeredAbility;
 
-        if (!conditionsChecked && !this.conditionsHold(triggeredAbility, card, eventContext)) {
+        if (!this.conditionsHold(triggeredAbility, card, eventContext)) {
             this.turnManager.logger.debug(`   [Condition] Not met for ${card.name}'s ability`);
             return;
         }
@@ -770,11 +778,13 @@ export class AbilitySystemManager {
 
     /**
      * Evaluate cost modifications from static abilities
-     * Used when calculating actual cost to play a card
+     * Used when calculating actual cost to play a card. "You pay N less" also covers a Shift cost
+     * (rule 4.3.2.3), which is then given as `shiftCost`.
      */
-    getModifiedCost(card: any, player: any): number {
+    getModifiedCost(card: any, player: any, shiftCost?: number): number {
+        const shifting = shiftCost !== undefined;
         // PRIORITIZE baseCost if available (SSoT), fallback to cost (legacy/uninitialized)
-        let baseCost = (card.baseCost !== undefined) ? card.baseCost : (card.cost || 0);
+        const baseCost = shiftCost ?? card.baseCost ?? (card.cost || 0);
         let modification = 0;
 
         // CRITICAL FIX: On-demand parsing for cards that haven't been parsed yet
@@ -804,7 +814,7 @@ export class AbilitySystemManager {
                         this.turnManager.logger.debug(`[AbilitySystem] Cost reduction: -${reduction} from ${sourceCard.name}`);
                     }
                     // "You may play items named Microbots for free" (Yokai)
-                    if (effect.type === 'play_for_free' && (effect as any).filter && this.staticApplies(ability, effect, sourceCard)
+                    if (!shifting && effect.type === 'play_for_free' && (effect as any).filter && this.staticApplies(ability, effect, sourceCard)
                         && this.cardMatchesFilter(card, (effect as any).filter, ctxOf(sourceCard))) return 0;
 
                     // Handle modify_stats with cost field (legacy format)
@@ -830,7 +840,7 @@ export class AbilitySystemManager {
 
                 for (const effect of ability.effects || []) {
                     // "If C, you may play this card for free" (Club Door)
-                    if (effect.type === 'play_for_free' && !effect.filter && !effect.target && !effect.payWith
+                    if (!shifting && effect.type === 'play_for_free' && !effect.filter && !effect.target && !effect.payWith
                         && this.staticApplies(ability, effect, card)) return 0;
 
                     // "If you have a character named Lady in play, you pay 1 ⬡ less to play this character." (Tramp)
@@ -849,7 +859,7 @@ export class AbilitySystemManager {
                     }
 
                     // Handle cost_reduction_per_card (e.g. Kristoff - Reindeer Keeper: "For each song card in your discard")
-                    if (effect.type === 'cost_reduction_per_card' && effect.appliesTo === 'self') {
+                    if (effect.type === 'cost_reduction_per_card' && effect.appliesTo === 'self' && (shifting || !effect.shiftOnly)) {
                         const reductionPerCard = effect.reductionPerCard || 1;
                         const location = effect.location || 'play'; // Default to play if not specified, though 'per_character' covers play usually
                         const zones: Record<string, any[]> = { discard: player.discard, hand: player.hand };
@@ -864,7 +874,7 @@ export class AbilitySystemManager {
 
         // Apply Temporary/Global Cost Reductions (e.g. Lantern, "Your characters cost 1 less")
         if (player.costReductions && player.costReductions.length > 0) {
-            const applicableReductions = player.costReductions.filter((r: any) => costReductionCovers(r, card));
+            const applicableReductions = player.costReductions.filter((r: any) => costReductionCovers(r, card, shifting));
 
             const totalReduction = applicableReductions.reduce((sum: number, r: any) => sum + r.amount, 0);
             modification -= totalReduction;
@@ -894,7 +904,7 @@ export class AbilitySystemManager {
                 for (const effect of ability.effects) {
                     // Handle shift_cost_reduction effect type (cast to any for dynamic checking)
                     const effectAny = effect as any;
-                    if (effectAny.type === 'shift_cost_reduction' && (!effectAny.onto || onto === sourceCard)) {
+                    if (effectAny.type === 'shift_cost_reduction' && (!effectAny.onto || onto?.instanceId === sourceCard.instanceId)) {
                         if (!this.staticApplies(ability, effectAny, sourceCard)) {
                             continue;
                         }
@@ -927,7 +937,7 @@ export class AbilitySystemManager {
             }
         }
 
-        return Math.max(0, baseShiftCost + modification);
+        return this.getModifiedCost(card, player, baseShiftCost + modification);
     }
 
     /**

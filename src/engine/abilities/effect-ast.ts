@@ -127,7 +127,7 @@ export type TargetAST =
     // Rides on a cost_reduction effect ("the next character you play this turn costs 1 less",
     // Lantern). The reduction is registered against the player in cost-family; resolving this
     // target yields no cards by design. filter.cardType names the affected card type.
-    | { type: 'next_card_played', filter?: { cardType?: string } }
+    | { type: 'next_card_played', filter?: { cardType?: string }, shiftOnly?: boolean }
     // APP-612 batch 14 (2026-08-15) — static play-cost MARKER ("pay N less to play <cardType>",
     // Belle's House / Map of Treasure Planet). cardType names the affected type; consumed by
     // getModifiedCost, resolves to no cards by design.
@@ -265,7 +265,7 @@ export type EffectAST =
     | { type: 'exert_characters', amount: number, optional?: boolean }
     | { type: 'play_for_free', filter: any, optional?: boolean }
     | { type: 'play_card', target?: TargetAST, filter?: any, free?: boolean } // APP-612 b25: play a specific hand card (Hades)
-    | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, otherwise?: 'bottom' }
+    | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, free?: false, otherwise?: 'bottom' | 'discard' }
     | { type: 'reveal_top_card', amount?: number }
     | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }
     | { type: 'cost_reduction', amount: number, filter?: { cardType?: string }, duration?: string, condition?: any }
@@ -325,8 +325,6 @@ export type EffectAST =
     | { type: 'cant_ready', target: TargetAST, duration?: string }
     | { type: 'must_challenge', target: TargetAST, duration?: string }
     | { type: 'force_quest', target: TargetAST, duration?: string }
-    | { type: 'unexertable', target: TargetAST, duration?: string }
-    | { type: 'hexproof', target: TargetAST }
     | { type: 'lose_all_abilities', target: TargetAST }
     | { type: 'double_lore', target: TargetAST }
     | { type: 'copy_stats', target: TargetAST, source: TargetAST }

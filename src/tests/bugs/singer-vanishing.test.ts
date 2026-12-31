@@ -40,7 +40,7 @@ describe('Singer Vanishing Bug', () => {
 
         harness.setHand(harness.p1Id, [song]);
         harness.setInk(harness.p1Id, 0); // No ink, must sing
-        harness.setTurn(harness.p1Id);
+        await harness.setTurn(harness.p1Id);
 
         // Verify initial state
         expect(p1.play.length).toBe(1);

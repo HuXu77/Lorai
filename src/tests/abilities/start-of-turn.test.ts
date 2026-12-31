@@ -40,7 +40,7 @@ describe('Start of Turn Triggers', () => {
         player1.lore = 0;
 
         // Start turn 1 (Player 1)
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Wait for async triggers to execute
         await new Promise(resolve => setTimeout(resolve, 10));
@@ -71,7 +71,7 @@ describe('Start of Turn Triggers', () => {
         const initialHandSize = player1.hand.length;
 
         // Start turn 1 (Player 1)
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Wait for async triggers to execute
         await new Promise(resolve => setTimeout(resolve, 10));

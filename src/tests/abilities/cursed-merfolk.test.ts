@@ -69,7 +69,7 @@ describe('Cursed Merfolk - Challenge Trigger', () => {
         } as any, ZoneType.Hand);
 
         // Start game and register abilities
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         // Verify P1 has 2 cards in hand
         expect(p1.hand.length).toBe(2);
@@ -124,7 +124,7 @@ describe('Cursed Merfolk - Challenge Trigger', () => {
 
         p1.addCardToZone({ id: 2001, name: 'Card 1' } as any, ZoneType.Hand);
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         expect(p1.hand.length).toBe(1);
 
@@ -168,7 +168,7 @@ describe('Cursed Merfolk - Challenge Trigger', () => {
         } as any, ZoneType.Play);
 
         // P1 has NO cards in hand
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         expect(p1.hand.length).toBe(0);
 
@@ -231,7 +231,7 @@ describe('Cursed Merfolk - Challenge Trigger', () => {
             cost: 1
         } as any, ZoneType.Hand);
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         expect(p1.hand.length).toBe(1);
         expect(p1.discard.length).toBe(0);

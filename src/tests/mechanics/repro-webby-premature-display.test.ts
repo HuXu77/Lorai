@@ -8,7 +8,7 @@ describe('Webby Premature Stat Buff Reproduction', () => {
     let gameStateManager: GameStateManager;
     let player: any;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         gameStateManager = new GameStateManager();
         turnManager = new TurnManager(gameStateManager);
 
@@ -17,7 +17,7 @@ describe('Webby Premature Stat Buff Reproduction', () => {
         gameStateManager.addPlayer('player-2', 'Player 2');
 
         // Start Game (Initializes state)
-        turnManager.startGame('player-1');
+        await turnManager.startGame('player-1');
 
         player = gameStateManager.getPlayer('player-1');
 

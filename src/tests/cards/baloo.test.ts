@@ -67,7 +67,7 @@ describe('Baloo - von Bruinwald XIII Bug', () => {
         expect(initialLore).toBe(0);
 
         // Start Player 2's turn for challenge
-        harness.turnManager.startTurn(harness.p2Id);
+        await harness.turnManager.startTurn(harness.p2Id);
 
         // Exert Baloo so it can be challenged
         baloo.ready = false;
