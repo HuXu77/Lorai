@@ -468,6 +468,7 @@ export class StateManipulator {
                 this.clearZone(playerId, ZoneType.Play);
                 this.clearZone(playerId, ZoneType.Inkwell);
                 this.clearZone(playerId, ZoneType.Deck);
+                delete this.engine.stateManager.getPlayer(playerId).inkDrops;
             }
 
             // Helper to process card setup
