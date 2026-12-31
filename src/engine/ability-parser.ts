@@ -10,6 +10,7 @@ import { startsWithTrigger } from './parsers/triggered/turn-prefix';
 import { parseActivated } from './parsers/activated-parser';
 import { parseStatic } from './parsers/static-parser';
 import { parseOutcomeAction } from './parsers/outcome-parser';
+import { parseWithInkDrops } from './parsers/ink-drops';
 import { parseKeywords } from './parsers/keyword-parser';
 import { printedCost } from './parsers/ability-cost';
 import { stripAbilityName } from './parsers/ability-cleaner';
@@ -374,6 +375,7 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
     }
 
     // Before the other parsers, which match the first or last sentence and drop the rest.
+    if (parseWithInkDrops(text, card, abilities, parseGatedAbility)) return;
     if (card.type === 'Action' && parseOutcomeAction(text, card, abilities)) return;
 
     // "While C, she gets +1 ◊ and gains “Whenever …”": two abilities under one clause.

@@ -463,6 +463,7 @@ export type EffectAST =
     | { type: 'deck_limit_override', cardName: string, limit?: number }
     | { type: 'ink', amount: number }
     | { type: 'lore', amount: number }
+    | { type: 'get_ink_drops', amount: number, target: TargetAST } // `target`: the players who get them
     | { type: 'self_status', status: string, value: any }
     | { type: 'grant_activated_ability', target: TargetAST, ability?: any, cost?: any, effect?: EffectAST, duration?: string }
     | { type: 'choice', options?: any[], choices?: EffectAST[] }

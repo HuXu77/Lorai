@@ -61,6 +61,7 @@ function findProblems(players: any[], cards: Map<string, any>): string[] {
         if (!cards.has(id)) problems.push(`card ${id} came from nowhere: ${places.get(id)}`);
     }
     for (const player of players) {
+        if (player.inkDrops < 0) problems.push(`${player.id} has ${player.inkDrops} ink drops`);
         for (const zone of ZONES) {
             for (const card of player[zone]) {
                 if (zone === 'play' && ['Character', 'Location'].includes(card.type) && card.damage >= card.willpower) {
