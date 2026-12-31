@@ -69,7 +69,7 @@ describe('APP-612 target aliases — batch 13 (next_card_played)', () => {
         expect(player.costReductions).toHaveLength(1);
         expect(player.costReductions[0]).toMatchObject({
             amount: 1,
-            filter: 'character',
+            filter: { cardType: 'character' },
             duration: 'one_use',
         });
     });

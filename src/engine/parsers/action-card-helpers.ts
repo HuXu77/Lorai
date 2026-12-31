@@ -1,49 +1,20 @@
 import { AbilityDefinition, Card, generateAbilityId } from './parser-utils';
 import { log } from '../ability-parser';
+import { parseTarget } from './pattern-matchers';
 
 // BATCH 44: Helper functions for simple action cards
 
 export function parseSimpleBanishAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     const effects: any[] = [];
 
-    let targetType = 'chosen';
-    const filter: any = {};
-
-    // Determine card type and specific target type
-    if (text.includes('character')) {
-        targetType = 'chosen_character';
-        // filter.type = 'character'; // Implicit in chosen_character
-    } else if (text.includes('item')) {
-        targetType = 'chosen_item';
-    } else if (text.includes('location')) {
-        targetType = 'chosen_location';
-    }
-
-    // Handle "location or item"
-    if (text.match(/location or item/i)) {
-        targetType = 'chosen_item_or_location';
-    }
-
-    // Parse filters
-    // "with cost X or less"
-    const costMatch = text.match(/with cost (\d+) or less/i);
-    if (costMatch) {
-        filter.costMax = parseInt(costMatch[1]);
-    }
-
-    // "with X strength or more" (Ratigan)
-    const strengthMatch = text.match(/with (\d+)\s*(?:strength|cost|lore|willpower|attack|\u00A4)\s*or more/i);
-    if (strengthMatch) {
-        filter.stats = {
-            stat: 'strength',
-            operator: '>=',
-            value: parseInt(strengthMatch[1])
-        };
-    }
+    const parsed = parseTarget(text);
+    const { cardType, ...filter } = parsed.filter;
+    const targetType = parsed.type;
+    if (targetType === 'chosen_permanent') filter.cardType = cardType;
 
     const challengedMatch = text.match(/who was challenged this turn/i);
     if (challengedMatch) {
-        filter.wasChallenged = true;
+        filter.challengedThisTurn = true;
     }
 
     const target: any = {
@@ -200,8 +171,7 @@ export function parseSimpleHealAction(text: string, card: Card, abilities: Abili
 
         if (text.match(/from each of your characters/i)) {
             target.type = 'all_characters';
-            target.owner = 'self';
-            target.mine = true;
+            target.filter = { mine: true };
         } else if (text.match(/from chosen character/i)) {
             target.type = 'chosen_character';
         } else if (text.match(/from chosen location/i)) {
@@ -232,7 +202,7 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
     // Ready effect
     effects.push({
         type: 'ready',
-        target: { type: 'all', cardType: 'character', mine: true }
+        target: { type: 'all_characters', filter: { mine: true } }
     });
 
     // Damage effect
@@ -241,7 +211,7 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
         effects.push({
             type: 'damage',
             amount: parseInt(damageMatch[1]),
-            target: { type: 'all', cardType: 'character', mine: true }
+            target: { type: 'all_characters', filter: { mine: true } }
         });
     }
 
@@ -260,7 +230,7 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
         effects.push({
             type: 'restriction',
             restriction: 'cant_quest',
-            target: { type: 'all', cardType: 'character', mine: true },
+            target: { type: 'all_characters', filter: { mine: true } },
             duration: 'turn'
         });
     }
@@ -282,7 +252,7 @@ export function parseCantReadyAction(text: string, card: Card, abilities: Abilit
 
     // Check for "exerted" filter
     if (text.includes('exerted')) {
-        target.filter.status = 'exerted';
+        target.filter.exerted = true;
     }
 
     abilities.push({
@@ -344,69 +314,6 @@ export function parseMassBanishAction(text: string, card: Card, abilities: Abili
     return true;
 }
 
-// BATCH 45: Opponent Choice Effects
-export function parseOpponentChoiceAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    const target: any = { type: 'opponent_chosen' };
-
-    // Determine what they choose and who owns it
-    if (text.match(/of theirs/i) || text.match(/one of their/i)) {
-        target.mine = false; // opposing item/location/character
-    } else if (text.match(/one of your/i)) {
-        target.mine = true; // your item
-    }
-
-    // Determine card types
-    if (text.match(/item or location/i)) {
-        target.cardType = ['item', 'location'];
-    } else if (text.match(/item/i)) {
-        target.cardType = 'item';
-    } else if (text.match(/character/i)) {
-        target.cardType = 'character';
-    }
-
-    // Determine action
-    let action = 'banish';
-    let amount: number | undefined;
-
-    if (text.match(/exerts/i)) {
-        action = 'exert';
-    } else if (text.match(/deals (\d+) damage/i)) {
-        action = 'damage';
-        const dmgMatch = text.match(/deals (\d+) damage/i);
-        if (dmgMatch) amount = parseInt(dmgMatch[1]);
-    } else if (text.match(/returns/i)) {
-        action = 'return_to_hand';
-    } else if (text.match(/discards/i)) {
-        action = 'discard';
-    }
-
-    // Default target filter update if damage
-    if (action === 'damage' && !target.type) {
-        target.type = 'opponent_chosen_character';
-    }
-
-    // Determine if this is triggered (on play) or activated
-    const hasOnPlay = text.match(/when you play this character/i);
-
-    abilities.push({
-        id: generateAbilityId(),
-        cardId: card.id.toString(),
-        type: hasOnPlay ? 'triggered' : 'activated',
-        event: hasOnPlay ? 'card_played' : undefined,
-        costs: [],
-        effects: [{
-            type: 'opponent_choice_action',
-            action,
-            amount,
-            target,
-            chooser: 'each_opponent'
-        }],
-        rawText: text
-    } as any);
-
-    return true;
-}
-
 export function parseHighestCostDamageAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     log(`        [HELPER] parseHighestCostDamageAction called with: "${text.substring(0, 80)}..."`);
     // "deal 2 damage to the highest cost character each opposing player has in play"
@@ -426,7 +333,7 @@ export function parseHighestCostDamageAction(text: string, card: Card, abilities
         effects: [{
             type: 'damage',
             amount: parseInt(damageMatch[1]),
-            target: { type: 'highest_cost', scope: 'each_opponent', cardType: 'character' }
+            target: { type: 'highest_cost', scope: 'each_opponent' }
         }],
         rawText: text
     } as any);

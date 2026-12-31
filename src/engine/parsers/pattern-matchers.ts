@@ -160,15 +160,50 @@ export function hasNextTurn(text: string): boolean {
 /**
  * Parse cost filter (e.g., "with cost 3 or less")
  */
-export function parseCostFilter(text: string): { costMax?: number; costExact?: number } {
-    const filter: { costMax?: number; costExact?: number } = {};
+export function parseCostFilter(text: string): { maxCost?: number } {
+    const m = text.match(PATTERNS.cost);
+    return m ? { maxCost: parseInt(m[1]) } : {};
+}
 
-    const costMaxMatch = text.match(PATTERNS.cost);
-    if (costMaxMatch) {
-        filter.costMax = parseInt(costMaxMatch[1]);
-    }
-
+/** The words that describe a card, before its "character(s)": "other exerted Floodborn", "opposing ready", "item". */
+export function describeCards(text: string): any {
+    const [, words, name, not] = text.trim().match(/^(.*?)(?: named (.+)| (?:card )?that isn't an? (.+))?$/i)!;
+    const filter: any = { ...(name && { name }), ...(not && { not: describeCards(not) }) };
+    const types: string[] = [];
+    const rest = words.split(/\s+/).filter(word => {
+        const w = word.toLowerCase().replace(/,$/, '');
+        if (/^(?:other|another)$/.test(w)) filter.other = true;
+        else if (w === 'your') filter.mine = true;
+        else if (/^(?:opposing|exerted|ready|damaged)$/.test(w)) filter[w] = true;
+        else if (/^(?:character|item|location|action|song)s?$/.test(w)) types.push(w.replace(/s$/, ''));
+        else return !/^(?:cards?|)$/.test(w);
+        return false;
+    }).join(' ').replace(/^(?:and|or)$/i, '');
+    if (types.length > 0) filter.cardType = types.length > 1 ? types : types[0];
+    const subtypes = rest.split(/\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+/i).filter(Boolean);
+    if (subtypes.length === 1) filter.subtype = subtypes[0];
+    if (subtypes.length > 1) filter.subtypes = subtypes;
     return filter;
+}
+
+/** What a discount is for: "this character", "Broom characters", "the next Pirate character you play this turn". */
+export function describeDiscount(text: string): any {
+    const cards = text.replace(/ (?:you (?:play|shift)|this turn)\b.*$/i, '').replace(/\.$/, '');
+    const shift = cards.match(/^(.+) using their shift ability$/i);
+    if (shift) return { type: 'shift_cost_reduction', filter: describeCards(shift[1]) }; // Yokai
+    if (/^this /i.test(cards)) return { filter: { ...describeCards(cards.slice(5)), self: true } };
+    const next = cards.match(/^(?:the|your) next (.+)$/i);
+    return next ? { target: { type: 'next_card_played', filter: describeCards(next[1]) } } : { filter: describeCards(cards) };
+}
+
+/** What follows "with": "cost 2 or less", "4 ¤ or more", "a card under them", "Evasive". */
+export function describeQuality(words: string): any {
+    const m = words.trim().match(/^(?:cost (\d+)|(\d+) ([¤◊⛉])) or (more|less)$/i);
+    if (m) {
+        const stat = m[1] ? 'Cost' : { '¤': 'Strength', '◊': 'Lore', '⛉': 'Willpower' }[m[3]];
+        return { [(/more/i.test(m[4]) ? 'min' : 'max') + stat]: Number(m[1] ?? m[2]) };
+    }
+    return /^a card under /i.test(words) ? { cardUnder: true } : { keyword: words.trim() };
 }
 
 /**
@@ -177,14 +212,14 @@ export function parseCostFilter(text: string): { costMax?: number; costExact?: n
 export function parseTargetFilter(text: string): any {
     const filter: any = {};
 
-    // Status filters (damaged/exerted)
-    if (PATTERNS.damaged.test(text)) filter.status = 'damaged';
-    if (PATTERNS.exerted.test(text)) filter.status = 'exerted';
-
-    // Also add damaged as a separate boolean filter for compatibility
     if (PATTERNS.damaged.test(text)) filter.damaged = true;
+    if (PATTERNS.exerted.test(text)) filter.exerted = true;
 
     if (PATTERNS.opposing.test(text)) filter.opposing = true;
+
+    // "chosen character with 2 ¤ or less"
+    const stat = text.match(/characters? (?:of yours )?with (\d+ [¤◊⛉] or (?:less|more))/i);
+    if (stat) Object.assign(filter, describeQuality(stat[1]));
 
     const cardType = parseCardType(text);
     if (cardType) filter.cardType = cardType;
@@ -222,6 +257,10 @@ export function parseDuration(text: string): string | undefined {
 export function parseTarget(text: string): any {
     const filter = parseTargetFilter(text);
 
+    // "chosen character, item, or location with cost 2 or less"
+    const kinds = text.match(/chosen ((?:character|item|location)(?:(?:,? or |, )(?:character|item|location))+)/i);
+    if (kinds) return { type: 'chosen_permanent', filter: { ...filter, cardType: describeCards(kinds[1]).cardType } };
+
     if (text.match(/chosen character/i)) {
         return { type: 'chosen_character', filter };
     }
@@ -241,9 +280,8 @@ export function parseTarget(text: string): any {
     if (text.match(/all opposing characters/i)) {
         return { type: 'all_opposing_characters', filter };
     }
-    if (text.match(/chosen item/i)) {
-        return { type: 'chosen_item_or_location', filter: { ...filter, cardType: 'item' } };
-    }
+    const kind = text.match(/chosen (item|location)/i);
+    if (kind) return { type: `chosen_${kind[1].toLowerCase()}`, filter };
 
     // Default fallback - try to infer type from filter
     if (filter.cardType === 'character') {

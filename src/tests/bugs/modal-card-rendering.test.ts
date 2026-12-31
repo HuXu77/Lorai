@@ -74,7 +74,7 @@ describe('Modal Card Rendering Bug', () => {
 
         const effect = {
             type: 'opponent_reveal_and_discard',
-            filter: { excludeCardType: 'Character' } // Filter out characters
+            filter: { not: { cardType: 'character' } } // Filter out characters
         };
 
         // We need to access the handler. 

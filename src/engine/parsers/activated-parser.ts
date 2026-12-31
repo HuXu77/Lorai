@@ -1,7 +1,7 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
-import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { describeCards, describeQuality, parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
 import { log } from '../ability-parser';
@@ -454,11 +454,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return parseMassBanishAction(text, card, abilities);
     }
 
-    // "Opposing players together choose" patterns - can appear at start
-    if (text.match(/^(the )?opposing players together choose/i)) {
-        return parseOpponentChoiceAction(text, card, abilities);
-    }
-
     // "Chosen [condition] character gets" patterns (What Did You Call Me?)
     // "Chosen damaged character gets +3 ¤ this turn."
     // "Chosen exerted character gets +2 🛡️ this turn."
@@ -478,7 +473,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                     amount: modification.amount,
                     target: {
                         type: 'chosen_character',
-                        filter: { status: condition }
+                        filter: { [condition]: true }
                     },
                     duration: 'turn'
                 }],
@@ -525,23 +520,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
 
 
-    // "Unfortunate Situation" pattern (Opponent choice self-damage)
-    // "Each opponent chooses one of their characters and deals 4 damage to them."
-    const oppChoiceDamageMatch = text.match(/each opponent chooses one of their characters and deals? (\d+) damage/i);
-    if (oppChoiceDamageMatch) {
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            effects: [{
-                type: 'opponent_choice_damage',
-                amount: parseInt(oppChoiceDamageMatch[1])
-            }],
-            rawText: text
-        });
-        return true;
-    }
-
     // "If you have X ink" patterns
     if (text.match(/^if you have \d+ [⬡ink] or less/i)) {
         return parseConditionalInkAction(text, card, abilities);
@@ -562,7 +540,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                     type: 'card_from_hand',
                     filter: {
                         cardType: 'character',
-                        costLimit: parseInt(match![1])
+                        maxCost: parseInt(match![1])
                     }
                 },
                 optional: true
@@ -991,8 +969,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "Ready your Titan characters"
     if (effectText.match(/^ready your (.+) characters/i)) {
         const match = effectText.match(/^ready your (.+) characters/i);
-        const subtype = match![1].toLowerCase();
-
+        
         abilities.push({
             id: generateAbilityId(),
             cardId: card.id.toString(),
@@ -1002,7 +979,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 type: 'ready',
                 target: {
                     type: 'all_characters',
-                    filter: { mine: true, subtype }
+                    filter: { mine: true, ...describeCards(match![1]) }
                 }
             }],
             rawText: text
@@ -1233,7 +1210,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 amount,
                 target: {
                     type: 'next_card_played',
-                    filter: other ? { cardTypes: [cardType, other] } : { cardType }
+                    filter: other ? { cardType: [cardType, other] } : { cardType }
                 },
                 duration: 'next_card'
             }],
@@ -1274,8 +1251,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             type: 'return_from_discard',
             target: {
                 type: 'card_from_discard',
-                cardType: returnFilterMatch[1],
-                keyword: returnFilterMatch[2]
+                filter: { cardType: returnFilterMatch[1], ...describeQuality(returnFilterMatch[2]) }
             }
         });
     }
@@ -1420,7 +1396,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             const target: any = { type: 'chosen' };
             if (effectText.match(/from each of your characters/i)) {
                 target.type = 'all_characters';
-                target.owner = 'self';
+                target.filter = { mine: true };
             } else if (effectText.match(/from chosen character/i)) {
                 target.type = 'chosen_character';
             } else if (effectText.match(/from chosen location/i)) {
@@ -1471,14 +1447,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                     if (what.includes('locations')) effects[effects.length - 1].target.includeLocations = true;
                 }
             }
-        }
-
-        // Be King Undisputed: "Each opponent chooses and banishes one of their characters."
-        if (effectText.match(/each opponent chooses and banishes one of their characters/i)) {
-            effects.push({
-                type: 'banish',
-                target: { type: 'opponent_chosen_character', count: 1 }
-            });
         }
 
         // Lost in the Woods: "All opposing characters get -2 strength until the start of your next turn."
@@ -1543,15 +1511,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         const returnDiscardMatch = effectText.match(/return (?:an? )?(?:(.+) )?(character|item|action|song) card (?:named (.+?) )?from your discard to your hand/i);
         if (returnDiscardMatch && !effects.some(e => e.type === 'return_from_discard')) {
             const cardType = returnDiscardMatch[2].toLowerCase();
-            let subtype: string | undefined = undefined;
-
-            if (returnDiscardMatch[1]) {
-                subtype = returnDiscardMatch[1].trim().toLowerCase();
-            }
-
-            const filter: any = {};
-            if (cardType) filter.cardType = cardType;
-            if (subtype) filter.subtype = subtype;
+            const filter: any = { ...describeCards(returnDiscardMatch[1] ?? ''), cardType };
             if (returnDiscardMatch[3]) filter.name = returnDiscardMatch[3].trim();
 
             effects.push({

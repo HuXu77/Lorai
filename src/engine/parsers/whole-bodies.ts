@@ -282,7 +282,7 @@ export const ABILITY_BODIES: Body[] = [
         pattern: /^you may banish another chosen character of yours\. If you do, each opponent chooses and banishes one of their characters\.?$/i,
         build: () => [
             { type: 'banish', target: mineUpTo('chosen_character', { excludeSelf: true }) },
-            when(outcome('banished'), { type: 'opponent_choice_banish', amount: 1 }),
+            when(outcome('banished'), opponentDoes({ type: 'banish', target: { type: 'chosen_own_character' } })),
         ],
     },
     {
@@ -377,19 +377,6 @@ export const ACTION_BODIES: Body[] = [
         build: m => [{
             type: 'damage', amount: Number(m[1]), target: { type: 'chosen_character', count: Number(m[2]), upTo: true },
         }],
-    },
-    {
-        // Disastrous Sandstorm
-        pattern: /^each (?:Illumineer|opponent) chooses and banishes one of their items or locations\.?$/i,
-        build: () => [opponentDoes({ type: 'banish', target: { type: 'chosen_item_or_location', filter: { mine: true } } })],
-    },
-    {
-        // Ursula's Plan
-        pattern: /^each opponent chooses and exerts one of their characters\. Those characters can['’]t ready at the start of their next turn\.?$/i,
-        build: () => [opponentDoes(
-            { type: 'exert', target: { type: 'chosen_own_character' } },
-            { type: 'cant_ready', target: { type: 'same_target' } },
-        )],
     },
     {
         // The Family Scattered. Choosing the three one place at a time comes to the same.

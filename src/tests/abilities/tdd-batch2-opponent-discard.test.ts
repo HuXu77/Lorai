@@ -55,7 +55,7 @@ describe('TDD Batch 2: Opponent Discard & Reveal', () => {
 
             expect(ability.effects).toHaveLength(1);
             expect(ability.effects[0].type).toBe('opponent_reveal_and_discard');
-            expect(ability.effects[0].filter).toEqual({ excludeCardType: 'character' });
+            expect(ability.effects[0].filter).toEqual({ not: { cardType: 'character' } });
             expect(ability.effects[0].chooser).toBe('opponent'); // 'their choice' = opponent chooses
         });
     });

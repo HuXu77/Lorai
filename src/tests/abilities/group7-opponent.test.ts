@@ -65,7 +65,7 @@ describe('Group 7: Opponent Choices', () => {
             lore: 2,
             abilities: [{
                 type: 'ability',
-                fullText: "When you play this character, each opponent chooses and banishes a character."
+                fullText: "When you play this character, each opponent chooses and banishes one of their characters."
             }]
         });
         player1.hand.push(tremaine);

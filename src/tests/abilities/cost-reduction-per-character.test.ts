@@ -79,7 +79,7 @@ describe('Cost Reduction Per Character Parsing', () => {
             expect(effect).toBeDefined();
             expect(effect.type).toBe('cost_reduction_per_character');
             expect(effect.reductionPerCharacter).toBe(1);
-            expect(effect.filter?.classification).toBe('item');
+            expect(effect.filter?.cardType).toBe('item');
         });
     });
 
@@ -115,7 +115,7 @@ describe('Cost Reduction Per Character Parsing', () => {
             const effect = costAbility?.effects?.[0];
             expect(effect).toBeDefined();
             expect(effect.type).toBe('cost_reduction_per_character');
-            expect(effect.filter?.classification).toBe('Sorcerer');
+            expect(effect.filter?.subtype).toBe('Sorcerer');
         });
     });
 });

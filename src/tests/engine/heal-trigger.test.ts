@@ -8,12 +8,11 @@ import { TestHarness } from '../engine-test-utils';
  * of your characters" were silently dead. Healing now funnels through the one `healCharacter`
  * helper (combat/healing.ts), which emits `CARD_HEALED` exactly when damage came off.
  *
- * ⚠️ As with the quest-trigger work, the NEGATIVE cases matter as much as the positive:
- *   - a heal on an OPPONENT's character must NOT fire a `{ mine: true }` trigger, and
+ * ⚠️ As with the quest-trigger work, the NEGATIVE case matters as much as the positive:
  *   - a no-op heal (nothing to remove) must NOT fire at all — "healed" means damage left.
- * Firing on either would be worse than the original silence.
+ * Firing then would be worse than the original silence.
  */
-describe('card_healed triggers and their mine filter', () => {
+describe('card_healed triggers', () => {
     let h: TestHarness;
 
     beforeEach(async () => {
@@ -56,7 +55,7 @@ describe('card_healed triggers and their mine filter', () => {
         expect(aurora.ready, 'removing damage from your character should ready Aurora').toBe(true);
     });
 
-    it('does NOT fire when you remove damage from an OPPONENT\'s character (mine filter)', async () => {
+    it('fires when you remove damage from an OPPONENT\'s character: the text says "a character"', async () => {
         const p1 = h.getPlayer(h.p1Id);
         const p2 = h.getPlayer(h.p2Id);
         h.setPlay(h.p1Id, [{ name: AURORA, ready: false, turnPlayed: 0 } as any]);
@@ -69,7 +68,7 @@ describe('card_healed triggers and their mine filter', () => {
         await h.turnManager.resolveEffect(p1, { action: 'heal', amount: 2 }, aurora, enemy);
 
         expect(enemy.damage, 'the enemy was still healed').toBe(0);
-        expect(aurora.ready, 'healing an opponent must NOT ready Aurora (mine filter)').toBe(false);
+        expect(aurora.ready).toBe(true);
     });
 
     it('does NOT fire on a no-op heal (no damage to remove)', async () => {

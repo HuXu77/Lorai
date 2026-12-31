@@ -6,9 +6,9 @@ import { CardType, ZoneType } from '../../engine/models';
  *
  * "You may play a character with cost 5 or less for free." (Just in Time) parses to
  * `{type:'play_for_free', target:{type:'card_from_hand', filter:{cardType:'character',
- * costLimit:5}}}`. executePlayForFree read `effect.filter` (undefined) — so it offered EVERY
+ * maxCost:5}}}`. executePlayForFree read `effect.filter` (undefined) — so it offered EVERY
  * card in hand for free, ignoring the type/cost/subtype restriction. It now reads
- * `effect.target.filter`, aliases `costLimit`→`maxCost`, and resolves the `same_name_as_self`
+ * `effect.target.filter` and resolves the `same_name_as_self`
  * sentinel (Bad-Anon) against the source card.
  *
  * The TestHarness auto-selects the FIRST valid option, so each case puts an INELIGIBLE card
@@ -38,12 +38,12 @@ describe('APP-612 batch 16 — play_for_free honours the target filter', () => {
     const inPlay = (player: any, name: string) => player.play.some((c: any) => c.name === name);
     const inHand = (player: any, name: string) => player.hand.some((c: any) => c.name === name);
 
-    it('Just in Time: only a character with cost ≤ 5 is playable (costLimit alias)', async () => {
+    it('Just in Time: only a character with cost ≤ 5 is playable', async () => {
         h.setHand(h.p1Id, [
             { name: 'Costly Hero', type: CardType.Character, cost: 7 }, // ineligible: over the cost limit
             { name: 'Cheap Hero', type: CardType.Character, cost: 3 },  // eligible
         ]);
-        const player = await run({ type: 'play_for_free', target: { type: 'card_from_hand', filter: { cardType: 'character', costLimit: 5 } } });
+        const player = await run({ type: 'play_for_free', target: { type: 'card_from_hand', filter: { cardType: 'character', maxCost: 5 } } });
         expect(inPlay(player, 'Cheap Hero')).toBe(true);
         expect(inPlay(player, 'Costly Hero')).toBe(false);
         expect(inHand(player, 'Costly Hero')).toBe(true);
@@ -54,7 +54,7 @@ describe('APP-612 batch 16 — play_for_free honours the target filter', () => {
             { name: 'Cheap Item', type: CardType.Item, cost: 1 },      // ineligible: wrong type
             { name: 'Cheap Hero', type: CardType.Character, cost: 3 }, // eligible
         ]);
-        const player = await run({ type: 'play_for_free', target: { type: 'card_from_hand', filter: { cardType: 'character', costLimit: 5 } } });
+        const player = await run({ type: 'play_for_free', target: { type: 'card_from_hand', filter: { cardType: 'character', maxCost: 5 } } });
         expect(inPlay(player, 'Cheap Hero')).toBe(true);
         expect(inPlay(player, 'Cheap Item')).toBe(false);
     });

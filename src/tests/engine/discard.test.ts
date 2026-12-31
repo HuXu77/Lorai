@@ -62,12 +62,22 @@ describe('The player who discards chooses, and the discard is announced', () => 
         expect(sizes(g)).toEqual([0, 4 - count]);
     });
 
-    it('The Sultan: each player, the active one first', async () => {
+    it('The Sultan: "each Illumineer" is each opponent of whoever plays him', async () => {
+        const g = await Game.start();
+        const [, theirs] = [fill(g, g.me, 3), fill(g, g.opp, 3)[1]];
+        g.prefer.add(theirs.instanceId);
+        const { asked, discarded } = watch(g);
+        await g.play('The Sultan - Spectral Ruler');
+        expect(asked).toEqual([g.opp.id]);
+        expect(discarded).toEqual([theirs]);
+    });
+
+    it('Baloo: each player, the active one first', async () => {
         const g = await Game.start();
         const [mine, theirs] = [fill(g, g.me, 3)[1], fill(g, g.opp, 3)[1]];
-        [mine, theirs].forEach(c => g.prefer.add(c.instanceId));
+        ['option_1', mine.instanceId, theirs.instanceId].forEach(id => g.prefer.add(id));
         const { discarded } = watch(g);
-        await g.play('The Sultan - Spectral Ruler');
+        await g.play('Baloo - Carefree Bear');
         expect(discarded).toEqual([mine, theirs]);
     });
 

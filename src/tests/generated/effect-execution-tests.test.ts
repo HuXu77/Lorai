@@ -457,12 +457,15 @@ describe('Phase 3: Effect Execution Tests', () => {
                     const initialPlayCount = targetOwner.play.length;
                     const initialHandCount = targetOwner.hand.length;
 
-                    turnManager.registerChoiceHandler(p1Id, async (choice: any) => ({
-                        requestId: choice.id,
-                        playerId: p1Id,
-                        selectedIds: [target.instanceId],
-                        timestamp: Date.now()
-                    }));
+                    // Either player may be the one who chooses ("each opponent chooses one of their characters").
+                    for (const playerId of [p1Id, p2Id]) {
+                        turnManager.registerChoiceHandler(playerId, async (choice: any) => ({
+                            requestId: choice.id,
+                            playerId,
+                            selectedIds: [target.instanceId],
+                            timestamp: Date.now()
+                        }));
+                    }
 
                     await executePlayCard(
                         turnManager, player, player.hand[0].instanceId,

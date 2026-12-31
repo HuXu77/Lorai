@@ -8,6 +8,7 @@
  */
 
 import { PatternHandler } from './types';
+import { describeCards } from '../pattern-matchers';
 
 export const keywordGrantPatterns: PatternHandler[] = [
     // "Your other characters gain the Detective classification."
@@ -30,24 +31,7 @@ export const keywordGrantPatterns: PatternHandler[] = [
             const filterText = match[1];
             const effectText = match[2];
 
-            let subtypes: string[] = [];
-            const filter: any = {};
-
-            if (filterText.includes(' and ')) {
-                subtypes = filterText.split(' and ').map(s => s.trim());
-            } else {
-                subtypes = [filterText.trim()];
-            }
-
-            const lowerSubtypes = subtypes.map(s => s.toLowerCase());
-            if (lowerSubtypes.includes('other')) {
-                filter.other = true;
-                subtypes = subtypes.filter(s => s.toLowerCase() !== 'other');
-            }
-
-            if (subtypes.length > 0) {
-                filter.subtypes = subtypes;
-            }
+            const filter = describeCards(filterText);
 
             let keyword = effectText;
             let amount = 1;
@@ -124,13 +108,7 @@ export const keywordGrantPatterns: PatternHandler[] = [
                 keyword,
                 target: {
                     type: 'all_characters',
-                    filter: subtype ? (() => {
-                        if (subtype.includes(' and ')) {
-                            const subtypes = subtype.split(/ and /i).map(s => s.trim());
-                            return { subtypes, mine: true };
-                        }
-                        return { subtype: subtype.toLowerCase(), mine: true };
-                    })() : { mine: true }
+                    filter: { ...describeCards(subtype ?? ''), mine: true }
                 },
                 duration
             }];
@@ -155,7 +133,7 @@ export const keywordGrantPatterns: PatternHandler[] = [
                     filter: {
                         subtype: subtype.toLowerCase(),
                         mine: true,
-                        has_card_under: true
+                        cardUnder: true
                     }
                 }
             }));

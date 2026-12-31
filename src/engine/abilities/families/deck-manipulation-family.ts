@@ -63,39 +63,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'shuffle_into_deck':
-                if (effect.target) { // "Shuffle chosen character into their player's deck"
-                    for (const card of await this.resolveTargets(effect.target, context)) {
-                        const owner = this.turnManager.game.getPlayer(card.ownerId);
-                        moveCardToZone(owner, card, ZoneType.Deck);
-                        this.shuffleArray(owner.deck);
-                        this.turnManager.logger.info(`🔀 Shuffled ${card.name} into ${owner.name}'s deck`);
-                    }
-                    break;
-                }
-                // Shuffle cards from hand/discard/play into deck
-                const source = effect.source || 'hand';
-                let cardsToShuffle: any[] = [];
-
-                if (source === 'hand') {
-                    const amount = Math.min(effect.amount || 1, player.hand.length);
-                    cardsToShuffle = player.hand.slice(0, amount);
-                } else if (source === 'discard') {
-                    const amount = Math.min(effect.amount || player.discard.length, player.discard.length);
-                    cardsToShuffle = player.discard.slice(0, amount);
-                }
-
-                cardsToShuffle.forEach((card: any) => {
-                    moveCardToZone(player, card, ZoneType.Deck);
-                });
-
-                // Shuffle deck
-                this.shuffleArray(player.deck);
-
-                this.turnManager.logger.info(`[DeckManipulation] 🔀 Shuffled ${cardsToShuffle.length} card(s) into deck`, {
-                    effectType: 'shuffle_into_deck',
-                    source,
-                    count: cardsToShuffle.length
-                });
+                await this.shuffleIntoDeck(effect, context);
                 break;
 
             case 'shuffle_self_into_deck':
@@ -1102,6 +1070,19 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         }
         recordOutcome(context, 'returned', returned);
         this.turnManager.logger.info(`[DeckManipulation] ${player.name} returned ${returned.length} card(s) from their inkwell to their hand`);
+    }
+
+    /** "Shuffle another chosen character into their player's deck. That player draws 2 cards." */
+    private async shuffleIntoDeck(effect: any, context: GameContext): Promise<void> {
+        const cards = await this.resolveTargets(effect.target, context);
+        for (const card of cards) {
+            const owner = this.turnManager.game.getPlayer(card.ownerId);
+            moveCardToZone(owner, card, ZoneType.Deck);
+            this.shuffleArray(owner.deck);
+            this.turnManager.logger.info(`[DeckManipulation] 🔀 Shuffled ${card.name} into ${owner.name}'s deck`);
+            if (effect.draw) await this.turnManager.drawCards(owner.id, effect.draw);
+        }
+        recordOutcome(context, 'moved', cards);
     }
 
     // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.

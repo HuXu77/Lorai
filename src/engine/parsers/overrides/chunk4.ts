@@ -28,7 +28,7 @@ export const chunk4Overrides: Record<string, any[]> = {
           type: "put_on_bottom",
           target: {
             type: "chosen_card_in_discard",
-            filter: { player: "chosen" }
+            filter: {}
           }
         }
       ]
@@ -174,8 +174,8 @@ export const chunk4Overrides: Record<string, any[]> = {
           condition: {
             type: "check_revealed_card",
             filter: {
-              or: [
-                { notCardType: "character" },
+              type: "or", filters: [
+                { not: { cardType: "character" } },
                 { name: "Kevin" }
               ]
             }
@@ -264,10 +264,9 @@ export const chunk4Overrides: Record<string, any[]> = {
       abilityName: "DREAMING OF MORE",
       effects: [
         {
-          type: "cost_reduction",
+          type: "shift_cost_reduction",
           amount: 1,
-          filter: { shiftOnSelf: true } as any,
-          target: { type: "self" } as any
+          onto: "self"
         }
       ]
     }

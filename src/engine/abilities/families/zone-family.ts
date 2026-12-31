@@ -332,7 +332,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         targets.forEach((target: any) => {
             const targetPlayer = this.turnManager.game.getPlayer(target.ownerId);
-            this.turnManager.banishCard(targetPlayer, target);
+            this.turnManager.banishCard(targetPlayer, target, context.card);
         });
         // The move is immediate even though banishCard's triggers are not awaited.
         recordOutcome(context, 'banished', targets.filter((target: any) => target.zone === ZoneType.Discard));

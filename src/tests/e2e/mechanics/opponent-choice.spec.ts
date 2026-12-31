@@ -130,4 +130,34 @@ test.describe('Opponent Choice Mechanic', () => {
         expect(postState!.p2Hand).toBe(0); // 1 - 1 = 0
         expect(postState!.p2Discard).toBe(1);
     });
+
+    test('the player chooses which character to banish when the bot plays Be King Undisputed', async ({ gamePage }) => {
+        const [kept, given] = ['Goofy - Musketeer', 'Pumbaa - Friendly Warthog'];
+        await gamePage.loadTestGame();
+        await gamePage.injectState({
+            player1: { play: [kept, given].map(name => ({ name, ready: true, turnPlayed: 0 })), deck: Array(10).fill('Generic Ink') },
+            player2: { hand: ['Be King Undisputed'], inkwell: Array(6).fill('Ink'), deck: Array(10).fill('Generic Ink') },
+            turnPlayer: 'player1'
+        });
+        await gamePage.page.waitForTimeout(1000);
+
+        // The engine plays it for the bot, so the test doesn't depend on what the bot would rather do.
+        await gamePage.page.evaluate(() => {
+            const { gameEngine: { turnManager }, lorcanaDebug } = window as any;
+            const bot = turnManager.game.getPlayer(lorcanaDebug.player2Id);
+            void turnManager.playCard(bot, bot.hand[0].instanceId);
+        });
+
+        const modal = gamePage.page.locator('[data-testid="choice-modal"]');
+        await expect(modal).toContainText('Your Cards');
+        await expect(modal.getByText('Required', { exact: true })).toBeVisible();
+        if (process.env.SHOT) await gamePage.page.screenshot({ path: process.env.SHOT });
+        await gamePage.selectTarget(given);
+        await expect(modal).toBeHidden();
+
+        const { player1 } = (await gamePage.getEngineState()).players;
+        const names = (cards: any[]) => cards.map(c => c.fullName || c.name);
+        expect(names(player1.play)).toEqual([kept]);
+        expect(names(player1.discard)).toEqual([given]);
+    });
 });

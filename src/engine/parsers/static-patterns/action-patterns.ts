@@ -51,7 +51,7 @@ export const actionPatterns: PatternHandler[] = [
             type: 'banish',
             target: {
                 type: 'chosen_character',
-                filter: { costMax: parseInt(match[1]) }
+                filter: { maxCost: parseInt(match[1]) }
             },
             optional: text.includes('you may')
         }],

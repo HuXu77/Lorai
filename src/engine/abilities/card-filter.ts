@@ -19,9 +19,8 @@
  * 1. This file is the only place a card filter may be evaluated.
  *    `no-duplicate-filters.test.ts` fails if another one appears.
  * 2. It is a pure predicate — no TurnManager, no game mutation. A logger may be injected.
- * 3. Unknown keys are IGNORED but reported (see `describeUnknownKeys`), because a filter key
- *    nobody implements is a silently-wider match, which is how mass effects hit the wrong
- *    board.
+ * 3. Unknown keys are IGNORED, which makes the match silently wider: that is how mass effects hit
+ *    the wrong board. `filter-key-guard.test.ts` fails when a card parses to one.
  */
 
 export interface FilterContext {
@@ -37,25 +36,25 @@ export interface FilterLogger {
 }
 
 /** Keys that cannot be evaluated without a `FilterContext`. */
-const CONTEXT_REQUIRED_KEYS = ['mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf'] as const;
+const CONTEXT_REQUIRED_KEYS = ['mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'self'] as const;
 
 /** Every key this predicate understands. Used by the unknown-key report. */
-const KNOWN_KEYS = new Set([
+export const FILTER_KEYS: ReadonlySet<string> = new Set([
     // structural
-    'type', 'filter', 'filters',
+    'type', 'filter', 'filters', 'not',
     // identity
     'name', 'notName', 'cardType', 'subtype', 'subtypes', 'classification', 'classifications',
     'keyword', 'hasKeyword',
     // ownership / exclusion
-    'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds',
+    'mine', 'opposing', 'opponent', 'owner', 'controller', 'other', 'excludeSelf', 'excludeIds', 'onlyIds', 'self',
     // state
-    'damaged', 'at_location', 'inkable', 'exerted', 'ready',
+    'damaged', 'at_location', 'inkable', 'exerted', 'ready', 'cardUnder',
     // numeric
     'cost', 'costComparison', 'strength', 'maxCost', 'minCost',
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
     'stats', 'stat_min',
-    // zone (consumed by target resolution, not by this predicate)
-    'zone', 'notChosenBefore',
+    // consumed by target resolution (executor.ts), not by this predicate
+    'zone', 'notChosenBefore', 'sameNameAs', 'challengedThisTurn', 'maxTotalStrength',
 ]);
 
 function lower(v: unknown): string {
@@ -101,6 +100,9 @@ export function matchesFilter(
         return filter.filters.some((f: any) => matchesFilter(card, f, context, logger));
     }
 
+    // "an action that isn't a song", "without Evasive": beside other keys, unlike the combinator
+    if (filter.not && matchesFilter(card, filter.not, context, logger)) return false;
+
     // ---- context-dependent keys ------------------------------------------------
     const needsContext = CONTEXT_REQUIRED_KEYS.filter(k => filter[k] !== undefined && filter[k] !== false);
     if (needsContext.length > 0 && !context?.player && !context?.card) {
@@ -132,11 +134,7 @@ export function matchesFilter(
     if (filter.cardType && !matchesCardType(card, filter.cardType)) return false;
 
     if (filter.type && filter.type !== 'card' && !isCombinatorTag(filter.type)) {
-        if (Array.isArray(filter.type)) {
-            if (!filter.type.map(lower).includes(lower(card.type))) return false;
-        } else if (!matchesCardType(card, filter.type)) {
-            return false;
-        }
+        if (!matchesCardType(card, filter.type)) return false;
     }
 
     // ---- ownership -------------------------------------------------------------
@@ -160,6 +158,10 @@ export function matchesFilter(
     if (Array.isArray(filter.excludeIds) && filter.excludeIds.includes(card.instanceId)) {
         return false;
     }
+
+    if (Array.isArray(filter.onlyIds) && !filter.onlyIds.includes(card.instanceId)) return false;
+    // "less to play this character"
+    if (filter.self && card.instanceId !== context?.card?.instanceId) return false;
 
     // ---- keywords --------------------------------------------------------------
     const wantedKeyword = filter.keyword ?? filter.hasKeyword;
@@ -204,6 +206,9 @@ export function matchesFilter(
     // "chosen exerted character", "chosen ready character of yours"
     if (filter.exerted !== undefined && Boolean(filter.exerted) === Boolean(card.ready)) return false;
     if (filter.ready !== undefined && Boolean(filter.ready) !== Boolean(card.ready)) return false;
+
+    if (filter.cardUnder !== undefined
+        && Boolean(filter.cardUnder) !== ((card.meta?.cardsUnder ?? card.cardsUnder ?? []).length > 0)) return false;
 
     // "one of your Knight characters is at a location" (any location)
     if (filter.at_location === 'self') { // "chosen character here": at the location that asks
@@ -255,7 +260,8 @@ function isCombinatorTag(t: unknown): boolean {
     return t === 'not' || t === 'and' || t === 'or';
 }
 
-function matchesCardType(card: any, wanted: string): boolean {
+function matchesCardType(card: any, wanted: string | string[]): boolean {
+    if (Array.isArray(wanted)) return wanted.some(type => matchesCardType(card, type));
     const want = lower(wanted);
     if (want === 'song') {
         return lower(card.type) === 'action' && subtypesOf(card).includes('song');
@@ -291,9 +297,9 @@ function compare(actual: number, operator: string, expected: number): boolean {
  *
  * An unimplemented key is silently ignored, which makes the filter MATCH MORE than intended
  * — the direction that produces "the buff hit the opponent's board" bugs. Callers can report
- * these; `filter-key-coverage.test.ts` asserts no card in the database uses one.
+ * these; `filter-key-guard.test.ts` asserts no card in the database uses one.
  */
 export function describeUnknownKeys(filter: any): string[] {
     if (!filter || typeof filter !== 'object') return [];
-    return Object.keys(filter).filter(k => !KNOWN_KEYS.has(k));
+    return Object.keys(filter).filter(k => !FILTER_KEYS.has(k));
 }

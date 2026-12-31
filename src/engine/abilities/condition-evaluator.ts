@@ -247,7 +247,7 @@ export class ConditionEvaluator {
                 const revealedCard = (context.eventContext as any).revealedCard;
                 if (!revealedCard) return false;
 
-                return this.revealedCardMatches(revealedCard, condition.filter, context);
+                return this.checkFilter(revealedCard, condition.filter, context);
 
             case 'status':
                 if (condition.status === 'exerted' && condition.target === 'self' && context.card) {
@@ -501,13 +501,5 @@ export class ConditionEvaluator {
     /** `atLocation` exists only on older unit-test mocks; the game sets `locationId`. */
     private locationOf(card: any): any {
         return card.locationId ?? card.atLocation;
-    }
-
-    /** "If it's a non-character card or a character card named Kevin": `or` and `notCardType` included. */
-    private revealedCardMatches(card: any, filter: any, context: GameContext): boolean {
-        const { or, notCardType, ...rest } = filter ?? {};
-        if (or && !or.some((f: any) => this.revealedCardMatches(card, f, context))) return false;
-        if (notCardType && String(card.type).toLowerCase() === String(notCardType).toLowerCase()) return false;
-        return this.checkFilter(card, rest, context);
     }
 }

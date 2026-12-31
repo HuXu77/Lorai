@@ -775,31 +775,7 @@ export class AbilitySystemManager {
 
                     if (effect.type === 'cost_reduction_per_character' && effect.appliesTo === 'self') {
                         const reductionPerCard = effect.reductionPerCharacter || 1;
-                        const filter = effect.filter || {};
-
-                        // Count matching cards in play
-                        let count = 0;
-                        for (const playCard of player.play) {
-                            const classification = filter.classification?.toLowerCase();
-
-                            if (classification === 'character' || !classification) {
-                                // Match all characters
-                                if (playCard.type === 'Character') {
-                                    count++;
-                                }
-                            } else if (classification === 'item') {
-                                if (playCard.type === 'Item') {
-                                    count++;
-                                }
-                            } else {
-                                // Check for subtype match (e.g., "Sorcerer")
-                                const subtypes = playCard.subtypes || playCard.classifications || [];
-                                if (subtypes.some((s: string) => s.toLowerCase() === classification)) {
-                                    count++;
-                                }
-                            }
-                        }
-
+                        const count = player.play.filter((c: any) => this.cardMatchesFilter(c, effect.filter, ctxOf(card))).length;
                         const totalReduction = count * reductionPerCard;
                         modification -= totalReduction;
                         this.turnManager.logger.debug(`[AbilitySystem] Cost reduction per character: -${totalReduction} (${count} cards x ${reductionPerCard}) for ${card.name}`);
@@ -808,37 +784,9 @@ export class AbilitySystemManager {
                     // Handle cost_reduction_per_card (e.g. Kristoff - Reindeer Keeper: "For each song card in your discard")
                     if (effect.type === 'cost_reduction_per_card' && effect.appliesTo === 'self') {
                         const reductionPerCard = effect.reductionPerCard || 1;
-                        const filter = effect.filter || {};
                         const location = effect.location || 'play'; // Default to play if not specified, though 'per_character' covers play usually
-
-                        let count = 0;
-                        let cardsToCheck: any[] = [];
-
-                        if (location === 'discard') {
-                            cardsToCheck = player.discard;
-                        } else if (location === 'hand') {
-                            cardsToCheck = player.hand;
-                        }
-                        // Add more locations if needed
-
-                        const classification = filter.classification?.toLowerCase();
-
-                        // Helper to match classification/subtype
-                        // "song" is a subtype for Actions.
-                        for (const checkCard of cardsToCheck) {
-                            if (classification) {
-                                const subtypes = checkCard.subtypes || checkCard.classifications || [];
-
-                                // Fix: Check logic for primary types (Character, Item, Action, etc.)
-                                const isTypeMatch = checkCard.type.toLowerCase() === classification;
-                                const isSubtypeMatch = subtypes.some((s: string) => s.toLowerCase() === classification);
-
-                                if (isTypeMatch || isSubtypeMatch) {
-                                    count++;
-                                }
-                            }
-                        }
-
+                        const zones: Record<string, any[]> = { discard: player.discard, hand: player.hand };
+                        const count = (zones[location] ?? []).filter((c: any) => this.cardMatchesFilter(c, effect.filter, ctxOf(card))).length;
                         const totalReduction = count * reductionPerCard;
                         modification -= totalReduction;
                         this.turnManager.logger.debug(`[AbilitySystem] Cost reduction per card (${location}): -${totalReduction} (${count} cards x ${reductionPerCard}) for ${card.name}`);
@@ -864,9 +812,10 @@ export class AbilitySystemManager {
 
     /**
      * Evaluate shift cost modifications from static abilities
-     * Used when calculating actual cost to shift a card
+     * Used when calculating actual cost to shift a card. `onto` is the character it would go on, where
+     * that is known: Belle - Always Reading makes only the shift onto herself cheaper.
      */
-    getModifiedShiftCost(card: any, player: any, baseShiftCost: number): number {
+    getModifiedShiftCost(card: any, player: any, baseShiftCost: number, onto?: any): number {
         let modification = 0;
 
         // Check all static abilities for shift cost reduction effects
@@ -878,7 +827,7 @@ export class AbilitySystemManager {
                 for (const effect of ability.effects) {
                     // Handle shift_cost_reduction effect type (cast to any for dynamic checking)
                     const effectAny = effect as any;
-                    if (effectAny.type === 'shift_cost_reduction') {
+                    if (effectAny.type === 'shift_cost_reduction' && (!effectAny.onto || onto === sourceCard)) {
                         if (effectAny.condition && !this.evaluateCostCondition(effectAny.condition, player, sourceCard)) {
                             continue;
                         }
@@ -899,7 +848,7 @@ export class AbilitySystemManager {
                 if (!gateOpen(ability.gate, { turnManager: this.turnManager, player, card })) continue;
 
                 for (const effect of ability.effects || []) {
-                    if (effect.type === 'shift_cost_reduction') {
+                    if (effect.type === 'shift_cost_reduction' && !effect.onto) {
                         if (effect.condition && !this.evaluateCostCondition(effect.condition, player, card)) {
                             continue;
                         }

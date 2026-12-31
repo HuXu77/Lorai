@@ -1,4 +1,4 @@
-import { matchesFilter } from './abilities/card-filter';
+import { describeUnknownKeys, matchesFilter } from './abilities/card-filter';
 import type { CostReduction } from './models';
 
 /**
@@ -6,30 +6,13 @@ import type { CostReduction } from './models';
  * this turn"). The price and the "used up" check must agree on which cards one covers, so both ask here.
  */
 
-type StoredFilter = string | { cardType?: string; cardTypes?: string[]; subtype?: string; target?: string } | undefined;
-
-/** The parser leaves "the next" in the subtype: "the next", "the next pirate", "the next princess or queen". */
-function subtypesOf(raw?: string): string[] {
-    const words = (raw ?? '').replace(/^the next\b/i, '').trim();
-    return words ? words.split(/\s+or\s+/i) : [];
-}
-
-export function isNextCardFilter(filter: unknown): boolean {
-    return typeof filter === 'object' && (filter as any)?.target === 'next_card';
-}
-
 /** Does this discount cover the card? A filter that is not understood covers nothing. */
 export function costReductionCovers(reduction: CostReduction, card: any): boolean {
-    const filter = reduction.filter as StoredFilter;
+    const filter = reduction.filter as any;
     if (!filter) return false;
-    if (typeof filter === 'string') {
-        return filter.toLowerCase() === 'all' || matchesFilter(card, { cardType: filter });
-    }
-    const types = filter.cardTypes ?? (filter.cardType ? [filter.cardType] : []);
-    if (types.length === 0) return false;
-    const subtypes = subtypesOf(filter.subtype);
-    return types.some(cardType => matchesFilter(card, { cardType }))
-        && (subtypes.length === 0 || subtypes.some(subtype => matchesFilter(card, { subtype })));
+    if (filter === 'all') return true;
+    if (typeof filter === 'object' && describeUnknownKeys(filter).length > 0) return false;
+    return matchesFilter(card, typeof filter === 'string' ? { cardType: filter } : filter);
 }
 
 /** Every discount an effect hands out is "this turn"; drop what was not used. */

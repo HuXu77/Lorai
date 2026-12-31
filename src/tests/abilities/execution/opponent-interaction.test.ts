@@ -121,37 +121,6 @@ describe('Executor: Opponent Interactions', () => {
         });
     });
 
-    describe('opponent_choice_banish', () => {
-        it('should banish opponent character with lowest willpower (bot logic)', async () => {
-            const weakChar = createCard('c1', 'Weakling', 'character', 1, 1);
-            const strongChar = createCard('c2', 'Strongman', 'character', 5, 5);
-
-            p2.play = [weakChar, strongChar];
-
-            const effect = {
-                type: 'opponent_choice_banish'
-            } as any;
-
-            await executor.execute(effect, {
-                player: p1,
-                card: {} as any,
-                gameState: game,
-                eventContext: { event: GameEvent.ABILITY_ACTIVATED, timestamp: Date.now() }
-            });
-
-            // Expect weakChar to be banished (moved to discard)
-            expect(p2.play).toHaveLength(1);
-            expect(p2.play[0].instanceId).toBe('c2');
-            expect(p2.discard).toHaveLength(1);
-            expect(p2.discard[0].instanceId).toBe('c1');
-
-            expect(turnManager.logger.info).toHaveBeenCalledWith(
-                expect.stringContaining('Opponent banished Weakling'),
-                expect.anything()
-            );
-        });
-    });
-
     describe('opponent_discard_from_hand', () => {
         it('should force opponent to discard cards', async () => {
             const c1 = createCard('h1', 'Hand 1', 'action');
@@ -202,39 +171,6 @@ describe('Executor: Opponent Interactions', () => {
             expect(p2.hand).toHaveLength(1);
             expect(p2.hand[0].instanceId).toBe('c1');
             expect(p2.discard).toContainEqual(expect.objectContaining({ instanceId: 'c2' }));
-        });
-    });
-
-    describe('opponent_choice_action', () => {
-        it('should force opponent to banish one of their own characters', async () => {
-            // Setup: Opponent has 2 chars. p1 plays effect "Opponent chooses a character and banishes it"
-            // Typically formatted as: target: { mine: false, cardType: 'character' }, action: 'banish'
-
-            const c1 = createCard('c1', 'Weak', 'character', 2, 2);
-            const c2 = createCard('c2', 'Strong', 'character', 5, 5);
-            p2.play = [c1, c2];
-
-            const effect = {
-                type: 'opponent_choice_action',
-                action: 'banish',
-                target: {
-                    mine: false,
-                    cardType: 'character'
-                }
-            } as any;
-
-            await executor.execute(effect, {
-                player: p1, // Source player
-                card: {} as any,
-                gameState: game,
-                eventContext: { event: GameEvent.ABILITY_ACTIVATED, timestamp: Date.now() }
-            });
-
-            // Bot logic for banish: choose cheapest/weakest (c1)
-            expect(p2.play).toHaveLength(1);
-            expect(p2.play[0].instanceId).toBe('c2');
-            expect(p2.discard).toHaveLength(1);
-            expect(p2.discard[0].instanceId).toBe('c1');
         });
     });
 });

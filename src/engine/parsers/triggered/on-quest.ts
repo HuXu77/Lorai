@@ -105,8 +105,8 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     type: 'triggered',
                     event: GameEvent.CARD_QUESTED,
                     triggerFilter: {
-                        zone: 'location',
-                        locationId: card.id.toString()
+                        cardType: 'character',
+                        at_location: 'self'
                     },
                     effects: effects.length > 0 ? effects : parseStaticEffects(effectText),
                     rawText: text
@@ -250,7 +250,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     event: GameEvent.CARD_QUESTED,
                     effects: [{
                         type: 'ready_inkwell',
-                        target: { type: 'all_inkwell_cards', mine: true }
+                        target: { type: 'all_inkwell_cards' }
                     }],
                     rawText: text
                 } as any;
@@ -269,7 +269,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     event: GameEvent.CARD_QUESTED,
                     effects: [{
                         type: 'exert_inkwell',
-                        target: { type: 'all_inkwell_cards', mine: true }
+                        target: { type: 'all_inkwell_cards' }
                     }],
                     rawText: text
                 } as any;
@@ -407,7 +407,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                         type: 'opponent_reveal_and_discard',
                         target: { type: 'chosen_opponent' },
                         filter: match[1].toLowerCase() === 'non-character'
-                            ? { excludeCardType: 'character' }
+                            ? { not: { cardType: 'character' } }
                             : { cardType: match[1].toLowerCase() },
                         chooser: 'you'
                     }],
@@ -538,7 +538,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                         restriction: 'cant_ready',
                         target: {
                             type: isOpposing ? 'chosen_opposing_character' : 'chosen_character',
-                            filter: text.match(/exerted/i) ? { status: 'exerted' } : undefined
+                            filter: text.match(/exerted/i) ? { exerted: true } : undefined
                         },
                         duration: 'next_turn'
                     }],
@@ -1154,7 +1154,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                             type: 'move_card_from_discard',
                             target: {
                                 type: 'chosen_card_in_discard',
-                                filter: { cardType, owner: 'chosen_player' }
+                                filter: { cardType }
                             },
                             destination: 'bottom_of_deck'
                         },

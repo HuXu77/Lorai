@@ -112,19 +112,6 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // APP-612 batch 18 (2026-08-17) — "chosen character here" (Training Grounds): interactive pick
     // among the characters at the source location.
     'chosen_character_at_location',
-    // APP-612 batch 19 (2026-08-17) — "each Illumineer banishes one of their characters/items/
-    // locations" (Metal Scorpion): resolves to each player's least-valuable card of each kind.
-    'each_player_chooses',
-    // APP-612 batch 20 (2026-08-17) — opponent-forced-choice markers (Tamatoa, Fortunate Hit,
-    // Disastrous Sandstorm, Be King). The opponent_choice_action / opponents_choose_action handlers
-    // pick + banish inline; these resolve to no cards by design.
-    'opponent_chosen',
-    'opponent_chosen_character',
-    // APP-612 batch 21 (2026-08-17) — more opponent-forced-choice markers: opponent_choice_return
-    // (Daisy Duck returns one of their characters) and global_banish_except_chosen (Cataclysmic
-    // Cyclone: each opponent keeps one, loses the rest). Handlers act inline; resolve to no cards.
-    'opponent_character',
-    'each_opponent_chooses_one_card_to_keep',
     // APP-612 batch 22 (2026-08-17) — "this character and one of your other characters" (Tuk Tuk,
     // Russell, Carl): the source plus one chosen OTHER character of yours.
     'self_and_chosen_other',

@@ -1,5 +1,6 @@
 import { TriggerPattern } from '../types';
 import { generateAbilityId, GameEvent } from '../../parser-utils';
+import { describeCards, describeQuality } from '../../pattern-matchers';
 
 export const CONTROL_PATTERNS: TriggerPattern[] = [
     // Pay to Return Opposing with Stats (Finnick - Tiny Terror)
@@ -389,7 +390,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                     restriction: 'cant_ready',
                     target: {
                         type: isOpposing ? 'chosen_opposing_character' : 'chosen_character',
-                        filter: text.match(/exerted/i) ? { status: 'exerted' } : undefined
+                        filter: text.match(/exerted/i) ? { exerted: true } : undefined
                     },
                     duration: 'next_turn'
                 }],
@@ -474,7 +475,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                 cost: { ink: cost },
                 effects: [{
                     type: 'ready',
-                    target: { type: 'chosen_character', filter: { another: true } },
+                    target: { type: 'chosen_character', filter: { other: true } },
                     optional: true
                 }],
                 rawText: text
@@ -513,9 +514,8 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
     },
     // Exert chosen [subtype] character
     {
-        pattern: /exert chosen (.+?) character/i,
+        pattern: /exert chosen (.+?) character(?: with ([^.]+))?/i,
         handler: (match, card, text) => {
-            const subtype = match[1];
             return {
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
@@ -525,7 +525,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                     type: 'exert',
                     target: {
                         type: 'chosen_character',
-                        filter: { subtype }
+                        filter: { ...describeCards(match[1]), ...(match[2] && describeQuality(match[2])) }
                     },
                     optional: text.includes('you may')
                 }],
@@ -586,49 +586,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                         duration: 'this_turn'
                     }
                 ],
-                rawText: text
-            } as any;
-        }
-    },
-    // Metal Scorpion: Each Illumineer chooses and banishes 1 char, 1 item, 1 location
-    {
-        pattern: /when (?:jafar|you) plays? this (?:character|location), each illumineer chooses and banishes one of their characters, one of their items, and one of their locations/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'banish',
-                    target: {
-                        type: 'each_player_chooses',
-                        filter: {
-                            characters: 1,
-                            items: 1,
-                            locations: 1
-                        }
-                    }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // The Sultan - Spectral Ruler: Each Illumineer chooses and discards a card
-    {
-        pattern: /when (?:jafar|you) plays? this (?:character|location), each illumineer chooses and discards a card/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'discard',
-                    amount: 1,
-                    target: { type: 'all_players' },
-                    method: 'choose'
-                }],
                 rawText: text
             } as any;
         }

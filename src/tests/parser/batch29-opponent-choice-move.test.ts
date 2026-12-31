@@ -14,8 +14,8 @@ describe('Batch 29: Opponent Choice & Move to Location', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('activated'); // Action
-            expect((abilities[0] as any).effects[0].type).toBe('opponent_choice_damage');
-            expect((abilities[0] as any).effects[0].amount).toBe(2);
+            expect((abilities[0] as any).effects[0].type).toBe('opponent_does');
+            expect((abilities[0] as any).effects[0].effect).toMatchObject({ type: 'damage', amount: 2 });
         });
 
         it('should parse opponent chooses and returns to hand (Gunther)', () => {
@@ -30,8 +30,8 @@ describe('Batch 29: Opponent Choice & Move to Location', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('triggered');
             expect((abilities[0] as any).event).toBe('character_challenged_and_banished');
-            expect((abilities[0] as any).effects[0].type).toBe('opponent_choice_action');
-            expect((abilities[0] as any).effects[0].action).toBe('return_to_hand');
+            expect((abilities[0] as any).effects[0].type).toBe('opponent_does');
+            expect((abilities[0] as any).effects[0].effect.type).toBe('return_to_hand');
         });
     });
 

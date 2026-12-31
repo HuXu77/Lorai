@@ -89,7 +89,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.28 | Discards read whole or not at all: who discards, what, "may", "or banish", "if they don't"; "Shift: Discard …" is paid; one cost check for the engine and the bot | `parsers/discard-parser.ts`, `use-ability.ts` | ✅ 2026-12-30 (Containment Unit's first ability needs a restriction that lasts while the item is in play) |
 | 2.29 | "Must quest" and "must challenge" (Reckless) are enforced before a turn can end, in the engine, bot and UI; "can't quest during their next turn" works | `game-actions/must-act.ts`, `static-restrictions.ts` | ✅ 2026-12-30 |
 | 2.30 | What a player and the bot are offered matches what the engine allows: ability costs and reasons in the card menu, "⟳ one of your …" as a cost, every Shift variant for the bot, the bot always ends its turn. Abilities without "once" can be repeated (~20 cards); a bot still uses each once a turn | `use-ability.ts` `abilityProblem`, `card-play-helpers.ts` `shiftOptions`, `ai/bot-turn.ts` | ✅ 2026-12-31 |
-| 2.31 | Unknown filter keys match everything (`status`, I'm Stuck!, `racer character`): fix them and add a guard; the opponent makes their own choices (Be King Undisputed, Tamatoa, Daisy Duck, Metal Scorpion, Cataclysmic Cyclone) | `card-filter.ts` and its emitters, `families/opponent-interaction-family.ts` | 🔄 |
+| 2.31 | Filters mean what the card says: 75 kinds of unread or impossible filter on 218 cards → 0, with a guard. The opponent makes their own choices, also on ties | `card-filter.ts`, `parsers/{pattern-matchers,opponent-choice-parser}.ts`, `filter-key-guard.test.ts` | ✅ 2026-12-31 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -117,15 +117,14 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   Godmother's Wand were not played (Lyle, Jaq, Louis and Bellwether have been since).
 - From the 2.25 agent, by reading: older move-damage
   code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
-- From the 2.23a agent, by reading: `matchesFilter` ignores unknown keys (I'm Stuck! can probably hit ready characters); Yzma - Above It All listens
+- From the 2.23a agent, by reading: Yzma - Above It All listens
   to the wrong side of the banish; We Could Be Immortals does nothing.
 - From the 2.18 agent, by reading: `optional` on a triggered ability (not on its effect) is only
   asked when it has an ink cost.
-- From the 2.28 agent, by reading: Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread; The Sultan
-  uses `all_players`. Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
+- From the 2.28 agent, by reading: Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread.
+  Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
   Created by the Vine, Lilo - Escape Artist.
-- From the 2.23b agent, by reading: the
-  opponent's choice is made for them on Be King Undisputed, Tamatoa, Daisy Duck, Metal Scorpion and Cataclysmic Cyclone; `play_that_card` exerts a
+- From the 2.23b agent, by reading: `play_that_card` exerts a
   card only after its "when you play" abilities; `look_and_move_to_top_or_bottom` always goes to the bottom; `executePlayRevealedCardForFree`
   bypasses `playCard`; The Black Cauldron's characters must be played as the ability resolves, not later in the turn. `choose` and `choose_target`
   do nearly the same thing and could be one effect.
@@ -136,8 +135,13 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   look as if it had used its ability when the one beneath did. The bot is never offered moves to a location.
 - From the 2.8 agent: an optional effect on a chosen target asks yes/no after the target is picked. By reading: Goofy - Set for Adventure can probably
   choose a character already at that location and still draw. About 45 cards changed in parsing but were not played (list in the merge commit).
-- From the 2.29 agent, by reading: the filter key `status` is unknown to `card-filter.ts` and so matches everything (Sand Wave, Genie - Towering
-  Phantasm, `on-quest.ts`, `on-play/control.ts`); Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
+- From the 2.31 agent, by reading the parses: "N ¤ or less" limits are dropped on Sisu - Empowered Sibling (banishes every opposing character), Ghostly
+  Tale, Gosalyn Mallard, Donald Duck - Ruby Champion, Chip - Retrieval Expert, Buzz - Jungle Ranger, Nani - Stage Manager, Darkwing Duck - Dashing
+  Gadgeteer, Syndrome - Out for Revenge, Scar - Shameless Firebrand and Ranger Plane. Costs are dropped on Madame Medusa - Deceiving Partner and
+  Tinker Bell - Insistent Fairy. "Next card" discounts don't apply to Shift (Mrs. Incredible - Created by the Vine), and the menu and bot don't see
+  Belle - Always Reading's Shift discount. "Look at the top cards" keeps only the first word of a subtype with several. Most of the 218 cards were
+  checked by comparing parses, not played (24 were). Unused code: `executeBanish` and `executePlayFromDiscard` in `executor.ts`.
+- From the 2.29 agent, by reading: Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
   abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`); `hexproof` and `unexertable` never end.
 - From the 2.27 agent. Seen in play: Tuk Tuk moves nobody; an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort).
   From reading: Louie - One Cool Duck, The Game's Afoot! (location Resist), Donald Duck - Coin Collector (garbage keyword); "for each" still wrong on Moana -
@@ -160,7 +164,6 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 - "Put them back in any order" (The Queen - Mirror Seeker, Pascal - Inquisitive Pet) puts one card on top and the rest on the bottom.
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
-- Wreck-It Ralph - Big Lug probably finds nothing: filter is `cardType: 'racer character'`.
 
 **Assumptions to confirm:** "chosen damaged character or location" means either must be damaged; Pocahontas - Peacekeeper also stops characters
 played later; "may play for free" always costs 0; "chosen opponent has more cards" is read as "any opponent" (same in two-player);
@@ -265,3 +268,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-31** — 2.30 merged. Also fixed: abilities that aren't limited to once a turn can be repeated, and singing together works for the bot. Not yet deployed.
 - **2026-12-31** — 2.8 merged. Also fixed: characters that enter play with damage now do, and "shuffle chosen character into their deck" no longer
   shuffles your hand away. Not yet deployed.
+- **2026-12-31** — 2.31 merged. Also fixed: Escape Plan took every character, and Yzma - Scary Beyond All Reason and three others shuffled away a
+  card from your hand. Not yet deployed.

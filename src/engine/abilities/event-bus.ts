@@ -116,6 +116,13 @@ export class EventBus {
 
                     if (filter.exerted && (context.card?.ready ?? true)) return false;
 
+                    // "When you play a Floodborn character on this card" (Hiro Hamada - Future Champion)
+                    if (filter.playedOn === 'self' && context.shiftedOnto !== this.card) return false;
+
+                    // "Whenever you play a second action in a turn"
+                    if (filter.nthThisTurn && turnEntries({ game: context.gameState }, context.event, context)
+                        .filter(e => e.playerId === context.player?.id && matchesFilter(e.card, { cardType: filter.cardType })).length !== filter.nthThisTurn) return false;
+
                     if (filter.oncePerSong) {
                         const [first] = singersOf({ game: context.gameState }, context.songCard);
                         if (first && first !== context.card?.instanceId) return false;
@@ -170,33 +177,10 @@ export class EventBus {
                         }
                     }
 
-                    const {
-                        target: _target,
-                        self: _self,
-                        notSelf: _notSelf,
-                        mine: _mine,
-                        opponent: _opponent,
-                        opposing: _opposing,
-                        source: _source,
-                        targetOwner: _targetOwner,
-                        condition: _condition,
-                        player: _player,
-                        active_turn: _activeTurn,
-                        fromZone: _fromZone,
-                        toZone: _toZone,
-                        destination: _destination,
-                        sourceType: _sourceType,
-                        destinationType: _destinationType,
-                        or: _or,
-                        by: _by,
-                        exerted: _exerted,
-                        oncePerSong: _oncePerSong,
-                        targetDamaged: _targetDamaged,
-                        color,
-                        ...cardFilter
-                    } = filter;
+                    const cardFilter = Object.fromEntries(Object.entries<any>(filter)
+                        .filter(([key]) => !EVENT_FILTER_KEYS.has(key)));
                     // "Your other Emerald characters": some patterns call the ink a subtype.
-                    const ink = color ?? (INKS.has(cardFilter.subtype) ? cardFilter.subtype : undefined);
+                    const ink = filter.color ?? (INKS.has(cardFilter.subtype) ? cardFilter.subtype : undefined);
                     if (ink) {
                         if (!String(context.card?.color ?? '').split('-').includes(ink)) return false;
                         if (cardFilter.subtype === ink) delete cardFilter.subtype;
@@ -414,6 +398,13 @@ export class EventBus {
     }
 }
 
+/** What a trigger filter says about the event. Everything else in one describes the event's card, for `matchesFilter`. */
+export const EVENT_FILTER_KEYS: ReadonlySet<string> = new Set([
+    'target', 'self', 'notSelf', 'mine', 'opponent', 'opposing', 'source', 'targetOwner', 'condition', 'player',
+    'active_turn', 'fromZone', 'toZone', 'destination', 'sourceType', 'destinationType', 'or', 'by', 'exerted',
+    'oncePerSong', 'targetDamaged', 'color', 'maxCostPaid', 'isShiftOnSelf', 'playedOn', 'nthThisTurn', 'chosenFor',
+]);
+
 const INKS = new Set(['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel']);
 
 /** Triggers about the ability's own card, wherever they stand in the text. */
@@ -441,10 +432,9 @@ function damageBefore(card: any, context: EventContext): number {
 }
 
 function describes(filter: any, card: any, context: EventContext, listener: any): boolean {
-    const { damaged, stat, value, operator, source, ...rest } = filter;
+    const { damaged, source, ...rest } = filter;
     if (source === true) return card === listener;
     if (damaged !== undefined && (damageBefore(card, context) > 0) !== damaged) return false;
-    if (stat && operator === 'lte' && !((card?.[stat] ?? 0) <= value)) return false;
     return matchesFilter(card, rest, { player: { id: listener.ownerId }, card: listener });
 }
 

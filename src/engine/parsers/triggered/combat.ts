@@ -1,6 +1,7 @@
 import { TriggerPattern } from './types';
 import { AbilityDefinition, Card, generateAbilityId, GameEvent } from '../parser-utils';
 import { parseStaticEffects } from '../static-effect-parser';
+import { describeCards, describeQuality } from '../pattern-matchers';
 
 export function getCombatPatterns(): TriggerPattern[] {
     return [
@@ -50,11 +51,7 @@ export function getCombatPatterns(): TriggerPattern[] {
                         type: 'triggered',
                         event: GameEvent.CARD_CHALLENGES,
                         triggerFilter: {
-                            target: { // The target of the challenge
-                                stat,
-                                value: amount,
-                                operator: 'lte'
-                            }
+                            target: { [`max${stat[0].toUpperCase()}${stat.slice(1)}`]: amount } // The target of the challenge
                         },
                         effects,
                         rawText: text
@@ -211,9 +208,7 @@ export function getCombatPatterns(): TriggerPattern[] {
 
                 if (effects.length > 0) {
                     const triggerFilter: any = { source: 'your_characters' };
-                    if (subtype) {
-                        triggerFilter.subtype = subtype;
-                    }
+                    if (subtype) Object.assign(triggerFilter, describeCards(subtype));
 
                     return {
                         id: generateAbilityId(),
@@ -582,7 +577,7 @@ export function getCombatPatterns(): TriggerPattern[] {
                     cardId: card.id.toString(),
                     type: 'triggered',
                     event: GameEvent.CHARACTER_BANISHED_IN_CHALLENGE,
-                    triggerFilter: { location: 'self' },
+                    triggerFilter: { at_location: 'self' },
                     effects: [{
                         type: 'banish',
                         target: 'challenger'
@@ -903,16 +898,7 @@ export function getCombatPatterns(): TriggerPattern[] {
                 const effects = parseStaticEffects(effectText);
 
                 if (effects.length > 0) {
-                    // Parse target type filter
-                    let triggerFilter: any = { source: 'your_characters' };
-                    if (targetType.includes('location')) {
-                        triggerFilter.source = 'your_locations';
-                    } else if (targetType.includes('or')) {
-                        triggerFilter.source = 'your_cards';
-                    }
-
-                    // Add "has card under" filter
-                    triggerFilter.hasCardsUnder = true;
+                    const triggerFilter = { ...describeCards(targetType), owner: 'self', cardUnder: true };
 
                     return {
                         id: generateAbilityId(),

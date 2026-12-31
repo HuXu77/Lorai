@@ -43,7 +43,7 @@ describe('getModifiedCost with cost_reduction_per_character', () => {
                     effects: [{
                         type: 'cost_reduction_per_character',
                         reductionPerCharacter: 1,
-                        filter: { classification: 'character' },
+                        filter: { cardType: 'character' },
                         appliesTo: 'self'
                     }]
                 }]
@@ -72,7 +72,7 @@ describe('getModifiedCost with cost_reduction_per_character', () => {
                     effects: [{
                         type: 'cost_reduction_per_character',
                         reductionPerCharacter: 1,
-                        filter: { classification: 'character' },
+                        filter: { cardType: 'character' },
                         appliesTo: 'self'
                     }]
                 }]
@@ -98,7 +98,7 @@ describe('getModifiedCost with cost_reduction_per_character', () => {
                     effects: [{
                         type: 'cost_reduction_per_character',
                         reductionPerCharacter: 1,
-                        filter: { classification: 'character' },
+                        filter: { cardType: 'character' },
                         appliesTo: 'self'
                     }]
                 }]
@@ -129,7 +129,7 @@ describe('getModifiedCost with cost_reduction_per_character', () => {
                     effects: [{
                         type: 'cost_reduction_per_character',
                         reductionPerCharacter: 1,
-                        filter: { classification: 'item' },
+                        filter: { cardType: 'item' },
                         appliesTo: 'self'
                     }]
                 }]

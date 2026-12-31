@@ -74,17 +74,8 @@ const KNOWN_UNIMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
 // from hand and ignores the resolver. See play-from-discard-character.test.ts.
 // 10/17 → 9/16 (2026-08-17): APP-612 batch 18 — chosen_character_at_location ("chosen character
 // here gets…", Training Grounds): interactive pick among the characters at the source location.
-// 9/16 → 8/15 (2026-08-17): APP-612 batch 19 — each_player_chooses ("each Illumineer banishes one
-// of their characters/items/locations", Metal Scorpion): resolves to each player's least-valuable
-// card of each kind, which the wrapping `banish` effect then banishes. See each-player-chooses.test.ts.
-// 8/15 → 6/11 (2026-08-17): APP-612 batch 20 — opponent_chosen (Tamatoa, Fortunate Hit, Disastrous
-// Sandstorm) + opponent_chosen_character (Be King). Implemented the opponents_choose_action handler
-// (each/together opponent banishes one of their cards) and taught opponent_choice_action to honour
-// a nested cardType filter; these targets are markers the handlers pick inline. See opponent-choice-banish.test.ts.
-// 6/11 → 4/9 (2026-08-17): APP-612 batch 21 — opponent_character (Daisy Duck: opponent returns one
-// of their characters to hand) and each_opponent_chooses_one_card_to_keep (Cataclysmic Cyclone: each
-// opponent keeps one permanent, loses the rest). Implemented opponent_choice_return and
-// global_banish_except_chosen; targets are markers the handlers act on inline. See opponent-choice-return-keep.test.ts.
+// 9/16 → 4/9 (2026-08-17): APP-612 batches 19–21 — markers for cards where the opponent chooses. Since
+// removed: those cards are `opponent_does` effects with ordinary targets. See opponent-chooses.test.ts.
 // 4/9 → 3/6 (2026-08-17): APP-612 batch 22 — self_and_chosen_other ("this character and one of your
 // other characters", Tuk Tuk / Russell / Carl): resolves to the source plus one chosen OTHER
 // character of yours (delegated to chosen_other_character). See self-and-chosen-other.test.ts.

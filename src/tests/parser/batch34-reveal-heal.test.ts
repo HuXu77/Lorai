@@ -57,7 +57,7 @@ describe('Batch 34: Reveal & Heal Patterns', () => {
             expect((abilities[0] as any).effects[0].type).toBe('heal');
             expect((abilities[0] as any).effects[0].amount).toBe(3);
             expect((abilities[0] as any).effects[0].target.type).toBe('all_characters'); // or my_characters
-            expect((abilities[0] as any).effects[0].target.mine).toBe(true);
+            expect((abilities[0] as any).effects[0].target.filter.mine).toBe(true);
         });
 
         it('should parse heal chosen character (Dinglehopper)', () => {

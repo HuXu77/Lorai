@@ -58,7 +58,7 @@ The Effect Executor is the core engine component responsible for executing all c
 
 #### 5. **OpponentInteractionFamilyHandler**
 - **Responsibilities**: Effects that target or force opponent actions
-- **Effects**: `opponent_discard`, `opponent_choice_banish`, `opponent_choice_damage`, `opponent_pay_to_banish_self`
+- **Effects**: `opponent_discard`, `opponent_loses_lore`; for what the opponent chooses or does, see `opponent_does` in `outcome-family.ts`
 - **Location**: `src/engine/abilities/families/opponent-interaction-family.ts`
 - **Batches**: 4, 15
 
