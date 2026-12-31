@@ -20,6 +20,7 @@ export interface PerAmount {
 
 type Count =
     | { of: 'cards', who: 'you' | 'opponent' | 'anyone', here?: boolean, phrase: CardPhrase }
+    | { of: 'discard', phrase: CardPhrase }
     | { of: 'zone', who: 'you' | 'opponent', zone: 'hand' | 'discard' | 'inkwell' }
     /** 'self' is this card, 'target' the card the effect is applied to. */
     | { of: 'damage', on: 'self' | 'target' | 'opposing_characters' }
@@ -55,6 +56,10 @@ export function parseCount(text: string): Count | null {
     if (/^opposing character banished in a challenge this turn$/i.test(text)) return { of: 'banished_in_challenge' };
     if (/^cards? under (?:him|her|it|them|this character)$/i.test(text)) return { of: 'cards_under' };
     if ((m = text.match(/^card in your (hand|discard|inkwell)$/i))) return { of: 'zone', who: 'you', zone: m[1].toLowerCase() as 'hand' };
+    if ((m = text.match(/^(.+ card) in your discard$/i))) {
+        const phrase = parseCardPhrase(`a ${m[1]}`, 'discard');
+        return phrase && { of: 'discard', phrase };
+    }
     if (/^card in (?:your )?opponents['’] hands$/i.test(text)) return { of: 'zone', who: 'opponent', zone: 'hand' };
     if (/^different ink type of characters you have in play$/i.test(text)) return { of: 'ink_types' };
     if (/^different ink (?:type of|symbol on) cards revealed this way$/i.test(text)) return { of: 'outcome_ink_types', step: 'revealed' };
@@ -91,6 +96,7 @@ function countOf(count: Count, ctx: CountContext): number {
             const inPlay = of(count.who).flatMap(p => p.play);
             return countPhrase(count.here ? inPlay.filter(c => c.locationId === card?.instanceId) : inPlay, count.phrase, ctx);
         }
+        case 'discard': return countPhrase(player.discard, count.phrase, ctx);
         case 'zone': return of(count.who).reduce((sum, p) => sum + p[count.zone].length, 0);
         case 'damage':
             if (count.on === 'opposing_characters') {

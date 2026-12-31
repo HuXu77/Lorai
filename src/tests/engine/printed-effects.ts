@@ -55,7 +55,7 @@ const PRINTED: [RegExp, (m: RegExpMatchArray) => string][] = [
     [/\btakes? no damage\b/gi, () => 'no damage'],
     [new RegExp(`\\bgive [^.“]*? (${KEYWORDS})\\b(?: \\+(\\d+))?`, 'g'), m => `keyword ${m[1]}${number(m[2])}`],
     [/\bfacedown under\b|\bunder (?:them|him|her|this \w+) facedown\b/gi, () => 'under'],
-    [/\breveals? their hand\b|\blook at [^.]*\bhand\b/gi, () => 'see hand'],
+    [/\breveals? their hand\b|\blook at (?!the cards in your inkwell)[^.]*\bhand\b/gi, () => 'see hand'],
     [/\bmay play\b/gi, () => 'play'],
     [/\bclassification\b/gi, () => 'classification'],
 ];
@@ -128,6 +128,7 @@ export function parsedEffects(node: any, found = new Set<string>()): Set<string>
         const [keyword, plus] = String(node.keyword).toLowerCase().split(' +');
         for (const n of plus ? [` ${plus}`] : numbers) found.add(`${type === 'remove_keyword' ? 'lose' : 'keyword'} ${keyword}${n}`);
     }
+    if (node.oncePerName) found.add("can't play"); // another character with that name (Remember Me)
     if (node.payWith) found.add(node.payWith.how.replace(/^put_on_.*/, 'into deck'));
     if (node.restriction === 'no_damage_from_challenges') found.add('no damage');
     if (/challenge_ready/.test([type, node.ability, node.restriction].join(' '))) found.add('challenge ready');

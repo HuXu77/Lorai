@@ -51,6 +51,7 @@ export function extractGate(text: string): { conditions: GateCondition[]; stripp
     if (/\b(?:otherwise|instead(?! of into))\b/i.test(text)) return null;
     // Casa Madrigal - Casita's first printing lacks the comma: "if you have a character here gain 1 lore".
     text = text.replace(/ here (?=gain \d)/i, ' here, ');
+    text = text.replace(', or tied for ', ' or tied for '); // Duchess - Cosmopolitan Cat
     const trailing = text.match(/^([^.“]+?) (while|unless) ([^,.“]+)\.?$/i);
     if (trailing) {
         const [, effect, word, clause] = trailing;

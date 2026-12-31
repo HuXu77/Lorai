@@ -362,7 +362,7 @@ export type EffectAST =
     | { type: 'choose_keyword_to_grant', target: TargetAST, keywords: string[] }
     | { type: 'optional_trigger', effect: EffectAST }
     | { type: 'choose_zone_target', zones: string[] }
-    | { type: 'opponent_reveal_and_discard', filter?: any, target?: TargetAST, chooser?: string }
+    | { type: 'opponent_reveal_and_discard', amount?: 'all', filter?: any, target?: TargetAST, chooser?: string }
     | { type: 'opponent_reveal_top', target?: TargetAST, amount?: number }
 
     // Complex gameplay effects
@@ -569,7 +569,7 @@ export type EffectAST =
     | { type: 'play_from_hand_or_discard', filter: any, optional?: boolean, exerted?: boolean }
     | { type: 'play_up_to_cost_of', step: OutcomeStep, more?: number, filter: any, may?: boolean }
     | { type: 'play_that_card', step: OutcomeStep, optional?: boolean, exerted?: boolean }
-    | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
+    | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean, which?: 'highest_cost' | 'rest' }
     | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"
     | { type: 'for_owner_of', step: OutcomeStep, effect: EffectAST }
     | { type: 'opponent_does', effect: EffectAST }

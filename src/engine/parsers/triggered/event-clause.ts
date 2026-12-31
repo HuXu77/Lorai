@@ -19,6 +19,7 @@ interface Trigger {
     event: GameEvent;
     triggerFilter: Record<string, any>;
     eventConditions?: any[];
+    oncePerTurn?: boolean;
 }
 
 /** Ink colours look like subtypes: "your other Emerald characters". */
@@ -71,6 +72,7 @@ const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/ is chosen for an action or an item['’]s ability$/, GameEvent.CARD_CHOSEN, { chosenFor: ['Action', 'Item'] }],
     [/^you ready this character$/, GameEvent.CARD_READIED],
     [/ quests$/, GameEvent.CARD_QUESTED],
+    [/ sings a song$/, GameEvent.CARD_SINGS_SONG],
     [/ quests while here$/, GameEvent.CARD_QUESTED, { at_location: 'self' }],
     [/ moves here$/, GameEvent.CARD_MOVED_TO_LOCATION, { destination: 'self' }],
     [/ moves to a location$/, GameEvent.CARD_MOVED_TO_LOCATION],
@@ -82,12 +84,18 @@ const YOU: [RegExp, GameEvent, Record<string, any>][] = [
     [/^a card leaves your discard$/, GameEvent.CARD_LEFT_DISCARD, { player: 'self' }],
     [/^you discard (.+) card$/, GameEvent.CARD_DISCARDED, { player: 'self' }],
     [/^you put a card under (.+)$/, GameEvent.CARD_PUT_UNDER, { player: 'self' }],
+    [/^you put 1 or more cards into your discard from your deck$/, GameEvent.CARDS_MILLED, { player: 'self', milled: 'mine' }],
+    [/^this card is put into your discard from your deck$/, GameEvent.CARDS_MILLED, { milled: 'self' }],
     [/^you draw a card$/, GameEvent.CARD_DRAWN, { player: 'self' }],
     [/^you remove (?:1 or more )?damage from (.+)$/, GameEvent.CARD_HEALED, { by: 'self' }],
     [/^you move (.+) here$/, GameEvent.CARD_MOVED_TO_LOCATION, { player: 'self', destination: 'self' }],
 ];
 
 export function parseTrigger(clause: string): Trigger | null {
+    // Héctor Rivera - Worldwide Sensation
+    const first = clause.match(/^(.+ sings a song) for the first time each turn$/);
+    const each = first && parseTrigger(first[1]);
+    if (each) return { ...each, oncePerTurn: true };
     if (/^at the start of your turn$/i.test(clause)) {
         return { event: GameEvent.TURN_START, triggerFilter: {}, eventConditions: YOUR_TURN };
     }
@@ -104,6 +112,7 @@ export function parseTrigger(clause: string): Trigger | null {
     if (/^an opposing character challenges$/i.test(clause)) {
         return { event: GameEvent.CARD_CHALLENGED, triggerFilter: { owner: 'self' } };
     }
+    if (clause === 'you play this or another item') return { event: GameEvent.CARD_PLAYED, triggerFilter: { cardType: 'item', owner: 'self' } };
     // Only for a card that is an X character itself, so that "this" adds nothing.
     const played = clause.match(/^you play this or another ([A-Z]\w+) character$/);
     if (played) {

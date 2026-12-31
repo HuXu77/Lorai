@@ -123,6 +123,10 @@ export class EventBus {
                     if (!sourceMatches(filter.source, context, this.card)) return false;
                     if (!targetMatches(filter, context, this.card)) return false;
 
+                    // "Whenever you put 1 or more cards into your discard from your deck", "when this card is put …"
+                    if (filter.milled === 'self' && !context.milled?.includes(this.card)) return false;
+                    if (filter.milled === 'mine' && context.owner?.id !== this.card.ownerId) return false;
+
                     if (filter.exerted && (context.card?.ready ?? true)) return false;
 
                     // "When you play a Floodborn character on this card" (Hiro Hamada - Future Champion)
@@ -415,7 +419,7 @@ export const EVENT_FILTER_KEYS: ReadonlySet<string> = new Set([
     'target', 'self', 'notSelf', 'mine', 'opponent', 'opposing', 'source', 'targetOwner', 'condition', 'player',
     'active_turn', 'fromZone', 'toZone', 'destination', 'sourceType', 'destinationType', 'or', 'by', 'exerted',
     'oncePerSong', 'targetDamaged', 'color', 'maxCostPaid', 'isShiftOnSelf', 'playedOn', 'nthThisTurn', 'chosenFor',
-    'dealtBy',
+    'dealtBy', 'milled',
 ]);
 
 /** Is what dealt the damage one of this card's player's own cards of that type? */
@@ -432,7 +436,7 @@ const INKS = new Set(['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel
 const SELF_TRIGGER = /\bwhen(?:ever)? (?:this (?:character|item|location|card)|he|she|they|it) (?!or\b)/;
 
 /** Events whose card is not the one the trigger names. */
-const NOT_ABOUT_A_CARD = new Set<string>([GameEvent.CARD_PLAYED, GameEvent.CARD_DRAWN, GameEvent.CARD_DISCARDED]);
+const NOT_ABOUT_A_CARD = new Set<string>([GameEvent.CARD_PLAYED, GameEvent.CARD_DRAWN, GameEvent.CARD_DISCARDED, GameEvent.CARDS_MILLED]);
 
 /**
  * Abilities work only while their card is in play, except for what happens to the card itself: "When
@@ -442,7 +446,7 @@ const NOT_ABOUT_A_CARD = new Set<string>([GameEvent.CARD_PLAYED, GameEvent.CARD_
 function isListening(card: any, context: EventContext, rawText = ''): boolean {
     if (/\bthis card is in your\b/i.test(rawText)) return true;
     const inPlay = !card.zone || String(card.zone).toLowerCase() === 'play';
-    return inPlay || (context.sourceCard ?? context.card) === card || context.card === card;
+    return inPlay || (context.sourceCard ?? context.card) === card || context.card === card || !!context.milled?.includes(card);
 }
 
 /** The damage a character had when the challenge began. The event for it comes after the damage is dealt. */

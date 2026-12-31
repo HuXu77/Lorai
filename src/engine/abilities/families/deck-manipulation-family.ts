@@ -1,5 +1,6 @@
 import type { PlayOptions } from '../../game-actions/play-card-action';
 import { waysToPlay } from '../../game-actions/ways-to-play';
+import { millCards } from '../../effects/mill';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
@@ -667,6 +668,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 }
 
                 let cardsToMove: any[] = [];
+                const placeOf = new Map<any, string>(); // where a pick has its own (Everything Else Is Obsolete)
                 let cardsRemaining = [...lookedCards];
                 const intoInkwell = (card: any) => {
                     card.ready = false; // "facedown and exerted", on every card that does this
@@ -676,11 +678,12 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
                 if (all) {
                     cardsToMove = lookedCards.filter(c => !filter || this.executor.checkFilter(c, filter, context));
-                } else if (filter || effect.optional || moveAmount < amount) {
+                } else if (filter || effect.picks || effect.optional || moveAmount < amount) {
                     // Choice required
                     // 1. Filtered choice
                     // "Up to 1 character card and up to 1 item card" is one choice after the other
                     for (const pick of effect.picks ?? [{ filter, amount: moveAmount }]) {
+                        const place = pick.destination ?? destination;
                         const options = lookedCards.map((c: any) => {
                             const isValid = !cardsToMove.includes(c) && (!pick.filter || this.executor.checkFilter(c, pick.filter, context));
                             return {
@@ -701,7 +704,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                             id: `look-and-move-${Date.now()}`,
                             type: 'choose_card_from_zone' as any, // ChoiceType.CHOOSE_CARD_FROM_ZONE
                             playerId: player.id,
-                            prompt: `Choose ${pick.amount} card(s) to put ${destination === 'top' || destination === 'bottom' ? `on the ${destination} of the deck` : `into ${destination}`}`,
+                            prompt: `Choose ${pick.amount} card(s) to put ${place === 'top' || place === 'bottom' ? `on the ${place} of the deck` : `into ${place}`}`,
                             options: options,
                             min: (effect as any).optional ? 0 : Math.min(pick.amount, options.length),
                             max: pick.amount,
@@ -717,7 +720,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                         const picked = options.filter((o: any) => o.valid && response?.selectedIds?.includes(o.id));
                         // In the order they were chosen, which is their order on the deck
                         picked.sort((a: any, b: any) => response.selectedIds.indexOf(a.id) - response.selectedIds.indexOf(b.id));
-                        cardsToMove.push(...picked.slice(0, pick.amount).map((o: any) => o.card));
+                        for (const { card } of picked.slice(0, pick.amount)) {
+                            cardsToMove.push(card);
+                            placeOf.set(card, place);
+                        }
                     }
                 } else {
                     // No choice (move all?)
@@ -728,18 +734,19 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Process Moved Cards
                 cardsToMove.forEach((card: any) => {
                     cardsRemaining = cardsRemaining.filter((c: any) => c.instanceId !== card.instanceId);
+                    const place = placeOf.get(card) ?? destination;
 
-                    if (destination === 'hand') {
+                    if (place === 'hand') {
                         moveCardToZone(deckOwner, card, ZoneType.Hand);
-                    } else if (destination === 'inkwell') {
+                    } else if (place === 'inkwell') {
                         intoInkwell(card);
-                    } else if (destination === 'top') {
+                    } else if (place === 'top') {
                         putCardsOnTop(deckOwner, card);
-                    } else if (destination === 'bottom') {
+                    } else if (place === 'bottom') {
                         putCardsOnBottom(deckOwner, card);
                     }
 
-                    this.turnManager.logger.info(`[DeckManipulation] Moved ${card.name} to ${destination}`);
+                    this.turnManager.logger.info(`[DeckManipulation] Moved ${card.name} to ${place}`);
                 });
 
                 recordOutcome(context, 'moved', cardsToMove);
@@ -863,10 +870,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     } else if (restDestination === 'inkwell') {
                         cardsRemaining.forEach(intoInkwell);
                     } else if (restDestination === 'discard') {
-                        for (const card of cardsRemaining) {
-                            moveCardToZone(deckOwner, card, ZoneType.Discard);
-                            this.turnManager.trackZoneChange(card, 'deck', 'discard');
-                        }
+                        await millCards(this.turnManager, deckOwner, cardsRemaining, player);
                     } else if (restDestination === 'deck') {
                         // Shuffle?
                         putCardsOnTop(deckOwner, ...cardsRemaining);
@@ -1005,7 +1009,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const places: Record<string, [string, () => unknown]> = {
             top: ['Put on Top', () => {}], // it is there already
             bottom: ['Put on Bottom', () => putCardsOnBottom(owner, card)],
-            discard: ['Put into Discard', () => this.executeMill({ amount: 1 }, { ...context, player: owner })],
+            discard: ['Put into Discard', () => millCards(this.turnManager, owner, [card], context.player)],
         };
         const response = await this.turnManager.requestChoice({
             id: `scry-placement-${Date.now()}`,
@@ -1066,11 +1070,17 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         this.shuffleArray(player.deck);
     }
 
-    /** "Return 2 cards at random from your inkwell to your hand", or as many as leave `downTo` there. */
-    private async returnFromInkwell(effect: { amount?: number, downTo?: number }, context: GameContext): Promise<void> {
+    /** "Return 2 cards at random from your inkwell to your hand", or as many as leave `downTo` there, or one you choose, if any. */
+    private async returnFromInkwell(effect: { amount?: number, downTo?: number, chosen?: boolean }, context: GameContext): Promise<void> {
         const { player } = context;
-        const cards = [...player.inkwell];
+        let cards = [...player.inkwell];
         this.shuffleArray(cards);
+        if (effect.chosen && cards.length > 0) {
+            cards = (await this.executor.requestTargetChoice({
+                type: 'card', prompt: 'You may return a card from your inkwell to your hand', min: 0, max: 1,
+                options: player.inkwell.map((card: any) => ({ id: card.instanceId, display: card.fullName || card.name, card, valid: true })),
+            }, context)).map((option: any) => option.card);
+        }
         const count = effect.downTo === undefined ? effect.amount ?? 1 : Math.max(0, cards.length - effect.downTo);
         const returned = cards.slice(0, count);
         for (const card of returned) {
@@ -1234,22 +1244,16 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const amount = effect.amount;
         const milled: any[] = [];
 
-        targets.forEach((playerToMill: any) => {
+        for (const playerToMill of targets) {
             if (!playerToMill || !playerToMill.deck) {
                 this.turnManager.logger.warn(`[DeckManipulation] executeMill: Invalid player target found.`);
-                return;
+                continue;
             }
 
-            for (let i = 0; i < amount; i++) {
-                if (playerToMill.deck.length > 0) {
-                    const card = takeCardFromTop(playerToMill);
-                    if (card) {
-                        moveCardToZone(playerToMill, card, ZoneType.Discard);
-                        this.turnManager.trackZoneChange(card, 'deck', 'discard');
-                        milled.push(card);
-                    }
-                }
-            }
+            const cards = peekCardsFromTop(playerToMill, amount).reverse();
+            milled.push(...cards);
+            // "Each opponent puts the top 2 cards of their deck …": they do it themselves
+            await millCards(this.turnManager, playerToMill, cards, effect.target?.type === 'chosen_player' ? context.player : playerToMill);
             this.turnManager.logger.info(`[DeckManipulation] ${playerToMill.name} milled ${amount} cards`);
             this.turnManager.logger.effect(
                 playerToMill.name,
@@ -1257,7 +1261,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 context.card?.name,
                 { amount: amount, deckRemaining: playerToMill.deck.length }
             );
-        });
+        }
         recordOutcome(context, 'milled', milled);
     }
 
@@ -1266,11 +1270,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const player = context.player;
         let milled = 0;
 
-        while (player.deck.length > 0) {
-            const card = takeCardFromTop(player);
-            if (!card) break;
-
-            moveCardToZone(player, card, ZoneType.Discard);
+        for (const card of peekCardsFromTop(player, player.deck.length).reverse()) {
             milled++;
 
             if (effect.condition.cardType && card.type === effect.condition.cardType) {
@@ -1280,6 +1280,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
             }
         }
+        await millCards(this.turnManager, player, peekCardsFromTop(player, milled).reverse());
 
         if (this.turnManager) {
             this.turnManager.logger.info(`${player.name} milled ${milled} card(s)`);

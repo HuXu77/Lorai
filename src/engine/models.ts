@@ -60,6 +60,7 @@ export interface ActivationCost {
     banishCount?: number; // … how many (Beast - Frustrated Designer), 1 if absent
     discard?: number;     // Requires discarding N cards
     discardType?: string; // … of this card type (The Wardrobe: 'item')
+    revealSameName?: number; // "Reveal 2 cards with the same name in your hand" (Merlin's Wand)
     damageSelf?: number;  // "Deal 1 damage to this character —" (Shere Khan - Fierce and Furious)
 }
 

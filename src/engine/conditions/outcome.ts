@@ -31,19 +31,24 @@ export interface OutcomeFilter {
     /** Any one of these. */
     subtypes?: string[];
     name?: string;
+    keyword?: string;
     minCost?: number;
     maxCost?: number;
 }
+
+type AnyFilter = OutcomeFilter | { type: 'or', filters: OutcomeFilter[] };
 
 export interface OutcomeCondition {
     type: 'outcome';
     step: OutcomeStep;
     /** At least one of the step's cards matches. */
-    filter?: OutcomeFilter;
+    filter?: AnyFilter;
     /** At least one of the step's cards has a card under it. */
     cardUnder?: boolean;
     /** At least one of the step's cards had a card under it when the step happened. */
     hadCardUnder?: boolean;
+    /** At least one of the step's cards has the name of one that this other step was about. */
+    sameNameAs?: OutcomeStep;
     /** The step did at least this much (default 1). */
     min?: number;
     /** The step did not happen. */
@@ -67,7 +72,8 @@ export function evaluateOutcome(condition: OutcomeCondition, context: any): bool
     if (!outcome || amount < (condition.min ?? 1)) return false;
 
     if (condition.hadCardUnder && outcome.hadCardUnder.size === 0) return false;
-    const { filter, cardUnder } = condition;
+    const { filter, cardUnder, sameNameAs } = condition;
+    if (sameNameAs && !outcomeCards(context, sameNameAs).some(({ name }) => outcome.cards.some(card => matchesFilter(card, { name })))) return false;
     if (!filter && !cardUnder) return true;
     if (describeUnknownKeys(filter).length > 0) return false;
     return outcome.cards.some(card => matchesFilter(card, filter)
@@ -76,13 +82,13 @@ export function evaluateOutcome(condition: OutcomeCondition, context: any): bool
 
 /**
  * "Princess or Queen character card", "character or item card", "character card with cost 5 or less",
- * "song card", "character named Tod", "Princess cards".
+ * "song card", "character named Tod", "Princess cards", "character card with Singer".
  */
 export function parseCardFilter(text: string): OutcomeFilter | null {
     const m = text.match(
-        /^(?:([A-Z][\w'’-]*(?: or [A-Z][\w'’-]*)*) ?)?(song|(?:character|item|action|location)(?: or (?:character|item|action|location))*)?(?: ?cards?)?(?: with cost (\d+) or (less|more))?(?: ?named (.+))?$/);
+        /^(?:([A-Z][\w'’-]*(?: or [A-Z][\w'’-]*)*) ?)?(song|(?:character|item|action|location)(?: or (?:character|item|action|location))*)?(?: ?cards?)?(?: with cost (\d+) or (less|more)| with ([A-Z]\w+))?(?: ?named (.+))?$/);
     if (!m) return null;
-    const [, subtype, types, cost, bound, name] = m;
+    const [, subtype, types, cost, bound, keyword, name] = m;
     if (!subtype && !types && !name) return null;
     const subtypes = subtype?.split(' or ') ?? [];
     if (types === 'song') {
@@ -95,8 +101,16 @@ export function parseCardFilter(text: string): OutcomeFilter | null {
         ...(subtypes.length > 1 && { subtypes }),
         ...(types && { type: types === 'song' ? ['action'] : types.split(' or ') }),
         ...(cost && { [bound === 'less' ? 'maxCost' : 'minCost']: Number(cost) }),
+        ...(keyword && { keyword }),
         ...(name && { name }),
     };
+}
+
+/** "item card named Belle's City Guide or an action card" */
+function parseEitherFilter(text: string): AnyFilter | null {
+    const filters = text.split(/ or (?=an? )/).map(part => parseCardFilter(part.replace(/^an? /, '')));
+    if (!filters.every(filter => !!filter)) return null;
+    return filters.length === 1 ? filters[0] : { type: 'or', filters };
 }
 
 /**
@@ -107,7 +121,7 @@ export function parseCardFilter(text: string): OutcomeFilter | null {
  */
 export function parseOutcomeClause(clause: string, last?: OutcomeStep): OutcomeCondition | null {
     const about = (step: OutcomeStep, text: string): OutcomeCondition | null => {
-        const filter = parseCardFilter(text);
+        const filter = parseEitherFilter(text);
         return filter && { type: 'outcome', step, filter };
     };
     let m: RegExpMatchArray | null;
@@ -124,7 +138,7 @@ export function parseOutcomeClause(clause: string, last?: OutcomeStep): OutcomeC
     }
     if ((m = clause.match(/^you returned an? (.+) this way$/i))) return about('returned', m[1]);
     if (/^you removed damage this way$/i.test(clause)) return { type: 'outcome', step: 'healed' };
-    if ((m = clause.match(/^you discarded an? (.+)$/i))) return about('discarded', m[1]);
+    if ((m = clause.match(/^you discarded an? (.+?)(?: this way)?$/i))) return about('discarded', m[1]);
     if ((m = clause.match(/^an? (.+) is discarded this way$/i))) return about('discarded', m[1]);
     if ((m = clause.match(/^any (.+) were moved this way$/i))) return about('moved', m[1]);
     if ((m = clause.match(/^the banished (?:item|character) is named (.+)$/i))) return about('banished', `named ${m[1]}`);

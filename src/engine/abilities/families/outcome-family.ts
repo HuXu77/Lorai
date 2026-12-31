@@ -5,6 +5,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import { outcomeCards, recordOutcome } from '../../conditions/outcome';
+import { millCards } from '../../effects/mill';
 import { payableInk, payInk } from '../../game-actions/pay-ink';
 
 /**
@@ -68,7 +69,13 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
                 // "Choose a character.": later steps ask who. It is not whoever the event is about.
                 context.outcomes ??= {};
                 const own = this.asPlayer(context, context.player);
-                await this.resolveTargets(effect.target, own);
+                const { chosen } = context.outcomes;
+                const cards = await this.resolveTargets(effect.target, own);
+                if (effect.as) { // "… and reveal a character card in your hand": besides the one chosen before
+                    Object.assign(context.outcomes, { chosen });
+                    recordOutcome(context, effect.as, cards);
+                    this.turnManager.logger.effect(context.player.name, 'Revealed', cards.map((c: any) => c.fullName || c.name).join(', ') || 'no card');
+                }
                 (context as any).lastResolvedTargets = (own as any).lastResolvedTargets;
                 break;
             }
@@ -155,6 +162,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
     /** "Put it into your hand", "put it on the bottom of your deck". Records 'moved' if it was. */
     private async putThatCard(effect: any, context: GameContext): Promise<void> {
         const { player } = context;
+        if (effect.which) return this.putThoseCards(effect, context);
         const card = effect.step === 'self' ? context.card : outcomeCards(context, effect.step)[0];
         recordOutcome(context, 'moved', []);
         if (!card || (effect.from && String(card.zone).toLowerCase() !== effect.from)) return;
@@ -162,9 +170,21 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         const place = zone ? `into your ${effect.destination}` : 'on the bottom of your deck';
         if (!await this.mayI(effect, context, `Put ${card.fullName || card.name} ${place}?`)) return;
 
-        if (zone) moveCardToZone(player, card, zone);
+        if (zone === ZoneType.Discard && card.zone === ZoneType.Deck) await millCards(this.turnManager, player, [card]);
+        else if (zone) moveCardToZone(player, card, zone);
         else putCardsOnBottom(player, card);
         recordOutcome(context, 'moved', [card]);
+    }
+
+    /** Of the cards everyone revealed: "the card with the highest cost, or each card tied for highest cost", or the rest. */
+    private putThoseCards({ step, which, destination }: any, context: GameContext): void {
+        const cards = outcomeCards(context, step);
+        const highest = Math.max(...cards.map(card => card.cost ?? 0));
+        for (const card of cards.filter(card => ((card.cost ?? 0) === highest) === (which === 'highest_cost'))) {
+            const owner = this.turnManager.game.getPlayer(card.ownerId);
+            if (destination === 'hand') moveCardToZone(owner, card, ZoneType.Hand);
+            else putCardsOnBottom(owner, card);
+        }
     }
 
     /**

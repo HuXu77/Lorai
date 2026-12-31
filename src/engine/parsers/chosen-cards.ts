@@ -63,6 +63,7 @@ const SENTENCES: [RegExp, (target: any, m: RegExpMatchArray) => Effect][] = [
     [/^banish (.+)$/i, target => ({ type: 'banish', target })],
     [/^exert (.+)$/i, target => ({ type: 'exert', target })],
     [/^shuffle (.+) into their player's deck$/i, target => ({ type: 'shuffle_into_deck', target })],
+    [/^put (.+) on the bottom of (?:its|their) player's deck$/i, target => ({ type: 'put_on_bottom', target })],
     [/^put (.+) into (?:its|their) player's inkwell facedown and exerted$/i,
         target => ({ type: 'put_into_inkwell', target, exerted: true })],
 ];
@@ -109,7 +110,7 @@ function parseSentence(sentence: string): { effects: Effect[]; ours: boolean } |
         if (reward && !done) return null;
         return {
             effects: [effect, ...(reward ? [when(outcome(done), firstMatch(ALSO, reward))] : [])],
-            ours: chosen.misread || (chosen.opposing && effect.type === 'exert') || (!!chosen.limited && effect.type === 'ready')
+            ours: chosen.misread || (chosen.opposing && effect.type === 'exert') || (!!chosen.limited && ['ready', 'put_into_inkwell'].includes(effect.type))
                 || (!!reward && effect.type === 'return_to_hand'),
         };
     }

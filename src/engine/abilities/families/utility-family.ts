@@ -153,6 +153,14 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[Utility] ${context.player.name} can ink an additional card this turn`);
                 break;
 
+            case 'play_from_discard_permission': // "For the rest of this turn, you may play characters from your discard."
+                this.turnManager.addActiveEffect({
+                    id: `play_from_discard_${Date.now()}`, type: effect.type, duration: 'turn',
+                    sourceCardId: context.card?.instanceId, sourcePlayerId: context.player.id,
+                    params: { filter: effect.filter, entersExerted: effect.entersExerted, ...(effect.oncePerName && { playedNames: [] }) },
+                } as any);
+                break;
+
             // §5/B1 (2026-08-17): migrated from executor.ts — a card enters play already damaged.
             case 'enters_with_damage': {
                 const card = context.card;

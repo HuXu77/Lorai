@@ -332,7 +332,7 @@ async function handleShift(
 
     spendCostReductions(player, card, true);
 
-    const entersExerted = options?.exerted || (!options?.byEffect && abilitySystem.playFromDiscard(card)?.entersExerted);
+    const entersExerted = playsExerted(turnManager, card, options);
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
@@ -478,7 +478,7 @@ async function handleNormalPlay(
     spendCostReductions(player, card);
 
     // Move card to its destination before resolving targets.
-    const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
+    const entersExerted = playsExerted(turnManager, card, options);
     const destination = card.type === CardType.Action ? ZoneType.Resolving : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
     recordDropsToPlay(turnManager, card, drops);
@@ -494,6 +494,13 @@ async function handleNormalPlay(
     } else {
         return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, entersExerted);
     }
+}
+
+/** Does it enter play exerted? What lets the player play it from the discard may say so, and remember its name. */
+function playsExerted(turnManager: TurnManager, card: CardInstance, options?: PlayOptions): boolean {
+    const permission = options?.byEffect ? undefined : turnManager.abilitySystem.playFromDiscard(card);
+    permission?.playedNames?.push(card.name);
+    return !!(options?.exerted || permission?.entersExerted);
 }
 
 /** The action's text happens, and only then does it go into the discard: it can't count or choose itself. */

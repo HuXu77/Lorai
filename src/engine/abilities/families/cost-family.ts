@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
+import { outcomeCards } from '../../conditions/outcome';
 import { isPerAmount, perAmount } from '../../conditions/for-each';
 
 /**
@@ -42,7 +43,8 @@ export class CostFamilyHandler extends BaseFamilyHandler {
             let effFilter = filter;
             let effDuration = duration;
             if (effect.target?.type === 'next_card_played') {
-                effFilter = effect.target.filter ?? 'all';
+                const { sameNameAs, ...named } = effect.target.filter ?? {};
+                effFilter = sameNameAs ? { ...named, name: outcomeCards(context, sameNameAs)[0]?.name } : effect.target.filter ?? 'all';
                 effDuration = 'one_use';
             } else if (duration === 'next_play_this_turn') {
                 effDuration = 'one_use';
