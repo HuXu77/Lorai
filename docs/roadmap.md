@@ -216,7 +216,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 |---|---|---|
 | 4.1 | Static effects on "opposing characters" (old C1). May be small now: `targetsOf` in `recalculate.ts` only looks at the controller's cards | ◐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
-| 4.3 | Execution tests for sets 11–13 (~547 cards referenced by no test as of August) | ◐ |
+| 4.3 | Execution tests for sets 11–13: set 13 done (every card with an ability is in a test); sets 11 and 12 left | ◐ |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
@@ -306,3 +306,5 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — 3.4, 3.5b, 3.5c and 3.7 merged: Phase 3 is done, all of Hyperia City works. Decks can't contain cards of The Great Hunny Rescue. Checked for the
   deploy: unit tests, 300 random games, a clean build and the full browser suite on the final code, and 1,200 random games just before the last wording fix. Pushed.
 - **2026-12-31** — Deployed `0a74c5a`; 9 browser tests of the new cards passed on the live site. Next wave: the bug list (2.10) with 4.1, and 4.3 for set 13.
+- **2026-12-31** — 4.3 for set 13 merged: 26 of its new tests fail on the old engine. Pictures of set 14 added (only `full`, the one kind the app shows; 70 MB). Sets 11, 12 and 13
+  still miss 229, 197 and 233 pictures. New shared tools: `CLAUDE.md`, `scripts/check.sh`, `scripts/parse-diff.sh`, `E2E_PORT`/`E2E_URL`. Not deployed yet.
