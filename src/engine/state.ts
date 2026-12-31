@@ -213,6 +213,8 @@ export class PlayerState implements Player {
     discard: CardInstance[] = [];
     inkwell: CardInstance[] = [];
     inkedThisTurn: boolean = false;
+    /** Not set until the player gets their first. See effects/ink-drops.ts. */
+    inkDrops?: number;
     costReductions: CostReduction[] = [];
     restrictions: ContinuousEffect[] = [];
     handRevealed: boolean = false;
