@@ -80,14 +80,14 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | ☐ |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 | 2.23a | Common effect types that did nothing: into the inkwell, lore loss with a gain, "⟳ — chosen character gains …", can't quest / be challenged, damage counters, random discards | effect handlers and their emitters | ✅ 2026-12-30 (66 types on 93 cards → 46 on 48) |
-| 2.23b | The remaining one-card types (~45 cards) | split again after 2.23a | ☐ |
+| 2.23b | The remaining one-card types: 46 types on 48 cards (`PRINT_UNHANDLED=1`) | effect handlers and their emitters | 🔄 |
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
 | 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
 | 2.26 | Triggers read as activated abilities, "choose one" on play, "whenever … this turn" from an action, name a card, discard costs | `activated-parser.ts`, `parsers/{this-turn-trigger,name-and-reveal}.ts`, `event-clause.ts` | ✅ 2026-12-30 (21 → 1 card; Look What You've Done waits for a way to play itself from the discard) |
 | 2.27 | Swapped stat symbols, "loses <keyword>", all "for each" amounts counted in one place, temporary keywords read whole, durations | `parsers/{character-changes,for-each-parser}.ts`, `conditions/for-each.ts` | ✅ 2026-12-30 |
-| 2.28 | Discards still parsed wrongly: nobody discards (Ransack, Undermine, Search for Clues), wrong player (Sign the Scroll, Ursula's Trickery, Flynn Rider, Honey Lemon, Basil - Disguised Detective), free "Shift: Discard" (Diablo, Ursula - Eric's Bride, Flotsam & Jetsam, Li Shang, Olaf, Aladdin) and the rest of the 2.18 list below | parsers | ☐ |
-| 2.29 | "Must quest if able" is enforced nowhere (This Growing Pressure, Cobra Bubbles, Gaston - Frightful Bully, Ariel - Curious Traveler) | `actions.ts`, `valid-actions.ts`, UI | ☐ |
+| 2.28 | Discards still parsed wrongly: nobody discards (Ransack, Undermine, Search for Clues), wrong player (Sign the Scroll, Ursula's Trickery, Flynn Rider, Honey Lemon, Basil - Disguised Detective), free "Shift: Discard" (Diablo, Ursula - Eric's Bride, Flotsam & Jetsam, Li Shang, Olaf, Aladdin) and the rest of the 2.18 list below | parsers | 🔄 |
+| 2.29 | "Must quest if able" is enforced nowhere (This Growing Pressure, Cobra Bubbles, Gaston - Frightful Bully, Ariel - Curious Traveler) | `actions.ts`, `valid-actions.ts`, UI | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
@@ -146,7 +146,6 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Kakamora Leader, Royal Tantrum, I'm Never Not by Your Side, Dash & Violet, Yokai; stats lost on Beast - Gracious Prince, Prince Eric - Ursula's Groom,
   Ranger Plane, Russell - Senior Wilderness Explorer, Heads Held High, Hero Work; "they gain Rush" after a free play goes to the wrong card (Gruesome and
   Grim, Madam Mim - Rival of Merlin, Mystical Inkcaster); Winner Take All reads "other Steel" as a subtype.
-- Logged as an error in the smoke test: `reveal_hand` on `chosen_opponent` (Nothing to Hide, Dolores Madrigal, Copper - Hound Pup).
 - From parses only: triggers not parsed at all on Bambi - Ethereal Fawn, Tod - Knows All the Tricks, Morty Fieldmouse, Alien - True Believer, Fergus
   (JUST THE SPOT), Rapunzel & Flynn Rider, Syndrome's Remote, Source of the Vine; half lost on Mr. Litwak, Abby Park, Goofy - Set for Adventure,
   Captain Hook - The Pirate King.
@@ -257,5 +256,6 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.23a merged, with two follow-ups from 2.24.
 - **2026-12-30** — 2.25 merged. Deployed `86ad0e6` (2.23a, 2.24, 2.25): unit tests, 521 browser tests, clean build and 1,200 random games passed.
 - **2026-12-30** — Next wave started: 2.26, 2.18 and 2.27.
-- **2026-12-30** — 2.26 merged. Also fixed: any restriction on a card, like "can't challenge during their next turn", stopped it from readying (live since `86ad0e6` or earlier). Not yet deployed.
-- **2026-12-30** — 2.18 and 2.27 merged. Not yet deployed.
+- **2026-12-30** — 2.26 merged. Also fixed: any restriction on a card, like "can't challenge during their next turn", stopped it from readying (live since `86ad0e6` or earlier).
+- **2026-12-30** — 2.18 and 2.27 merged. Deployed `f1f4e22` (2.18, 2.26, 2.27 and the readying fix): 6,019 unit tests, 521 browser tests, clean build and 1,200 random games passed.
+- **2026-12-30** — Next wave started: 2.28, 2.29 and 2.23b.
