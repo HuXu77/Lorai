@@ -19,7 +19,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | imported; 171 of 204 cards work, 33 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| 14 Hyperia City | 2026-10-23 | imported; 173 of 204 cards work, 31 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
 | Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
