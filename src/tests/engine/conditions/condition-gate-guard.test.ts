@@ -3,7 +3,7 @@ import { CONDITION_RULES, extractGate, gateOpen } from '../../../engine/conditio
 import { ClauseGroup, findDroppedClauses, findDroppedConditions } from './dropped-conditions';
 
 /** Ratchet: lower when conditions are fixed, never raise. Run with PRINT_DROPPED=1 to list them. */
-const MAX_DROPPED = 1;
+const MAX_DROPPED = 0;
 
 /**
  * The same ratchet for what that check cannot see: "while"/"unless", reprints with other wording,

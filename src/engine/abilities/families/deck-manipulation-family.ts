@@ -5,7 +5,7 @@ import { matchesCardFilter } from '../filters';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { recordOutcome } from '../../conditions/outcome';
-import { GameEvent } from '../events';
+import { chooseAndDiscard, discardCards, effectsCanDiscard, inTurnOrder, randomCards } from '../../effects/discard';
 
 /**
  * Deck Manipulation Family Handler
@@ -273,17 +273,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'discard_hand':
             case 'discard_random': {
                 // "Each player discards 3 cards at random", "discard your hand"
-                const discarded: any[] = [];
-                for (const discarding of await this.executor.resolvePlayerTargets(effect.target, context)) {
-                    const cards = [...discarding.hand];
-                    if (effect.type === 'discard_random') {
-                        this.shuffleArray(cards);
-                        cards.splice(effect.amount);
-                    }
-                    for (const card of cards) await this.discardFromHand(discarding, card, context);
-                    discarded.push(...cards);
+                const soFar: any[] = [];
+                const players = await this.executor.resolvePlayerTargets(effect.target, context);
+                for (const discarding of inTurnOrder(this.turnManager, players)) {
+                    const cards = effect.type === 'discard_hand'
+                        ? [...discarding.hand] : randomCards(discarding, effect.amount);
+                    await discardCards(this.turnManager, discarding, cards, { context, soFar });
                 }
-                recordOutcome(context, 'discarded', discarded);
                 break;
             }
 
@@ -292,9 +288,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // Support multiple targets (e.g. "Each player") if specified
                 let discardDrawTargets = [player]; // Default to self
                 if (effect.target) {
-                    console.log(`[DEBUG] Resolving targets for discard_hand_draw: ${JSON.stringify(effect.target)}`);
-                    discardDrawTargets = await this.executor.resolveTargets(effect.target, context);
-                    console.log(`[DEBUG] Resolved ${discardDrawTargets.length} targets.`);
+                    discardDrawTargets = inTurnOrder(this.turnManager,
+                        await this.executor.resolvePlayerTargets(effect.target, context));
                 }
 
                 for (const targetPlayer of discardDrawTargets) {
@@ -302,9 +297,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     if (!targetPlayer.hand || !targetPlayer.deck) continue;
 
                     const discardedCount = targetPlayer.hand.length;
-                    [...targetPlayer.hand].forEach((card: any) => {
-                        moveCardToZone(targetPlayer, card, ZoneType.Discard);
-                    });
+                    await discardCards(this.turnManager, targetPlayer, [...targetPlayer.hand], { context });
 
                     // Draw new cards
                     const drawAmount = effect.amount || discardedCount;
@@ -1049,13 +1042,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
     }
 
     // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.
-    private async discardFromHand(player: any, card: any, context: GameContext): Promise<void> {
-        moveCardToZone(player, card, ZoneType.Discard);
-        this.turnManager.trackZoneChange?.(card, 'hand', 'discard');
-        this.turnManager.logger.effect(player.name, 'discarded', card.name, { ability: context.abilityName });
-        await this.turnManager.abilitySystem?.emitEvent(GameEvent.CARD_DISCARDED, { card, player, source: context.card });
-    }
-
     /** "Look at the top N cards. You may reveal a <card> and play it for free. Put the rest on the bottom in any order." */
     private async lookAndPlay(effect: any, context: GameContext): Promise<void> {
         const { player } = context;
@@ -1161,13 +1147,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (excessCards > 0) {
             this.turnManager.logger.info(`[Executor] Player has ${player.hand.length} cards, limit is ${handSizeLimit}. Discarding ${excessCards} cards.`);
 
-            // Player must choose cards to discard
-            // For AI/test: discard first N cards
-            // In real game: would present choice to player
-            const toDiscard = player.hand.slice(0, excessCards);
-            toDiscard.forEach((card: any) => {
-                moveCardToZone(player, card, ZoneType.Discard);
-            });
+            await chooseAndDiscard(this.turnManager, player, excessCards, { context });
 
             this.turnManager.logger.info(`[Executor] Discarded ${excessCards} cards to meet hand size limit`);
         } else {
@@ -1637,6 +1617,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
         let discarded: any = null;
 
+        if (!effectsCanDiscard(this.turnManager, opponent)) return;
         if (this.turnManager && opponent.hand.length > 0) {
             const options = opponent.hand.map((c: any) => ({
                 id: c.instanceId,
@@ -1667,7 +1648,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         }
 
         if (discarded) {
-            moveCardToZone(opponent, discarded, ZoneType.Discard);
+            await discardCards(this.turnManager, opponent, [discarded], { context });
 
             this.turnManager.logger.info(`[DeckManipulation] 🗑️ You chose to discard ${discarded.name} from opponent hand`);
         }

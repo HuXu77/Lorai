@@ -1,47 +1,22 @@
 import { TurnManager } from '../actions';
-import { moveCardToZone, PlayerState } from '../state';
+import { PlayerState } from '../state';
 import { CardInstance, ChoiceType, ZoneType, ActivationCost } from '../models';
 import { executeResolveEffect } from '../effects/resolve';
+import { chooseAndDiscard, discardCards } from '../effects/discard';
 import { banishCard } from '../combat/banishment';
 import { GameEvent, EventContext } from '../abilities';
-import { matchesFilter } from '../abilities/card-filter';
-import { recordOutcome } from '../conditions/outcome';
 
-const discardable = (player: PlayerState, cost: ActivationCost): CardInstance[] =>
-    player.hand.filter(c => matchesFilter(c, cost.discardFilter));
+const isType = (card: CardInstance, type: string) => (card.type || '').toLowerCase() === type;
 
-/** "Choose and discard a card —". Returns what was discarded, for an effect that asks about it. */
-async function payDiscard(
-    turnManager: TurnManager, player: PlayerState, card: CardInstance, ability: any, cost: ActivationCost, payload: any
-): Promise<any> {
-    const context: any = {};
-    const discarded: CardInstance[] = [];
-    for (let i = 0; i < cost.discard!; i++) {
-        const options = discardable(player, cost);
-        let chosen = options.find(c => c.instanceId === payload?.discardCardId);
-        if (!chosen) {
-            const response = await turnManager.requestChoice({
-                id: `discard_cost_${Date.now()}_${i}`,
-                type: ChoiceType.DISCARD_FROM_HAND,
-                playerId: player.id,
-                prompt: `Choose a card to discard for ${card.fullName || card.name}`,
-                options: options.map(c => ({ id: c.instanceId, display: c.fullName || c.name, label: c.name, card: c, valid: true })),
-                min: 1,
-                max: 1,
-                source: { card, player, abilityName: ability.abilityName, abilityText: ability.rawText },
-                timestamp: Date.now(),
-            } as any);
-            // The cost was accepted by using the ability, so it is paid even without an answer.
-            chosen = options.find(c => c.instanceId === response.selectedIds[0]) ?? options[0];
-        }
-        moveCardToZone(player, chosen, ZoneType.Discard);
-        turnManager.trackZoneChange(chosen, ZoneType.Hand, ZoneType.Discard);
-        turnManager.logger.action(player.name, `Paid discard cost: ${chosen.name}`);
-        discarded.push(chosen);
-        await turnManager.abilitySystem.emitEvent(GameEvent.CARD_DISCARDED, { card: chosen, player, source: card });
-    }
-    recordOutcome(context, 'discarded', discarded);
-    return context.outcomes;
+/** The cards in hand that can pay a discard cost. */
+export function discardable(player: PlayerState, cost: ActivationCost): CardInstance[] {
+    return player.hand.filter(c => !cost.discardType || isType(c, cost.discardType));
+}
+
+/** What a "banish one of your …" cost can be paid with. */
+export function banishable(player: PlayerState, source: CardInstance, cost: ActivationCost): CardInstance[] {
+    const type = cost.banishTarget === 'other_character' ? 'character' : 'item';
+    return player.play.filter(c => isType(c, type) && (cost.banishTarget === 'item' || c.instanceId !== source.instanceId));
 }
 
 /**
@@ -106,20 +81,18 @@ export async function executeUseAbility(
             if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
             if (c.type === 'discard') {
                 cost.discard = (cost.discard || 0) + (c.amount || 0);
-                cost.discardFilter = c.filter;
+                if (c.cardType) cost.discardType = c.cardType;
             }
             if (c.type === 'banish') {
                 cost.banish = true;
-                if (c.target) cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
+                if (c.target && c.target !== 'self') cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
             }
         });
     }
 
-    // "Banish one of your other characters" (Hades) — the ability cannot be used without one.
-    const otherCharacters = () => player.play.filter(
-        (c: any) => (c.type || '').toLowerCase() === 'character' && c.instanceId !== card.instanceId);
-    if (cost.banish && cost.banishTarget === 'other_character' && otherCharacters().length === 0) {
-        turnManager.logger.debug(`[${player.name}] ${card.name} needs another character to banish; cannot activate.`);
+    // "Banish one of your other characters" (Hades), "… of your items": it cannot be used without one.
+    if (cost.banish && cost.banishTarget && banishable(player, card, cost).length === 0) {
+        turnManager.logger.debug(`[${player.name}] ${card.name} needs a card to banish; cannot activate.`);
         return false;
     }
 
@@ -170,7 +143,17 @@ export async function executeUseAbility(
         }
     }
     if (cost.discard) {
-        payload = { ...payload, outcomes: await payDiscard(turnManager, player, card, effect, cost, payload) };
+        const { discardType } = cost;
+        const context: any = { card, player, abilityName: effectAny.abilityName, abilityText: effectAny.rawText };
+        const paidWith = discardable(player, cost).find(c => c.instanceId === payload?.discardCardId);
+        if (paidWith && cost.discard === 1) {
+            await discardCards(turnManager, player, [paidWith], { context, asCost: true });
+        } else {
+            await chooseAndDiscard(turnManager, player, cost.discard, {
+                context, asCost: true, only: discardType ? c => isType(c, discardType) : undefined,
+            });
+        }
+        payload = { ...payload, outcomes: context.outcomes }; // "… equal to the discarded character's ◊"
     }
 
     if (cost.banish) {
@@ -178,7 +161,7 @@ export async function executeUseAbility(
             // "Banish one of your OTHER characters" (Hades). Pick the payload's choice, else the
             // least valuable other character (bot). Record it so a same_as_banished effect can
             // reference its name (e.g. "play a character with the same name … for free").
-            const others = otherCharacters();
+            const others = banishable(player, card, cost);
             const chosen = (payload?.banishTargetId && others.find((c: any) => c.instanceId === payload.banishTargetId))
                 || [...others].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
             if (chosen) {
@@ -186,6 +169,23 @@ export async function executeUseAbility(
                 await banishCard(turnManager, player, chosen, card);
                 turnManager.logger.action(player.name, `Banished ${chosen.name} to pay ${card.name}'s cost`);
             }
+        } else if (cost.banishTarget) {
+            const items = banishable(player, card, cost);
+            const response = payload?.banishTargetId ? undefined : await turnManager.requestChoice({
+                id: `cost_${Date.now()}`,
+                type: ChoiceType.TARGET_ITEM,
+                playerId: player.id,
+                prompt: 'Choose an item to banish',
+                options: items.map(c => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
+                min: 1,
+                max: 1,
+                source: { card, player, abilityName: (effect as any).abilityName },
+                timestamp: Date.now(),
+            });
+            const id = payload?.banishTargetId ?? response?.selectedIds?.[0];
+            const item = items.find(c => c.instanceId === id) ?? items[0];
+            await banishCard(turnManager, player, item, card);
+            turnManager.logger.action(player.name, `Banished ${item.name} to pay ${card.name}'s cost`);
         } else {
             // Banish self (default).
             await banishCard(turnManager, player, card, card);

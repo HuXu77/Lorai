@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
+import { chooseAndDiscard, discardCards, effectsCanDiscard } from '../../effects/discard';
 import { banishCard } from '../../combat/banishment';
 import { dealDamage, returnCardToHand } from '../../combat';
 
@@ -102,63 +103,10 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'opponent_choice_discard':
-                // Opponent chooses cards to discard from their hand
-                const discardAmount = effect.amount || 1;
-
-                if (opponent.hand.length > 0) {
-                    // Create choice options from opponent's hand
-                    const discardOptions = opponent.hand.map((c: any) => ({
-                        id: c.instanceId,
-                        display: `${c.fullName || c.name} (Cost ${c.cost || 0})`,
-                        card: c,
-                        valid: true
-                    }));
-
-                    if (this.turnManager.requestChoice) {
-                        const choiceRequest = {
-                            id: 'choice_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                            type: 'target_card_in_hand' as any,
-                            playerId: opponent.id,
-                            prompt: `Choose ${discardAmount} card(s) to discard`,
-                            options: discardOptions,
-                            source: {
-                                card: context.card,
-                                abilityName: context.abilityName || 'Opponent Discard',
-                                player: player
-                            },
-                            min: Math.min(discardAmount, opponent.hand.length),
-                            max: Math.min(discardAmount, opponent.hand.length),
-                            timestamp: Date.now()
-                        };
-
-                        const response = await this.turnManager.requestChoice(choiceRequest);
-
-                        // Process selections
-                        const toDiscardIDs = response.selectedIds;
-                        const discardedCards: any[] = [];
-
-                        toDiscardIDs.forEach((id: string) => {
-                            const card = opponent.hand.find((c: any) => c.instanceId === id);
-                            if (card) {
-                                moveCardToZone(opponent, card, ZoneType.Discard);
-                                discardedCards.push(card);
-                            }
-                        });
-
-                        this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${discardedCards.length} card(s)`, {
-                            effectType: 'opponent_choice_discard',
-                            cards: discardedCards.map(c => c.name)
-                        });
-                    } else {
-                        // Fallback: Bot logic (for tests/no-UI)
-                        const sortedHand = [...opponent.hand].sort((a: any, b: any) => a.cost - b.cost);
-                        const toDiscard = sortedHand.slice(0, Math.min(discardAmount, opponent.hand.length));
-
-                        toDiscard.forEach((card: any) => {
-                            moveCardToZone(opponent, card, ZoneType.Discard);
-                        });
-                    }
-                }
+            case 'opponent_discard':
+            case 'opponent_discard_from_hand':
+                // The opponent chooses cards from their hand
+                await chooseAndDiscard(this.turnManager, opponent, effect.amount || 1, { context });
                 break;
 
             case 'opponent_choice_banish':
@@ -272,6 +220,8 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 });
                 // NOTE: Do NOT filter - we show ALL cards, valid or not
 
+                // A player who can't be made to discard still reveals their hand.
+                if (!effectsCanDiscard(this.turnManager, opponent)) allHandOptions.forEach((o: any) => { o.valid = false; });
                 const hasValidOptions = allHandOptions.some((o: any) => o.valid);
 
                 // Request choice from player via TurnManager - ALWAYS show modal
@@ -299,7 +249,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     if (response && response.selectedIds && response.selectedIds.length > 0) {
                         const toDiscard = opponent.hand.find((c: any) => c.instanceId === response.selectedIds[0]);
                         if (toDiscard) {
-                            moveCardToZone(opponent, toDiscard, ZoneType.Discard);
+                            await discardCards(this.turnManager, opponent, [toDiscard], { context });
                             this.turnManager.logger.info(`[OpponentInteraction] 🗑️ You chose opponent discards ${toDiscard.name}`);
                         }
                     } else if (!hasValidOptions) {
@@ -317,7 +267,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             const sortedByDesc = [...validCards].sort((a: any, b: any) => (b.cost || 0) - (a.cost || 0));
                             const toDiscard = sortedByDesc[0];
 
-                            moveCardToZone(opponent, toDiscard, ZoneType.Discard);
+                            await discardCards(this.turnManager, opponent, [toDiscard], { context });
                             this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Bot chose opponent discard: ${toDiscard.name}`);
                         }
                     }
@@ -325,21 +275,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     // Fallback: No choice handler
                     this.turnManager.logger.info(`[OpponentInteraction] 🗑️ No choice handler, skipping reveal and discard`);
                 }
-                break;
-
-            case 'opponent_discard':
-            case 'opponent_discard_from_hand':
-                // Force opponent to discard (no choice)
-                const forceDiscardAmount = effect.amount || 1;
-                const discarded = opponent.hand.slice(0, Math.min(forceDiscardAmount, opponent.hand.length));
-
-                discarded.forEach((card: any) => {
-                    moveCardToZone(opponent, card, ZoneType.Discard);
-                });
-
-                this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent forced to discard ${discarded.length} card(s)`, {
-                    effectType: 'opponent_discard_from_hand'
-                });
                 break;
 
             case 'opponent_loses_lore':
@@ -391,7 +326,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
 
             case 'opponent_reveals_hand_you_choose_discard':
                 // You choose what opponent discards from their revealed hand
-                if (opponent.hand.length > 0) {
+                if (opponent.hand.length > 0 && effectsCanDiscard(this.turnManager, opponent)) {
                     // Build choice options from opponent's hand
                     const handOptions = opponent.hand.map((c: any) => ({
                         id: c.instanceId,
@@ -422,7 +357,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         if (response.selectedIds.length > 0) {
                             const toDiscard = opponent.hand.find((c: any) => c.instanceId === response.selectedIds[0]);
                             if (toDiscard) {
-                                moveCardToZone(opponent, toDiscard, ZoneType.Discard);
+                                await discardCards(this.turnManager, opponent, [toDiscard], { context });
                                 this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Chose opponent discards ${toDiscard.name}`);
                             }
                         }
@@ -450,9 +385,8 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${inkCost} ink`);
                 } else {
                     // Discard instead
-                    const toDiscard = opponent.hand.slice(0, Math.min(discardCost, opponent.hand.length));
-                    toDiscard.forEach((card: any) => moveCardToZone(opponent, card, ZoneType.Discard));
-                    this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${toDiscard.length} card(s)`);
+                    const paid = await chooseAndDiscard(this.turnManager, opponent, discardCost, { context, asCost: true });
+                    this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${paid.length} card(s)`);
                 }
                 break;
 
@@ -572,11 +506,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const maxSize = effect.maxHandSize || 7;
                 const excessCount = Math.max(0, opponent.hand.length - maxSize);
                 if (excessCount > 0) {
-                    const discarded = opponent.hand.slice(0, excessCount);
-                    discarded.forEach((c: any) => {
-                        moveCardToZone(opponent, c, ZoneType.Discard);
-                    });
-                    this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${excessCount} excess cards`);
+                    await chooseAndDiscard(this.turnManager, opponent, excessCount, { context });
                 }
                 break;
 
@@ -694,6 +624,10 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
 
             case 'opponent_choice_action':
                 const action = effect.action;
+                if (action === 'discard') { // from hand, not from the board
+                    await chooseAndDiscard(this.turnManager, opponent, effect.amount ?? 1, { context });
+                    break;
+                }
                 const targetSpec = effect.target || {};
 
                 // Determine source of cards for the choice.
@@ -739,13 +673,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                             action: 'banish',
                             card: chosen.name
                         });
-                    } else if (action === 'discard') {
-                        moveCardToZone(candidateSource, chosen, ZoneType.Discard);
-                        this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to discard ${chosen.name}`, {
-                            effectType: 'opponent_choice_action',
-                            action: 'discard',
-                            card: chosen.name
-                        });
                     } else if (action === 'exert') {
                         chosen.ready = false;
                         this.turnManager.logger.info(`[OpponentInteraction] 💤 Opponent chose to exert ${chosen.name}`);
@@ -783,6 +710,13 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         ? (src.play || []).filter((c: any) => c.type && kinds.includes(c.type.toLowerCase()))
                         : (src.play || []);
                 };
+                if (act === 'discard') { // from hand, not from the board
+                    const soFar: any[] = [];
+                    for (const opp of opponents) {
+                        await chooseAndDiscard(this.turnManager, opp, effect.amount ?? 1, { context, soFar });
+                    }
+                    break;
+                }
                 const leastValuable = (cards: any[]) =>
                     [...cards].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
 
@@ -790,8 +724,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                     if (!card) return;
                     if (act === 'banish') {
                         await banishCard(this.turnManager, fromMine ? player : owner, card, context.card);
-                    } else if (act === 'discard') {
-                        moveCardToZone(fromMine ? player : owner, card, ZoneType.Discard);
                     }
                     this.turnManager.logger.info(`[OpponentInteraction] opponents_choose_action: ${act} ${card.name}`);
                 };

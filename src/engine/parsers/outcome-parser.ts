@@ -93,7 +93,7 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
         last: 'discarded',
         build: m => [
             { type: 'draw', amount: 1, optional: true },
-            { type: 'choose_and_discard', amount: 1 },
+            { type: 'choose_and_discard', amount: 1, ...(m[1] && { asCost: true }) },
             ...(m[1] ? [when(outcome('discarded'),
                 { type: 'damage', amount: Number(m[2]), target: { type: 'chosen_character_or_location' } })] : []),
         ],
@@ -212,6 +212,30 @@ function parseStepThenClause(body: string): Effect[] | null {
 /** Abilities with more than one clause, or an "Otherwise". */
 const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
     {
+        // Doc - Bold Knight
+        pattern: /^you may discard your hand to draw (\d+) cards\.?$/i,
+        build: m => [{
+            type: 'pay_to_resolve', cost: { type: 'discard_hand' }, optional: true,
+            effect: { type: 'draw', amount: Number(m[1]) },
+        }],
+    },
+    {
+        // Monstro - Infamous Whale
+        pattern: /^ready this character\. (?:he|she|it|they) can['’]t quest for the rest of this turn\.?$/i,
+        build: () => [
+            { type: 'ready', target: { type: 'self' } },
+            { type: 'restriction', restriction: 'cant_quest', target: { type: 'self' }, duration: 'turn' },
+        ],
+    },
+    {
+        // Goldie O'Gilt - Cunning Prospector
+        pattern: /^you may put a (character|item|location) card from chosen player['’]s discard on the bottom of their deck to gain (\d+) lore\.?$/i,
+        build: m => [
+            { type: 'discard_to_deck_bottom', filter: { cardType: m[1].toLowerCase() } },
+            when(outcome('moved'), { type: 'gain_lore', amount: Number(m[2]) }),
+        ],
+    },
+    {
         // "[You may] reveal the top card of your deck. If it's X, [you may] play it for free / put it
         // into your hand. Otherwise, put it on the top or bottom of your deck." Mulan - Reflecting,
         // Mufasa, Oswald, Simba, Chief Bogo, Pongo, Sisu and the Sensor Cores.
@@ -295,6 +319,16 @@ const WHOLE_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] 
 /** Whole texts of actions, which have no trigger or cost in front. */
 const ACTION_BODIES: { pattern: RegExp; build: (m: RegExpMatchArray) => Effect[] | null }[] = [
     {
+        // You Broke My Smolder
+        pattern: /^discard your hand\. Draw (\d+) cards\.?$/i,
+        build: m => [{ type: 'discard_hand_draw', amount: Number(m[1]), target: { type: 'self' } }],
+    },
+    {
+        // Beyond the Horizon
+        pattern: /^choose any number of players\. They discard their hands and draw (\d+) cards each\.?$/i,
+        build: m => [{ type: 'discard_hand_draw', amount: Number(m[1]), target: { type: 'chosen_player', count: 'any' } }],
+    },
+    {
         // Desperate Plan
         pattern: /^if ([^,.]+), draw until you have (\d+) cards in your hand\. Otherwise, choose and discard any number of cards, then draw that many cards\.?$/i,
         build: m => {
@@ -377,6 +411,18 @@ export function parseOutcomeAbility(
     for (const { pattern, build } of WHOLE_BODIES) {
         const whole = !effects && body.match(pattern);
         if (whole) effects = build(whole);
+    }
+    // "You may choose and discard a card to <effect>": the ordinary parsers read the effect.
+    const toEffect = !effects && body.match(/^you may choose and discard a card to ([^.]+\.)$/i);
+    if (toEffect) {
+        const paidFor: AbilityDefinition[] = [];
+        if (!parseShell(`${head}${toEffect[1]}`, card, paidFor) || paidFor.length !== 1 || !paidFor[0].effects?.length) return false;
+        // The parsers leave this duration on the ability (Calhoun - Battle-Tested), where nothing reads it.
+        const lasting = /until the start of your next turn\.$/i.test(body) ? 'until_next_turn_start' : undefined;
+        effects = [
+            { type: 'choose_and_discard', amount: 1, asCost: true, optional: true },
+            when(outcome('discarded'), ...paidFor[0].effects.map((e: any) => ({ ...e, duration: e.duration ?? lasting }))),
+        ];
     }
     if (!effects) return false;
 

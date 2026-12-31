@@ -154,6 +154,7 @@ const RULES: Record<string, Evaluate> = {
     opponent_turn: opponentsTurn,
     opponents_turn: opponentsTurn,
     during_opponents_turns: opponentsTurn,
+    during_opponents_turn: opponentsTurn,
 
     // The triggering event
     is_self: (_c, { card, eventContext }) => {

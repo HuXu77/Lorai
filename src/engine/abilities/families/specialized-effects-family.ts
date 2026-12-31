@@ -4,6 +4,7 @@ import { dealDamage, returnCardToHand } from '../../combat';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { GameEvent } from '../events';
+import { chooseAndDiscard, discardCards, effectsCanDiscard } from '../../effects/discard';
 
 /**
  * Specialized Effects Family Handler
@@ -258,36 +259,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                             this.turnManager.logger.info(`[Specialized] Drew ${num} cards.`);
 
                             // 3. Discard Cards (Mandatory)
-                            // Refetch hand as it has changed
-                            const handOptions = player.hand.map((c: any) => ({
-                                id: c.instanceId,
-                                display: c.fullName || c.name,
-                                card: c,
-                                valid: true
-                            }));
-
-                            // Ensure we don't ask to discard more than we have (should be impossible given we just drew num, but safety first)
-                            const discardCount = Math.min(num, player.hand.length);
-
-                            const discardChoices = await executor.requestTargetChoice({
-                                type: ChoiceType.TARGET_CARD_IN_HAND,
-                                prompt: `Choose ${discardCount} card(s) to discard`,
-                                options: handOptions,
-                                min: discardCount,
-                                max: discardCount
-                            }, context);
-
-                            if (discardChoices && discardChoices.length > 0) {
-                                discardChoices.forEach((choice: any) => {
-                                    const inHand = player.hand.find((c: any) => c.instanceId === choice.id);
-                                    if (inHand) {
-                                        moveCardToZone(player, inHand, ZoneType.Discard);
-                                    }
-                                });
-                                this.turnManager.logger.info(`[Specialized] Discarded ${discardChoices.length} cards.`);
-                            } else {
-                                this.turnManager.logger.warn(`[Specialized] Player failed to select cards to discard.`);
-                            }
+                            await chooseAndDiscard(this.turnManager, player, num, { context });
                         } else {
                             this.turnManager.logger.info(`[Specialized] Player chose 0 cards.`);
                         }
@@ -405,6 +377,15 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'pay_to_resolve':
+                if (effect.cost?.type === 'discard_hand') {
+                    // "You may discard your hand to …" is a cost; "… If you do, …" (`ifYouDo`) is an effect.
+                    // An empty hand can be discarded.
+                    const asCost = !effect.ifYouDo;
+                    if (!asCost && !effectsCanDiscard(this.turnManager, player)) return;
+                    await discardCards(this.turnManager, player, [...player.hand], { context, asCost });
+                    await this.executor.execute(effect.effect, context);
+                    break;
+                }
                 const cost = effect.cost || 0;
 
                 // 1. Check if player has enough ready ink

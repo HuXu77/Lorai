@@ -30,6 +30,12 @@ describe('Opponent Interaction Integration', () => {
 
             const startingHand = player2.hand.length;
 
+            // The opponent chooses which card, so they have to be asked
+            const chooser = vi.fn(async (choice: any) => ({
+                requestId: choice.id, playerId: choice.playerId, selectedIds: ['opp-card-2'], timestamp: Date.now(),
+            }));
+            turnManager.registerChoiceHandler(p2Id, chooser);
+
             // Execute opponent discard effect
             const discardEffect = {
                 type: 'opponent_discard' as const,
@@ -51,7 +57,8 @@ describe('Opponent Interaction Integration', () => {
 
             // Opponent should have discarded 1 card
             expect(player2.hand.length).toBe(startingHand - 1);
-            expect(player2.discard.length).toBe(1);
+            expect(player2.discard.map((c: any) => c.instanceId)).toEqual(['opp-card-2']);
+            expect(chooser).toHaveBeenCalledTimes(1);
         });
     });
 

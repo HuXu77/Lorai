@@ -1,8 +1,17 @@
 import { parseToAbilityDefinition } from '../../../engine/ability-parser';
 import { ManualOverrides } from '../../../engine/parsers/manual-overrides';
 import { hasLegacyCondition } from '../../../engine/conditions';
+import { forbiddenActions } from '../../../engine/abilities/static-restrictions';
 
 const allCards = require('../../../../allCards.json');
+
+/**
+ * "If an effect would cause you to discard …, you don't discard" (Kronk - Laid Back): the "if" says
+ * which event is replaced, and is honoured when the ability forbids that event.
+ */
+const replacesEvent = (clause: string, defs: any[]): boolean =>
+    /\bwould cause you to discard\b/i.test(clause)
+    && defs.some(d => d.effects?.some((e: any) => forbiddenActions(e).includes('discard')));
 
 /**
  * Abilities whose text says "if …" but whose parse result carries no trace of a condition, so the
@@ -27,7 +36,8 @@ export function findDroppedConditions(): string[] {
             const shape = JSON.stringify(defs.map(d => ({ ...d, rawText: undefined, abilityName: undefined, gate: undefined })))
                 .replace(/"condition":"if_you_do",?/g, '');
             const represented = defs.every(d => d.gate?.length) || hasLegacyCondition(defs)
-                || /condition|_if|if_|otherwise|require|reveal|instead/i.test(shape);
+                || /condition|_if|if_|otherwise|require|reveal|instead/i.test(shape)
+                || replacesEvent(clause[1], defs);
             if (!represented) dropped.push(`[${card.setCode}] ${card.fullName} :: if ${clause[1].trim()}`);
         }
     }
@@ -84,7 +94,8 @@ function representedOtherwise(kind: string, clause: string, defs: any[]): boolea
     const shape = JSON.stringify(defs, (key, value) => /^(?:rawText|abilityName|text|description|eventConditions|duration)$/.test(key) ? undefined : value)
         .replace(/"condition":(?:"if_you_do"|\{"type":"(?:during_your_turn|my_turn|opponents?_turn|if_you_do)"\}),?/g, '');
     if (kind === 'unless') return /"unlessPay"|owner_of_chosen/.test(shape);
-    if (kind === 'if') return /conditional|_if|if_|otherwise|require|reveal|instead/i.test(shape);
+    if (kind === 'if') return /conditional|_if|if_|otherwise|require|reveal|instead/i.test(shape)
+        || replacesEvent(clause, defs);
     if (/\bhere$/.test(clause)) return /"location(?:Id)?":|"at_location":"self"|characters_here|characters_at_location/.test(shape);
     if (/^this (?:item|location) is in play$/.test(clause)) return defs.some(d => /while_in_play|"whileCondition"/.test(JSON.stringify(d)));
     return /"whileCondition"|"at_location":true|selfExerted/.test(shape);

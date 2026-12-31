@@ -50,12 +50,9 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | condition | event_occurred',
         'static | condition | self_exerted',
     ],
-    'Static effect types whose consumers ignore the condition, if they have a consumer at all': [
-        'static | prevention | during_opponents_turn',
-    ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 26;
+const MAX_BROKEN_CARDS = 25;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(

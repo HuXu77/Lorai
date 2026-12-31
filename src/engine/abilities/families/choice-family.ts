@@ -8,7 +8,7 @@ import type { ChoiceOption } from '../../models';
 import type { ChoiceRequest } from '../../models';
 import { ChoiceType, ZoneType } from '../../models';
 import { GameEvent } from '../events';
-import { recordOutcome } from '../../conditions/outcome';
+import { chooseAndDiscard, discardCards, effectsCanDiscard, inTurnOrder } from '../../effects/discard';
 
 export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
@@ -70,27 +70,14 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
         }
     }
 
-    // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Target players discard N cards.
-    // (Placeholder selection: pops the last card — matches the pre-migration behavior; a
-    // "choose card to discard" prompt is a separate TODO carried over from the executor.)
+    /** "Each opposing player discards a card", "each player chooses and discards a card": they choose. */
     private async executeDiscard(effect: any, context: GameContext): Promise<void> {
         if (!this.turnManager) return;
-        const amount = effect.amount;
-        const targets = await this.executor.resolvePlayerTargets(effect.target, context);
-
-        targets.forEach((player: any) => {
-            for (let i = 0; i < amount && player.hand.length > 0; i++) {
-                const card = player.hand.pop();
-                if (card) {
-                    moveCardToZone(player, card, ZoneType.Discard);
-                    this.turnManager.trackZoneChange(card, 'hand', 'discard');
-                }
-            }
-            const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[Choice] ${player.name} discarded ${amount} card(s)${source}`);
-            this.turnManager.logger.effect(player.name, `Discarded ${amount} card(s)`, context.card?.name,
-                { amount, handRemaining: player.hand.length });
-        });
+        const soFar: any[] = [];
+        const players = await this.executor.resolvePlayerTargets(effect.target, context);
+        for (const player of inTurnOrder(this.turnManager, players)) {
+            await chooseAndDiscard(this.turnManager, player, effect.amount ?? 1, { context, soFar });
+        }
     }
 
     // Migrated verbatim from executor.ts (§5). Choose a card (self/opponent) from a hand and discard it.
@@ -103,7 +90,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
         // Use for-of loop to allow await
         for (const targetPlayer of targets) {
-            let eligibleCards = targetPlayer.hand;
+            let eligibleCards = effectsCanDiscard(this.turnManager, targetPlayer) ? [...targetPlayer.hand] : [];
 
             // Apply filter
             if (filter) {
@@ -136,6 +123,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                     options: eligibleCards.map((c: any) => ({
                         id: c.instanceId,
                         value: c.instanceId,
+                        display: c.name,
                         label: c.name,
                         valid: true
                     })),
@@ -193,120 +181,13 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             }
 
             if (cardToDiscard) {
-                // Execute discard
-                moveCardToZone(targetPlayer, cardToDiscard, ZoneType.Discard);
-
-                // Log and emit event
-                if (this.turnManager) {
-                    const chooserName = chooserPlayer.name;
-                    this.turnManager.logger.action(targetPlayer.name, `Discarded ${cardToDiscard.name} (chosen by ${chooserName})`);
-                    this.turnManager.eventBus.emit(GameEvent.CARD_DISCARDED, {
-                        card: cardToDiscard,
-                        player: targetPlayer,
-                        source: context.card,
-                        sourcePlayer: context.player,
-                        chooser: chooserPlayer
-                    });
-                    this.turnManager.trackZoneChange(cardToDiscard, 'hand', 'discard');
-                }
+                await discardCards(this.turnManager, targetPlayer, [cardToDiscard], { context });
             }
         }
     }
 
     private async executeChooseAndDiscard(effect: any, context: GameContext): Promise<void> {
-        const player = context.player;
-        const amount = effect.amount || 1;
-        const discarded: any[] = [];
-        recordOutcome(context, 'discarded', discarded);
-
-        if (this.turnManager) {
-            this.turnManager.logger.debug(`[executeChooseAndDiscard] Called for ${player.name}, amount: ${amount}, hand size: ${player.hand.length}`);
-        }
-
-        if (player.hand.length === 0) {
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${player.name} has no cards to discard`);
-            }
-            return;
-        }
-
-        if (amount === 'any') {
-            await this.discardAnyNumber(context, discarded);
-            return;
-        }
-
-        const toDiscard = Math.min(amount, player.hand.length);
-
-        for (let i = 0; i < toDiscard; i++) {
-            if (player.hand.length === 0) break;
-
-            const options = player.hand.map((card: any) => ({
-                id: card.instanceId,
-                display: `${card.name} (${card.cost}💧)`,
-                label: card.name,
-                card: card,
-                valid: true
-            }));
-
-            const choices = await this.turnManager.requestChoice({
-                id: `discard_${Date.now()}_${i}`,
-                type: 'discard_from_hand' as any,
-                playerId: player.id,
-                prompt: `Choose a card to discard (${i + 1}/${toDiscard})`,
-                options: options,
-                min: 1,
-                max: 1,
-                source: {
-                    card: context.card,
-                    player: context.player,
-                    abilityName: context.abilityName,
-                    abilityText: context.abilityText
-                }
-            });
-
-            const selectedId = choices.selectedIds[0];
-            const cardToDiscard = player.hand.find((c: any) => c.instanceId === selectedId);
-
-            if (cardToDiscard) await this.discardFromHand(cardToDiscard, context, discarded);
-        }
-    }
-
-    /** Discard one card the player chose, adding it to the outcome "if you discarded …" asks about. */
-    private async discardFromHand(card: any, context: GameContext, discarded: any[]): Promise<void> {
-        const player = context.player;
-        moveCardToZone(player, card, ZoneType.Discard);
-        discarded.push(card);
-        recordOutcome(context, 'discarded', discarded);
-
-        if (this.turnManager) {
-            this.turnManager.trackZoneChange(card, 'hand', 'discard');
-            this.turnManager.logger.effect(player.name, 'discarded', card.name, {
-                ability: context.abilityName
-            });
-
-            if (this.turnManager.abilitySystem) {
-                await this.turnManager.abilitySystem.emitEvent(GameEvent.CARD_DISCARDED, {
-                    card,
-                    player: player,
-                    source: context.card
-                });
-            }
-        }
-    }
-
-    /** "Choose and discard any number of cards": one choice, which may be none. */
-    private async discardAnyNumber(context: GameContext, discarded: any[]): Promise<void> {
-        const hand = [...context.player.hand];
-        const chosen = await this.executor.requestTargetChoice({
-            type: 'hand',
-            prompt: 'Choose any number of cards to discard',
-            options: hand.map((card: any) => ({
-                id: card.instanceId, display: card.fullName || card.name, card, valid: true,
-            })),
-            min: 0,
-            max: hand.length,
-        }, context);
-        for (const option of chosen) await this.discardFromHand(option.card, context, discarded);
+        await chooseAndDiscard(this.turnManager, context.player, effect.amount || 1, { context, asCost: effect.asCost });
     }
 
     private async executeChooseCardFromDiscard(effect: { type: 'choose_card_from_discard', filter?: any }, context: GameContext): Promise<void> {
@@ -402,34 +283,8 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
     }
 
     private async executeOpponentChooseAndDiscard(effect: { type: 'opponent_choose_and_discard', amount: number }, context: GameContext): Promise<void> {
-        const opponent = Object.values(this.turnManager?.game?.state?.players || {}).find(
-            (p: any) => p.id !== context.player.id
-        ) as any;
-
-        if (!opponent || opponent.hand.length === 0) return;
-
-        const toDiscard = Math.min(effect.amount, opponent.hand.length);
-
-        // TODO: Implement actual choice request to opponent. For now keeping simulation (random) or implementing choice?
-        // Since we are consolidating, let's keep random/simulation as placeholder unless we want to fix opponent choice.
-        // The original implementation was random.
-
-        for (let i = 0; i < toDiscard; i++) {
-            const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-            const card = opponent.hand[randomIndex];
-
-            moveCardToZone(opponent, card, ZoneType.Discard);
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${opponent.name} discards ${card.name}`);
-                this.turnManager.trackZoneChange(card, 'hand', 'discard');
-                this.turnManager.eventBus.emit(GameEvent.CARD_DISCARDED, {
-                    card: card,
-                    player: opponent,
-                    source: context.card
-                });
-            }
-        }
+        const opponent = this.getOpponent(context.player.id);
+        if (opponent) await chooseAndDiscard(this.turnManager, opponent, effect.amount, { context });
     }
 
     private async executeLookAndChoose(effect: { type: 'look_and_choose', amount: number, chooseAmount: number }, context: GameContext): Promise<void> {
@@ -613,113 +468,41 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
         }
     }
 
-    private async executeOpponentDiscardChoice(effect: { type: 'opponent_discard_choice', amount?: number, target?: any, choices?: any[] }, context: GameContext): Promise<void> {
-        const affectsEachOpponent = effect.target?.type === 'each_opponent';
-        const allPlayers = Object.values(this.turnManager?.game?.state?.players || {}) as any[];
-        const opponents = affectsEachOpponent
-            ? allPlayers.filter((p: any) => p.id !== context.player.id)
-            : [allPlayers.find((p: any) => p.id !== context.player.id)];
-
+    /** "Each opponent chooses and discards 2 cards", "… either 2 cards or 1 action card" (Lucifer). */
+    private async executeOpponentDiscardChoice(effect: { type: 'opponent_discard_choice', amount?: number, target?: any, choices?: { amount: number, type: string }[] }, context: GameContext): Promise<void> {
+        const opponents = (Object.values(this.turnManager?.game?.state?.players || {}) as any[])
+            .filter(p => p.id !== context.player.id);
+        const soFar: any[] = [];
         for (const opponent of opponents) {
-            if (!opponent || opponent.hand.length === 0) {
-                if (this.turnManager) {
-                    this.turnManager.logger.info(`${opponent?.name || 'Opponent'} has no cards to discard`);
-                }
-                continue;
-            }
-
-            if (effect.amount && (!effect.choices || effect.choices.length === 0)) {
-                const toDiscard = Math.min(effect.amount, opponent.hand.length);
-
-                for (let i = 0; i < toDiscard; i++) {
-                    if (opponent.hand.length === 0) break;
-
-                    // Create choice options from opponent's hand
-                    const options = opponent.hand.map((card: any) => ({
-                        id: card.instanceId,
-                        display: `${card.name} (${card.cost}💧)`,
-                        label: card.name,
-                        card: card,
-                        valid: true
-                    }));
-
-                    // Request choice from the OPPONENT (not the active player)
-                    const choiceRequest = {
-                        id: `opponent_discard_${Date.now()}_${i}`,
-                        type: 'discard_from_hand' as any,
-                        playerId: opponent.id, // Key fix: prompt the opponent!
-                        prompt: `Choose a card to discard (${i + 1}/${toDiscard})`,
-                        options: options,
-                        min: 1,
-                        max: 1,
-                        source: {
-                            card: context.card,
-                            player: context.player,
-                            abilityName: context.abilityName || 'Opponent Discard',
-                            abilityText: context.abilityText
-                        },
-                        timestamp: Date.now()
-                    };
-
-                    const response = await this.turnManager.requestChoice(choiceRequest);
-                    const selectedId = response.selectedIds?.[0];
-
-                    // If no response (e.g., timeout or AI), fall back to random
-                    let cardToDiscard;
-                    if (selectedId) {
-                        cardToDiscard = opponent.hand.find((c: any) => c.instanceId === selectedId);
-                    }
-                    if (!cardToDiscard && opponent.hand.length > 0) {
-                        // Fallback for AI/bot or timeout
-                        const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-                        cardToDiscard = opponent.hand[randomIndex];
-                    }
-
-                    if (cardToDiscard) {
-                        moveCardToZone(opponent, cardToDiscard, ZoneType.Discard);
-
-                        if (this.turnManager) {
-                            this.turnManager.logger.info(`[ChoiceFamily] ${opponent.name} chose to discard ${cardToDiscard.name}`);
-                            this.turnManager.trackZoneChange(cardToDiscard, 'hand', 'discard');
-                            this.turnManager.eventBus?.emit(GameEvent.CARD_DISCARDED, {
-                                card: cardToDiscard,
-                                player: opponent,
-                                source: context.card
-                            });
-                        }
-                    }
-                }
-                continue;
-            }
-
-            if (effect.choices && effect.choices.length > 0) {
-                const chosenOption = effect.choices[Math.floor(Math.random() * effect.choices.length)];
-
-                if (this.turnManager) {
-                    this.turnManager.logger.info(`${opponent.name} chooses option: ${JSON.stringify(chosenOption)}`);
-                }
-
-                if (chosenOption.type === 'discard') {
-                    const amount = chosenOption.amount || 1;
-                    const toDiscard = Math.min(amount, opponent.hand.length);
-
-                    for (let i = 0; i < toDiscard; i++) {
-                        const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-                        const card = opponent.hand[randomIndex];
-                        moveCardToZone(opponent, card, ZoneType.Discard);
-                        if (this.turnManager) {
-                            this.turnManager.logger.info(`${opponent.name} chose to discard ${card.name}`);
-                            this.turnManager.trackZoneChange(card, 'hand', 'discard');
-                            this.turnManager.eventBus.emit(GameEvent.CARD_DISCARDED, {
-                                card: card,
-                                player: opponent,
-                                source: context.card
-                            });
-                        }
-                    }
-                }
-            }
+            const mode = effect.choices?.length ? await this.chooseDiscardMode(opponent, effect.choices, context) : effect;
+            const type = 'type' in mode && mode !== effect && mode.type !== 'card' ? mode.type : undefined;
+            await chooseAndDiscard(this.turnManager, opponent, mode.amount ?? 1, {
+                context, soFar, only: type ? card => card.type?.toLowerCase() === type : undefined,
+            });
         }
+    }
+
+    /** Which of "2 cards or 1 action card"? A mode the hand has no card for is not offered. */
+    private async chooseDiscardMode(opponent: any, modes: { amount: number, type: string }[], context: GameContext): Promise<{ amount: number, type: string }> {
+        const possible = modes.filter(mode => mode.type === 'card'
+            || opponent.hand.some((card: any) => card.type?.toLowerCase() === mode.type));
+        if (possible.length < 2 || !effectsCanDiscard(this.turnManager, opponent)) return possible[0] ?? modes[0];
+        const response = await this.turnManager.requestChoice({
+            id: `discard_mode_${Date.now()}`,
+            type: ChoiceType.MODAL_CHOICE,
+            playerId: opponent.id,
+            prompt: 'Choose what to discard',
+            options: possible.map((mode, i) => ({
+                id: `mode_${i}`,
+                display: `${mode.amount} ${mode.type === 'card' ? '' : `${mode.type} `}card${mode.amount === 1 ? '' : 's'}`,
+                valid: true,
+            })),
+            min: 1,
+            max: 1,
+            source: { card: context.card, player: context.player, abilityName: context.abilityName, abilityText: context.abilityText },
+            timestamp: Date.now(),
+        });
+        return possible.find((_mode, i) => response?.selectedIds?.[0] === `mode_${i}`) ?? possible[0];
     }
 
     private async executeOpponentRevealAndDiscard(effect: { type: 'opponent_reveal_and_discard', filter?: any }, context: GameContext): Promise<void> {
@@ -758,6 +541,9 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             const excludeType = effect.filter.excludeCardType.toLowerCase();
             finalEligible = finalEligible.filter((card: any) => !card.type?.toLowerCase().includes(excludeType));
         }
+
+        // The hand is revealed all the same.
+        if (!effectsCanDiscard(this.turnManager, opponent)) finalEligible = [];
 
         if (finalEligible.length > 0) {
             // Check if there is only 1 valid option? 
@@ -803,20 +589,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
 
                     // Validate selection again
                     if (toDiscard && finalEligible.some((c: any) => c.instanceId === toDiscard.instanceId)) {
-                        moveCardToZone(opponent, toDiscard, ZoneType.Discard);
-
-                        if (this.turnManager) {
-                            this.turnManager.logger.effect(context.player.name, 'opponent discarded', toDiscard.name, {
-                                opponent: opponent.name,
-                                ability: context.abilityName
-                            });
-                            this.turnManager.trackZoneChange(toDiscard, 'hand', 'discard');
-                            this.turnManager.eventBus?.emit(GameEvent.CARD_DISCARDED, {
-                                card: toDiscard,
-                                player: opponent,
-                                source: context.card
-                            });
-                        }
+                        await discardCards(this.turnManager, opponent, [toDiscard], { context });
                     } else if (toDiscard) {
                         this.turnManager?.logger.warn(`Opponent attempted to discard invalid target ${toDiscard.name}`);
                     }
@@ -825,17 +598,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
                 // Fallback for AI/No-UI: randomly pick a VALID card
                 if (finalEligible.length > 0) {
                     const toDiscard = finalEligible[Math.floor(Math.random() * finalEligible.length)];
-                    moveCardToZone(opponent, toDiscard, ZoneType.Discard);
-
-                    if (this.turnManager) {
-                        this.turnManager.logger.info(`${opponent.name} discards ${toDiscard.name} (random fallback)`);
-                        this.turnManager.trackZoneChange(toDiscard, 'hand', 'discard');
-                        this.turnManager.eventBus?.emit(GameEvent.CARD_DISCARDED, {
-                            card: toDiscard,
-                            player: opponent,
-                            source: context.card
-                        });
-                    }
+                    await discardCards(this.turnManager, opponent, [toDiscard], { context });
                 }
             }
         } else {

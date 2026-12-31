@@ -5,6 +5,7 @@ import { CardInstance, ZoneType, CardType, ContinuousEffect, GameAction, ChoiceR
 import { TurnManager } from '../actions';
 import { GameEvent, GameContext } from '../abilities';
 import { banishCard, healCharacter, holdBanishmentChecks, releaseBanishmentChecks, returnCardToHand } from '../combat';
+import { chooseAndDiscard, discardCards, randomCards } from './discard';
 import { putCardUnder } from './put-card-under';
 import { evaluateCondition } from './recalculate';
 
@@ -160,12 +161,7 @@ const drawn = drawCard(player)!;
             }
         }
 
-        // Discard cards (bot heuristic: discard lowest cost)
-        for (let i = 0; i < discardAmount && player.hand.length > 0; i++) {
-            const sortedHand = [...player.hand].sort((a, b) => a.cost - b.cost);
-            const cardToDiscard = sortedHand[0];
-            moveCardToZone(player, cardToDiscard, ZoneType.Discard);
-        }
+        await chooseAndDiscard(turnManager, player, discardAmount, { context });
 
         turnManager.logger.effect(player.name, `Drew ${drawAmount} and discarded ${discardAmount} card(s)`);
     }
@@ -805,31 +801,10 @@ const drawn = drawCard(player)!;
     }
     // Opponent Discard (Daisy Duck - Musketeer Spy, Cursed Merfolk)
     else if (effect.action === 'opponent_discard' || effect.action === 'all_opponents_discard') {
-        // Get all opponents
-        const opponents = Object.values(turnManager.game.state.players).filter(p => p.id !== player.id);
-
-        opponents.forEach(opponent => {
-            if (opponent.hand.length > 0) {
-                // In a real game, opponent would choose which card to discard
-                // For now, randomly discard a card
-                const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-                const discardedCard = opponent.hand[randomIndex];
-
-                moveCardToZone(opponent, discardedCard, ZoneType.Discard);
-                turnManager.trackZoneChange(discardedCard, ZoneType.Hand, ZoneType.Discard);
-
-                // Log with causedBy context for ability tracking
-                const abilityName = effect.trigger === 'on_challenge' ? 'When challenged' : 'ability';
-                turnManager.logger.effect(
-                    opponent.name,
-                    `Discarded ${discardedCard.name}`,
-                    sourceCard?.name,
-                    { causedBy: { cardName: sourceCard?.name || 'Unknown', abilityName } }
-                );
-            } else {
-                turnManager.logger.debug(`[${opponent.name}] No cards in hand to discard.`);
-            }
-        });
+        const soFar: any[] = [];
+        for (const opponent of Object.values(turnManager.game.state.players).filter(p => p.id !== player.id)) {
+            await chooseAndDiscard(turnManager, opponent, effect.amount || 1, { context, soFar });
+        }
     }
     // Prevent Damage (Rapunzel)
     else if (effect.action === 'prevent_damage') {
@@ -917,8 +892,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         }
 
         // Execute
-        moveCardToZone(player, cardToDiscard, ZoneType.Discard);
-        turnManager.trackZoneChange(cardToDiscard, ZoneType.Hand, ZoneType.Discard);
+        await discardCards(turnManager, player, [cardToDiscard], { context, asCost: true });
 
         moveCardToZone(player, cardToReturn, ZoneType.Hand);
         turnManager.trackZoneChange(cardToReturn, ZoneType.Discard, ZoneType.Hand);
@@ -1019,40 +993,6 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         // Note: playCard handles entering play
     }
 
-    // Draw Then Discard (Duplicate/Variation)
-    else if (effect.action === 'draw_then_discard') {
-        // ... (Same logic as above, keeping duplicate for safety with existing flow)
-        const drawAmount = effect.params?.drawAmount || 1;
-        const discardAmount = effect.params?.discardAmount || 1;
-
-        for (let i = 0; i < drawAmount; i++) {
-            if (player.deck.length > 0) {
-                const c = drawCard(player)!;
-            }
-        }
-
-        // Check payload for discard selection
-        const discardIds = payload?.discardIds || [];
-        if (discardIds.length > 0) {
-            discardIds.forEach((id: string) => {
-                const c = player.hand.find(card => card.instanceId === id);
-                if (c) {
-                    moveCardToZone(player, c, ZoneType.Discard);
-                    turnManager.trackZoneChange(c, ZoneType.Hand, ZoneType.Discard);
-                }
-            });
-            turnManager.logger.action(player.name, `Drew ${drawAmount} and discarded ${discardIds.length}`);
-        } else {
-            // Auto discard if no payload (Bot fallback)
-            for (let i = 0; i < discardAmount && player.hand.length > 0; i++) {
-                const c = player.hand[0]; // Simple heuristic
-                moveCardToZone(player, c, ZoneType.Discard);
-                turnManager.trackZoneChange(c, ZoneType.Hand, ZoneType.Discard);
-            }
-            turnManager.logger.action(player.name, `Drew ${drawAmount} and discarded ${discardAmount} (Auto)`);
-        }
-    }
-
     // Discard to Deal Damage (Simba - Returned King)
     else if (effect.action === 'discard_to_deal_damage') {
         const discardId = payload?.discardCardId;
@@ -1062,8 +1002,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             const discardCard = player.hand.find(c => c.instanceId === discardId);
             if (discardCard) {
                 // Discard
-                moveCardToZone(player, discardCard, ZoneType.Discard);
-                turnManager.trackZoneChange(discardCard, ZoneType.Hand, ZoneType.Discard);
+                await discardCards(turnManager, player, [discardCard], { context, asCost: true });
 
                 // Damage
                 const allCards = Object.values(turnManager.game.state.players).flatMap(p => p.play);
@@ -1082,14 +1021,10 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         // 1. Discard hand
         turnManager.logger.action(player.name, "Singing 'A Whole New World'!");
 
-        Object.values(turnManager.game.state.players).forEach(p => {
+        for (const p of Object.values(turnManager.game.state.players)) {
             const handSize = p.hand.length;
             if (handSize > 0) {
-                // Copy first: moveCardToZone removes each card from p.hand as it goes.
-                [...p.hand].forEach(c => {
-                    moveCardToZone(p, c, ZoneType.Discard);
-                    turnManager.trackZoneChange(c, ZoneType.Hand, ZoneType.Discard);
-                });
+                await discardCards(turnManager, p, [...p.hand], { context });
                 turnManager.logger.info(`${p.name} discarded hand`);
             }
 
@@ -1100,7 +1035,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 }
             }
             turnManager.logger.info(`${p.name} drew 7 cards`);
-        });
+        }
     }
 
     // Play from Discard to Bottom of Deck (Reuse - event)
@@ -1175,53 +1110,8 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         if (!cardToDiscard) return;
 
         // Discard
-        moveCardToZone(opponent, cardToDiscard, ZoneType.Discard);
-        turnManager.trackZoneChange(cardToDiscard, ZoneType.Hand, ZoneType.Discard);
+        await discardCards(turnManager, opponent, [cardToDiscard], { context });
         turnManager.logger.action(player.name, `Forced ${opponent.name} to discard ${cardToDiscard.name}`);
-    }
-
-    // All Opponents Discard (Daisy Duck - Musketeer Spy / Cursed Merfolk)
-    else if (effect.action === 'all_opponents_discard') {
-        const discards = payload?.discards || {};
-        const opponents = Object.values(turnManager.game.state.players).filter(p => p.id !== player.id);
-
-        opponents.forEach(opp => {
-            // Check if opponent made a choice
-            const choices = discards[opp.id]; // Array of card IDs
-            if (choices && choices.length > 0) {
-                const cardId = choices[0];
-                const card = opp.hand.find(c => c.instanceId === cardId);
-                if (card) {
-                    moveCardToZone(opp, card, ZoneType.Discard);
-                    turnManager.trackZoneChange(card, ZoneType.Hand, ZoneType.Discard);
-                    // Include causedBy context for ability tracking
-                    const abilityName = effect.trigger === 'on_challenge' ? 'When challenged' : 'ability';
-                    turnManager.logger.effect(
-                        opp.name,
-                        `Discarded ${card.name}`,
-                        sourceCard?.name,
-                        { causedBy: { cardName: sourceCard?.name || 'Unknown', abilityName } }
-                    );
-                }
-            } else {
-                // Fallback: Random if forced
-                // (or skip if optional)
-                if (opp.hand.length > 0) {
-                    const randInfo = Math.floor(Math.random() * opp.hand.length);
-                    const card = opp.hand[randInfo];
-                    moveCardToZone(opp, card, ZoneType.Discard);
-                    turnManager.trackZoneChange(card, ZoneType.Hand, ZoneType.Discard);
-                    // Include causedBy context for ability tracking (random fallback)
-                    const abilityNameRandom = effect.trigger === 'on_challenge' ? 'When challenged' : 'ability';
-                    turnManager.logger.effect(
-                        opp.name,
-                        `Discarded ${card.name}`,
-                        sourceCard?.name,
-                        { causedBy: { cardName: sourceCard?.name || 'Unknown', abilityName: abilityNameRandom } }
-                    );
-                }
-            }
-        });
     }
 
     // Conditional Draw/Discard/Banish (Yzma)
@@ -1433,13 +1323,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             return;
         }
 
-        // Pick random card
-        const randomIndex = Math.floor(Math.random() * opponent.hand.length);
-        const randomCard = opponent.hand[randomIndex];
-
-        moveCardToZone(opponent, randomCard, ZoneType.Discard);
-
-        turnManager.logger.action(player.name, `${opponent.name} discarded ${randomCard.name} at random`);
+        await discardCards(turnManager, opponent, randomCards(opponent, 1), { context });
     }
     // Challenger May Discard or Opponent Gains Lore (Flynn Rider)
     else if (effect.action === 'challenger_may_discard_or_opponent_gains_lore') {
@@ -1464,8 +1348,11 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 return;
             }
 
-            moveCardToZone(challenger, cardToDiscard, ZoneType.Discard);
-            turnManager.logger.action(challenger.name, `discarded ${cardToDiscard.name} to avoid giving lore`);
+            const [discarded] = await discardCards(turnManager, challenger, [cardToDiscard], { context });
+            if (!discarded) {
+                player.lore += loreAmount;
+                turnManager.logger.effect(player.name, `Gained ${loreAmount} lore. Total: ${player.lore}`);
+            }
         } else {
             // Challenger chose not to discard
             player.lore += loreAmount;
@@ -1719,15 +1606,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
             return;
         }
 
-        // Discard selected cards
-        discardCardIds.forEach((cardId: string) => {
-            const card = player.hand.find(c => c.instanceId === cardId);
-            if (card) {
-                moveCardToZone(player, card, ZoneType.Discard);
-                turnManager.trackZoneChange(card, ZoneType.Hand, ZoneType.Discard);
-                turnManager.logger.action(player.name, `Discarded ${card.name}`);
-            }
-        });
+        await discardCards(turnManager, player, player.hand.filter(c => discardCardIds.includes(c.instanceId)), { context });
     }
     // Conditional Draw on Move (The Bitterwood)
     else if (effect.action === 'conditional_draw_on_move') {
@@ -2045,7 +1924,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
         }
 
         // Execute Discard
-        moveCardToZone(player, cardToDiscard, ZoneType.Discard);
+        await discardCards(turnManager, player, [cardToDiscard], { context, asCost: true });
         turnManager.logger.action(player.name, `Discarded ${cardToDiscard.name}`);
 
         // Execute Bounce

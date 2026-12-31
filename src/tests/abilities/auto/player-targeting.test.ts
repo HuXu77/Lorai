@@ -261,10 +261,10 @@ describe('Player Targeting Verification', () => {
         expect(p2.hand.length).toBe(0);
         expect(p2.discard.length).toBe(1);
 
-        // Log verification
+        // Log verification: it names the card
         expect(turnManager.logger.effect).toHaveBeenCalledWith(
             'Player 2',
-            expect.stringContaining('Discarded 1 card'),
+            expect.stringContaining('Discarded To Discard'),
             expect.any(String),
             expect.any(Object)
         );

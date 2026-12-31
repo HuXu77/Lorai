@@ -36,6 +36,9 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'repeat_while':
                 await this.repeatWhile(effect, context);
                 break;
+            case 'discard_to_deck_bottom':
+                await this.discardToDeckBottom(effect, context);
+                break;
             case 'opponent_discard_to_deck_bottom':
                 await this.opponentDiscardToDeckBottom(effect, context);
                 break;
@@ -111,6 +114,25 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         const card = outcomeCards(context, effect.step)[0];
         const player = card && this.turnManager.game.getPlayer(card.ownerId);
         if (player) await this.executor.execute(effect.effect, { ...context, player });
+    }
+
+    /** "You may put a location card from chosen player's discard on the bottom of their deck": picking none declines. */
+    private async discardToDeckBottom(effect: any, context: GameContext): Promise<void> {
+        const cards = (Object.values(this.turnManager.game.state.players) as any[])
+            .flatMap(player => player.discard)
+            .filter(card => this.executor.checkFilter(card, effect.filter, context));
+        recordOutcome(context, 'moved', []);
+        if (cards.length === 0) return;
+        const [chosen] = await this.executor.requestTargetChoice({
+            type: 'card_in_discard',
+            prompt: 'You may choose a card to put on the bottom of its player\'s deck',
+            options: cards.map(card => ({ id: card.instanceId, display: card.fullName || card.name, card, valid: true })),
+            min: 0,
+            max: 1,
+        }, context);
+        if (!chosen) return;
+        putCardsOnBottom(this.turnManager.game.getPlayer(chosen.card.ownerId), chosen.card);
+        recordOutcome(context, 'moved', [chosen.card]);
     }
 
     /** "Choose 3 cards from chosen opponent's discard and put them on the bottom of their deck." */

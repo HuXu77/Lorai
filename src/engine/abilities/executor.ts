@@ -278,7 +278,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
     for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat',
-    cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
+    cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -1897,7 +1897,21 @@ export class EffectExecutor {
                 }
                 return [];
 
+            case 'players_with_most_cards':
+                return this._resolveTargetsInternal(target, context);
+
             case 'chosen_player':
+                if ((target as any).count === 'any') { // "Choose any number of players."
+                    const players: any[] = Object.values(this.turnManager.game.state.players);
+                    const picked = await this.requestTargetChoice({
+                        type: 'player',
+                        prompt: 'Choose any number of players',
+                        options: players.map(p => ({ id: p.id, display: p.name, valid: true })),
+                        min: 0,
+                        max: players.length,
+                    }, context);
+                    return players.filter(p => picked.some((option: any) => option.id === p.id));
+                }
                 const chosenPlayers = await this._resolveTargetsInternal(target, context);
                 // The resolved targets are mock cards with instanceId = player.id
                 return chosenPlayers.map(pMock => this.turnManager.game.state.players[pMock.instanceId]).filter(p => p);
@@ -2084,12 +2098,11 @@ export class EffectExecutor {
 
             case 'chosen_opponent':
                 // Target should be in eventContext.targetCard (which can be a player object)
-                if (context.eventContext.targetCard) {
+                if (context.eventContext?.targetCard) {
                     return [context.eventContext.targetCard];
                 }
-                // Fallback: if targetId was passed but not resolved to targetCard in eventContext?
-                // Usually eventContext.targetCard is populated by TurnManager.
-                return [];
+                // Nobody was named, and there is only one opponent to choose.
+                return this.resolvePlayerTargets(target, context);
             case 'my_items':
                 return this.selectCandidateCards({ owner: 'self', kinds: ['item'] }, (target as any).filter, context);
             case 'all_characters':

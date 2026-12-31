@@ -1,6 +1,7 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, ZoneType, ActivationCost, GameAction, ActionType, CardType } from '../models';
+import { banishable, discardable } from '../game-actions/use-ability';
 import { canShift } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
@@ -287,11 +288,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
                         }
                     }
 
-                    if (cost.discard) {
-                        if (player.hand.length < cost.discard) {
-                            canPay = false;
-                        }
-                    }
+                    if (cost.discard && discardable(player, cost).length < cost.discard) canPay = false;
+                    if (cost.banishTarget && banishable(player, card, cost).length === 0) canPay = false;
 
                     if (canPay) {
                         actions.push({

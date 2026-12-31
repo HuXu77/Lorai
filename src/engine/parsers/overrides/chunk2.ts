@@ -411,9 +411,11 @@ export const chunk2Overrides: Record<string, any[]> = {
         {
           type: "pay_to_resolve",
           cost: { type: "discard_hand" },
+          ifYouDo: true,
+          optional: true,
           effect: {
             type: "return_from_discard",
-            target: { type: "chosen_card_in_discard" },
+            target: { type: "chosen_card_in_discard", filter: { mine: true } },
             destination: "hand"
           }
         } as any

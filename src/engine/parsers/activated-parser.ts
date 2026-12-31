@@ -705,12 +705,18 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             } else if (part.match(/banish one of your (other )?characters/i)) {
                 costs.push({ type: 'banish', target: 'other_character' });
                 cost.banish_other_character = true;
+            } else if (part.match(/^banish one of your (?:other )?items$/i)) {
+                cost.banish = true;
+                cost.banishTarget = /other/i.test(part) ? 'other_item' : 'item';
+                costs.push({ type: 'banish', target: cost.banishTarget });
+            } else if (part.match(/^(?:choose and )?discard an? (?:\w+ )?card$/i)) {
+                const cardType = part.match(/an? (\w+) card$/i)?.[1].toLowerCase();
+                costs.push({ type: 'discard', amount: 1, ...(cardType && { cardType }) });
+                cost.discard = 1;
+                if (cardType) cost.discardType = cardType;
             } else if (part.match(/(?:exert|⟳) one of your items/i)) {
                 costs.push({ type: 'exert_item', target: 'my_item' });
                 cost.exert_item = true;
-            } else if (/^(?:choose and )?discard an? (?:\w+ )?card$/i.test(part)) {
-                const cardType = part.match(/(character|item|action|location) card$/i)?.[1].toLowerCase();
-                costs.push({ type: 'discard', amount: 1, ...(cardType && { filter: { cardType } }) });
             }
         }
     }
