@@ -137,8 +137,9 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     type: 'triggered',
                     event: GameEvent.CARD_QUESTED,
                     effects: [{
-                        type: 'cant_be_challenged',
-                        target: { type: 'chosen_character', filter: { mine: true, exclude: 'self' } },
+                        type: 'restriction',
+                        restriction: 'cant_be_challenged',
+                        target: { type: 'chosen_character', filter: { mine: true, excludeSelf: true } },
                         duration: 'until_next_turn_start'
                     }],
                     rawText: text
@@ -203,10 +204,9 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     type: 'triggered',
                     event: GameEvent.CARD_QUESTED,
                     effects: [{
-                        type: 'discard',
+                        type: 'discard_random',
                         amount: 1,
-                        target: { type: 'chosen_opponent' },
-                        random: true
+                        target: { type: 'chosen_opponent' }
                     }],
                     rawText: text
                 } as any;
@@ -245,9 +245,9 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     type: 'triggered',
                     event: GameEvent.CARD_QUESTED,
                     effects: [{
-                        type: 'add_damage_counter',
+                        type: 'put_damage_counter',
                         amount,
-                        target: { type: 'all_characters', exclude: 'self' }
+                        target: { type: 'all_characters', filter: { excludeSelf: true } }
                     }],
                     rawText: text
                 } as any;

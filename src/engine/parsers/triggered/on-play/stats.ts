@@ -1,5 +1,6 @@
 import { TriggerPattern } from '../types';
 import { generateAbilityId, GameEvent } from '../../parser-utils';
+import { parseTemporaryKeywords } from '../../static-effect-parser';
 
 export const STATS_PATTERNS: TriggerPattern[] = [
     // Gain X lore for each character you have in play
@@ -395,12 +396,7 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'add_keyword',
-                    keyword,
-                    target: { type: 'chosen_character' },
-                    duration: 'turn'
-                }],
+                effects: parseTemporaryKeywords(`Chosen character gains ${keyword} this turn`),
                 rawText: text
             } as any;
         }

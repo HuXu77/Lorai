@@ -11,21 +11,42 @@ import { parseWhileHere } from './while-here';
 export function parseTemporaryKeywords(text: string): any[] {
     const m = text.match(/^(another )?chosen (opposing )?(?:([A-Z]\w+) )?character( of yours)?( with no damage)? gains (.+?) (this turn|until the start of your next turn)\.?$/i);
     if (!m) return [];
-    const grants = m[6].split(' and ').map(k =>
+    const returning = /^[“"]When this character is banished in a challenge, you may return this card to your hand[”"]$/i.test(m[6]);
+    if (returning) {
+        // Bruno Madrigal - Out of the Shadows
+        return [{
+            type: 'grant_triggered_ability',
+            target: { type: 'chosen_character' },
+            ability: {
+                event: 'character_banished_in_challenge',
+                triggerFilter: { target: 'self' },
+                effects: [{ type: 'return_to_hand', target: { type: 'self' }, optional: true }],
+                rawText: 'When this character is banished in a challenge, you may return this card to your hand',
+            },
+            duration: 'turn',
+        }];
+    }
+    const readyToo = / and can challenge ready characters$/i; // Arthur - King Victorious
+    const grants = m[6].replace(readyToo, '').split(' and ').map(k =>
         k.match(/^(Rush|Evasive|Alert|Ward|Bodyguard|Support|Reckless|(?:Resist|Challenger)(?= \+))(?: \+(\d+))?$/i));
     if (grants.some(g => !g)) return [];
     const filter = {
         ...(m[1] && { excludeSelf: true }), ...(m[2] && { opposing: true }), ...(m[3] && { subtype: m[3] }),
         ...(m[4] && { mine: true }), ...(m[5] && { damaged: false }),
     };
-    return grants.map((g, i) => ({
+    const duration = m[7].toLowerCase() === 'this turn' ? 'turn' : 'until_next_turn_start';
+    const effects: any[] = grants.map((g, i) => ({
         type: 'grant_keyword',
         keyword: g![1][0].toUpperCase() + g![1].slice(1).toLowerCase(),
         ...(g![2] && { amount: parseInt(g![2]) }),
         target: i > 0 ? { type: 'same_target' }
             : { type: 'chosen_character', ...(Object.keys(filter).length > 0 && { filter }) },
-        duration: m[7].toLowerCase() === 'this turn' ? 'turn' : 'until_next_turn_start',
+        duration,
     }));
+    if (readyToo.test(m[6])) {
+        effects.push({ type: 'grant_ability', ability: 'can_challenge_ready', target: { type: 'same_target' }, duration });
+    }
+    return effects;
 }
 
 export function parseStaticEffects(text: string): any[] {
@@ -4820,19 +4841,14 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Discard at random (Yzma, etc.)
-    // "that player discards a card at random"
-    // "discard a card at random"
-    const discardRandomMatch = text.match(/(that player|you) discards? (?:a|an|(\d+)) cards? at random/i);
+    // "Then that player discards a card at random" (We Don't Talk About Bruno, Yzma): the player whose
+    // card was just returned. "Then, each opponent discards a card at random", "discard a card at random".
+    const discardRandomMatch = text.match(/^(?:then,? )?(?:(that player|you|each opponent|chosen opponent) )?discards? (?:an?|(\d+)) cards? at random\.?$/i);
     if (discardRandomMatch) {
-        const who = discardRandomMatch[1].toLowerCase();
-        const amount = discardRandomMatch[2] ? parseInt(discardRandomMatch[2]) : 1;
-
-        effects.push({
-            type: 'discard_random',
-            amount,
-            target: who === 'you' ? { type: 'self' } : { type: 'opponent' }
-        });
+        const who = discardRandomMatch[1]?.toLowerCase() ?? 'you';
+        const discard = { type: 'discard_random', amount: parseInt(discardRandomMatch[2] ?? '1') };
+        effects.push(who === 'that player' ? { type: 'for_owner_of', step: 'returned', effect: discard }
+            : { ...discard, target: { type: who === 'you' ? 'self' : 'all_opponents' } });
         return effects;
     }
 

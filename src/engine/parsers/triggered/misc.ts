@@ -1386,7 +1386,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     type: 'character'
                 },
                 effects: [{
-                    type: 'damage',
+                    type: 'put_damage_counter',
                     amount: 1,
                     target: { type: 'trigger_card' }
                 }],

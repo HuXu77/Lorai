@@ -724,9 +724,8 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                 },
                 effects: [{
                     type: 'cost_to_effect',
-                    cost: { type: 'exert_trigger_target' },
-                    effect: { type: 'draw_card', amount: 1 },
-                    optional: true
+                    cost: { type: 'exert_trigger_card' },
+                    effect: { type: 'draw', amount: 1 }
                 }],
                 rawText: text
             } as any;
@@ -788,19 +787,21 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                 event: GameEvent.CARD_PLAYED,
                 effects: [
                     {
-                        type: 'all_players_draw',
-                        amount: drawAmount
+                        type: 'draw',
+                        amount: drawAmount,
+                        target: { type: 'all_players' }
                     },
                     {
-                        type: 'all_players_discard_random',
+                        type: 'discard_random',
                         amount: discardAmount,
-                        trackDiscarded: 'action' // Track how many action cards were discarded
+                        target: { type: 'all_players' }
                     },
                     {
                         type: 'damage',
                         amount: {
-                            type: 'variable',
-                            source: 'tracked_discarded_actions',
+                            type: 'outcome_count',
+                            step: 'discarded',
+                            filter: { type: ['action'] },
                             multiplier: damagePerAction
                         },
                         target: {

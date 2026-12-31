@@ -268,7 +268,9 @@ export class AbilitySystemManager {
                 return true;
             }
         }
-        return false;
+        // "Chosen character of yours can't be challenged until the start of your next turn."
+        return action === 'be_challenged' && ((this.turnManager.game?.state?.activeEffects ?? []) as any[]).some(e =>
+            e.type === 'restriction' && e.restrictionType === 'cant_be_challenged' && e.targetCardIds?.includes(subject.instanceId));
     }
 
     private restrictionCovers(action: RestrictedAction, effect: any, subject: any, source: any): boolean {

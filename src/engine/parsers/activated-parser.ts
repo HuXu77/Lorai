@@ -120,31 +120,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // Generic "Ready chosen character..."
-    // Fa Zhou: "Ready chosen character named Mulan. She can't quest for the rest of this turn."
-    const readyNamedMatch = text.match(/^ready chosen character named (.+)\. (?:she|he|they) can't quest for the rest of this turn/i);
-    if (readyNamedMatch) {
-        const characterName = readyNamedMatch[1].trim();
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            effects: [
-                {
-                    type: 'ready_character',
-                    target: { type: 'chosen_character', filter: { name: characterName } }
-                },
-                {
-                    type: 'cant_quest',
-                    target: { type: 'that_character' },
-                    duration: 'rest_of_turn'
-                }
-            ],
-            rawText: text
-        } as any);
-        return true;
-    }
-
     // Ursula's Cauldron / Peer Into The Depths
     // "Peer Into The Depths — ⟳ Look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom."
     if (text.match(/peer into the depths.*[—\-–].*[⟳\u27f3].*look at the top 2 cards of your deck.*put one on the top.*and the other on the bottom/i) ||
@@ -1015,7 +990,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
         const target: any = { type: 'all_opposing_characters' };
         if (condition) {
-            target.filter = { status: condition };
+            target.filter = condition === 'damaged' ? { damaged: true } : { exerted: true };
         }
 
         effects.push({
@@ -1543,28 +1518,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             });
         }
 
-        // Return chosen character to hand, then that player discards (Bruno)
-        // "Return chosen character to their player's hand, then that player discards a card at random."
-        // Using flexible regex for "player's hand"
-        const brunoMatch = effectText.match(/return chosen character to (?:their )?player's hand, then that player discards a card at random/i);
-        if (brunoMatch) {
-            effects.push({
-                type: 'return_to_hand',
-                target: { type: 'chosen_character' }
-            });
-            effects.push({
-                type: 'opponent_discard_random', // Need to ensure this effect type exists or map it
-                amount: 1,
-                target: { type: 'player', filter: { owner_of_target: true } } // Special target: 'owner of previous target'
-            });
-            // For now, mapping to 'discard' with special property might be better if effect type is strict
-            // But let's assume 'discard' effect with specific target logic
-            // Actually, simplest is:
-            // 1. return_to_hand
-            // 2. discard
-            // But target logic is tricky ("that player").
-            // We'll leave it as is and see if test passes.
-        }
         const returnAllMatch = effectText.match(/return all opposing (.+?) characters to their players' hands/i);
         if (returnAllMatch) {
             const filterText = returnAllMatch[1];

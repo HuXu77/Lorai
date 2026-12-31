@@ -52,6 +52,22 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             case 'grant_keyword':
                 await this.executeGrantKeyword(effect, context);
                 break;
+            case 'grant_triggered_ability': {
+                // Nothing takes a listener away again, so the ability itself checks the turn.
+                const { turnCount, turnPlayerId } = this.turnManager.game.state;
+                for (const card of await this.resolveTargets(effect.target, context)) {
+                    this.turnManager.abilitySystem.registerAbility(card, {
+                        ...effect.ability,
+                        id: `granted_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                        type: 'triggered',
+                        effects: effect.ability.effects.map((granted: any) => ({
+                            type: 'conditional', condition: { type: 'is_turn', turnCount, turnPlayerId }, effect: granted,
+                        })),
+                    });
+                    this.turnManager.logger.info(`[StatFamily] ${card.name} gains "${effect.ability.rawText}"`);
+                }
+                break;
+            }
             case 'remove_keyword': {
                 const losing = await this.resolveTargets(effect.target, context);
                 this.turnManager.addActiveEffect({
@@ -267,7 +283,8 @@ export class StatFamilyHandler extends BaseFamilyHandler {
     private async executeGrantKeyword(effect: any, context: GameContext): Promise<void> {
         const targets = await this.resolveTargets(effect.target, context);
 
-        let finalKeyword = effect.keyword;
+        // The rules look for "Rush", not "rush".
+        let finalKeyword = effect.keyword.charAt(0).toUpperCase() + effect.keyword.slice(1);
         const counted = /^(resist|challenger)$/i.exec(effect.keyword);
         if (effect.amount !== undefined && counted) {
             // recalculateEffects reads "Resist +2", in this case.

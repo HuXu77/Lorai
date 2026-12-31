@@ -15,7 +15,10 @@
 import type { ConditionAST, Expression } from './effect-ast';
 import type { GameContext } from './executor';
 import { evaluateLegacyCondition } from '../conditions/legacy';
-import { evaluateOutcome } from '../conditions/outcome';
+import { evaluateOutcome, outcomeCards } from '../conditions/outcome';
+import { turnEntries } from '../conditions/turn-log';
+import { GameEvent } from './events';
+import { matchesFilter } from './card-filter';
 
 export class ConditionEvaluator {
     private turnManager: any = null;
@@ -57,6 +60,10 @@ export class ConditionEvaluator {
             case 'outcome_amount':
                 // "…, then draw THAT MANY cards"
                 return context.outcomes?.[expr.step]?.amount ?? 0;
+
+            case 'outcome_count':
+                return outcomeCards(context, expr.step).filter(card => matchesFilter(card, expr.filter)).length
+                    * (expr.multiplier ?? 1);
 
             case 'attribute_of_self':
                 if (context.card) {
@@ -446,6 +453,24 @@ export class ConditionEvaluator {
                 // "At the end of each player's turn, if THEY have more than 2 cards in their hand"
                 const size = context.eventContext?.player?.hand?.length;
                 return size !== undefined && size >= (condition.min ?? 0) && size <= (condition.max ?? Infinity);
+            }
+
+            case 'is_turn':
+                return this.turnManager.game.state.turnCount === condition.turnCount
+                    && this.turnManager.game.state.turnPlayerId === condition.turnPlayerId;
+
+            case 'this_was_challenged':
+                // On CHARACTER_CHALLENGED_AND_BANISHED: this card, and not while it was the attacker.
+                return !!context.card && context.eventContext?.card?.instanceId === context.card.instanceId
+                    && this.turnManager.game.state.turnPlayerId !== context.card.ownerId;
+
+            case 'this_challenged_a_damaged_character': {
+                // On CARD_CHALLENGES, which follows the damage, so ask how the challenge began.
+                const me = context.card?.instanceId;
+                if (!me || context.eventContext?.card?.instanceId !== me) return false;
+                const began = turnEntries(this.turnManager, GameEvent.CARD_CHALLENGED)
+                    .filter(e => e.challenger?.instanceId === me).pop();
+                return began?.card?.type === 'Character' && began.card.damage > 0;
             }
 
             case 'has_target':

@@ -5,6 +5,7 @@ import { matchesCardFilter } from '../filters';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { recordOutcome } from '../../conditions/outcome';
+import { GameEvent } from '../events';
 
 /**
  * Deck Manipulation Family Handler
@@ -268,6 +269,23 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             case 'look_and_move_to_top_or_bottom':
                 await this.executeRevealAndMoveToTopOrBottom(effect, context);
                 break;
+
+            case 'discard_hand':
+            case 'discard_random': {
+                // "Each player discards 3 cards at random", "discard your hand"
+                const discarded: any[] = [];
+                for (const discarding of await this.executor.resolvePlayerTargets(effect.target, context)) {
+                    const cards = [...discarding.hand];
+                    if (effect.type === 'discard_random') {
+                        this.shuffleArray(cards);
+                        cards.splice(effect.amount);
+                    }
+                    for (const card of cards) await this.discardFromHand(discarding, card, context);
+                    discarded.push(...cards);
+                }
+                recordOutcome(context, 'discarded', discarded);
+                break;
+            }
 
             case 'discard_hand_draw':
                 // Discard hand and draw new cards
@@ -1035,6 +1053,13 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
     }
 
     // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.
+    private async discardFromHand(player: any, card: any, context: GameContext): Promise<void> {
+        moveCardToZone(player, card, ZoneType.Discard);
+        this.turnManager.trackZoneChange?.(card, 'hand', 'discard');
+        this.turnManager.logger.effect(player.name, 'discarded', card.name, { ability: context.abilityName });
+        await this.turnManager.abilitySystem?.emitEvent(GameEvent.CARD_DISCARDED, { card, player, source: context.card });
+    }
+
     /** "Look at the top N cards. You may reveal a <card> and play it for free. Put the rest on the bottom in any order." */
     private async lookAndPlay(effect: any, context: GameContext): Promise<void> {
         const { player } = context;

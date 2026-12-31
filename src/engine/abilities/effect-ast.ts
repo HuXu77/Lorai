@@ -6,12 +6,14 @@
  */
 
 import { GameEvent } from './events';
-import type { OutcomeCondition, OutcomeStep } from '../conditions/outcome';
+import type { OutcomeCondition, OutcomeFilter, OutcomeStep } from '../conditions/outcome';
 
 /**
  * Expression - dynamic values
  */
 export type Expression =
+    // "2 damage for each action card discarded this way"
+    | { type: 'outcome_count', step: OutcomeStep, filter: OutcomeFilter, multiplier?: number }
     | { type: 'constant', value: number }
     | { type: 'variable', name: string } // e.g., "damage_removed"
     | { type: 'count', what?: string, filter?: any, source?: string, owner?: string, count?: string } // e.g., "cards in hand" or "damaged_opponent_characters"
@@ -175,6 +177,9 @@ export type TargetAST =
  */
 export type ConditionAST =
     | OutcomeCondition
+    | { type: 'is_turn', turnCount: number, turnPlayerId: string }
+    | { type: 'this_was_challenged' }
+    | { type: 'this_challenged_a_damaged_character' }
     | { type: 'turn_player_hand_size', min?: number, max?: number }
     | { type: 'is_self', card?: any }
     | { type: 'is_self_or_has_subtype', subtype: string, card?: any }
@@ -537,7 +542,8 @@ export type EffectAST =
     | { type: 'return_multiple_with_cost_filter', amount: number, filter: any, maxCost: number }
     | { type: 'vanish' }
 
-    | { type: 'discard_hand' }
+    | { type: 'discard_hand', target?: TargetAST }
+    | { type: 'discard_random', amount: number, target?: TargetAST }
     | { type: 'damage_on_any_play' }
     | { type: 'challenge_ready_damaged' }
     | { type: 'damage_on_character_play' }
@@ -575,6 +581,9 @@ export type EffectAST =
     | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"
     | { type: 'for_owner_of', step: OutcomeStep, effect: EffectAST }
     | { type: 'opponent_does', effect: EffectAST }
+    | { type: 'cost_to_effect', cost: { type: 'exert_trigger_card' }, effect: EffectAST }
+    | { type: 'grant_triggered_ability', target: TargetAST, ability?: any, abilityText?: string, duration?: string }
+    | { type: 'put_damage_counter', amount: number, target: TargetAST, optional?: boolean }
     | { type: 'remove_keyword', keyword: string, target: TargetAST, duration?: string }
     | { type: 'opponent_discard_to_deck_bottom', amount: number }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }

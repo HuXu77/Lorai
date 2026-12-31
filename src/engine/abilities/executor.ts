@@ -70,6 +70,7 @@ import { ConditionEvaluator } from './condition-evaluator';
 import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
+import { DamageCounterFamilyHandler } from './families/damage-counter-family';
 import { singersOf } from '../conditions';
 import { recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
@@ -165,7 +166,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     search_deck: 'deck_manipulation', reveal_top_card: 'deck_manipulation', reveal_top_deck: 'deck_manipulation',
     look_at_cards: 'deck_manipulation', look_at_top_of_deck: 'deck_manipulation',
     discard_hand_draw: 'deck_manipulation', shuffle_into_deck: 'deck_manipulation',
-    shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation',
+    shuffle_self_into_deck: 'deck_manipulation', shuffle_own_deck: 'deck_manipulation', discard_hand: 'deck_manipulation', discard_random: 'deck_manipulation',
     play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
     move_hand_to_bottom_deck: 'deck_manipulation', balance_hand: 'deck_manipulation',
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
@@ -276,7 +277,8 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
-    for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
+    for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat',
+    cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -324,6 +326,7 @@ export class EffectExecutor {
             // Phase 1 Refactor: Stat modification family
             this.familyHandlers.set('stat', new StatFamilyHandler(this));
             this.familyHandlers.set('outcome', new OutcomeFamilyHandler(this));
+            this.familyHandlers.set('damage_counter', new DamageCounterFamilyHandler(this));
             // Phase 2 Refactor: Zone transfer family
             // this.familyHandlers.set('zone', new ZoneFamilyHandler(this)); // Moved up
 
