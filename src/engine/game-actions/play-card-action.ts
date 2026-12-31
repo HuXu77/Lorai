@@ -8,7 +8,7 @@
  * - Triggered abilities through the event bus
  */
 
-import { cardsUnder, underArrays } from '../cards-under';
+import { cardsUnder, moveEffect, underArrays } from '../cards-under';
 import { matchesFilter } from '../abilities/card-filter';
 import { spendCostReductions } from '../cost-reductions';
 import { recordSingers } from '../conditions';
@@ -295,13 +295,9 @@ function stackOnto(top: CardInstance, below: CardInstance): void {
  * 8.10.5). What was under them is under it now.
  */
 function takeOver(turnManager: TurnManager, card: CardInstance, covered: CardInstance[]): void {
-    const isCovered = (id: string) => covered.some(c => c.instanceId === id);
     for (const effect of turnManager.game.state.activeEffects as any[]) {
-        if (['while_active', 'while_condition'].includes(effect.duration)) continue; // from text, and worked out anew
-        if (isCovered(effect.targetCardId)) effect.targetCardId = card.instanceId;
-        if (effect.targetCardIds?.some(isCovered)) {
-            effect.targetCardIds = [...effect.targetCardIds.filter((id: string) => !isCovered(id)), card.instanceId];
-        }
+        // Those of its text are worked out anew
+        if (!['while_active', 'while_condition'].includes(effect.duration)) moveEffect(effect, covered, card);
     }
     const shields = covered.flatMap(c => c.damageShields ?? []);
     card.damageShields = shields.length ? shields : undefined;
@@ -388,7 +384,7 @@ async function handleShift(
     });
 
     // "When you play a Floodborn character on this card": all the covered card still listens for
-    covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
+    covered.forEach(c => c.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn || ability.triggerFilter?.isShiftOnSelf)
         .forEach((ability: any) => abilitySystem.registerAbility(c, ability)));
 
     // Emit CARD_PLAYED event (triggers abilities registered via event system)

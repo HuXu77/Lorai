@@ -1,3 +1,4 @@
+import { moveEffect, shiftedUnder } from './cards-under';
 import { expireCostReductions } from './cost-reductions';
 import { GameStateManager, PlayerState, drawCard, putCardsOnBottom } from './state';
 import { CardInstance, ZoneType, ContinuousEffect, ActionType, GameAction, ChoiceRequest } from './models';
@@ -393,9 +394,12 @@ export class TurnManager {
      * Use this instead of modifying activeEffects directly to prevent sync bugs.
      */
     public addActiveEffect(effect: ContinuousEffect) {
+        // "When you shift a character on top of her, this character gains …": the one on top has it
+        const inPlay = Object.values(this.game.state.players).flatMap(p => p.play);
+        for (const top of inPlay) moveEffect(effect, shiftedUnder(top), top);
         // Needed to know when it ends; most handlers leave them out
         effect.sourcePlayerId ??= Object.values(this.game.state.players).find(p =>
-            [p.play, p.discard, p.hand, p.inkwell, p.deck].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
+            [p.play, p.play.flatMap(shiftedUnder), p.discard, p.hand, p.inkwell, p.deck].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
         effect.addedOnTurn ??= this.game.state.turnCount;
         this.game.state.activeEffects.push(effect);
         this.recalculateEffects();

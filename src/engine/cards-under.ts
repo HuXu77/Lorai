@@ -23,3 +23,12 @@ export function cardsUnder(card: any): CardInstance[] {
 }
 
 export const hasCardUnder = (card: any): boolean => cardsUnder(card).length > 0;
+
+/** An effect with a duration that is on one of the `covered` characters is on `top` from now on (rule 8.10.5). */
+export function moveEffect(effect: any, covered: CardInstance[], top: CardInstance): void {
+    const isCovered = (id: string) => covered.some(c => c.instanceId === id);
+    if (isCovered(effect.targetCardId)) effect.targetCardId = top.instanceId;
+    if (effect.targetCardIds?.some(isCovered)) {
+        effect.targetCardIds = [...effect.targetCardIds.filter((id: string) => !isCovered(id)), top.instanceId];
+    }
+}

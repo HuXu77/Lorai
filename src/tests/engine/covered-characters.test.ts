@@ -154,6 +154,22 @@ describe('effects on a covered character stay with the one on top', () => {
         expect(stitch.damage).toBe(2);
     });
 
+    it('Meilin Lee - Superficially Obedient: the character shifted on top gains Evasive until your next turn', async () => {
+        const panda = await shift('Meilin Lee - Popular Red Panda', g.board('Meilin Lee - Superficially Obedient'));
+        expect(keywords(panda)).toContain('evasive');
+        await g.pass();
+        expect(keywords(panda)).toContain('evasive');
+        await g.pass();
+        expect(keywords(panda)).not.toContain('evasive');
+    });
+
+    it('Ming Lee - Overprotective Parent: a character shifted on top stops an opposing one from readying', async () => {
+        const theirs = g.board(ROCK_STAR, g.opp, { exerted: true });
+        await shift('Ming Lee - Giant Red Panda', g.board('Ming Lee - Overprotective Parent'));
+        await g.pass();
+        expect(theirs.ready).toBe(false);
+    });
+
     it('its own text does not: Singer, Bodyguard and Resist stay below', async () => {
         const ariel = await shift('Ariel - Sonic Warrior', g.board('Ariel - Spectacular Singer')); // Singer 5
         ariel.cost = 1; // what is left is what she would have kept

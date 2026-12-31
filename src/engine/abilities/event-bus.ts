@@ -229,12 +229,8 @@ export class EventBus {
                         }
                     }
 
-                    // Check isShiftOnSelf filter (e.g. Meilin Lee, Ming Lee)
-                    if (filter.isShiftOnSelf) {
-                        if (!context.wasShifted || context.card !== this.card) {
-                            return false;
-                        }
-                    }
+                    // "When you shift a character on top of this character" (Meilin Lee, Ming Lee)
+                    if (filter.isShiftOnSelf && !context.shiftedOnto?.includes(this.card)) return false;
                 }
 
                 // "At the start/end of YOUR turn": these events fire for both players' turns, and many
