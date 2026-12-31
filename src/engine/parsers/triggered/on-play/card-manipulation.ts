@@ -1,6 +1,7 @@
 import { TriggerPattern } from '../types';
 import { generateAbilityId, GameEvent } from '../../parser-utils';
 import { parseStaticEffects } from '../../static-effect-parser';
+import { describeExactly } from '../../pattern-matchers';
 
 export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
     // Draw for each Character (Tramp)
@@ -333,164 +334,6 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // The Queen - Crown of the Council: Look top X, reveal named Y
-    {
-        pattern: /when you play this character, look at the top (\d+) cards of your deck\. you may reveal any number of character cards named (.+?) and put them into your hand\. put the rest on the bottom of your deck(?: in any order)?/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            const name = match[2];
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'look_and_move',
-                    amount,
-                    destination: 'hand',
-                    restDestination: 'bottom',
-                    optional: true,
-                    reveal: true,
-                    filter: {
-                        name,
-                        type: 'character'
-                    }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // You've Got a Friend in Me - Reveal UP TO N
-    // "Look at the top 4 cards of your deck. You may reveal up to 2 Toy character cards and put them into your hand. Put the rest on the bottom of your deck in any order."
-    {
-        pattern: /look at the top (\d+) cards of your deck\. you may reveal up to (\d+) (.+?) cards and put them into your hand\. put the rest on the bottom of your deck(?: in any order)?/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            const moveAmount = parseInt(match[2]);
-            const filterText = match[3].toLowerCase(); // e.g. "toy character"
-
-            const filter: any = {};
-            if (filterText.includes('character')) filter.type = 'character';
-            const parts = filterText.replace('character', '').trim().split(' ');
-            if (parts.length > 0 && parts[0]) {
-                filter.subtype = parts[0];
-            }
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'look_and_move',
-                    amount,
-                    moveAmount,
-                    upTo: true,
-                    destination: 'hand',
-                    restDestination: 'bottom',
-                    optional: true,
-                    reveal: true,
-                    filter
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Jim Hawkins / Recovered Page - Reveal MULTIPLE
-    {
-        pattern: /look at the top (\d+) cards of your deck\. you may reveal any number of (.+?) cards and put them into your hand\. put the rest on the bottom of your deck(?: in any order)?/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            const filterText = match[2].toLowerCase(); // "pirate character"
-
-            // Parse filter
-            const filter: any = {};
-            if (filterText.includes('character')) filter.type = 'character';
-            const parts = filterText.replace('character', '').trim().split(' ');
-            if (parts.length > 0 && parts[0]) {
-                filter.subtype = parts[0];
-            }
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'look_and_move',
-                    amount,
-                    destination: 'hand',
-                    restDestination: 'bottom',
-                    optional: true,
-                    reveal: true,
-                    filter
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Recovered Page: Look top 4 (Singleton)
-    {
-        pattern: /when you play this (?:item|character), look at the top (\d+) cards of your deck\. you may reveal (a|an) (.+?) card and put it (?:in|into) your hand\. put the rest on the bottom of your deck(?: in any order)?/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            const cardTypeStr = match[3].toLowerCase();
-
-            let filter: any = {};
-            if (cardTypeStr.includes('song')) {
-                filter.type = 'action';
-                filter.subtype = 'song';
-            }
-            else if (cardTypeStr.includes('character')) filter.type = 'character';
-            else if (cardTypeStr.includes('action')) filter.type = 'action';
-            else if (cardTypeStr.includes('item')) filter.type = 'item';
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'look_and_move',
-                    amount: amount,
-                    moveAmount: 1,
-                    destination: 'hand',
-                    restDestination: 'bottom',
-                    optional: true,
-                    filter
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // Nick Wilde / Yokai: Return/Take card from discard
-    {
-        pattern: /^when you play this character, (?:you may )?(?:return|take) (?:a|an) (.+?)(?: card)? from (?:your )?discard (?:to|and put it into) (?:your )?hand/i,
-        handler: (match, card, text) => {
-            const filterStr = match[1].toLowerCase();
-            let filter: any = {};
-
-            if (filterStr === 'card' || filterStr === 'item' || filterStr === 'character' || filterStr === 'action') {
-                if (filterStr !== 'card') filter.cardType = filterStr;
-            } else {
-                filter.name = filterStr;
-            }
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'return_from_discard',
-                    target: { type: 'card_in_discard', filter },
-                    destination: 'hand',
-                    optional: text.includes('you may')
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Shuffle All From Discard (Chernabog)
     {
         pattern: /shuffle all (.+) cards from your discard into your deck/i,
@@ -558,25 +401,21 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Stitch - Rock Star (Adoring Fans)
+    // Stitch - Rock Star, Tinker Bell - Insistent Fairy
     {
-        pattern: /whenever you play a character with cost (\d+) or less, you may exert (?:it|them) to draw a card/i,
+        pattern: /^whenever you play a (character with .+? or (?:less|more)), you may exert (?:it|them) to (?:draw a card|gain (\d+) lore)/i,
         handler: (match, card, text) => {
-            const cost = parseInt(match[1]);
-            return {
+            const { cardType, ...filter } = describeExactly(match[1]) ?? {};
+            return cardType && {
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                triggerFilter: {
-                    type: 'character',
-                    maxCost: cost,
-                    mine: true
-                },
+                triggerFilter: { type: cardType, ...filter, mine: true },
                 effects: [{
                     type: 'cost_to_effect',
                     cost: { type: 'exert_trigger_card' },
-                    effect: { type: 'draw', amount: 1 }
+                    effect: match[2] ? { type: 'gain_lore', amount: Number(match[2]) } : { type: 'draw', amount: 1 }
                 }],
                 rawText: text
             } as any;

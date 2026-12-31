@@ -1,7 +1,9 @@
 import { AbilityDefinition, Card, GameEvent, generateAbilityId } from '../parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from '../static-effect-parser';
 import { parseNameAndReveal } from '../name-and-reveal';
+import { parseChosenCards } from '../chosen-cards';
 import { parseClause } from '../../conditions';
+import { describeExactly } from '../pattern-matchers';
 
 /**
  * "When(ever) <something happens>, <effect>" for the triggers no pattern lists as a whole.
@@ -106,6 +108,13 @@ export function parseTrigger(clause: string): Trigger | null {
         if (!m) continue;
         const subject = m[1] ? parseSubject(m[1]) : {};
         return subject && { event, triggerFilter: { ...subject, ...filter } };
+    }
+    const challenge = clause.match(/^(.+) challenges (?:a|an|another) (.+)$/);
+    const challenged = challenge && !/ while here$/.test(clause) && challenge[2] !== 'character' && describeExactly(challenge[2]);
+    if (challenged) {
+        const subject = parseSubject(challenge[1]);
+        const challenger = subject?.target === 'self' ? { source: 'self' } : subject;
+        return challenger && { event: GameEvent.CARD_CHALLENGES, triggerFilter: { ...challenger, target: challenged } };
     }
     for (const [pattern, event, filter, eventConditions] of HAPPENS) {
         const m = clause.match(pattern);
@@ -243,7 +252,7 @@ function parseModes(text: string): any[] | null {
     const m = text.match(/^(you may )?(?:pay (\d+) ⬡ to )?choose one: •(.+)$/i);
     if (!m) return null;
     const options = m[3].split('•').map(mode => mode.trim())
-        .map(mode => ({ text: mode, effects: knownEffects(mode) ?? parseStaticEffects(mode) }));
+        .map(mode => ({ text: mode, effects: parseChosenCards(mode) ?? knownEffects(mode) ?? parseStaticEffects(mode) }));
     if (options.length < 2 || options.some(option => option.effects.length === 0)) return null;
     const optional = m[1] && { optional: true };
     const modes = { type: 'choose_one', options };

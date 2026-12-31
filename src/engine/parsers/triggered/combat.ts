@@ -176,7 +176,7 @@ export function getCombatPatterns(): TriggerPattern[] {
         // "Whenever one of your characters challenges another character, gain 1 lore."
         // "Whenever one of your characters exerts to challenge,"
         {
-            pattern: /^whenever (?:one of )?your characters? (?:challenges?|exerts to challenge)(?: another character)?,? (.+)/i,
+            pattern: /^whenever (?:one of )?your characters? (?:challenges?|exerts to challenge)(?: another character)?, (.+)/i,
             handler: (match: RegExpMatchArray, card: any, text: string) => {
                 console.log("DEBUG: Combat match!", text);
                 const effectText = match[1];

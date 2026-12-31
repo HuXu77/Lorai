@@ -104,7 +104,6 @@ export function parsePlayFromDiscardAction(text: string, card: Card, abilities: 
     log(`        [HELPER] parsePlayFromDiscardAction called for: "${text.substring(0, 80)}..."`);
 
     // "Play a character card with cost 5 or less from your discard for free."
-    // "Play an item from your hand or discard with cost 5 or less for free, exerted."
     const match = text.match(/play (?:a|an) (character|item|action) (?:card )?(?:from your hand or discard|with cost \d+ or less from your (?:hand or )?discard|from your discard) ?(with cost (\d+) or less)? for free/i);
 
     if (!match) {

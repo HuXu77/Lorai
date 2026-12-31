@@ -264,12 +264,14 @@ export function getEligibleSingers(
 
 /** An ability's cost in the words of the card, e.g. "⟳, 2◆, banish this item". */
 export function describeCost(cost: ActivationCost, cardType = 'card'): string {
-    const { exert, exertOther, ink, damageSelf, discard, discardType, banish, banishTarget } = cost;
-    const banished = banishTarget ? `one of your ${banishTarget.replace(/_/g, ' ')}s` : `this ${cardType}`;
+    const { exert, exertOther, ink, damageSelf, discard, discardType, banish, banishTarget, banishCount = 1 } = cost;
+    const banished = banishTarget ? `${banishCount > 1 ? banishCount : 'one'} of your ${banishTarget.replace(/_/g, ' ')}s` : `this ${cardType}`;
     const discarded = [discardType, 'card'].filter(Boolean).join(' ');
     return [
         exert && '⟳',
-        exertOther && `⟳ one of your ${[exertOther.subtype, exertOther.cardType].filter(Boolean).join(' ')}s`,
+        exertOther && (exertOther.here ? `⟳ a ${exertOther.cardType} here`
+            : `⟳ one of your ${[exertOther.subtype, exertOther.cardType].filter(Boolean).join(' ')}s`),
+        exertOther?.damage && `deal them ${exertOther.damage} damage`,
         ink && `${ink}◆`,
         damageSelf && `deal ${damageSelf} damage to this ${cardType}`,
         discard && (discard === 1 ? `discard ${/^[aeiou]/.test(discarded) ? 'an' : 'a'} ${discarded}` : `discard ${discard} ${discarded}s`),

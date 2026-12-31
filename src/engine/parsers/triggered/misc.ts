@@ -258,31 +258,15 @@ export const MISC_PATTERNS: TriggerPattern[] = [
             const effectText = match[1];
             const effects = parseStaticEffects(effectText);
 
-            // Should be "play_card" effect with "from_discard" and "free"
-            // If parseStaticEffects fails (likely for "play a character..."), do manual
-            let finalEffects = effects;
-            if (effects.length === 0 && effectText.match(/play a character with cost (\d+) or less from your discard for free/i)) {
-                const cost = parseInt(effectText.match(/cost (\d+)/)![1]);
-                finalEffects = [{
-                    type: 'play_card',
-                    target: {
-                        type: 'card_in_discard', // Custom types needed? Or generic 'card' with 'zone: discard'?
-                        filter: { type: 'character', cost: { max: cost }, zone: 'discard' }
-                    },
-                    free: true,
-                    optional: true // "you may"
-                }];
-            } else if (match[1].match(/^you may/i)) {
-                finalEffects.forEach(e => e.optional = true);
-            }
+            if (/^you may/i.test(effectText)) effects.forEach(e => e.optional = true);
 
-            if (finalEffects.length > 0) {
+            if (effects.length > 0) {
                 const abilityPlay = {
                     id: generateAbilityId(),
                     cardId: card.id.toString(),
                     type: 'triggered',
                     event: GameEvent.CARD_PLAYED,
-                    effects: finalEffects,
+                    effects: effects,
                     rawText: text
                 };
                 const abilityQuest = {
@@ -290,7 +274,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     cardId: card.id.toString(),
                     type: 'triggered',
                     event: GameEvent.CARD_QUESTED, // or ON_QUEST
-                    effects: finalEffects,
+                    effects: effects,
                     rawText: text
                 };
                 // Return array
@@ -838,32 +822,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
         }
     },
 
-
-    // Mickey Mouse - Brave Little Prince: Sing and play song from deck
-    // "MASH-UP Once during your turn, whenever this character sings a song, look at the top 4 cards of your deck. You may reveal a song card with cost 9 or less and play it for free. Put the rest on the bottom of your deck in any order."
-    {
-        pattern: /(?:once during your turn, )?whenever this character sings a song, look at the top (\d+) cards of your deck\. you may reveal a song card with cost (\d+) or less and play it for free\. put the rest on the bottom of your deck in any order/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_SINGS_SONG,
-                effects: [{
-                    type: 'look_and_play',
-                    amount: parseInt(match[1]),
-                    filter: {
-                        cardType: 'action',
-                        subtype: 'song',
-                        maxCost: parseInt(match[2])
-                    },
-                    free: true,
-                    restDestination: 'bottom'
-                }],
-                rawText: text
-            } as any;
-        }
-    },
 
     // 13. Sing Trigger & Replay (Ursula - DoA)
     // "Whenever this character sings a song, you may play that song again from your discard for free."

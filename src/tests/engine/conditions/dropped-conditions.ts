@@ -67,7 +67,7 @@ export interface DroppedClause {
 
 const CLAUSES = /(^|, |— |\. |• |: | )(if|while|unless|as long as) (?!you do\b|they do\b|able\b|he does\b|she does\b|this character had any name)([^,.“”]+)/gi;
 
-const clean = (text: string) => text.replace(/\([^)]*\)/g, '').replace(/\b(Mr|Mrs|Dr)\./g, '$1').replace(/\s+/g, ' ').trim();
+export const clean = (text: string) => text.replace(/\([^)]*\)/g, '').replace(/\b(Mr|Mrs|Dr)\./g, '$1').replace(/\s+/g, ' ').trim();
 
 /** Conditions that are parsed but that the code applying the effect cannot answer yet. */
 const NOT_EVALUATED: [RegExp, string][] = [
@@ -122,7 +122,7 @@ function whyDropped(kind: string, clause: string, defs: any[], card: any): strin
 }
 
 /** The texts of a card that are parsed on their own, each with a card containing only that text. */
-function textUnits(card: any): { text: string; only: any; action: boolean }[] {
+export function textUnits(card: any): { text: string; only: any; action: boolean }[] {
     const abilities = card.abilities ?? [];
     const units = abilities.filter((a: any) => a.type !== 'keyword').map((a: any) =>
         ({ text: a.effect || a.fullText || '', only: { ...card, abilities: [a], fullTextSections: [a.fullText] }, action: false }));

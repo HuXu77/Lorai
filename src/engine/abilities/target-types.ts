@@ -27,6 +27,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     // single chosen permanents
     'chosen',
     'chosen_card',
+    'paid_with',
     'chosen_character',
     'chosen_character_item_or_location',
     'chosen_character_or_location',

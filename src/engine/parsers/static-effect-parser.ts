@@ -1,9 +1,11 @@
 import { parseOpponentChoice } from './opponent-choice-parser';
-import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget, describeCards, describeDiscount, describeQuality } from './pattern-matchers';
+import { parseChosenCards } from './chosen-cards';
+import { parseCardBody } from './whole-bodies';
+import { parseCount } from '../conditions/for-each';
+import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget, describeCards, describeExactly, describeDiscount, describeQuality } from './pattern-matchers';
 import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
-import { parseCount } from '../conditions/for-each';
 import { parseWhileHere } from './while-here';
 import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
 import { parseForEach, splitForEach } from './for-each-parser';
@@ -34,25 +36,17 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'choose_one',
             options: [
-                { text: option1.trim(), effects: parseStaticEffects(option1) },
-                { text: option2.trim(), effects: parseStaticEffects(option2) }
+                { text: option1.trim(), effects: parseChosenCards(option1) ?? parseStaticEffects(option1) },
+                { text: option2.trim(), effects: parseChosenCards(option2) ?? parseStaticEffects(option2) }
             ]
         });
         return effects;
     }
 
-    // "Look at the top 3 cards of your deck. You may reveal a character, item, or location card with
-    // cost 6 or less and play it for free. Put the rest on the bottom of your deck in any order."
-    // Here because what follows would split it into sentences.
-    const lookAndPlay = text.match(/^look at the top (\d+) cards of your deck\. you may reveal an? ((?:character|item|location|action|,? or |, )+) card with cost (\d+) or less and play it for free\. put the rest on the bottom of your deck in any order(?:\. (.+)|\.?$)/i);
-    if (lookAndPlay) {
-        return [{
-            type: 'look_and_play',
-            amount: parseInt(lookAndPlay[1]),
-            cardTypes: lookAndPlay[2].toLowerCase().split(/,? or |, /),
-            filter: { maxCost: parseInt(lookAndPlay[3]) },
-        }, ...(lookAndPlay[4] ? parseStaticEffects(lookAndPlay[4]) : [])];
-    }
+    // Closet Door Portal has another sentence after it
+    const [, about, more] = text.match(/^(look at .+? in any order)\. (.+)$/i) ?? [null, text];
+    const aboutCards = parseCardBody(about!);
+    if (aboutCards) return [...aboutCards, ...(more ? parseStaticEffects(more) : [])];
 
     const whileHere = parseWhileHere(text);
     if (whileHere) return whileHere;
@@ -907,22 +901,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Maurice - Return with Cost Filter
-    // "you may return an item card with cost 2 or less from your discard to your hand."
-    const returnCostMatch = text.match(/you may return (?:a|an) (.+?) card with cost (\d+) or less from your discard to your hand/i);
-    if (returnCostMatch) {
-        const maxCost = parseInt(returnCostMatch[2]);
-
-        effects.push({
-            type: 'return_from_discard',
-            // "you may": nothing asks about `optional` here, so allow choosing no card.
-            target: { type: 'chosen_card_in_discard', filter: { ...describeCards(returnCostMatch[1]), maxCost }, count: 1, upTo: true },
-            destination: 'hand',
-            optional: true
-        });
-        return effects;
-    }
-
     // Can't Quest Unless (Bashful, Treasure Guardian)
 
     // Can't Quest Unless (Bashful, Treasure Guardian)
@@ -1414,31 +1392,13 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // Ring of Stones - Place of Legends: "Your exerted characters can move here for free."
     // PHASE 2B: Your characters named X may move here for free
     // "Your characters named Robin Hood may move here for free."
     // "Your Pirate characters may move here for free." (Jolly Roger)
-    const moveHereFreeMatch = text.match(/^your (?:characters named )?(.+?)(?: characters)? may move here for free/i);
+    const moveHereFreeMatch = text.match(/^your (.+?) (?:may|can) move here for free/i);
     if (moveHereFreeMatch) {
-        const filterStr = moveHereFreeMatch[1];
-        let filter: any = {};
-
-        // Check if it looks like a subtype (capitalized word, not a full name usually, but "Pirate" vs "Robin Hood")
-        // "Pirate" -> Subtype. "Robin Hood" -> Name.
-        // Actually, "characters named X" vs "X characters".
-        // Regex adjustment:
-        // Case 1: "characters named X" matched by first part? No, regex is `your (characters named )?(.+?)( characters)?`.
-        // If "characters named " matches, then group 2 is name.
-        // If " characters" matches, then group 2 is subtype.
-
-        const isName = text.toLowerCase().includes('characters named');
-
-        if (isName) {
-            filter = { name: filterStr };
-        } else {
-            // Assume subtype if not "named"
-            filter = { subtype: filterStr };
-        }
-
+        const { cardType, ...filter } = describeCards(moveHereFreeMatch[1]);
         effects.push({
             type: 'move_cost_modifier',
             amount: 'free',
@@ -3499,24 +3459,12 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Baloo - "Your characters with 7 ¤ or more can't be dealt damage."
-    const balooMatch = text.match(/your characters with (\d+) (strength|willpower|lore|¤) or more can't be dealt damage/i);
-    if (balooMatch) {
-        effects.push({
-            type: 'prevent_damage',
-            source: 'any',
-            target: {
-                type: 'all_characters',
-                filter: {
-                    mine: true,
-                    stat_min: {
-                        stat: balooMatch[2].toLowerCase(),
-                        value: parseInt(balooMatch[1])
-                    }
-                }
-            }
-        });
-        return effects;
+    // Baloo - Ol' Iron Paws: "Your characters with 7 ¤ or more can't be dealt damage."
+    const undamageable = text.match(/^your (characters with \d+ [¤⛉◊] or more) can't be dealt damage/i);
+    const strong = undamageable && describeExactly(undamageable[1]);
+    if (strong) {
+        const { cardType, ...filter } = strong;
+        return [{ type: 'restriction', restriction: 'cant_be_dealt_damage', target: { type: 'all_characters', filter: { ...filter, mine: true } } }];
     }
 
     // Generic For Each Loop (Damage Spreader)

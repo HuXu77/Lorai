@@ -48,11 +48,15 @@ export interface AbilityRaw {
 // Activation cost structure for activated abilities
 export interface ActivationCost {
     exert?: boolean;      // Requires exerting (⟳)
-    exertOther?: { cardType: string; subtype?: string }; // "⟳ one of your Prince characters" (The Glass Slipper)
+    exertOther?: {        // "⟳ one of your Prince characters" (The Glass Slipper)
+        cardType: string; subtype?: string;
+        here?: boolean; damage?: number; // "⟳ chosen character here and deal them 1 damage" (Sugar Rush Speedway)
+    };
     ink?: number;         // Ink cost (⬡)
     lore?: number;        // "pay 3 lore" (Hercules - Manipulated Hero)
-    banish?: boolean;     // Requires banishing
-    banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades), 'item' / 'other_item' = one of your (other) items
+    banish?: boolean;     // Requires banishing the card itself, or else what banishTarget says
+    banishTarget?: string; // One of your 'character' / 'item', or 'other_character' / 'other_item'
+    banishCount?: number; // … how many (Beast - Frustrated Designer), 1 if absent
     discard?: number;     // Requires discarding N cards
     discardType?: string; // … of this card type (The Wardrobe: 'item')
     damageSelf?: number;  // "Deal 1 damage to this character —" (Shere Khan - Fierce and Furious)

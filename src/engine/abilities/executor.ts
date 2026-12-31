@@ -105,6 +105,8 @@ export interface GameContext {
     targets?: any[]; // Resolved targets available for current effect chain
     variables?: Record<string, any>; // Local variables for loops and complex effects
     outcomes?: Outcomes;
+    /** The card exerted to pay for this ability, if that was another card. */
+    paidWith?: any;
 }
 
 /**
@@ -271,7 +273,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     discard_chosen: 'choice',
 
     // outcome
-    look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
+    look_at_top_card: 'outcome', play_that_card: 'outcome', play_up_to_cost_of: 'outcome', play_from_hand_or_discard: 'outcome', put_that_card: 'outcome',
     for_owner_of: 'outcome', opponent_does: 'outcome', choose_target: 'outcome', remove_keyword: 'stat',
     cost_to_effect: 'outcome', modify_sing_cost: 'stat', modify_next_card: 'stat', add_subtype: 'stat', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', play_from_under_card: 'outcome', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', choose: 'outcome', unless: 'outcome', repeat_while: 'outcome',
 
@@ -1976,6 +1978,9 @@ export class EffectExecutor {
         switch (target.type) {
             case 'self':
                 resolvedTargets = [context.card];
+                break;
+            case 'paid_with': // the card exerted to pay for this (Sugar Rush Speedway)
+                resolvedTargets = context.paidWith ? [context.paidWith] : [];
                 break;
             // APP-612 batch 17: bare `character` — an interactive pick from YOUR discard, used by
             // `play_from_discard` ("play a character from your discard", Pride Lands). getValidTargets

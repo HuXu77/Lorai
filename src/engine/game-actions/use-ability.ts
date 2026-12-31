@@ -5,6 +5,7 @@ import { executeResolveEffect } from '../effects/resolve';
 import { chooseAndDiscard, discardCards } from '../effects/discard';
 import { banishCard } from '../combat/banishment';
 import { dealDamage } from '../combat/deal-damage';
+import { recordOutcome } from '../conditions/outcome';
 import { GameEvent, EventContext } from '../abilities';
 import { gateOpen } from '../conditions';
 import { payInk, readyInk } from './pay-ink';
@@ -18,8 +19,8 @@ export function discardable(player: PlayerState, cost: ActivationCost): CardInst
 
 /** What a "banish one of your …" cost can be paid with. */
 export function banishable(player: PlayerState, source: CardInstance, cost: ActivationCost): CardInstance[] {
-    const type = cost.banishTarget === 'other_character' ? 'character' : 'item';
-    return player.play.filter(c => isType(c, type) && (cost.banishTarget === 'item' || c.instanceId !== source.instanceId));
+    const [, other, type] = cost.banishTarget!.match(/^(other_)?(.+)$/)!;
+    return player.play.filter(c => isType(c, type) && (!other || c.instanceId !== source.instanceId));
 }
 
 /** Why a card can't be exerted to pay a cost, or null if it can. */
@@ -31,9 +32,10 @@ function exertProblem(turnManager: TurnManager, card: CardInstance): string | nu
 }
 
 /** What "⟳ one of your …" can be paid with. */
-function exertable(turnManager: TurnManager, player: PlayerState, { exertOther }: ActivationCost): CardInstance[] {
+function exertable(turnManager: TurnManager, player: PlayerState, source: CardInstance, { exertOther }: ActivationCost): CardInstance[] {
     return player.play.filter(c => isType(c, exertOther!.cardType)
         && (!exertOther!.subtype || c.subtypes?.includes(exertOther!.subtype))
+        && (!exertOther!.here || c.locationId === source.instanceId)
         && !exertProblem(turnManager, c));
 }
 
@@ -55,7 +57,10 @@ export function activationCost(ability: any): ActivationCost {
         }
         if (c.type === 'banish') {
             cost.banish = true;
-            if (c.target && c.target !== 'self') cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
+            if (c.target && c.target !== 'self') {
+                cost.banishTarget = c.target;
+                if (c.amount > 1) cost.banishCount = c.amount;
+            }
         }
     }
     return cost;
@@ -97,13 +102,13 @@ export function abilityProblem(turnManager: TurnManager, player: PlayerState, ca
 
 /** Why the player can't pay this cost now, or null if they can. */
 export function whyUnpayable(turnManager: TurnManager, player: PlayerState, card: CardInstance, cost: ActivationCost): string | null {
-    // "Banish one of your other characters" (Hades), "… of your items": it cannot be used without one.
-    if (cost.banishTarget && banishable(player, card, cost).length === 0) return 'no card to banish';
+    const count = cost.banishCount ?? 1;
+    if (cost.banishTarget && banishable(player, card, cost).length < count) return count > 1 ? `not enough cards to banish (need ${count})` : 'no card to banish';
     const exertedOrDrying = cost.exert ? exertProblem(turnManager, card) : null;
     if (exertedOrDrying) return exertedOrDrying;
-    if (cost.exertOther && exertable(turnManager, player, cost).length === 0) {
-        const { subtype, cardType } = cost.exertOther;
-        return `no ${[subtype, cardType].filter(Boolean).join(' ')} to exert`;
+    if (cost.exertOther && exertable(turnManager, player, card, cost).length === 0) {
+        const { subtype, cardType, here } = cost.exertOther;
+        return `no ${[subtype, cardType].filter(Boolean).join(' ')} ${here ? 'here ' : ''}to exert`;
     }
     if (cost.ink && readyInk(player) < cost.ink) return `not enough ink (need ${cost.ink}, have ${readyInk(player)})`;
     if (cost.lore && player.lore < cost.lore) return `not enough lore (need ${cost.lore}, have ${player.lore})`;
@@ -135,13 +140,17 @@ export async function executeUseAbility(
     if (!card.meta) card.meta = {};
     if (!card.meta.usedAbilities) card.meta.usedAbilities = {};
 
+    /** What paying does is part of the resolution: "… with the same name as the banished character". */
+    const paying: any = { card, player, abilityName: effectAny.abilityName, abilityText: effectAny.rawText };
+
     /** The player picks one of the cards that can pay a cost. It isn't optional: no answer takes the first. */
-    const choosePayment = async (cards: CardInstance[], type: ChoiceType, prompt: string): Promise<CardInstance> => {
+    const choosePayment = async (cards: CardInstance[], cardType: string, verb: string): Promise<CardInstance> => {
+        if (cards.length === 1) return cards[0];
         const response = await turnManager.requestChoice({
             id: `cost_${Date.now()}`,
-            type,
+            type: cardType === 'item' ? ChoiceType.TARGET_ITEM : ChoiceType.TARGET_CHARACTER,
             playerId: player.id,
-            prompt,
+            prompt: `Choose ${/^[aeiou]/.test(cardType) ? 'an' : 'a'} ${cardType} to ${verb}`,
             options: cards.map(c => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
             min: 1,
             max: 1,
@@ -154,9 +163,9 @@ export async function executeUseAbility(
     // Pay Costs
     const exerted: CardInstance[] = [];
     if (cost.exertOther) {
-        const { cardType } = cost.exertOther;
-        exerted.push(await choosePayment(exertable(turnManager, player, cost),
-            cardType === 'item' ? ChoiceType.TARGET_ITEM : ChoiceType.TARGET_CHARACTER, `Choose ${/^[aeiou]/.test(cardType) ? 'an' : 'a'} ${cardType} to exert`));
+        const paidWith = await choosePayment(exertable(turnManager, player, card, cost), cost.exertOther.cardType, 'exert');
+        exerted.push(paidWith);
+        payload = { ...payload, paidWith };
     }
     if (cost.exert) exerted.push(card);
     for (const c of exerted) c.ready = false;
@@ -165,39 +174,35 @@ export async function executeUseAbility(
     if (cost.lore) player.lore -= cost.lore;
     if (cost.discard) {
         const { discardType } = cost;
-        const context: any = { card, player, abilityName: effectAny.abilityName, abilityText: effectAny.rawText };
         const paidWith = discardable(player, cost).find(c => c.instanceId === payload?.discardCardId);
         if (paidWith && cost.discard === 1) {
-            await discardCards(turnManager, player, [paidWith], { context, asCost: true });
+            await discardCards(turnManager, player, [paidWith], { context: paying, asCost: true });
         } else {
             await chooseAndDiscard(turnManager, player, cost.discard, {
-                context, asCost: true, only: discardType ? c => isType(c, discardType) : undefined,
+                context: paying, asCost: true, only: discardType ? c => isType(c, discardType) : undefined,
             });
         }
-        payload = { ...payload, outcomes: context.outcomes }; // "… equal to the discarded character's ◊"
     }
     // Resist can reduce it to nothing: the cost is paid all the same.
     if (cost.damageSelf) await dealDamage(turnManager, [card], cost.damageSelf, card);
+    if (cost.exertOther?.damage) await dealDamage(turnManager, [payload.paidWith], cost.exertOther.damage, card);
 
     if (cost.banish) {
-        if (cost.banishTarget === 'other_character') {
-            // "Banish one of your OTHER characters" (Hades). Pick the payload's choice, else the
-            // least valuable other character (bot). Record it so a same_as_banished effect can
-            // reference its name (e.g. "play a character with the same name … for free").
-            const others = banishable(player, card, cost);
-            const chosen = (payload?.banishTargetId && others.find((c: any) => c.instanceId === payload.banishTargetId))
-                || [...others].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
-            if (chosen) {
-                card.meta.lastBanishedForCost = { name: chosen.name, fullName: chosen.fullName, instanceId: chosen.instanceId };
-                await banishCard(turnManager, player, chosen, card);
-                turnManager.logger.action(player.name, `Banished ${chosen.name} to pay ${card.name}'s cost`);
+        if (cost.banishTarget) {
+            const banished: CardInstance[] = [];
+            for (let i = 0; i < (cost.banishCount ?? 1); i++) {
+                const left = banishable(player, card, cost).filter(c => !banished.includes(c))
+                    .sort((a, b) => (a.cost || 0) - (b.cost || 0)); // no answer takes the cheapest
+                banished.push(left.find(c => c.instanceId === payload?.banishTargetId)
+                    ?? await choosePayment(left, cost.banishTarget.replace('other_', ''), 'banish'));
             }
-        } else if (cost.banishTarget) {
-            const items = banishable(player, card, cost);
-            const item = items.find(c => c.instanceId === payload?.banishTargetId)
-                ?? await choosePayment(items, ChoiceType.TARGET_ITEM, 'Choose an item to banish');
-            await banishCard(turnManager, player, item, card);
-            turnManager.logger.action(player.name, `Banished ${item.name} to pay ${card.name}'s cost`);
+            const [{ name, fullName, instanceId }] = banished;
+            card.meta.lastBanishedForCost = { name, fullName, instanceId }; // read by `same_as_banished` (Hades - Double Dealer)
+            for (const paid of banished) {
+                await banishCard(turnManager, player, paid, card);
+                turnManager.logger.action(player.name, `Banished ${paid.name} to pay ${card.name}'s cost`);
+            }
+            recordOutcome(paying, 'banished', banished);
         } else {
             // Banish self (default).
             await banishCard(turnManager, player, card, card);
@@ -205,6 +210,8 @@ export async function executeUseAbility(
             turnManager.logger.action(player.name, `Banished ${card.name} to pay cost`);
         }
     }
+
+    payload = { ...payload, outcomes: paying.outcomes };
 
     // Extract ability name for logging
     let abilityDisplayName = effect.abilityName;

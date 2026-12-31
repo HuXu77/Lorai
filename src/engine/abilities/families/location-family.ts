@@ -2,6 +2,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import { GameContext } from '../executor';
 import { EffectAST } from '../effect-ast';
 import { ZoneType } from '../../models';
+import { recordOutcome } from '../../conditions/outcome';
 import { moveCharacterToLocation } from '../../game-actions/move-to-location';
 
 export class LocationFamilyHandler extends BaseFamilyHandler {
@@ -35,8 +36,10 @@ export class LocationFamilyHandler extends BaseFamilyHandler {
             ? { ...effect.target, count: effect.amount }
             : effect.target;
         // Resolve characters to move
-        const characters = await this.resolveTargets(moveTarget, context);
-        if (!characters || characters.length === 0) return;
+        const characters = (await this.resolveTargets(moveTarget, context))
+            .filter((card: any) => card?.zone === ZoneType.Play); // paying can have banished it
+        recordOutcome(context, 'moved', []);
+        if (characters.length === 0) return;
 
         // Resolve Destination
         // Destination might be 'self' (the card with the ability, if it's a location), 
@@ -63,6 +66,13 @@ export class LocationFamilyHandler extends BaseFamilyHandler {
             destinationLocation = context.player.play.find((c: any) => c.instanceId === effect.destinationId);
         }
 
+        // "to a location", "to another location", "to the same location": the player chooses it
+        if (!effect.destination?.type && effect.destination !== 'self' && !effect.destinationId) {
+            [destinationLocation] = await this.resolveTargets({
+                type: 'chosen_location', filter: { mine: true, excludeIds: characters.map((card: any) => card.locationId) },
+            } as any, context);
+        }
+
         if (!destinationLocation) {
             this.turnManager.logger.warn(`[LocationFamily] No valid destination location found`);
             return;
@@ -82,6 +92,7 @@ export class LocationFamilyHandler extends BaseFamilyHandler {
             // Move logic: effects move "for free" unless specified. Route through the one mover
             // so CARD_MOVED_TO_LOCATION fires (location is moveCharacterToLocation's job).
             await moveCharacterToLocation(this.turnManager, char, destinationLocation);
+            recordOutcome(context, 'moved', characters);
 
             this.turnManager.logger.info(`[LocationFamily] Moved ${char.name} to ${destinationLocation.name}`);
         }
