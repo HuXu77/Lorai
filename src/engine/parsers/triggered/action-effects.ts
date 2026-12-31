@@ -150,27 +150,6 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Triton's Decree: Opponent choice damage
-    // "Each opponent chooses one of their characters and deals 2 damage to them."
-    {
-        pattern: /^each opponent chooses one of their characters and deals (\d+) damage to them/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'opponent_choice_damage',
-                    amount,
-                    target: { type: 'opponent_character' }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
     // The Bare Necessities: "Chosen opponent reveals their hand and discards a non-character card of your choice."
     {
         pattern: /^chosen opponent reveals their hand and discards a (.*) card of your choice/i,

@@ -159,11 +159,7 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
         type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), duration: 'next_turn_start',
         target: { type: { 'chosen character': 'chosen_character', 'each opposing character': 'all_opposing_characters' }[m[1].toLowerCase()] ?? 'chosen_opposing_character' },
     }]],
-    [/^each opponent chooses one of their characters and deals (\d+) damage to them$/i, m => [
-        { type: 'opponent_choice_damage', amount: Number(m[1]) },
-    ]],
     [/^exert all opposing characters$/i, () => [{ type: 'exert', target: { type: 'all_opposing_characters' } }]],
-    [/^each opponent chooses and banishes one of their characters$/i, () => [{ type: 'opponent_choice_banish', amount: 1 }]],
     [/^you may return chosen character to their player's hand$/i, () => [
         { type: 'return_to_hand', target: { type: 'chosen_character' }, optional: true },
     ]],

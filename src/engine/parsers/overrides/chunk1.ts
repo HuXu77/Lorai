@@ -226,29 +226,20 @@ export const chunk1Overrides: Record<string, any[]> = {
     {
       type: "triggered",
       event: GameEvent.CARD_PLAYED,
-      optional: true,
       effects: [
+        { type: "shuffle_into_deck", target: { type: "chosen_opposing_character" }, optional: true },
         {
-          type: "optional_trigger",
+          type: "conditional",
+          condition: { type: "outcome", step: "moved" },
           effect: {
-            type: "sequence",
-            effects: [
-              {
-                type: "shuffle_into_deck",
-                target: { type: "chosen_opposing_character" }
-              },
-              {
-                type: "opponent_choice",
-                target: { type: "owner_of_chosen" },
-                action: {
-                  type: "play_from_discard",
-                  filter: { cardType: "character" },
-                  free: true
-                }
-              }
-            ]
+            type: "opponent_does",
+            effect: {
+              type: "play_from_discard",
+              target: { type: "chosen_card_in_discard", filter: { cardType: "character", mine: true }, upTo: true },
+              free: true
+            }
           }
-        }
+        } as any
       ],
       rawText: "When you play this character, you may shuffle chosen opposing character into their player's deck. If you do, that player may play a character from their discard for free."
     }

@@ -2,6 +2,7 @@ import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { GameEvent } from '../abilities/events';
 import { Card } from '../models';
 import { GateCondition, parseClause } from '../conditions';
+import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
 import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, Condition, Effect, outcome, when } from './whole-bodies';
@@ -114,7 +115,7 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
 
 /** Triggers the ordinary parsers only know together with one effect. */
 const TRIGGERS: [RegExp, { event: GameEvent; triggerFilter?: any }][] = [
-    [/^when you play this location, $/i, { event: GameEvent.CARD_PLAYED }],
+    [/^when (?:you play this location|Jafar plays this (?:character|item|location)), $/i, { event: GameEvent.CARD_PLAYED }],
     [/^whenever one of your characters is chosen for Support, $/i,
         { event: GameEvent.CHARACTER_CHOSEN_FOR_SUPPORT, triggerFilter: { mine: true } }],
 ];
@@ -390,7 +391,7 @@ export function parseOutcomeAction(text: string, card: Card, abilities: AbilityD
         const whole = !effects && text.match(pattern);
         if (whole) effects = build(whole);
     }
-    effects ??= parseDiscardText(text);
+    effects ??= parseOpponentChoice(text) ?? parseDiscardText(text);
     if (!effects) return false;
     abilities.push({
         id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [], effects, rawText: text,
@@ -421,6 +422,7 @@ export function parseOutcomeAbility(
         const whole = !effects && body.match(pattern);
         if (whole) [effects, started] = [build(whole), trigger];
     }
+    effects ??= parseOpponentChoice(body);
     // "You may choose and discard a [Princess] card to <effect>": the ordinary parsers read the effect.
     const toEffect = !effects && body.match(/^you may choose and discard (an? (?:[^.]+? )?card) to ([^.]+\.)$/i);
     const price = toEffect && parseDiscardedCards(toEffect[1]);

@@ -66,8 +66,7 @@ export const chunk3Overrides: Record<string, any[]> = {
           type: "each_player_chooses_action",
           action: {
             type: "put_into_inkwell",
-            target: { type: "all_friendly_characters" },
-            amount: 2,
+            target: { type: "chosen_own_character", count: 2 },
             facedown: true,
             exerted: true
           }

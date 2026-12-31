@@ -187,19 +187,14 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     discard_to_hand_size: 'deck_manipulation',
 
     // opponent_interaction
-    opponent_choice: 'opponent_interaction', opponent_discard: 'opponent_interaction',
-    opponent_play_reveal_and_discard: 'opponent_interaction', opponent_choice_banish: 'opponent_interaction',
+    opponent_discard: 'opponent_interaction',
+    opponent_play_reveal_and_discard: 'opponent_interaction',
     opponent_discard_from_hand: 'opponent_interaction', opponent_loses_lore: 'opponent_interaction',
-    opponent_banish_character: 'opponent_interaction', pay_lore_to_prevent_banish: 'opponent_interaction',
-    opponent_reveals_hand_you_choose_discard: 'opponent_interaction', opponent_pays_ink_or_discard: 'opponent_interaction',
+    opponent_reveals_hand_you_choose_discard: 'opponent_interaction',
     prevent_opponent_lore_gain: 'opponent_interaction', steal_lore_from_opponent: 'opponent_interaction',
     force_opponent_to_choose: 'opponent_interaction', opponent_return_to_hand: 'opponent_interaction',
-    opponent_choice_action: 'opponent_interaction', opponent_choice_damage: 'opponent_interaction',
-    opponents_choose_action: 'opponent_interaction', // APP-612 b20: each/together opponent banishes their card
-    opponent_choice_return: 'opponent_interaction', // APP-612 b21: opponent returns one of their characters to hand
-    global_banish_except_chosen: 'opponent_interaction', // APP-612 b21: each opponent keeps one card, loses the rest
     opponent_choice_return_to_hand: 'opponent_interaction', opponent_discard_excess_hand: 'opponent_interaction',
-    opponent_pay_to_banish_self: 'opponent_interaction', opponent_play_return_self: 'opponent_interaction',
+    opponent_play_return_self: 'opponent_interaction',
     opponent_together_choice_banish: 'opponent_interaction', opponent_reveal_conditional_hand_bottom: 'opponent_interaction',
     opponent_reveal_top: 'opponent_interaction',
 
@@ -1271,30 +1266,6 @@ export class EffectExecutor {
     // ============================================================================
 
     /**
-     * Shuffle into deck
-     */
-    private async executeShuffleIntoDeck(effect: Extract<EffectAST, { type: 'shuffle_into_deck' }>, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach(target => {
-            const owner = this.turnManager.game.state.players[target.ownerId];
-            if (!owner) return;
-
-            moveCardToZone(owner, target, ZoneType.Deck);
-
-            // Shuffle
-            for (let i = owner.deck.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [owner.deck[i], owner.deck[j]] = [owner.deck[j], owner.deck[i]];
-            }
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`🔀 Shuffled ${targets.length} card(s) into deck`);
-        }
-    }
-
-    /**
      * Search deck (enhanced implementation)
      */
 
@@ -1662,18 +1633,30 @@ export class EffectExecutor {
         return out;
     }
 
-    /** The single highest- or lowest-cost Character among `cards`, as a one-element array.
-     *  Ties: the rules say the opposing player chooses; the engine picks the first tied card
-     *  deterministically (a real interactive tie-break is a later refinement). */
-    private pickCharacterByCost(cards: any[], mode: 'highest' | 'lowest'): any[] {
-        const chars = (cards || []).filter((c: any) => (c.type || '').toLowerCase() === 'character');
-        if (chars.length === 0) return [];
-        const costOf = (c: any) => c.cost ?? 0;
-        const best = mode === 'highest'
-            ? Math.max(...chars.map(costOf))
-            : Math.min(...chars.map(costOf));
-        const tied = chars.filter((c: any) => costOf(c) === best);
-        return tied.length ? [tied[0]] : [];
+    /**
+     * The highest- or lowest-cost character among `cards`, as an array of one at most. "If there's a tie,
+     * the opposing player chooses from the tied characters": their player does.
+     */
+    private async pickCharacterByCost(cards: any[], mode: 'highest' | 'lowest', context: GameContext): Promise<any[]> {
+        const chars = cards.filter((c: any) => (c.type || '').toLowerCase() === 'character');
+        const costs = chars.map((c: any) => c.cost ?? 0);
+        const best = mode === 'highest' ? Math.max(...costs) : Math.min(...costs);
+        const tied = chars.filter((_c: any, i: number) => costs[i] === best);
+        if (tied.length < 2) return tied;
+        const chosen = await this.requestTargetChoice({
+            type: 'character',
+            prompt: `Choose which of the tied characters ${context.card?.name ?? 'the effect'} affects`,
+            options: tied.map((c: any) => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
+            min: 1,
+            max: 1,
+        }, { ...context, player: this.turnManager.game.getPlayer(tied[0].ownerId) });
+        return tied.filter((c: any) => chosen.some((s: any) => (s.id ?? s.instanceId) === c.instanceId));
+    }
+
+    private async pickEachByCost(context: GameContext): Promise<any[]> {
+        const picked: any[] = [];
+        for (const p of this.opponentPlayers(context)) picked.push(...await this.pickCharacterByCost(p.play, 'highest', context));
+        return picked;
     }
 
     private opponentPlayers(context: GameContext): any[] {
@@ -2285,7 +2268,7 @@ export class EffectExecutor {
             case 'all_cards': {
                 const f: any = (target as any).filter || {};
                 const owner: CandidateScope['owner'] = f.owner === 'opponent' ? 'opponent' : 'self';
-                let kinds: 'any' | string[] = f.cardType ? [String(f.cardType).toLowerCase()] : 'any';
+                let kinds: 'any' | string[] = f.cardType ? [f.cardType].flat().map(kind => String(kind).toLowerCase()) : 'any';
                 // filter.zone is the PARSER's zone string (not card.zone). 'location' is a card
                 // KIND in play; the others map to real zone arrays. A map keeps this out of the
                 // `.zone === '<zone>'` pattern the zone-enum guard forbids for card.zone.
@@ -2343,30 +2326,6 @@ export class EffectExecutor {
                 }, context);
                 return selected.map((s: any) => s.card || here.find((c: any) => c.instanceId === s.id)).filter(Boolean);
             }
-            // APP-612 batch 19 (2026-08-17): "each Illumineer chooses and banishes one of their
-            // characters, one item, and one location" (Metal Scorpion). Feeds a `banish` effect, so
-            // this must resolve to the actual cards each player gives up. "Each Illumineer" is every
-            // player (including the source's controller). filter names how many of each kind:
-            // { characters: 1, items: 1, locations: 1 }. Each player's own choice is modelled as the
-            // least-valuable card of that kind (the same "least bad" bot logic the opponent-choice
-            // handler already uses).
-            case 'each_player_chooses': {
-                const filter: any = (target as any).filter || {};
-                const players = this.turnManager
-                    ? (Object.values(this.turnManager.game.state.players) as any[])
-                    : [];
-                const KINDS: [string, string][] = [['characters', 'character'], ['items', 'item'], ['locations', 'location']];
-                const picks: any[] = [];
-                for (const p of players) {
-                    for (const [key, kind] of KINDS) {
-                        const n = filter[key];
-                        if (!n) continue;
-                        const pool = (p.play || []).filter((c: any) => (c.type || '').toLowerCase() === kind);
-                        picks.push(...[...pool].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0)).slice(0, n));
-                    }
-                }
-                return picks;
-            }
             // APP-612 batch 22 (2026-08-17): "this character AND one of your other characters" — the
             // compound target of Tuk Tuk / Russell / Carl's move_to_location. Resolves to the source
             // card plus one interactively-chosen OTHER character of yours (delegated to the existing
@@ -2407,21 +2366,21 @@ export class EffectExecutor {
             case 'opposing_character': {
                 const opps = this.opponentPlayers(context);
                 if ((target as any).criteria === 'highest_cost_per_player') {
-                    return opps.flatMap((p: any) => this.pickCharacterByCost(p.play, 'highest'));
+                    return this.pickEachByCost(context);
                 }
                 const mode = (target as any).criteria === 'highest_cost' ? 'highest' : 'lowest';
-                return this.pickCharacterByCost(opps.flatMap((p: any) => p.play), mode);
+                return this.pickCharacterByCost(opps.flatMap((p: any) => p.play), mode, context);
             }
             // "the highest cost character each opposing player has in play" (Choppy Waters).
             case 'highest_cost': {
                 const opps = this.opponentPlayers(context);
                 if ((target as any).scope === 'each_opponent') {
-                    return opps.flatMap((p: any) => this.pickCharacterByCost(p.play, 'highest'));
+                    return this.pickEachByCost(context);
                 }
                 const all = this.turnManager
                     ? (Object.values(this.turnManager.game.state.players) as any[]).flatMap((p: any) => p.play)
                     : [];
-                return this.pickCharacterByCost(all, 'highest');
+                return this.pickCharacterByCost(all, 'highest', context);
             }
 
             // "this character" is at a location; return that location (Carl Fredricksen).
@@ -2643,21 +2602,6 @@ export class EffectExecutor {
             // (Sorcerer's Tower, Jolly Roger, Sherwood Forest, RLS Legacy). Empty by design.
             case 'move_to_location':
             case 'player_move_cost':
-                return [];
-            // APP-612 batch 20 (2026-08-17): opponent-forced-choice MARKERS. The opponent chooses one
-            // of their own cards; the choosing + banish is performed inline by the
-            // opponent_choice_action / opponents_choose_action handlers (which read the target spec,
-            // never resolve it). Be King pairs opponent_choice_action with a `banish` whose target is
-            // `opponent_chosen_character` — resolving that to [] is correct, the sibling effect does
-            // the banish, so this does not double-banish.
-            case 'opponent_chosen':
-            case 'opponent_chosen_character':
-                return [];
-            // APP-612 batch 21 (2026-08-17): more opponent-forced-choice markers, consumed inline by
-            // opponent_choice_return (Daisy Duck) and global_banish_except_chosen (Cataclysmic
-            // Cyclone). No card to resolve here by design.
-            case 'opponent_character':
-            case 'each_opponent_chooses_one_card_to_keep':
                 return [];
             // APP-612 batch 25 (2026-08-17): `card_from_hand` MARKER. The play effects self-select
             // from hand by the target's filter — play_for_free (Just in Time, Bad-Anon) and play_card

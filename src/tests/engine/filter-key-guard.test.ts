@@ -17,11 +17,6 @@ import { EVENT_FILTER_KEYS } from '../../engine/abilities/event-bus';
  * teach `matchesFilter` the new meaning. PRINT_FILTERS=1 prints what is found.
  */
 const KNOWN_WRONG: Record<string, string> = {
-    'cardType on the target': 'Fortunate Hit, Tamatoa: opponent-interaction-family.ts reads it there',
-    'mine on the target': 'the same two cards',
-    characters: 'Metal Scorpion: a number for each kind, read by each_player_chooses',
-    items: 'Metal Scorpion',
-    locations: 'Metal Scorpion',
 };
 
 const cards: any[] = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../allCards.json'), 'utf8')).cards;

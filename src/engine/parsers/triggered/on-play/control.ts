@@ -590,49 +590,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Metal Scorpion: Each Illumineer chooses and banishes 1 char, 1 item, 1 location
-    {
-        pattern: /when (?:jafar|you) plays? this (?:character|location), each illumineer chooses and banishes one of their characters, one of their items, and one of their locations/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'banish',
-                    target: {
-                        type: 'each_player_chooses',
-                        filter: {
-                            characters: 1,
-                            items: 1,
-                            locations: 1
-                        }
-                    }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-    // The Sultan - Spectral Ruler: Each Illumineer chooses and discards a card
-    {
-        pattern: /when (?:jafar|you) plays? this (?:character|location), each illumineer chooses and discards a card/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'discard',
-                    amount: 1,
-                    target: { type: 'all_players' },
-                    method: 'choose'
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Friar Tuck: Player with most cards discards
     {
         pattern: /the player or players with the most cards in their hand chooses and discards a card/i,

@@ -212,23 +212,6 @@ export const DAMAGE_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Opponent Choice Banish (Lady Tremaine)
-    {
-        pattern: /each opponent chooses and banishes one of their characters/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'opponent_choice_banish',
-                    amount: 1
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Pattern #17: Remove damage from subtype characters (Goofy - Musketeer Swordsman)
     {
         pattern: /^when you play this character, you may remove up to (\d+) damage from each of your (.+?) characters/i,

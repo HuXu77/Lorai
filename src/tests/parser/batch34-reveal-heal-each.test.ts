@@ -68,8 +68,8 @@ describe('Batch 34: Reveal & Heal Each', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('triggered');
             expect((abilities[0] as any).event).toBe('card_played');
-            expect((abilities[0] as any).effects[0].type).toBe('opponent_choice_action');
-            expect((abilities[0] as any).effects[0].action).toBe('exert');
+            expect((abilities[0] as any).effects[0].type).toBe('opponent_does');
+            expect((abilities[0] as any).effects[0].effect.type).toBe('exert');
         });
     });
 });

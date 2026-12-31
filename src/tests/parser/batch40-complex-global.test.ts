@@ -2,7 +2,7 @@ import { parseToAbilityDefinition } from '../../engine/ability-parser';
 import { Card } from '../../engine/models';
 
 describe('Batch 40: Complex Global Effects', () => {
-    describe('Each Player Chooses and Banishes', () => {
+    describe('Banish chosen location or item', () => {
         it('should parse Rise of the Titans', () => {
             const card: Card = {
                 id: 'rise-of-the-titans-1',
@@ -10,18 +10,15 @@ describe('Batch 40: Complex Global Effects', () => {
                 abilities: [
                     {
                         type: 'static', // Action card effect is parsed as static list
-                        fullText: "Each player chooses and banishes one of their locations or items."
+                        fullText: "Banish chosen location or item."
                     }
                 ]
             } as any;
 
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
-            expect((abilities[0] as any).effects[0].type).toBe('each_player_chooses_action');
-            expect((abilities[0] as any).effects[0].action).toBe('banish');
-            expect((abilities[0] as any).effects[0].target.type).toBe('chosen_card');
+            expect((abilities[0] as any).effects[0].type).toBe('banish');
             expect((abilities[0] as any).effects[0].target.filter.cardType).toEqual(['location', 'item']);
-            expect((abilities[0] as any).effects[0].target.filter.mine).toBe(true); // "one of *their*"
         });
     });
 

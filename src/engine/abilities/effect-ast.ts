@@ -51,15 +51,6 @@ export type TargetAST =
     | { type: 'event_target' }
     | { type: 'chosen_character_at_self', filter?: any }  // APP-612 batch 5: chars at the source location
     | { type: 'chosen_character_at_location', filter?: any, count?: number, upTo?: boolean } // APP-612 b18: interactive pick among chars here
-    | { type: 'each_player_chooses', filter?: { characters?: number, items?: number, locations?: number } } // APP-612 b19: each player's least-valuable card of each kind
-    // APP-612 b20: opponent-forced-choice markers — the opponent_choice_action/opponents_choose_action
-    // handlers pick + banish inline; these resolve to no cards.
-    | { type: 'opponent_chosen', filter?: any, mine?: boolean, cardType?: string | string[] }
-    | { type: 'opponent_chosen_character', count?: number }
-    // APP-612 b21: opponent_choice_return (Daisy Duck) / global_banish_except_chosen (Cataclysmic
-    // Cyclone) markers — handlers act inline; resolve to no cards.
-    | { type: 'opponent_character' }
-    | { type: 'each_opponent_chooses_one_card_to_keep' }
     | { type: 'opposing_character_lowest_cost' }
     | { type: 'chosen_character_item_or_location', filter?: any }
     | { type: 'chosen_item', filter?: any }
@@ -376,18 +367,13 @@ export type EffectAST =
 
     // Complex gameplay effects
     | { type: 'opponent_discard_choice', choices?: any[], amount?: number | Expression, target?: TargetAST }
-    | { type: 'opponent_choice_banish', amount: number }
     | { type: 'opponent_discard_from_hand', amount?: number }
     | { type: 'opponent_loses_lore', amount: number }
-    | { type: 'opponent_banish_character', target: TargetAST }
-    | { type: 'pay_lore_to_prevent_banish', cost: number, target: TargetAST }
     | { type: 'opponent_reveals_hand_you_choose_discard' }
-    | { type: 'opponent_pays_ink_or_discard', inkCost?: number, discardCost?: number }
     | { type: 'prevent_opponent_lore_gain', amount?: number }
     | { type: 'steal_lore_from_opponent', amount: number }
     | { type: 'force_opponent_to_choose', choiceType: string }
     | { type: 'opponent_return_to_hand', target: TargetAST }
-    | { type: 'opponent_choice_action', action: string, target?: any }
     | { type: 'exert_all', filter?: { damaged?: boolean, opposing?: boolean } }
     | { type: 'reveal_and_conditional', filter?: any, destination?: string, optional?: boolean, condition?: any, effect?: EffectAST }
     | { type: 'prevent_damage', source: string }
@@ -463,10 +449,8 @@ export type EffectAST =
     | { type: 'play_action_trigger_buff', target: TargetAST, strength?: number, willpower?: number, stat?: string, amount?: number }
 
     // Batch 15: Advanced Opponent Interactions
-    | { type: 'opponent_choice_damage', amount: number, filter?: any }
     | { type: 'opponent_choice_return_to_hand', filter?: any, target?: TargetAST }
     | { type: 'opponent_discard_excess_hand', maxHandSize?: number, limit?: number }
-    | { type: 'opponent_pay_to_banish_self', cost: number | { type: 'lore', amount: number } }
     | { type: 'opponent_play_return_self', filter?: any }
     | { type: 'opponent_together_choice_banish', amount: number, target?: TargetAST }
     | { type: 'opponent_reveal_conditional_hand_bottom', condition?: any, filter?: any, target?: TargetAST }
@@ -527,7 +511,6 @@ export type EffectAST =
     | { type: 'enters_with_damage', amount: number }
     | { type: 'look_and_move', amount: number, filter?: any, destination: 'hand' | 'top' | 'bottom', restDestination?: 'top' | 'bottom' | 'deck', moveAmount?: number, optional?: boolean }
     | { type: 'look_and_play', amount: number, cardTypes?: string[], filter?: any }
-    | { type: 'opponent_choice', target: TargetAST, action: EffectAST }
     | { type: 'look_at_top_deck', amount: number, destination?: string }
     | { type: 'reveal_and_draw', amount: number, filter: any, destination: 'hand' | 'top' | 'bottom' }
     | { type: 'modify_stats_by_count', stat: string, amountMultiplier: number, countTarget: TargetAST, target: TargetAST, duration?: string }

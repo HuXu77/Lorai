@@ -200,7 +200,7 @@ describe('TDD Batches 20-22: Static Complex & Conditional', () => {
 
                 await executor.execute(effect1 as any, context2);
                 // Princess should be banished (not just exerted)
-                expect(turnManager.banishCard).toHaveBeenCalledWith(player, princess);
+                expect(turnManager.banishCard).toHaveBeenCalledWith(player, princess, context2.card);
             });
         });
     });

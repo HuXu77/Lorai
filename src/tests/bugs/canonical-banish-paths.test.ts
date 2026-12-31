@@ -49,7 +49,7 @@ describe('opponent-interaction banishment uses the canonical flow', () => {
         harness.setDeck(opponent.id, ['Mickey Mouse - Detective']);
 
         await executor().execute(
-            { type: 'opponent_choice_banish', amount: 1 },
+            { type: 'opponent_does', effect: { type: 'banish', target: { type: 'chosen_character', filter: { mine: true } } } },
             context(player, source)
         );
 
@@ -57,22 +57,6 @@ describe('opponent-interaction banishment uses the canonical flow', () => {
         expect(opponent.discard).toContain(victim);
         expect(victim.zone).toBe(ZoneType.Discard);
         expect(opponent.hand).toHaveLength(1);
-    });
-
-    it('puts an unpaid self-banish into discard and fires its on-banish ability', async () => {
-        const player = harness.getPlayer(harness.p1Id);
-        const source = setDrawOnBanishCharacter(player.id, 'Unpaid Source');
-        harness.setDeck(player.id, ['Mickey Mouse - Detective']);
-
-        await executor().execute(
-            { type: 'opponent_pay_to_banish_self', cost: 1 },
-            context(player, source)
-        );
-
-        expect(player.play).not.toContain(source);
-        expect(player.discard).toContain(source);
-        expect(source.zone).toBe(ZoneType.Discard);
-        expect(player.hand).toHaveLength(1);
     });
 
     it('banishes both chosen cards to discard and emits one event for each', async () => {
@@ -105,11 +89,7 @@ describe('opponent-interaction banishment uses the canonical flow', () => {
         const emitSpy = vi.spyOn(harness.turnManager.abilitySystem, 'emitEvent');
 
         await executor().execute(
-            {
-                type: 'opponent_choice_action',
-                action: 'banish',
-                target: { mine: false, cardType: 'character' }
-            },
+            { type: 'opponent_does', effect: { type: 'banish', target: { type: 'chosen_character', filter: { mine: true } } } },
             context(player, source)
         );
 

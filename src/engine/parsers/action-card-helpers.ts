@@ -314,69 +314,6 @@ export function parseMassBanishAction(text: string, card: Card, abilities: Abili
     return true;
 }
 
-// BATCH 45: Opponent Choice Effects
-export function parseOpponentChoiceAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    const target: any = { type: 'opponent_chosen' };
-
-    // Determine what they choose and who owns it
-    if (text.match(/of theirs/i) || text.match(/one of their/i)) {
-        target.mine = false; // opposing item/location/character
-    } else if (text.match(/one of your/i)) {
-        target.mine = true; // your item
-    }
-
-    // Determine card types
-    if (text.match(/item or location/i)) {
-        target.cardType = ['item', 'location'];
-    } else if (text.match(/item/i)) {
-        target.cardType = 'item';
-    } else if (text.match(/character/i)) {
-        target.cardType = 'character';
-    }
-
-    // Determine action
-    let action = 'banish';
-    let amount: number | undefined;
-
-    if (text.match(/exerts/i)) {
-        action = 'exert';
-    } else if (text.match(/deals (\d+) damage/i)) {
-        action = 'damage';
-        const dmgMatch = text.match(/deals (\d+) damage/i);
-        if (dmgMatch) amount = parseInt(dmgMatch[1]);
-    } else if (text.match(/returns/i)) {
-        action = 'return_to_hand';
-    } else if (text.match(/discards/i)) {
-        action = 'discard';
-    }
-
-    // Default target filter update if damage
-    if (action === 'damage' && !target.type) {
-        target.type = 'opponent_chosen_character';
-    }
-
-    // Determine if this is triggered (on play) or activated
-    const hasOnPlay = text.match(/when you play this character/i);
-
-    abilities.push({
-        id: generateAbilityId(),
-        cardId: card.id.toString(),
-        type: hasOnPlay ? 'triggered' : 'activated',
-        event: hasOnPlay ? 'card_played' : undefined,
-        costs: [],
-        effects: [{
-            type: 'opponent_choice_action',
-            action,
-            amount,
-            target,
-            chooser: 'each_opponent'
-        }],
-        rawText: text
-    } as any);
-
-    return true;
-}
-
 export function parseHighestCostDamageAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     log(`        [HELPER] parseHighestCostDamageAction called with: "${text.substring(0, 80)}..."`);
     // "deal 2 damage to the highest cost character each opposing player has in play"

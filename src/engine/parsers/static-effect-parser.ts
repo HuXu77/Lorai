@@ -1,3 +1,4 @@
+import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget, describeCards, describeDiscount, describeQuality } from './pattern-matchers';
 import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
@@ -13,6 +14,9 @@ export function parseTemporaryKeywords(text: string): any[] {
 }
 
 export function parseStaticEffects(text: string): any[] {
+    const opponentChoice = parseOpponentChoice(text);
+    if (opponentChoice) return opponentChoice;
+
     const effects: any[] = [];
 
     // Choose one modal (moved to top to avoid sentence splitting)
@@ -573,31 +577,6 @@ export function parseStaticEffects(text: string): any[] {
 
 
 
-    // BATCH 45: Opponent choice banish (Tamatoa - Pick One!)
-    // "the opposing players together choose an item or location of theirs and banish it"
-    const opponentChoiceBanishMatch = text.match(/(?:the )?opposing players together choose (?:and banish )?(?:an|one of) (.+?) (?:of theirs|and banish it|items)/i);
-    if (opponentChoiceBanishMatch) {
-        const target: any = { type: 'opponent_chosen', mine: false };
-
-        // Parse card types
-        const typeText = opponentChoiceBanishMatch[1];
-        if (typeText.match(/item or location/i)) {
-            target.cardType = ['item', 'location'];
-        } else if (typeText.match(/item/i)) {
-            target.cardType = 'item';
-        } else if (typeText.match(/location/i)) {
-            target.cardType = 'location';
-        }
-
-        effects.push({
-            type: 'opponents_choose_action',
-            action: 'banish',
-            target,
-            chooser: 'opponents_together'
-        });
-        return effects; // Return early since we've parsed this
-    }
-
     // Handle compound effects: split on "then" and parse each part
     // Special case: "Name a card, then reveal" should be treated as one unit
     // Can't Sing (Ariel - On Human Legs)
@@ -816,30 +795,6 @@ export function parseStaticEffects(text: string): any[] {
     // "Jafar gains X lore"
 
 
-    // CAMPAIGN: Disastrous Sandstorm - "Each Illumineer chooses and banishes one of their items or locations."
-    const sandstormMatch = text.match(/Each Illumineer chooses and banishes one of their (.+?)(?:$|\.)/i);
-    if (sandstormMatch) {
-        let cardType = ['item', 'location']; // Default for Sandstorm
-        if (sandstormMatch[1].includes('characters')) cardType = ['character']; // Just in case
-
-        effects.push({
-            type: 'opponents_choose_action',
-            action: 'banish',
-            target: { type: 'opponent_chosen', cardType },
-            amount: 1
-        });
-    }
-
-
-    // CAMPAIGN: Sultan - "each Illumineer chooses and discards a card"
-    if (text.match(/each Illumineer chooses and discards a card/i)) {
-        effects.push({
-            type: 'opponents_choose_action',
-            action: 'discard',
-            amount: 1
-        });
-    }
-
     // CAMPAIGN: Genie - "each Illumineer exerts a character"
     if (text.match(/each Illumineer exerts a character/i)) {
         effects.push({
@@ -876,14 +831,6 @@ export function parseStaticEffects(text: string): any[] {
             // Let's model it as a static effect that grants an action/ability to opponents.
             ability: 'pay_ink_to_banish',
             cost: parseInt(payBanishMatch[1])
-        });
-    }
-
-    // CAMPAIGN: Cataclysmic Cyclone
-    if (text.match(/Each Illumineer chooses one of their characters, items, or locations/i)) {
-        effects.push({
-            type: 'global_banish_except_chosen',
-            target: { type: 'each_opponent_chooses_one_card_to_keep' }
         });
     }
 
@@ -3252,32 +3199,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Each player chooses and banishes (Batch 40)
-    // "Each player chooses a location or item and banishes it."
-    // "Each player chooses and banishes one of their locations or items."
-    // MUST contain "banish" to avoid capturing "deals damage" or "returns" effects
-    const eachPlayerBanishMatch = text.match(/each (player|opponent) chooses (?:and banishes )?(?:a|an|one of their) (.+?)(?: (?:of theirs|and banishes it))?\.?$/i);
-    if (eachPlayerBanishMatch && text.match(/banish/i)) {
-        const targetEntity = eachPlayerBanishMatch[1].toLowerCase();
-        const cardTypeRaw = eachPlayerBanishMatch[2];
-
-        // Handle "locations or items" / "location or item"
-        let cardType: any = parseCardType(cardTypeRaw);
-        if (cardTypeRaw.match(/locations? or items?/i)) {
-            cardType = ['location', 'item'];
-        }
-
-        const isOpponent = targetEntity === 'opponent';
-        const type = isOpponent ? 'opponent_choice_action' : 'each_player_chooses_action';
-
-        effects.push({
-            type,
-            action: 'banish',
-            target: { type: 'chosen_card', filter: { cardType, mine: true, zone: 'play' } }
-        });
-        return effects;
-    }
-
     // Can't Play Unless (Not Without My Family)
     // "you can't play this character unless you have 5 or more characters in play"
     const cantPlayUnlessMatch = text.match(/you can't play this character unless you have (\d+) or more characters in play/i);
@@ -3389,11 +3310,9 @@ export function parseStaticEffects(text: string): any[] {
             target: { type: 'chosen_character', filter: { exerted: true } },
             duration: 'next_turn_start'
         });
-
-
-
         return effects;
     }
+
 
     // Opposing characters can't ready (Genie - Phenomenal Showman)
     // "opposing characters can't ready at the start of their turn"
@@ -4136,18 +4055,6 @@ export function parseStaticEffects(text: string): any[] {
     }
 
 
-    // Opponent Choice Damage (Triton's Decree)
-    // "Each opponent chooses one of their characters and deals 2 damage to them."
-    const opponentChoiceDamageMatch = text.match(/each opponent chooses .+? and deals (\d+) damage/i);
-    if (opponentChoiceDamageMatch) {
-        effects.push({
-            type: 'opponent_choice_action',
-            action: 'damage',
-            amount: parseInt(opponentChoiceDamageMatch[1])
-        });
-        return effects;
-    }
-
     // Dawson - Look at top card and put on top or bottom
     if (text.match(/look at the top card of your deck\. You may put it on either the top or the bottom of your deck/i)) {
         effects.push({
@@ -4158,29 +4065,6 @@ export function parseStaticEffects(text: string): any[] {
         });
     }
 
-    // Opponent Choice Return (Gunther)
-    // "each opponent chooses one of their characters and returns that card to their hand"
-    const opponentChoiceReturnMatch = text.match(/each opponent chooses .+? and returns .+? to their hand/i);
-    if (opponentChoiceReturnMatch) {
-        effects.push({
-            type: 'opponent_choice_action',
-            action: 'return_to_hand'
-        });
-        return effects;
-    }
-
-    // Opponent Choice Banish (Lash Out)
-    // "Each opposing player chooses and banishes one of their characters."
-    if (text.match(/each opposing player chooses and banishes one of their characters/i)) {
-        console.error("DEBUG: MATCHED BANISH BLOCK");
-        effects.push({
-            type: 'opponent_choice_action',
-            action: 'banish',
-            target: { type: 'chosen_character', filter: { mine: true } } // Target relative to the opponent
-        });
-        return effects;
-    }
-
     // Opponent choice discard (Lucifer/Flynn Rider)
     // "each opponent chooses and discards a card"
     if (text.match(/each opponent chooses and discards a card/i)) {
@@ -4188,17 +4072,6 @@ export function parseStaticEffects(text: string): any[] {
             type: 'opponent_discard_choice',
             amount: 1,
             target: { type: 'each_opponent' }
-        });
-        return effects;
-    }
-
-    // Each opponent chooses and exerts (Anna - Eager Acolyte)
-    // "Each opponent chooses and exerts one of their ready characters."
-    if (text.match(/each opponent chooses and exerts one of their ready characters/i)) {
-        effects.push({
-            type: 'opponent_choice_action',
-            action: 'exert',
-            target: { type: 'chosen_character', filter: { mine: true, ready: true } }
         });
         return effects;
     }
@@ -4554,18 +4427,6 @@ export function parseStaticEffects(text: string): any[] {
             type: 'protection',
             protectionType: 'prevent_discard',
             target: { type: 'self' }
-        });
-        return effects;
-    }
-
-
-
-    // Opponent choice return (Daisy Duck)
-    // "chosen opponent chooses one of their characters and returns that card to their hand"
-    if (text.match(/^chosen opponents? chooses? one of their characters and returns? that card to their hand/i)) {
-        effects.push({
-            type: 'opponent_choice_return',
-            target: { type: 'opponent_character' }
         });
         return effects;
     }

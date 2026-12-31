@@ -32,8 +32,8 @@ describe('Batch 31: Conditional Effects & Triggers', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('activated'); // Action
-            expect((abilities[0] as any).effects[0].type).toBe('opponent_choice_action');
-            expect((abilities[0] as any).effects[0].action).toBe('banish');
+            expect((abilities[0] as any).effects[0].type).toBe('opponent_does');
+            expect((abilities[0] as any).effects[0].effect.type).toBe('banish');
         });
     });
 

@@ -247,19 +247,6 @@ export const ACTION_BODIES: Body[] = [
         }],
     },
     {
-        // Disastrous Sandstorm
-        pattern: /^each (?:Illumineer|opponent) chooses and banishes one of their items or locations\.?$/i,
-        build: () => [opponentDoes({ type: 'banish', target: { type: 'chosen_item_or_location', filter: { mine: true } } })],
-    },
-    {
-        // Ursula's Plan
-        pattern: /^each opponent chooses and exerts one of their characters\. Those characters can['’]t ready at the start of their next turn\.?$/i,
-        build: () => [opponentDoes(
-            { type: 'exert', target: { type: 'chosen_own_character' } },
-            { type: 'cant_ready', target: { type: 'same_target' } },
-        )],
-    },
-    {
         // The Family Scattered. Choosing the three one place at a time comes to the same.
         pattern: /^chosen opponent chooses 3 of their characters and returns one of those cards to their hand, puts one on the bottom of their deck, and puts one on the top of their deck\.?$/i,
         build: () => [opponentDoes(...['return_to_hand', 'put_on_bottom', 'put_on_top']

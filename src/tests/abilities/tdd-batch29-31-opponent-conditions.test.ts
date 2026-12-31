@@ -63,18 +63,14 @@ describe('TDD Batches 29-31: Opponent Choice & Conditions', () => {
 
     describe('Batch 29: Opponent Choice', () => {
         describe('Effect: Opponent Choice (Generic)', () => {
-            it('should handle opponent_choice with damage action', async () => {
+            it('should run a damage effect with the opponent as its player', async () => {
                 const char1 = { instanceId: 'c1', name: 'Char1', damage: 0, willpower: 3, ownerId: 'p2' };
                 const char2 = { instanceId: 'c2', name: 'Char2', damage: 0, willpower: 3, ownerId: 'p2' };
                 opponent.play = [char1, char2];
 
-                // Generic opponent_choice effect
-                // The action will be executed from opponent's perspective
                 const effect = {
-                    type: 'opponent_choice_action',
-                    action: 'damage',
-                    amount: 2,
-                    target: { type: 'chosen_character' } // Opponent chooses their own character
+                    type: 'opponent_does',
+                    effect: { type: 'damage', amount: 2, target: { type: 'chosen_character' } }
                 };
 
                 const context = {

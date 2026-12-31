@@ -72,7 +72,7 @@ async function main() {
         'during_my_turn', 'during_illumineers_turn', // Conditions
         'opponents_turn', 'presence', 'self_exerted', 'hand_empty',
         'while_damaging', 'while_hand_size', 'unless_presence',
-        'unless_location', 'this_character', 'opponent_character',
+        'unless_location', 'this_character',
         'move_to_location', 'play', 'play_trigger', 'banish_trigger',
         'quest_trigger', 'challenge_trigger', 'location_cond', 'turn_cond',
         'has_reminder_text', 'any', 'other', 'mine', 'all_players'

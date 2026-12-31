@@ -7,21 +7,8 @@ import { banishCard } from '../../combat/banishment';
 import { dealDamage, returnCardToHand } from '../../combat';
 
 /**
- * Opponent Interaction Family Handler
- * Handles 13 opponent-focused effect types with simple bot logic:
- * - opponent_choice_discard
- * - opponent_choice_banish
- * - opponent_play_reveal_and_discard
- * - opponent_discard_from_hand
- * - opponent_loses_lore
- * - opponent_banish_character
- * - pay_lore_to_prevent_banish
- * - opponent_reveals_hand_you_choose_discard
- * - opponent_pays_ink_or_discard
- * - prevent_opponent_lore_gain
- * - steal_lore_from_opponent
- * - force_opponent_to_choose
- * - opponent_return_to_hand
+ * Effects on the opponent's hand, lore and deck. What the opponent chooses themselves is not here: an
+ * `opponent_does` effect (outcome-family.ts) runs any other effect with the opponent as its player.
  */
 export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
 
@@ -39,148 +26,11 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
         }
 
         switch (effect.type) {
-            case 'opponent_choice':
-                const subAction = effect.action;
-                if (subAction && subAction.type === 'modal') {
-                    // Handle modal choice for opponent
-                    const options = subAction.options.map((opt: any, index: number) => ({
-                        id: index.toString(),
-                        display: opt.description || `Option ${index + 1}`,
-                        valid: true,
-                        value: index
-                    }));
-
-                    if (this.turnManager.requestChoice) {
-                        const choiceRequest = {
-                            id: 'choice_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                            type: 'modal' as any,
-                            playerId: opponent.id,
-                            prompt: context.abilityName ? `${context.abilityName} - Opponent Choice` : 'Choose an option',
-                            options: options,
-                            source: {
-                                card: context.card,
-                                abilityName: context.abilityName || 'Opponent Choice',
-                                player: player
-                            },
-                            min: 1,
-                            max: 1 // Modal is single choice
-                        };
-
-                        const response = await this.turnManager.requestChoice(choiceRequest);
-                        if (response && response.selectedIds && response.selectedIds.length > 0) {
-                            const selectedIndex = parseInt(response.selectedIds[0]);
-                            const selectedOption = subAction.options[selectedIndex];
-                            if (selectedOption) {
-                                this.turnManager.logger.info(`[OpponentInteraction] Opponent chose: ${options[selectedIndex].display}`);
-
-                                // Execute as OPPONENT
-                                const oppContext = { ...context, player: opponent };
-
-                                for (const subEffect of selectedOption.effects) {
-                                    // Use the executor passed in constructor
-                                    if (this.executor && this.executor.execute) {
-                                        await this.executor.execute(subEffect, oppContext);
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        // Bot fallback: Default to first option
-                        // TODO: sophisticated logic
-                        if (subAction.options.length > 0) {
-                            const selectedOption = subAction.options[0];
-                            const oppContext = { ...context, player: opponent };
-                            for (const subEffect of selectedOption.effects) {
-                                if (this.executor && this.executor.execute) {
-                                    await this.executor.execute(subEffect, oppContext);
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    this.turnManager.logger.warn(`[OpponentInteraction] Unknown sub-action type: ${subAction?.type}`);
-                }
-                break;
-
             case 'opponent_choice_discard':
             case 'opponent_discard':
             case 'opponent_discard_from_hand':
                 // The opponent chooses cards from their hand
                 await chooseAndDiscard(this.turnManager, opponent, effect.amount || 1, { context });
-                break;
-
-            case 'opponent_choice_banish':
-                // Opponent chooses character to banish
-                const banishAmount = effect.amount || 1;
-                const opponentChars = opponent.play.filter((c: any) => c.type && c.type.toLowerCase() === 'character');
-
-                if (opponentChars.length > 0) {
-                    // Create choice options
-                    const banishOptions = opponentChars.map((c: any) => ({
-                        id: c.instanceId,
-                        display: `${c.fullName || c.name} (${c.strength}/${c.willpower})`,
-                        card: c,
-                        valid: true
-                    }));
-
-                    if (this.turnManager.requestChoice) {
-                        const choiceRequest = {
-                            id: 'choice_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                            type: 'target_character' as any,
-                            playerId: opponent.id,
-                            prompt: `Choose ${banishAmount} character(s) to banish`,
-                            options: banishOptions,
-                            source: {
-                                card: context.card,
-                                abilityName: context.abilityName || 'Opponent Banish',
-                                player: player
-                            },
-                            min: Math.min(banishAmount, opponentChars.length),
-                            max: Math.min(banishAmount, opponentChars.length),
-                            timestamp: Date.now()
-                        };
-
-                        const response = await this.turnManager.requestChoice(choiceRequest);
-
-                        // Check if response is valid (undefined in test/bot mode)
-                        if (response && response.selectedIds && response.selectedIds.length > 0) {
-                            const selectedIds = response.selectedIds;
-
-                            for (const id of selectedIds) {
-                                const toBanish = opponent.play.find((c: any) => c.instanceId === id);
-                                if (toBanish) {
-                                    await banishCard(this.turnManager, opponent, toBanish, context.card);
-                                    this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to banish ${toBanish.name}`);
-                                }
-                            }
-                        } else {
-                            // Fallback: Bot logic when no response or in test mode
-                            const sortedChars = [...opponentChars].sort((a: any, b: any) =>
-                                (a.willpower || 0) - (b.willpower || 0)
-                            );
-                            const toBanish = sortedChars[0];
-
-                            await banishCard(this.turnManager, opponent, toBanish, context.card);
-
-                            this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent banished ${toBanish.name}`, {
-                                effectType: 'opponent_choice_banish'
-                            });
-                        }
-
-                    } else {
-                        // Fallback: Simple bot logic when requestChoice doesn't exist
-                        const sortedChars = [...opponentChars].sort((a: any, b: any) =>
-                            (a.willpower || 0) - (b.willpower || 0)
-                        );
-                        const toBanish = sortedChars[0];
-
-                        await banishCard(this.turnManager, opponent, toBanish, context.card);
-
-                        this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent banished ${toBanish.name}`, {
-                            effectType: 'opponent_choice_banish'
-                        });
-                    }
-                }
                 break;
 
             case 'opponent_play_reveal_and_discard':
@@ -289,41 +139,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
-            case 'opponent_banish_character':
-                // Banish opponent's character (you choose or specific)
-                const targetChar = (await this.resolveTargets(effect.target, context))[0];
-
-                if (targetChar) {
-                    const targetOwner = this.turnManager.game.getPlayer(targetChar.ownerId);
-                    await banishCard(this.turnManager, targetOwner, targetChar, context.card);
-
-                    this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Banished opponent's ${targetChar.name}`, {
-                        effectType: 'opponent_banish_character'
-                    });
-                }
-                break;
-
-            case 'pay_lore_to_prevent_banish':
-                // Opponent can pay lore to prevent character banish
-                const loreCost = effect.cost || 1;
-                const characterToBanish = (await this.resolveTargets(effect.target, context))[0];
-
-                if (characterToBanish) {
-                    // Simple bot logic: pay if affordable and character is valuable
-                    const charValue = (characterToBanish.willpower || 0) + (characterToBanish.strength || 0);
-                    const shouldPay = opponent.lore >= loreCost && charValue >= loreCost * 2;
-
-                    if (shouldPay) {
-                        opponent.lore -= loreCost;
-                        this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${loreCost} lore to save ${characterToBanish.name}`);
-                    } else {
-                        const targetOwner = this.turnManager.game.getPlayer(characterToBanish.ownerId);
-                        await banishCard(this.turnManager, targetOwner, characterToBanish, context.card);
-                        this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent didn't pay, banished ${characterToBanish.name}`);
-                    }
-                }
-                break;
-
             case 'opponent_reveals_hand_you_choose_discard':
                 // You choose what opponent discards from their revealed hand
                 if (opponent.hand.length > 0 && effectsCanDiscard(this.turnManager, opponent)) {
@@ -368,28 +183,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'opponent_pays_ink_or_discard':
-                // Opponent pays ink or discards cards
-                const inkCost = effect.inkCost || 2;
-                const discardCost = effect.discardCost || 1;
-
-                // Simple bot logic: pay ink if available, else discard
-                const availableInk = opponent.inkwell.filter((c: any) => c.ready).length;
-
-                if (availableInk >= inkCost) {
-                    // Pay ink (exert ink cards)
-                    const readyInk = opponent.inkwell.filter((c: any) => c.ready);
-                    readyInk.slice(0, inkCost).forEach((card: any) => {
-                        card.ready = false;
-                    });
-                    this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${inkCost} ink`);
-                } else {
-                    // Discard instead
-                    const paid = await chooseAndDiscard(this.turnManager, opponent, discardCost, { context, asCost: true });
-                    this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent discarded ${paid.length} card(s)`);
-                }
-                break;
-
             case 'prevent_opponent_lore_gain':
             case 'steal_lore_from_opponent':
             case 'force_opponent_to_choose':
@@ -408,52 +201,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 break;
 
             // === BATCH 15: Advanced Opponent Interactions ===
-            case 'opponent_choice_damage':
-                // "Each opponent chooses one of THEIR characters and deals N damage to them."
-                const damageAmount = effect.amount || 1;
-                const damageableChars = opponent.play.filter((c: any) => c.type === 'character' || c.type === 'Character');
-                if (damageableChars.length > 0) {
-                    // Build choice options
-                    const damageOptions = damageableChars.map((c: any) => ({
-                        id: c.instanceId,
-                        display: `${c.fullName || c.name} (${c.willpower || 0}⛉, ${c.damage || 0} damage)`,
-                        card: c,
-                        valid: true
-                    }));
-
-                    // Request choice from OPPONENT
-                    if (this.turnManager.requestChoice) {
-                        const choiceRequest = {
-                            id: 'choice_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                            type: 'target_character' as any,
-                            playerId: opponent.id,
-                            prompt: `Choose a character to deal ${damageAmount} damage to`,
-                            options: damageOptions,
-                            source: {
-                                card: context.card,
-                                abilityName: context.abilityName || 'Choose Damage Target',
-                                player: player
-                            },
-                            min: 1,
-                            max: 1,
-                            timestamp: Date.now()
-                        };
-
-                        const response = await this.turnManager.requestChoice(choiceRequest);
-                        if (response.selectedIds.length > 0) {
-                            const chosen = damageableChars.find((c: any) => c.instanceId === response.selectedIds[0]);
-                            if (chosen) {
-                                await dealDamage(this.turnManager, [chosen], damageAmount, context.card);
-                                this.turnManager.logger.info(`[OpponentInteraction] 💥 Opponent chose to damage ${chosen.name} for ${damageAmount}`);
-                            }
-                        }
-                    } else {
-                        // Fallback: skip
-                        this.turnManager.logger.info(`[OpponentInteraction] 💥 No choice handler, skipping damage choice`);
-                    }
-                }
-                break;
-
             case 'opponent_choice_return_to_hand':
                 // Opponent chooses which of YOUR cards to return to hand
                 const returnCandidates = player.play.filter((c: any) =>
@@ -507,25 +254,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const excessCount = Math.max(0, opponent.hand.length - maxSize);
                 if (excessCount > 0) {
                     await chooseAndDiscard(this.turnManager, opponent, excessCount, { context });
-                }
-                break;
-
-            case 'opponent_pay_to_banish_self':
-                // Opponent must pay cost or this card is banished
-                const payCost = effect.cost || 1;
-                const canPay = opponent.inkwell.filter((c: any) => c.ready).length >= payCost;
-
-                if (canPay) {
-                    // Pay the cost
-                    const readyInk = opponent.inkwell.filter((c: any) => c.ready);
-                    readyInk.slice(0, payCost).forEach((c: any) => c.ready = false);
-                    this.turnManager.logger.info(`[OpponentInteraction] 💰 Opponent paid ${payCost} to prevent banish`);
-                } else {
-                    // Banish the card
-                    if (context.card) {
-                        await banishCard(this.turnManager, player, context.card);
-                        this.turnManager.logger.info(`[OpponentInteraction] 💀 Card banished (opponent couldn't pay)`);
-                    }
                 }
                 break;
 
@@ -621,166 +349,6 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                 const revealedCards = opponent.hand;
                 this.turnManager.logger.info(`[OpponentInteraction] 👁️ Opponent reveals hand: ${revealedCards.map((c: any) => c.name).join(', ')} (stub)`);
                 break;
-
-            case 'opponent_choice_action':
-                const action = effect.action;
-                if (action === 'discard') { // from hand, not from the board
-                    await chooseAndDiscard(this.turnManager, opponent, effect.amount ?? 1, { context });
-                    break;
-                }
-                const targetSpec = effect.target || {};
-
-                // Determine source of cards for the choice.
-                // If mine=true, the opponent chooses from YOUR board (Fortunate Hit: "opposing
-                // players choose one of YOUR items"). Otherwise they choose from THEIR own board.
-                // Only the TOP-LEVEL `mine` is trusted: Be King parses a stray `mine:true` into the
-                // nested filter alongside "one of THEIR characters", so reading it there would wrongly
-                // target the caster.
-                const candidateSource = targetSpec.mine === true ? player : opponent;
-
-                // The kind restriction may sit on the target (Fortunate Hit: cardType:'item') or in
-                // its nested filter (Be King: filter.cardType:'character'). Honour either.
-                const kindSpec = targetSpec.cardType ?? targetSpec.filter?.cardType;
-
-                let candidates = candidateSource.play;
-                if (kindSpec) {
-                    const types = (Array.isArray(kindSpec) ? kindSpec : [kindSpec]).map((t: string) => t.toLowerCase());
-                    candidates = candidates.filter((c: any) => c.type && types.includes(c.type.toLowerCase()));
-                }
-
-                if (candidates.length > 0) {
-                    // Bot Logic: Choose the 'best' option for the opponent (least bad)
-                    let chosen: any;
-
-                    // Sort by cost/value to determine what to sacrifice
-                    // Ascending value: good for banish/discard (lose cheap stuff)
-                    // Descending value: good for return to hand (save expensive stuff)
-                    const sortedByCost = [...candidates].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0));
-
-                    if (action === 'return_to_hand') {
-                        // Return most expensive card to hand (to save it or replay it)
-                        chosen = sortedByCost[sortedByCost.length - 1];
-                    } else {
-                        // Banish/Damage/Exert/Discard: Target weakest/cheapest
-                        chosen = sortedByCost[0];
-                    }
-
-                    // Execute Action
-                    if (action === 'banish') {
-                        await banishCard(this.turnManager, candidateSource, chosen, context.card);
-                        this.turnManager.logger.info(`[OpponentInteraction] 🗑️ Opponent chose to banish ${chosen.name}`, {
-                            effectType: 'opponent_choice_action',
-                            action: 'banish',
-                            card: chosen.name
-                        });
-                    } else if (action === 'exert') {
-                        chosen.ready = false;
-                        this.turnManager.logger.info(`[OpponentInteraction] 💤 Opponent chose to exert ${chosen.name}`);
-                    } else if (action === 'return_to_hand') {
-                        await returnCardToHand(this.turnManager, candidateSource, chosen);
-                        this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent chose to return ${chosen.name} to hand`);
-                    } else if (action === 'damage') {
-                        const amount = effect.amount || 0;
-                        await dealDamage(this.turnManager, [chosen], amount, context.card);
-                        this.turnManager.logger.info(`[OpponentInteraction] 💥 Opponent chose to deal ${amount} damage to ${chosen.name}`);
-                    }
-                } else {
-                    this.turnManager.logger.info(`[OpponentInteraction] Opponent has no valid targets to choose for ${action}`);
-                }
-                break;
-
-            // APP-612 batch 20: "each opposing player chooses and banishes one of their <kinds>"
-            // (Disastrous Sandstorm) / "the opposing players together choose … of theirs and banish
-            // it" (Tamatoa). Same "least bad" bot pick as opponent_choice_action, but iterated over
-            // every opponent — or, for `opponents_together`, a single card from the combined pool.
-            case 'opponents_choose_action': {
-                const act = effect.action || 'banish';
-                const spec = effect.target || {};
-                const kindSpec2 = spec.cardType ?? spec.filter?.cardType;
-                const kinds = kindSpec2
-                    ? (Array.isArray(kindSpec2) ? kindSpec2 : [kindSpec2]).map((t: string) => t.toLowerCase())
-                    : null;
-                const fromMine = spec.mine === true; // choose from the caster's board (rare)
-                const opponents = (Object.values(this.turnManager.game.state.players) as any[])
-                    .filter((p: any) => p.id !== player.id);
-
-                const poolOf = (owner: any) => {
-                    const src = fromMine ? player : owner;
-                    return kinds
-                        ? (src.play || []).filter((c: any) => c.type && kinds.includes(c.type.toLowerCase()))
-                        : (src.play || []);
-                };
-                if (act === 'discard') { // from hand, not from the board
-                    const soFar: any[] = [];
-                    for (const opp of opponents) {
-                        await chooseAndDiscard(this.turnManager, opp, effect.amount ?? 1, { context, soFar });
-                    }
-                    break;
-                }
-                const leastValuable = (cards: any[]) =>
-                    [...cards].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
-
-                const applyTo = async (owner: any, card: any) => {
-                    if (!card) return;
-                    if (act === 'banish') {
-                        await banishCard(this.turnManager, fromMine ? player : owner, card, context.card);
-                    }
-                    this.turnManager.logger.info(`[OpponentInteraction] opponents_choose_action: ${act} ${card.name}`);
-                };
-
-                if (effect.chooser === 'opponents_together') {
-                    // One card total, from whichever opponent's board it belongs to.
-                    const combined = opponents.flatMap((opp: any) => poolOf(opp).map((c: any) => ({ owner: opp, card: c })));
-                    if (combined.length > 0) {
-                        const pick = combined.sort((a, b) => (a.card.cost || 0) - (b.card.cost || 0))[0];
-                        await applyTo(pick.owner, pick.card);
-                    }
-                } else {
-                    // One card per opponent.
-                    for (const opp of opponents) {
-                        await applyTo(opp, leastValuable(poolOf(opp)));
-                    }
-                }
-                break;
-            }
-
-            // APP-612 batch 21: "chosen opponent chooses one of their characters and returns that
-            // card to their hand" (Daisy Duck - Multitalented Pirate). The forced bounce is bad for
-            // the opponent, so the bot gives up its least valuable character (cheapest).
-            case 'opponent_choice_return': {
-                const chars = (opponent.play || []).filter((c: any) => (c.type || '').toLowerCase() === 'character');
-                if (chars.length === 0) {
-                    this.turnManager.logger.info('[OpponentInteraction] opponent_choice_return: opponent has no character to return');
-                    break;
-                }
-                const chosen = [...chars].sort((a: any, b: any) => (a.cost || 0) - (b.cost || 0))[0];
-                await returnCardToHand(this.turnManager, opponent, chosen);
-                this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent returns ${chosen.name} to hand`);
-                break;
-            }
-
-            // APP-612 batch 21: "each Illumineer chooses one of their characters, items, or locations
-            // [to keep]. Then banish all OTHER opposing characters, items, and locations."
-            // (Cataclysmic Cyclone.) Each opponent keeps their most valuable permanent; everything
-            // else of theirs is banished.
-            case 'global_banish_except_chosen': {
-                const opponents = (Object.values(this.turnManager.game.state.players) as any[])
-                    .filter((p: any) => p.id !== player.id);
-                const PERMANENTS = ['character', 'item', 'location'];
-                for (const opp of opponents) {
-                    const permanents = (opp.play || []).filter((c: any) => PERMANENTS.includes((c.type || '').toLowerCase()));
-                    if (permanents.length === 0) continue;
-                    // Keep the most valuable (the opponent's best card survives).
-                    const keep = [...permanents].sort((a: any, b: any) => (b.cost || 0) - (a.cost || 0))[0];
-                    for (const c of permanents) {
-                        if (c.instanceId !== keep.instanceId) {
-                            await banishCard(this.turnManager, opp, c, context.card);
-                        }
-                    }
-                    this.turnManager.logger.info(`[OpponentInteraction] 🌪️ ${opp.name} keeps ${keep.name}, loses the rest`);
-                }
-                break;
-            }
 
             case 'opponent_reveal_top':
                 // Logic:

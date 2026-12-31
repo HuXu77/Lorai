@@ -1,6 +1,6 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { describeCards, describeQuality, parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
@@ -454,11 +454,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return parseMassBanishAction(text, card, abilities);
     }
 
-    // "Opposing players together choose" patterns - can appear at start
-    if (text.match(/^(the )?opposing players together choose/i)) {
-        return parseOpponentChoiceAction(text, card, abilities);
-    }
-
     // "Chosen [condition] character gets" patterns (What Did You Call Me?)
     // "Chosen damaged character gets +3 ¤ this turn."
     // "Chosen exerted character gets +2 🛡️ this turn."
@@ -524,23 +519,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     }
 
 
-
-    // "Unfortunate Situation" pattern (Opponent choice self-damage)
-    // "Each opponent chooses one of their characters and deals 4 damage to them."
-    const oppChoiceDamageMatch = text.match(/each opponent chooses one of their characters and deals? (\d+) damage/i);
-    if (oppChoiceDamageMatch) {
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            effects: [{
-                type: 'opponent_choice_damage',
-                amount: parseInt(oppChoiceDamageMatch[1])
-            }],
-            rawText: text
-        });
-        return true;
-    }
 
     // "If you have X ink" patterns
     if (text.match(/^if you have \d+ [⬡ink] or less/i)) {
@@ -1468,14 +1446,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                     if (what.includes('locations')) effects[effects.length - 1].target.includeLocations = true;
                 }
             }
-        }
-
-        // Be King Undisputed: "Each opponent chooses and banishes one of their characters."
-        if (effectText.match(/each opponent chooses and banishes one of their characters/i)) {
-            effects.push({
-                type: 'banish',
-                target: { type: 'opponent_chosen_character', count: 1 }
-            });
         }
 
         // Lost in the Woods: "All opposing characters get -2 strength until the start of your next turn."
