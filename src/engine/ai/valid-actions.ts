@@ -1,8 +1,8 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
-import { activationCost, whyUnpayable } from '../game-actions/use-ability';
-import { canShift, shiftDiscard } from '../turn-manager/card-play-helpers';
+import { abilityProblem, isActivated } from '../game-actions/use-ability';
+import { shiftOptions } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
     // CRITICAL: If game is already over, no actions are valid
@@ -86,38 +86,12 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             actions.push({ type: ActionType.PlayCard, playerId, cardId: card.instanceId });
         }
 
-        // 2b. Shift - play card onto same-name character for reduced cost
-        const shiftEffect = card.parsedEffects?.find((e: any) =>
-            e.action === 'keyword_shift' ||
-            (e.type === 'static' && e.keyword === 'shift') ||
-            (e.type === 'static' && e.keyword === 'universal_shift')
-        ) as any;
-
-        if (shiftEffect) {
-            const isUniversalShift = (shiftEffect.keyword === 'universal_shift' || shiftEffect.type === 'universal_shift');
-            const baseShiftCost = (shiftEffect.amount !== undefined) ? shiftEffect.amount : (shiftEffect.value || 0);
-            const shiftCost = manager.abilitySystem ? manager.abilitySystem.getModifiedShiftCost(card, player, baseShiftCost) : baseShiftCost;
-
-            const discard = shiftDiscard(player, card);
-            if (shiftCost <= readyInk && (!discard || discard.payable.length >= discard.amount)) {
-                // Find valid shift targets (characters with same name in play, or matching shift variant)
-                const shiftTargets = player.play.filter(c => {
-                    if (isUniversalShift) {
-                        // Universal Shift can target any character
-                        return c.type === 'Character';
-                    }
-                    return canShift(card, c).valid;
-                });
-
-                shiftTargets.forEach(target => {
-                    actions.push({
-                        type: ActionType.PlayCard,
-                        playerId,
-                        cardId: card.instanceId,
-                        shiftTargetId: target.instanceId
-                    });
-                });
-            }
+        // 2b. Shift
+        const shift = shiftOptions(manager, player, card);
+        if (shift && shift.cost <= readyInk && (!shift.discard || shift.discard.payable.length >= shift.discard.amount)) {
+            shift.targets.forEach(target => actions.push({
+                type: ActionType.PlayCard, playerId, cardId: card.instanceId, shiftTargetId: target.instanceId,
+            }));
         }
     });
 
@@ -202,37 +176,11 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     }
 
     // 6. Use Ability
-    player.play.forEach(card => {
-        if (card.parsedEffects) {
-            card.parsedEffects.forEach((effect, index) => {
-                const effectAny = effect as any;
-                // CRITICAL FIX: Check both trigger and type for activated abilities
-                // Also check for Boost keyword which is an activated ability
-                const isActivated = effectAny.trigger === 'activated' ||
-                    effectAny.type === 'activated' ||
-                    (effectAny.keyword === 'boost' && effectAny.costs);
-                if (isActivated) {
-                    // INFINITE LOOP PROTECTION: Check if ability already used this turn
-                    const abilityKey = `ability_${index}`;
-                    const currentTurn = manager.game.state.turnCount;
-                    if (card.meta?.usedAbilities?.[abilityKey] === currentTurn) {
-                        return; // Skip - already used this turn
-                    }
-
-                    const canPay = !whyUnpayable(manager, player, card, activationCost(effect));
-
-                    if (canPay) {
-                        actions.push({
-                            type: ActionType.UseAbility,
-                            playerId,
-                            cardId: card.instanceId,
-                            abilityIndex: index
-                        });
-                    }
-                }
-            });
+    player.play.forEach(card => card.parsedEffects?.forEach((ability, abilityIndex) => {
+        if (isActivated(ability) && !abilityProblem(manager, player, card, abilityIndex)) {
+            actions.push({ type: ActionType.UseAbility, playerId, cardId: card.instanceId, abilityIndex });
         }
-    });
+    }));
 
     return actions;
 }

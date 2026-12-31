@@ -3,6 +3,7 @@
 import { GameStateManager } from '../engine/state';
 import { TurnManager, ActionType, Phase } from '../engine/actions';
 import { HeuristicBot } from '../ai/heuristic-bot';
+import { playBotTurn } from '../ai/bot-turn';
 import { GameState, CardInstance, ZoneType } from '../engine/models';
 import { LogCategory } from '../types/log';
 
@@ -494,32 +495,12 @@ export class GameController {
 
         this.callbacks.onBotTurnStart?.();
 
-        try {
-            let actionCount = 0;
-            const maxActions = 50;
-
-            while (this.stateManager.state.turnPlayerId === this.player2Id && actionCount < maxActions) {
-                const action = await this.bot.decideAction(this.stateManager.state);
-                // console.log(`[Bot] Action #${actionCount + 1}: ${action.type}`);
-
-                await this.turnManager.resolveAction(action);
-                actionCount++;
-
-                this.notifyStateChange();
-
-                if (action.type === ActionType.PassTurn) {
-                    this.log('turn', 'Bot ended their turn');
-                    break;
-                }
-
-                // Delay between actions
-                await new Promise(resolve => setTimeout(resolve, 800));
-            }
-
-            console.log(`[Bot] Turn complete after ${actionCount} actions`);
-        } catch (error) {
-            console.error('[Bot] Error during turn:', error);
-        }
+        await playBotTurn(this.turnManager, this.bot, async action => {
+            this.notifyStateChange();
+            if (action.type === ActionType.PassTurn) this.log('turn', 'Bot ended their turn');
+            // Delay between actions
+            else await new Promise(resolve => setTimeout(resolve, 800));
+        });
 
         this.botIsActing = false;
         this.callbacks.onBotTurnEnd?.();

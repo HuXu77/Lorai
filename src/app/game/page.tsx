@@ -10,7 +10,8 @@ import InkPile from '../../components/InkPile'
 import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
-import { canShift, shiftDiscard } from '../../engine/turn-manager/card-play-helpers';
+import { shiftOptions } from '../../engine/turn-manager/card-play-helpers';
+import { abilityProblem } from '../../engine/game-actions/use-ability';
     import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
 import DeckImportModal from '../../components/DeckImportModal'
@@ -35,6 +36,7 @@ import { GameStateManager } from '../../engine/state'
 import { HumanController } from '../../controllers/HumanController'
 import { SimpleBot } from '../../controllers/SimpleBot'
 import { HeuristicBot } from '../../ai/heuristic-bot'
+import { playBotTurn } from '../../ai/bot-turn'
 import { starterDeck1 as deck1Data, starterDeck2 as deck2Data } from '../../decks/starter-decks'
 
 // Import card definitions
@@ -988,53 +990,19 @@ function GamePageInner() {
         botIsActingRef.current = true;
 
         const performBotTurn = async () => {
-            try {
-                console.log('[Bot] Starting bot turn...');
+            await playBotTurn(gameEngine.turnManager, gameEngine.botController, async action => {
+                setEngineState(gameEngine.stateManager.clone().state);
 
-                // Bot takes actions until it passes
-                let actionCount = 0;
-                const maxActions = 50; // Safety limit
-
-                while (gameEngine.stateManager.state.turnPlayerId !== gameEngine.humanController.id && actionCount < maxActions) {
-                    // Get the current state
-                    const currentState = gameEngine.stateManager.state;
-
-                    // Determine action
-                    const action = await gameEngine.botController.decideAction(currentState);
-                    console.log(`[Bot] Action #${actionCount + 1}: ${action.type}`, action);
-
-                    // Execute action
-                    await gameEngine.turnManager.resolveAction(action);
-                    actionCount++;
-
-                    // Update UI state
-                    setEngineState(gameEngine.stateManager.clone().state);
-
-                    // Add log entry for bot pass turn only
-                    // (Other actions are logged by engine via browserLogger.action)
-                    if (action.type === ActionType.PassTurn) {
-                        addLogEntry({
-                            category: LogCategory.TURN,
-                            message: 'Bot ended their turn',
-                            details: {}
-                        });
-                        break;
-                    }
-
+                // The engine logs every other action (browserLogger.action)
+                if (action.type === ActionType.PassTurn) {
+                    addLogEntry({ category: LogCategory.TURN, message: 'Bot ended their turn', details: {} });
+                } else {
                     // Small delay between actions for visual clarity
                     await new Promise(resolve => setTimeout(resolve, 800));
                 }
-
-                console.log(`[Bot] Turn complete after ${actionCount} actions`);
-                botIsActingRef.current = false;
-
-                // Final state update
-                setEngineState(gameEngine.stateManager.clone().state);
-
-            } catch (error) {
-                console.error('[Bot] Error during turn:', error);
-                botIsActingRef.current = false;
-            }
+            });
+            botIsActingRef.current = false;
+            setEngineState(gameEngine.stateManager.clone().state);
         };
 
         // Start bot turn after a short delay for visual feedback
@@ -1460,11 +1428,7 @@ function GamePageInner() {
                     isYourTurn={isYourTurn}
                     modifiedCost={actionMenuCard.cost}
                     originalCost={(actionMenuCard as any).baseCost}
-                    shiftTargets={yourPlayer.play.filter(c =>
-                        c.instanceId !== actionMenuCard.instanceId &&
-                        canShift(actionMenuCard, c).valid
-                    )}
-                    shiftDiscard={shiftDiscard(yourPlayer, actionMenuCard)}
+                    shift={gameEngine ? shiftOptions(gameEngine.turnManager, yourPlayer, actionMenuCard) : null}
                     eligibleSingers={
                         // Songs can be sung by characters with cost >= song cost
                         (actionMenuCard.subtypes || []).some((s: string) => s.toLowerCase() === 'song')
@@ -1746,7 +1710,12 @@ function GamePageInner() {
                         }
                     }}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
-                    currentTurn={engineState?.turnCount || 0}
+                    abilityProblem={abilityIndex => {
+                        // Ask about the engine's own cards: the ones here are copies from the last render
+                        const player = gameEngine?.stateManager.getPlayer(gameEngine.humanController.id);
+                        const card = player?.play.find(c => c.instanceId === playAreaMenuCard.instanceId);
+                        return gameEngine && player && card ? abilityProblem(gameEngine.turnManager, player, card, abilityIndex) : null;
+                    }}
                     onBoost={async () => {
                         if (gameEngine && playAreaMenuCard) {
                             const booster = playAreaMenuCard;

@@ -5,6 +5,8 @@
  * Uses loose typing for runtime card state compatibility.
  */
 
+import type { TurnManager } from '../actions';
+import type { CardInstance } from '../models';
 import { matchesFilter } from '../abilities/card-filter';
 
 export interface PlayValidation {
@@ -79,7 +81,7 @@ export function canPlayCard(
             return { valid: false, reason: 'Shift target not found' };
         }
 
-        const shiftCheck = canShift(card, options.shiftTarget);
+        const shiftCheck = canShift(card, options.shiftTarget, player.play);
         if (!shiftCheck.valid) return shiftCheck;
 
         if (!options.shiftEffect) {
@@ -178,12 +180,37 @@ export function shiftDiscard(player: any, card: any): { amount: number; payable:
 /** "Flotsam & Jetsam" counts as being named both Flotsam and Jetsam. */
 const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0].split(' & ');
 
+/** Morph - Space Goo: "… as if this character had any name". Morph - Little Imitator: also for every Shift variant. */
+const hasEffect = (card: any, type: string) =>
+    !!card.parsedEffects?.some((ability: any) => ability.effects?.some((effect: any) => effect.type === type));
+const takesAnyShift = (card: any) => hasEffect(card, 'wildcard_shift_target');
+const isNamed = (card: any, names: string[]) =>
+    takesAnyShift(card) || hasEffect(card, 'allow_shift_on_self') || characterNames(card).some(name => names.includes(name));
+
+/** The ability that lets a card be shifted, whichever variant it is. */
+export const shiftAbility = (card: any): any => card.parsedEffects?.find((ability: any) =>
+    ability.action === 'keyword_shift'
+    || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')));
+
+/** What it takes to shift this card and what it can go on, for the bots and the UI; null if it has no Shift. */
+export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
+    const ability = shiftAbility(card);
+    if (!ability) return null;
+    return {
+        cost: turnManager.abilitySystem.getModifiedShiftCost(card, player, ability.amount ?? ability.value ?? 0),
+        discard: shiftDiscard(player, card),
+        targets: player.play.filter((target: any) => canShift(card, target, player.play).valid) as CardInstance[],
+    };
+}
+
 /**
- * Check if a character can be shifted onto a target
+ * Check if a character can be shifted onto a target. `inPlay` is what the player has in play: Duo
+ * Shift needs both of its characters there.
  */
 export function canShift(
     shiftingCard: any,
-    targetCard: any
+    targetCard: any,
+    inPlay: any[] = []
 ): PlayValidation {
     const keywords = shiftingCard.keywords || shiftingCard.baseKeywords || [];
     const lowerKeywords = new Set<string>(keywords.map((k: string) => (k || '').toLowerCase()));
@@ -208,6 +235,8 @@ export function canShift(
     
     const hasKeyword = (search: string) => Array.from(lowerKeywords).some(k => k.includes(search));
 
+    if (takesAnyShift(targetCard) && !hasKeyword('duo shift')) return { valid: true };
+
     if (hasKeyword('madrigal shift')) {
         if (!targetCard.subtypes?.includes('Madrigal')) {
             return { valid: false, reason: 'Target must be a Madrigal character' };
@@ -222,12 +251,22 @@ export function canShift(
         return { valid: true };
     }
 
+    if (hasKeyword('universal shift')) {
+        if (targetCard.type !== 'Character') {
+            return { valid: false, reason: 'Target must be a character' };
+        }
+        return { valid: true };
+    }
+
     if (hasKeyword('combo shift') || hasKeyword('duo shift')) {
-        const targetName = targetCard.name?.split(' - ')[0];
-        const shiftingBaseName = shiftingCard.name?.split(' - ')[0] || '';
-        const validNames = shiftingBaseName.split(' & ').map((n: string) => n.trim());
-        if (!validNames.includes(targetName)) {
-            return { valid: false, reason: `Target must be named ${validNames.join(' or ')}` };
+        const names = characterNames(shiftingCard);
+        if (!isNamed(targetCard, names)) {
+            return { valid: false, reason: `Target must be named ${names.join(' or ')}` };
+        }
+        const hasPartner = () => names.some(name => isNamed(targetCard, [name])
+            && inPlay.some(other => other !== targetCard && isNamed(other, names.filter(n => n !== name))));
+        if (hasKeyword('duo shift') && !hasPartner()) {
+            return { valid: false, reason: `You need characters named ${names.join(' and ')} in play` };
         }
         return { valid: true };
     }
@@ -247,8 +286,7 @@ export function canShift(
     }
 
     // Default shift
-    const targetNames = characterNames(targetCard);
-    if (!characterNames(shiftingCard).some(name => targetNames.includes(name))) {
+    if (!isNamed(targetCard, characterNames(shiftingCard))) {
         return { valid: false, reason: 'Cards must share the same character name to Shift' };
     }
 

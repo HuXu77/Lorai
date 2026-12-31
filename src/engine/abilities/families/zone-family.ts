@@ -150,7 +150,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
     }
 
     // §5/B1 (2026-08-17): migrated verbatim from executor.ts. "Put a card under a chosen character"
-    // (currently source: top_of_deck). Also stamps the boost usage marker so the UI hides the button.
+    // (currently source: top_of_deck).
     private async executePutCardUnder(effect: any, context: GameContext): Promise<void> {
         if (!this.turnManager) return;
         const player = context.player;
@@ -177,8 +177,6 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         if (cardToPlace) {
             await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown });
             this.turnManager.logger.info(`📥 Placed ${facedown ? 'facedown card' : cardToPlace.name} under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
-            if (!targetCharacter.meta.usedAbilities) targetCharacter.meta.usedAbilities = {};
-            targetCharacter.meta.usedAbilities.boost = this.turnManager.game.state.turnCount;
             this.turnManager.recalculateEffects();
         }
     }

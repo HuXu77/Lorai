@@ -219,7 +219,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             type: 'activated',
             cost: {
                 banish: true,
-                exertCharacter: { classification: exertClassification, mine: true }
+                exertOther: { cardType: 'character', subtype: exertClassification }
             },
             effects: [{
                 type: 'search_deck',
@@ -653,7 +653,10 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         // Parse costs
         const costParts = costText.split(/,\s*/);
         for (const part of costParts) {
-            if (part.match(/exert/i) || part.includes('\u27F3')) {
+            const other = part.match(/^[\u27F3⟳] one of your (?:(\w+) )?(character|item)s$/i);
+            if (other) {
+                costs.push({ type: 'exert', target: { cardType: other[2].toLowerCase(), ...(other[1] && { subtype: other[1] }) } });
+            } else if (part.match(/exert/i) || part.includes('\u27F3')) {
                 costs.push({ type: 'exert' });
                 cost.exert = true;
             } else if (part.match(/(\d+) (ink|⬡)/i)) {
@@ -661,7 +664,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 const amount = parseInt(inkMatch![1]);
                 costs.push({ type: 'ink', amount });
                 cost.ink = amount;
-            } else if (part.match(/banish this item/i)) {
+            } else if (part.match(/banish this (?:item|character|location)/i)) {
                 costs.push({ type: 'banish', target: 'self' });
                 cost.banish_self = true;
             } else if (part.match(/banish one of your (other )?characters/i)) {
@@ -680,9 +683,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 const amount = Number(part.match(/\d+/)![0]);
                 costs.push({ type: 'damage_self', amount });
                 cost.damageSelf = amount;
-            } else if (part.match(/(?:exert|⟳) one of your items/i)) {
-                costs.push({ type: 'exert_item', target: 'my_item' });
-                cost.exert_item = true;
             }
         }
     }
