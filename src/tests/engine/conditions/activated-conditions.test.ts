@@ -142,6 +142,7 @@ describe('later effects see what earlier ones did', () => {
     });
 
     it.each(['Gold Coin', 'Shield of Virtue', 'The Sword of Shan-Yu'])("%s: the character it readied can't quest, others can", async name => {
+        g.board(VANILLA); // The Sword of Shan-Yu: exerted to pay for it
         const readied = g.board(VANILLA, g.me, { exerted: true });
         const other = g.board(VANILLA);
         choose(readied);

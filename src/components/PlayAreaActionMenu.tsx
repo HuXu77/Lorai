@@ -15,10 +15,10 @@ interface PlayAreaActionMenuProps {
     questProblem?: string;
     /** Opponent's exerted characters that can be challenged */
     challengeTargets: CardInstance[];
-    /** Available ink (ready inkwell cards) for Boost */
+    /** Available ink (ready inkwell cards) */
     availableInk?: number;
-    /** Current turn number for tracking Boost usage */
-    currentTurn?: number;
+    /** Why this ability (an index into parsedEffects) can't be used right now (use-ability.ts). */
+    abilityProblem?: (abilityIndex: number) => string | null;
     /** All locations in play (for showing current location info) */
     allLocations?: CardInstance[];
     /** Callbacks */
@@ -38,7 +38,7 @@ export default function PlayAreaActionMenu({
     questProblem,
     challengeTargets,
     availableInk = 0,
-    currentTurn = 0,
+    abilityProblem = () => null,
     allLocations = [],
     onQuest,
     onChallenge,
@@ -52,7 +52,6 @@ export default function PlayAreaActionMenu({
     const [showMoveSelection, setShowMoveSelection] = useState(false);
 
     const isCharacter = card.type === 'Character';
-    const isItem = card.type === 'Item';
     const isReady = card.ready;
 
     // Check keywords
@@ -65,8 +64,11 @@ export default function PlayAreaActionMenu({
     const canChallenge = isCharacter && isReady && isYourTurn && challengeTargets.length > 0;
 
     const boostCost = getBoostCost(card);
-    const hasBoostUsedThisTurn = card.meta?.usedAbilities?.boost === currentTurn;
-    const canBoost = boostCost !== null && isYourTurn && availableInk >= boostCost && !hasBoostUsedThisTurn && onBoost;
+    const abilities = getActivatedAbilities(card).map(ability => ({
+        ...ability, problem: !isYourTurn ? 'not your turn' : abilityProblem(ability.index),
+    }));
+    const boostProblem = abilities.find(ability => ability.keyword === 'boost')?.problem;
+    const canBoost = boostCost !== null && isYourTurn && !boostProblem && onBoost;
 
     if (showMoveSelection) {
         return (
@@ -308,76 +310,39 @@ export default function PlayAreaActionMenu({
                                         className="w-full px-4 py-3 bg-gray-700 text-gray-400 rounded-lg font-semibold cursor-not-allowed flex items-center justify-center gap-2"
                                     >
                                         <span className="text-xl">📚</span>
-                                        {hasBoostUsedThisTurn
-                                            ? 'Boost already used this turn'
-                                            : availableInk < boostCost
-                                                ? `Need ${boostCost - availableInk} more ◆ to Boost`
-                                                : 'Cannot Boost'}
+                                        Boost ({boostCost}◆){boostProblem && `: ${boostProblem}`}
                                     </button>
                                 )
                             )}
 
                             {/* Generic Activated Abilities */}
-                            {getActivatedAbilities(card).map((ability, index) => {
-                                // Skip if it's a Boost ability (handled above)
-                                if (ability.type === 'keyword' && (ability.keyword === 'Boost' || ability.keyword === 'boost')) return null;
-
-                                const abilityCost = ability.inkCost || 0;
-                                const exertCost = ability.exertCost;
-
-                                const canAfford = availableInk >= abilityCost;
-                                // Items don't "dry" - they can use abilities immediately after being played
-                                const itemDrying = isItem ? false : isDrying;
-                                const canExert = !exertCost || (isReady && !itemDrying);
-                                // Simple check - actual check done in engine
-                                const isUsable = isYourTurn && canAfford && canExert;
-
-                                // Determine reason for being unusable
-                                let disabledReason = '';
-                                if (!isYourTurn) disabledReason = 'Not your turn';
-                                else if (!canAfford) disabledReason = `Need ${abilityCost - availableInk} more ◆`;
-                                else if (exertCost && !isReady) disabledReason = 'Must be ready';
-                                else if (exertCost && itemDrying) disabledReason = 'Drying';
-
-                                return (
-                                    <button
-                                        key={`ability-${index}`}
-                                        // Use the ability's own index into parsedEffects, NOT the
-                                        // index within this filtered list. The engine
-                                        // (use-ability.ts) looks up card.parsedEffects[i], so a
-                                        // filtered index dispatched the wrong ability — a no-op —
-                                        // on any card whose activated ability isn't first.
-                                        onClick={() => onUseAbility && onUseAbility(ability.index)}
-                                        disabled={!isUsable}
-                                        className={`w-full px-4 py-3 rounded-lg font-semibold transition-colors flex items-start gap-3 ${isUsable
-                                            ? 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                                            : 'bg-gray-700 text-gray-400 cursor-not-allowed'
-                                            }`}
-                                    >
-                                        <span className="text-xl mt-0.5">✨</span>
-                                        <div className="flex flex-col items-start text-left">
-                                            {isUsable ? (
-                                                <>
-                                                    <div className="flex flex-wrap gap-1 items-center">
-                                                        <span>{ability.name || 'Ability'}</span>
-                                                        <span className="text-indigo-200 text-sm font-normal">
-                                                            {abilityCost > 0 && ` (${abilityCost}◆)`}
-                                                            {exertCost && ` (Exert)`}
-                                                        </span>
-                                                    </div>
-                                                    {ability.text && (
-                                                        <div className="text-xs text-indigo-200 font-normal mt-0.5 opacity-90">
-                                                            &quot;{ability.text}&quot;
-                                                        </div>
-                                                    )}
-                                                </>
-                                            ) : (
-                                                <>{disabledReason}</>
-                                            )}
+                            {abilities.filter(ability => ability.keyword !== 'boost').map(ability => (
+                                <button
+                                    key={`ability-${ability.index}`}
+                                    // The ability's own index into parsedEffects, which the engine looks up,
+                                    // not its place in this list.
+                                    onClick={() => onUseAbility && onUseAbility(ability.index)}
+                                    disabled={!!ability.problem}
+                                    className={`w-full px-4 py-3 rounded-lg font-semibold transition-colors flex items-start gap-3 ${ability.problem
+                                        ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
+                                        : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                                        }`}
+                                >
+                                    <span className="text-xl mt-0.5">✨</span>
+                                    <div className="flex flex-col items-start text-left">
+                                        <div className="flex flex-wrap gap-1 items-center">
+                                            <span>{ability.name || 'Ability'}</span>
+                                            {ability.cost && <span className="text-sm font-normal opacity-80">({ability.cost})</span>}
                                         </div>
-                                    </button>
-                                );
-                            })}
+                                        {ability.problem && <div className="text-xs mt-0.5">🚫 Can&apos;t use: {ability.problem}</div>}
+                                        {ability.text && (
+                                            <div className="text-xs font-normal mt-0.5 opacity-90">
+                                                &quot;{ability.text}&quot;
+                                            </div>
+                                        )}
+                                    </div>
+                                </button>
+                            ))}
 
                             {/* Move Action */}
                             {isCharacter && moveTargets.length > 0 && (

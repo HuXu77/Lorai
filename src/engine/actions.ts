@@ -517,7 +517,9 @@ export class TurnManager {
                 break;
 
             case ActionType.SingSong:
-                result = await this.singSong(player, action.cardId!, action.singerId!, action.payload);
+                result = action.singerIds?.length
+                    ? await this.playCard(player, action.cardId!, undefined, undefined, undefined, action.payload, action.singerIds)
+                    : await this.singSong(player, action.cardId!, action.singerId!, action.payload);
                 break;
 
             case ActionType.Move:

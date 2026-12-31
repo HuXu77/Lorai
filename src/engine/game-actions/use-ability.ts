@@ -20,12 +20,30 @@ export function banishable(player: PlayerState, source: CardInstance, cost: Acti
     return player.play.filter(c => isType(c, type) && (cost.banishTarget === 'item' || c.instanceId !== source.instanceId));
 }
 
+/** Why a card can't be exerted to pay a cost, or null if it can. */
+function exertProblem(turnManager: TurnManager, card: CardInstance): string | null {
+    if (!card.ready) return 'it is exerted';
+    // Only characters have to be dry
+    if (isType(card, 'character') && card.turnPlayed === turnManager.game.state.turnCount) return 'it is drying';
+    return null;
+}
+
+/** What "⟳ one of your …" can be paid with. */
+function exertable(turnManager: TurnManager, player: PlayerState, { exertOther }: ActivationCost): CardInstance[] {
+    return player.play.filter(c => isType(c, exertOther!.cardType)
+        && (!exertOther!.subtype || c.subtypes?.includes(exertOther!.subtype))
+        && !exertProblem(turnManager, c));
+}
+
 /** What an ability costs. The parsers write a `costs` array, which counts if there is one, or a `cost` object. */
 export function activationCost(ability: any): ActivationCost {
     if (!Array.isArray(ability.costs) || ability.costs.length === 0) return { ...ability.cost };
     const cost: ActivationCost = {};
     for (const c of ability.costs) {
-        if (c.type === 'exert') cost.exert = true;
+        if (c.type === 'exert') {
+            if (c.target) cost.exertOther = c.target;
+            else cost.exert = true;
+        }
         if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
         if (c.type === 'damage_self') cost.damageSelf = c.amount;
         if (c.type === 'discard') {
@@ -40,14 +58,36 @@ export function activationCost(ability: any): ActivationCost {
     return cost;
 }
 
-/** Why the player can't pay this cost now, or null if they can. Also asked for the bot's valid actions. */
+/** Boost has a key of its own, which the turn log and the UI also know it by. */
+const usedKey = (ability: any, abilityIndex: number) =>
+    ability.keyword?.toLowerCase() === 'boost' ? 'boost' : `ability_${abilityIndex}`;
+
+export const isActivated = (ability: any): boolean =>
+    ability.trigger === 'activated' || ability.type === 'activated' || !!(ability.keyword === 'boost' && ability.costs);
+
+/**
+ * Why the player can't use this ability of a card in play now, or null if they can. The engine, the
+ * bots' valid actions and the card menu all ask here. Every ability, not only a "once during your
+ * turn" one, works once per turn: that keeps a bot from repeating one forever.
+ */
+export function abilityProblem(turnManager: TurnManager, player: PlayerState, card: CardInstance, abilityIndex: number): string | null {
+    const ability = card.parsedEffects?.[abilityIndex] as any;
+    if (!ability) return 'there is no such ability';
+    // 'on_start_turn' is for optional triggers handled manually
+    if (!isActivated(ability) && ability.trigger !== 'on_start_turn') return 'it is not an activated ability';
+    if (card.meta?.usedAbilities?.[usedKey(ability, abilityIndex)] === turnManager.game.state.turnCount) return 'already used this turn';
+    return whyUnpayable(turnManager, player, card, activationCost(ability));
+}
+
+/** Why the player can't pay this cost now, or null if they can. */
 export function whyUnpayable(turnManager: TurnManager, player: PlayerState, card: CardInstance, cost: ActivationCost): string | null {
     // "Banish one of your other characters" (Hades), "… of your items": it cannot be used without one.
     if (cost.banishTarget && banishable(player, card, cost).length === 0) return 'no card to banish';
-    if (cost.exert) {
-        if (!card.ready) return 'it is exerted';
-        // Only characters have to be dry
-        if (card.type === 'Character' && card.turnPlayed === turnManager.game.state.turnCount) return 'it is drying';
+    const exertedOrDrying = cost.exert ? exertProblem(turnManager, card) : null;
+    if (exertedOrDrying) return exertedOrDrying;
+    if (cost.exertOther && exertable(turnManager, player, cost).length === 0) {
+        const { subtype, cardType } = cost.exertOther;
+        return `no ${[subtype, cardType].filter(Boolean).join(' ')} to exert`;
     }
     const readyInk = player.inkwell.filter(i => i.ready).length;
     if (cost.ink && readyInk < cost.ink) return `not enough ink (need ${cost.ink}, have ${readyInk})`;
@@ -68,53 +108,42 @@ export async function executeUseAbility(
     const card = player.play.find(c => c.instanceId === cardId);
     if (!card) return false;
 
-    if (!card.parsedEffects || !card.parsedEffects[abilityIndex]) {
-        turnManager.logger.debug(`[${player.name}] Invalid ability index ${abilityIndex} on ${card.name}.`);
+    const problem = abilityProblem(turnManager, player, card, abilityIndex);
+    if (problem) {
+        turnManager.logger.debug(`[${player.name}] ${card.name}'s ability ${abilityIndex} can't be used: ${problem}`);
         return false;
     }
-    const effect = card.parsedEffects[abilityIndex];
-
-    // Allow 'activated' AND 'on_start_turn' (for optional triggers handled manually)
-    // CRITICAL FIX: Check both 'trigger' and 'type' fields since abilities can be represented either way
-    // Also check for Boost keyword which is an activated ability
+    const effect = card.parsedEffects![abilityIndex];
     const effectAny = effect as any;
-    const isActivated = effectAny.trigger === 'activated' ||
-        effectAny.type === 'activated' ||
-        (effectAny.keyword === 'boost' && effectAny.costs);
-    const isStartTurn = effectAny.trigger === 'on_start_turn';
-
-    if (!isActivated && !isStartTurn) {
-        turnManager.logger.debug(`[${player.name}] Not an activated or start-of-turn ability (Trigger: ${effectAny.trigger}, Type: ${effectAny.type}, Keyword: ${effectAny.keyword})`);
-        return false;
-    }
-
-    // INFINITE LOOP PROTECTION: Check if ability already used this turn
+    const cost = activationCost(effect);
     if (!card.meta) card.meta = {};
     if (!card.meta.usedAbilities) card.meta.usedAbilities = {};
 
-    // For Boost, use the shared 'boost' key to match executor
-    let abilityKey = `ability_${abilityIndex}`;
-    if (effectAny.keyword?.toLowerCase() === 'boost') {
-        abilityKey = 'boost';
-    }
-    const currentTurn = turnManager.game.state.turnCount;
-
-    if (card.meta.usedAbilities[abilityKey] === currentTurn) {
-        turnManager.logger.debug(`[${player.name}] ${card.name}'s ability ${abilityIndex} already used this turn.`);
-        return false;
-    }
-
-    const cost = activationCost(effect);
-    const unpayable = whyUnpayable(turnManager, player, card, cost);
-    if (unpayable) {
-        turnManager.logger.debug(`[${player.name}] ${card.name}'s ability can't be used: ${unpayable}`);
-        return false;
-    }
+    /** The player picks one of the cards that can pay a cost. It isn't optional: no answer takes the first. */
+    const choosePayment = async (cards: CardInstance[], type: ChoiceType, prompt: string): Promise<CardInstance> => {
+        const response = await turnManager.requestChoice({
+            id: `cost_${Date.now()}`,
+            type,
+            playerId: player.id,
+            prompt,
+            options: cards.map(c => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
+            min: 1,
+            max: 1,
+            source: { card, player, abilityName: effect.abilityName },
+            timestamp: Date.now(),
+        });
+        return cards.find(c => c.instanceId === response?.selectedIds?.[0]) ?? cards[0];
+    };
 
     // Pay Costs
-    if (cost.exert) {
-        card.ready = false;
+    const exerted: CardInstance[] = [];
+    if (cost.exertOther) {
+        const { cardType } = cost.exertOther;
+        exerted.push(await choosePayment(exertable(turnManager, player, cost),
+            cardType === 'item' ? ChoiceType.TARGET_ITEM : ChoiceType.TARGET_CHARACTER, `Choose ${/^[aeiou]/.test(cardType) ? 'an' : 'a'} ${cardType} to exert`));
     }
+    if (cost.exert) exerted.push(card);
+    for (const c of exerted) c.ready = false;
 
     if (cost.ink) {
         let paid = 0;
@@ -156,19 +185,8 @@ export async function executeUseAbility(
             }
         } else if (cost.banishTarget) {
             const items = banishable(player, card, cost);
-            const response = payload?.banishTargetId ? undefined : await turnManager.requestChoice({
-                id: `cost_${Date.now()}`,
-                type: ChoiceType.TARGET_ITEM,
-                playerId: player.id,
-                prompt: 'Choose an item to banish',
-                options: items.map(c => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
-                min: 1,
-                max: 1,
-                source: { card, player, abilityName: (effect as any).abilityName },
-                timestamp: Date.now(),
-            });
-            const id = payload?.banishTargetId ?? response?.selectedIds?.[0];
-            const item = items.find(c => c.instanceId === id) ?? items[0];
+            const item = items.find(c => c.instanceId === payload?.banishTargetId)
+                ?? await choosePayment(items, ChoiceType.TARGET_ITEM, 'Choose an item to banish');
             await banishCard(turnManager, player, item, card);
             turnManager.logger.action(player.name, `Banished ${item.name} to pay ${card.name}'s cost`);
         } else {
@@ -195,7 +213,7 @@ export async function executeUseAbility(
     turnManager.logger.action(player.name, `Activated ${card.name}'s ability: ${abilityDisplayName || 'Unnamed Ability'}`);
 
     // Mark ability as used this turn
-    card.meta.usedAbilities[abilityKey] = currentTurn;
+    card.meta.usedAbilities[usedKey(effect, abilityIndex)] = turnManager.game.state.turnCount;
 
     // Resolve Target (if any)
     let targetCard: CardInstance | undefined;
@@ -214,9 +232,9 @@ export async function executeUseAbility(
     // Execute Effect
     await executeResolveEffect(turnManager, player, effect, card, targetCard, payload);
 
-    if (cost.exert) {
+    for (const c of exerted) {
         await turnManager.abilitySystem.emitEvent(GameEvent.CARD_EXERTED, {
-            event: GameEvent.CARD_EXERTED, card, sourceCard: card, player, reason: 'ability', timestamp: Date.now()
+            event: GameEvent.CARD_EXERTED, card: c, sourceCard: c, player, reason: 'ability', timestamp: Date.now()
         });
     }
 

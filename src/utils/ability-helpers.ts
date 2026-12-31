@@ -8,7 +8,8 @@
  * - Parsing ability prompts
  */
 
-import { CardInstance } from '../engine/models';
+import { ActivationCost, CardInstance } from '../engine/models';
+import { activationCost, isActivated } from '../engine/game-actions/use-ability';
 
 // ============================================================================
 // TYPES
@@ -17,10 +18,8 @@ import { CardInstance } from '../engine/models';
 export interface ActivatedAbility {
     index: number;
     type: string;
-    cost?: number;
-    inkCost?: number;
-    exertCost?: boolean;
-    discardCost?: number;
+    /** What using it costs, e.g. "⟳, 2◆"; empty if it costs nothing. */
+    cost: string;
     name?: string;
     keyword?: string;
     text?: string;
@@ -263,6 +262,21 @@ export function getEligibleSingers(
 // ACTIVATED ABILITIES
 // ============================================================================
 
+/** An ability's cost in the words of the card, e.g. "⟳, 2◆, banish this item". */
+export function describeCost(cost: ActivationCost, cardType = 'card'): string {
+    const { exert, exertOther, ink, damageSelf, discard, discardType, banish, banishTarget } = cost;
+    const banished = banishTarget ? `one of your ${banishTarget.replace(/_/g, ' ')}s` : `this ${cardType}`;
+    const discarded = [discardType, 'card'].filter(Boolean).join(' ');
+    return [
+        exert && '⟳',
+        exertOther && `⟳ one of your ${[exertOther.subtype, exertOther.cardType].filter(Boolean).join(' ')}s`,
+        ink && `${ink}◆`,
+        damageSelf && `deal ${damageSelf} damage to this ${cardType}`,
+        discard && (discard === 1 ? `discard ${/^[aeiou]/.test(discarded) ? 'an' : 'a'} ${discarded}` : `discard ${discard} ${discarded}s`),
+        banish && `banish ${banished}`,
+    ].filter(Boolean).join(', ');
+}
+
 /**
  * Get all activated abilities from a card's parsed effects.
  * 
@@ -275,18 +289,13 @@ export function getActivatedAbilities(card: CardInstance): ActivatedAbility[] {
     const abilities: ActivatedAbility[] = [];
 
     (card.parsedEffects as any[]).forEach((effect, index) => {
-        const isActivated = effect.trigger === 'activated' || effect.type === 'activated';
-
-        if (isActivated) {
+        if (isActivated(effect)) {
             abilities.push({
                 index,
                 type: effect.action || effect.type || 'unknown',
-                name: effect.name,
+                name: effect.name || effect.abilityName,
                 keyword: effect.keyword,
-                cost: effect.cost?.ink,
-                inkCost: effect.cost?.ink,
-                exertCost: effect.cost?.exert,
-                discardCost: effect.cost?.discard,
+                cost: describeCost(activationCost(effect), card.type?.toLowerCase()),
                 text: effect.text || effect.fullText || effect.rawText || effect.effect,
                 effects: effect.effects || []
             });

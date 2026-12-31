@@ -4,7 +4,8 @@ import { CardInstance } from '../engine/models';
 import ZoomableCard from './ZoomableCard';
 import CardSelectionChoice from './CardSelectionChoice';
 
-import { getShiftCost, isSong } from '../utils/ability-helpers';
+import type { shiftOptions } from '../engine/turn-manager/card-play-helpers';
+import { isSong } from '../utils/ability-helpers';
 
 interface CardActionMenuProps {
     card: CardInstance;
@@ -16,10 +17,8 @@ interface CardActionMenuProps {
     isYourTurn: boolean;
     /** Modified cost after applying cost reductions (defaults to card.cost) */
     modifiedCost?: number;
-    /** Characters that can be shifted onto (same name, in play) */
-    shiftTargets?: CardInstance[];
-    /** "Shift: Discard 2 cards": how many cards Shift takes, and how many in hand can pay it */
-    shiftDiscard?: { amount: number; payable: unknown[] } | null;
+    /** What shifting this card takes and what it can go on (shiftOptions); null if it has no Shift */
+    shift?: ReturnType<typeof shiftOptions>;
     /** Characters that can sing this song (ready, not drying, cost >= song cost) */
     eligibleSingers?: CardInstance[];
     /** Original base cost (before modifications) */
@@ -41,8 +40,7 @@ export default function CardActionMenu({
     isYourTurn,
     modifiedCost,
     originalCost,
-    shiftTargets = [],
-    shiftDiscard,
+    shift,
     eligibleSingers = [],
     onInk,
     onPlay,
@@ -59,7 +57,7 @@ export default function CardActionMenu({
     const [showShiftTargets, setShowShiftTargets] = useState(false);
     const [showSingerSelection, setShowSingerSelection] = useState(false);
 
-    const shiftCost = getShiftCost(card);
+    const { cost: shiftCost = null, targets: shiftTargets = [], discard: shiftDiscard = null } = shift ?? {};
     const shiftPrice = shiftDiscard ? `discard ${shiftDiscard.amount}` : `${shiftCost}◆`;
     const canDiscardToShift = !shiftDiscard || shiftDiscard.payable.length >= shiftDiscard.amount;
     const canShift = shiftCost !== null && shiftTargets.length > 0 && availableInk >= shiftCost && canDiscardToShift && isYourTurn && !isBlocked;
@@ -243,7 +241,7 @@ export default function CardActionMenu({
                                         {isBlocked
                                             ? `Blocked: ${isBlocked.reason}`
                                             : shiftTargets.length === 0
-                                                ? `No ${card.name} in play to shift onto`
+                                                ? 'Nothing in play to shift onto'
                                                 : !canDiscardToShift
                                                     ? `Not enough matching cards to discard`
                                                     : `Need ${shiftCost - availableInk} more ◆ to shift`

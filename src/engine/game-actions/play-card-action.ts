@@ -17,7 +17,7 @@ import { CardInstance, CardType, ChoiceRequest, ChoiceType, ZoneType } from '../
 import { GameEvent } from '../abilities/events';
 import type { TurnManager } from '../actions';
 import { chooseAndDiscard } from '../effects/discard';
-import { canPlayCard, shiftDiscard } from '../turn-manager/card-play-helpers';
+import { canPlayCard, shiftAbility, shiftDiscard } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -145,10 +145,7 @@ function preparePlay(
 
     if (shiftTargetId) {
         const shiftTarget = player.play.find(c => c.instanceId === shiftTargetId);
-        const shiftEffect = card.parsedEffects?.find((effect: any) =>
-            effect.action === 'keyword_shift' ||
-            (effect.type === 'static' && typeof effect.keyword === 'string' && effect.keyword.endsWith('shift'))
-        ) as any;
+        const shiftEffect = shiftAbility(card);
         const baseShiftCost = shiftEffect
             ? (shiftEffect.amount !== undefined ? shiftEffect.amount : (shiftEffect.value || 0))
             : 0;

@@ -10,7 +10,8 @@ import InkPile from '../../components/InkPile'
 import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
-import { canShift, shiftDiscard } from '../../engine/turn-manager/card-play-helpers';
+import { shiftOptions } from '../../engine/turn-manager/card-play-helpers';
+import { abilityProblem } from '../../engine/game-actions/use-ability';
     import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
 import DeckImportModal from '../../components/DeckImportModal'
@@ -1427,11 +1428,7 @@ function GamePageInner() {
                     isYourTurn={isYourTurn}
                     modifiedCost={actionMenuCard.cost}
                     originalCost={(actionMenuCard as any).baseCost}
-                    shiftTargets={yourPlayer.play.filter(c =>
-                        c.instanceId !== actionMenuCard.instanceId &&
-                        canShift(actionMenuCard, c).valid
-                    )}
-                    shiftDiscard={shiftDiscard(yourPlayer, actionMenuCard)}
+                    shift={gameEngine ? shiftOptions(gameEngine.turnManager, yourPlayer, actionMenuCard) : null}
                     eligibleSingers={
                         // Songs can be sung by characters with cost >= song cost
                         (actionMenuCard.subtypes || []).some((s: string) => s.toLowerCase() === 'song')
@@ -1713,7 +1710,12 @@ function GamePageInner() {
                         }
                     }}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
-                    currentTurn={engineState?.turnCount || 0}
+                    abilityProblem={abilityIndex => {
+                        // Ask about the engine's own cards: the ones here are copies from the last render
+                        const player = gameEngine?.stateManager.getPlayer(gameEngine.humanController.id);
+                        const card = player?.play.find(c => c.instanceId === playAreaMenuCard.instanceId);
+                        return gameEngine && player && card ? abilityProblem(gameEngine.turnManager, player, card, abilityIndex) : null;
+                    }}
                     onBoost={async () => {
                         if (gameEngine && playAreaMenuCard) {
                             const booster = playAreaMenuCard;
