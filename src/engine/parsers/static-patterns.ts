@@ -436,11 +436,7 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
                 cardId: card.id.toString(),
                 type: 'static',
                 effects: [{
-                    type: 'modify_stats', // Using modify_stats for 'singer_cost' ideally, or a new effect type
-                    // But usually singer is implemented as "can sing songs cost X".
-                    // If they count as having +1 cost, effectively they get +1 Singer capacity.
-                    // Let's use 'singer_buff' if supported, or 'modify_stats' with a special stat 'singer_cost'.
-                    stat: 'singer_cost',
+                    type: 'modify_sing_cost',
                     amount,
                     target: { type: 'all_characters', filter: { name, mine: true } }
                 }],

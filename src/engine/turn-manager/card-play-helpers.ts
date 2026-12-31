@@ -8,6 +8,8 @@
 import type { TurnManager } from '../actions';
 import type { CardInstance } from '../models';
 import { matchesFilter } from '../abilities/card-filter';
+import { gateOpen } from '../conditions';
+import { alternativeCost } from '../game-actions/alternative-cost';
 
 export interface PlayValidation {
     valid: boolean;
@@ -23,6 +25,8 @@ export interface SingerValidationCandidate {
 interface BasePlayValidationOptions {
     phase: string;
     activeEffects?: any[];
+    /** An effect lets this card be played from the discard. */
+    fromDiscard?: boolean;
 }
 
 export type PlayCardValidationOptions = BasePlayValidationOptions & (
@@ -64,7 +68,7 @@ export function canPlayCard(
         };
     }
 
-    if (!card || !player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId)) {
+    if (!card || !(options.fromDiscard || player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId))) {
         return { valid: false, reason: 'Card not found in hand' };
     }
 
@@ -187,17 +191,19 @@ const takesAnyShift = (card: any) => hasEffect(card, 'wildcard_shift_target');
 const isNamed = (card: any, names: string[]) =>
     takesAnyShift(card) || hasEffect(card, 'allow_shift_on_self') || characterNames(card).some(name => names.includes(name));
 
-/** The ability that lets a card be shifted, whichever variant it is. */
-export const shiftAbility = (card: any): any => card.parsedEffects?.find((ability: any) =>
-    ability.action === 'keyword_shift'
-    || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')));
+/** The ability that lets a card be shifted right now, whichever variant it is. */
+export const shiftAbility = (turnManager: TurnManager, player: any, card: any): any => card.parsedEffects?.find((ability: any) =>
+    (ability.action === 'keyword_shift'
+        || (ability.type === 'static' && typeof ability.keyword === 'string' && ability.keyword.endsWith('shift')))
+    && gateOpen(ability.gate, { turnManager, player, card }));
 
 /** What it takes to shift this card and what it can go on, for the bots and the UI; null if it has no Shift. */
 export function shiftOptions(turnManager: TurnManager, player: any, card: any) {
-    const ability = shiftAbility(card);
+    const ability = shiftAbility(turnManager, player, card);
     if (!ability) return null;
     return {
-        cost: turnManager.abilitySystem.getModifiedShiftCost(card, player, ability.amount ?? ability.value ?? 0),
+        cost: alternativeCost(turnManager, player, card, 'shift') ? 0
+            : turnManager.abilitySystem.getModifiedShiftCost(card, player, ability.amount ?? ability.value ?? 0),
         discard: shiftDiscard(player, card),
         targets: player.play.filter((target: any) => canShift(card, target, player.play).valid) as CardInstance[],
     };

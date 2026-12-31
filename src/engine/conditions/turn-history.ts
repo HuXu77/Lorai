@@ -1,5 +1,5 @@
 import { ConditionRule, GateCondition, GateContext } from './types';
-import { CARD_MOVED, singersOf, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
+import { CARD_MOVED, PAID_TO_MOVE, singersOf, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
 import { GameEvent } from '../abilities/events';
 import { ZoneType } from '../models';
 
@@ -122,6 +122,26 @@ const RULES: ConditionRule[] = [
         },
         evaluate: ({ noun, min, other }, ctx) => cardsPlayedBy(ctx, ctx.player.id).filter(e =>
             matchesNoun(e.card, noun) && !(other && e.card!.instanceId === ctx.card?.instanceId)).length >= min,
+    },
+    {
+        // Grandmother Willow: "Once during your turn, you pay 1 ⬡ less for the next character you play"
+        type: 'gate_played_since_entering',
+        parse: clause => {
+            const m = clause.match(/^you've played (.+) since this character entered play this turn$/);
+            const count = m && parseCount(m[1]);
+            return count && { type: 'gate_played_since_entering', noun: count.noun, min: count.min };
+        },
+        evaluate: ({ noun, min }, ctx) => {
+            const entries = entriesOf(ctx, CARD_MOVED);
+            const entered = entries.map(e => e.to === ZoneType.Play && e.card?.instanceId === ctx.card?.instanceId).lastIndexOf(true);
+            return entries.slice(entered + 1).filter(e =>
+                e.reason === 'played' && e.playerId === ctx.player.id && matchesNoun(e.card, noun)).length >= min;
+        },
+    },
+    {
+        type: 'gate_paid_to_move',
+        parse: clause => /^you've paid to move this character this turn$/.test(clause) ? { type: 'gate_paid_to_move' } : null,
+        evaluate: (_condition, ctx) => entriesOf(ctx, PAID_TO_MOVE).some(e => e.card?.instanceId === ctx.card?.instanceId),
     },
     {
         // From anywhere: discarded, milled, banished, or an action that was played. The rules put

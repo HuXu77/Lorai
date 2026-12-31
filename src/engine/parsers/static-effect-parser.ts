@@ -3,9 +3,10 @@ import { parseDuration, parseStat, parseStatModification, parseTargetFilter, par
 import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
+import { parseCount } from '../conditions/for-each';
 import { parseWhileHere } from './while-here';
 import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
-import { parseForEach } from './for-each-parser';
+import { parseForEach, splitForEach } from './for-each-parser';
 
 /** Only "chosen character gains … this turn / until the start of your next turn"; empty for anything else. */
 export function parseTemporaryKeywords(text: string): any[] {
@@ -165,15 +166,12 @@ export function parseStaticEffects(text: string): any[] {
     if (text.includes('Dragon characters') || text.includes('Support') || text.includes('next item')) {
     }
 
-    // Atlantica - Concert Hall: "Characters count as having +2 cost to sing songs while here."
-    if (text.match(/^characters count as having ([+\-]\d+) cost to sing songs while here/i)) {
-        const match = text.match(/([+\-]\d+)/);
-        const costMod = parseInt(match![1]);
+    // Atlantica - Concert Hall
+    const singingHere = text.match(/^characters count as having \+(\d+) cost to sing songs while here/i);
+    if (singingHere) {
         effects.push({
-            type: 'cost_modification',
-            amount: costMod,
-            target: { type: 'characters_at_location' },
-            condition: { type: 'singing_song' }
+            type: 'modify_sing_cost', amount: Number(singingHere[1]),
+            target: { type: 'all_characters', filter: { at_location: 'self' } },
         });
         return effects;
     }
@@ -255,6 +253,14 @@ export function parseStaticEffects(text: string): any[] {
             location: 'discard',
             appliesTo: 'self'
         });
+        return effects;
+    }
+
+    // Olaf - Happy Passenger: "For each exerted character opponents have in play, you pay 1 ⬡ less to play this character."
+    const each = splitForEach(text);
+    const discount = each?.sentence.match(/^you pay (\d+) ⬡ less to play this (?:character|item|action|card)$/i);
+    if (each && discount) {
+        effects.push({ type: 'cost_reduction', amount: each.per(Number(discount[1])), target: { type: 'self' } });
         return effects;
     }
 
@@ -2743,6 +2749,22 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // "You may banish chosen item of yours to play this character for free." (Belle - Apprentice Inventor)
+    // "You may put 5 character cards from your discard on the bottom of your deck in any order to shift …"
+    const payWith = text.match(/^you may (?:(banish) chosen|(exert) (\d+)|put (an?|\d+)) (.+?)(?: cards?)?(?: of yours| from your discard on the bottom of your deck(?: in any order)?) to (play|shift) this character for free\.?$/i);
+    if (payWith) {
+        const [, banish, exert, items, cards, what, to] = payWith;
+        effects.push({
+            type: `${to.toLowerCase()}_for_free`,
+            payWith: {
+                how: banish ? 'banish' : exert ? 'exert' : 'put_on_bottom',
+                amount: Number(items ?? cards) || 1,
+                filter: describeCards(what),
+            },
+        });
+        return effects;
+    }
+
     // Play for free (Fan the Flames)
     // "play this character for free"
     if (text.match(/play this (?:character|item|card) for free/i)) {
@@ -3556,9 +3578,9 @@ export function parseStaticEffects(text: string): any[] {
 
         effects.push({
             type: 'cost_reduction',
-            amount: { type: 'per_character_at_location', multiplier: amount },
+            amount: { type: 'per', each: amount, count: parseCount('character you have here') },
             filter: { cardType },
-            condition: { type: 'first_per_turn' }
+            condition: { type: 'gate', gate: parseClause(`unless you've played ${/^[aeiou]/.test(cardType) ? 'an' : 'a'} ${cardType} this turn`) }
         });
         return effects;
     }
@@ -4398,7 +4420,7 @@ export function parseStaticEffects(text: string): any[] {
             type: 'cost_reduction',
             reduction: parseInt(rakshaMatch[1]),
             target: { type: 'move_to_location', target: { type: 'self' } },
-            condition: { type: 'once_per_turn' }
+            condition: { type: 'gate', gate: parseClause("unless you've paid to move this character this turn") }
         });
         return effects;
     }

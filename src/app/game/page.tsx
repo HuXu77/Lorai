@@ -10,6 +10,7 @@ import InkPile from '../../components/InkPile'
 import DiscardPile from '../../components/DiscardPile'
 import DiscardPileModal from '../../components/DiscardPileModal'
 import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
+import { alternativeCost } from '../../engine/game-actions/alternative-cost';
 import { shiftOptions } from '../../engine/turn-manager/card-play-helpers';
 import { abilityProblem } from '../../engine/game-actions/use-ability';
     import GameLog from '../../components/GameLog'
@@ -213,7 +214,8 @@ function GamePageInner() {
 
         console.log(`[UI-DEBUG] Checking ${card.name}: Cost=${modifiedCost}, Ink=${derivedAvailableInk}`);
 
-        if (modifiedCost > derivedAvailableInk) {
+        // An item to banish, say, can take the place of the ink
+        if (modifiedCost > derivedAvailableInk && !alternativeCost(gameEngine.turnManager, yourPlayer, card)) {
             return { canPlay: false, reason: `Need ${modifiedCost}◆` };
         }
 
@@ -1423,10 +1425,12 @@ function GamePageInner() {
             {actionMenuCard && yourPlayer && (
                 <CardActionMenu
                     card={actionMenuCard}
-                    hasInkedThisTurn={yourPlayer.inkedThisTurn || false}
+                    hasInkedThisTurn={yourPlayer.inkedThisTurn || actionMenuCard.zone === ZoneType.Discard}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
                     isYourTurn={isYourTurn}
-                    modifiedCost={actionMenuCard.cost}
+                    modifiedCost={!gameEngine ? actionMenuCard.cost
+                        : alternativeCost(gameEngine.turnManager, yourPlayer, actionMenuCard) ? 0
+                            : gameEngine.turnManager.abilitySystem.getModifiedCost(actionMenuCard, yourPlayer)}
                     originalCost={(actionMenuCard as any).baseCost}
                     shift={gameEngine ? shiftOptions(gameEngine.turnManager, yourPlayer, actionMenuCard) : null}
                     eligibleSingers={
@@ -1765,6 +1769,8 @@ function GamePageInner() {
                 label="Your Discard Pile"
                 isOpen={playerDiscardModalOpen}
                 onClose={() => setPlayerDiscardModalOpen(false)}
+                canPlay={card => isYourTurn && !!gameEngine?.turnManager.abilitySystem.playFromDiscard(card)}
+                onPlay={card => { setPlayerDiscardModalOpen(false); setActionMenuCard(card); }}
             />
             <DiscardPileModal
                 cards={opponent?.discard || []}

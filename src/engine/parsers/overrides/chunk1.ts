@@ -1,5 +1,6 @@
 import { GameEvent } from '../../abilities/events';
 import { AbilityDefinition } from '../../abilities/types';
+import { parseClause } from '../../conditions';
 
 export const chunk1Overrides: Record<string, any[]> = {
   "Grandmother Willow - Ancient Advisor": [
@@ -10,8 +11,7 @@ export const chunk1Overrides: Record<string, any[]> = {
           type: "cost_reduction",
           amount: 1,
           filter: { cardType: "character" },
-          duration: "next_play_this_turn",
-          condition: { type: "during_your_turn" }
+          condition: { type: "gate", gate: parseClause("unless you've played a character since this character entered play this turn") }
         }
       ],
       rawText: "Once during your turn, you pay 1 ⬡ less for the next character you play this turn."
@@ -106,15 +106,10 @@ export const chunk1Overrides: Record<string, any[]> = {
   "Anna - Soothing Sister": [
     {
       type: "static",
-      condition: { type: "event_occurred", event: "card_left_discard", turn: "this_turn" },
-      effects: [
-        {
-          type: "grant_keyword",
-          target: { type: "self" },
-          keyword: "Shift",
-          amount: 0
-        }
-      ],
+      keyword: "shift",
+      value: 0,
+      gate: parseClause("a card left a player's discard this turn"),
+      effects: [{ type: "shift", cost: 0 }],
       rawText: "If a card left a player's discard this turn, this character gains Shift 0 ⬡."
     },
     {

@@ -24,25 +24,17 @@ const KNOWN_BROKEN: Record<string, string[]> = {
     'Really a replacement effect ("takes no damage instead"); a trigger on card_damaged is too late': [
         'triggered | eventConditions | during_opponent_turn_first_time',
     ],
-    'Once-per-turn discounts: nothing records that the discount was used, so it always applies': [
-        'static | cost_reduction | first_per_turn',
-        'static | cost_reduction | once_per_turn',
-    ],
     'Static permissions and alternative costs that the play/activate/sing paths don\'t consult': [
-        'static | ability_cost_reduction | presence',
         'static | activated | opponents_turn',
         'static | conditional_activated_ability | characters_at_location',
-        'static | cost_modification | singing_song',
     ],
     'Condition on a static ability with no effect that anything enforces: mostly "During your turn, whenever …" triggers misparsed as static, and play permissions': [
         'static | condition | during_illumineers_turn',
         'static | condition | during_your_turn',
-        'static | condition | event_occurred',
-        'static | condition | self_exerted',
     ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 14;
+const MAX_BROKEN_CARDS = 6;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(
@@ -56,6 +48,8 @@ const withoutEvent: Evaluator = c => knowsLegacyCondition(c, false);
 const executor: Evaluator = c => EXECUTOR_TYPES.has(c?.type) || knowsLegacyCondition(c, true);
 /** AbilitySystemManager.isRestricted / canChallengeReady, which say which card or player they ask about. */
 const withSubject: Evaluator = c => knowsLegacyCondition(c, false, true);
+/** What a card or an ability costs, and from where it can be played. AbilitySystemManager asks staticApplies about each. */
+const COSTS = ['cost_reduction', 'shift_cost_reduction', 'play_for_free', 'ability_cost_reduction', 'play_from_discard_permission'];
 const isEnforced = (effect: any) => forbiddenActions(effect).length > 0 || allowsChallengingReady(effect);
 const nobody: Evaluator = () => false;
 
@@ -66,7 +60,7 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
     if (ability.type === 'triggered') return withEvent;
     if (ability.type === 'activated') return withoutEvent; // executeResolveEffect
     const continuous = ability.type === 'static'
-        && (ability.keyword || ability.effects?.some((e: any) => ['modify_stats', 'grant_keyword'].includes(e.type)));
+        && (ability.keyword || ability.effects?.some((e: any) => ['modify_stats', 'grant_keyword', ...COSTS].includes(e.type)));
     if (continuous) return withoutEvent;
     return ability.type === 'static' && ability.effects?.some(isEnforced) ? withSubject : nobody;
 }
@@ -74,7 +68,7 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
 /** Which code reads a condition written on an effect? */
 function effectEvaluator(ability: any, card: any, effect: any, topLevel: boolean): Evaluator {
     const isStatic = ability.type === 'static' && card.type !== 'Action';
-    if (['cost_reduction', 'shift_cost_reduction', 'play_for_free'].includes(effect.type)) return c => withoutEvent(c);
+    if (COSTS.includes(effect.type)) return withoutEvent;
     if (isStatic) {
         if (effect.type === 'conditional') return withoutEvent; // getModifiedMoveCost
         if (topLevel && ['modify_stats', 'grant_keyword'].includes(effect.type)) {

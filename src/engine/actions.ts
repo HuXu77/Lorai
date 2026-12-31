@@ -899,7 +899,7 @@ export class TurnManager {
         const extra = (this.game.state.activeEffects as any[])
             .filter(e => e.modificationType === 'modify_sing_cost' && e.targetCardIds?.includes(character.instanceId))
             .reduce((sum, e) => sum + (e.params?.amount ?? 0), 0);
-        return getSingingValueHelper(character) + extra;
+        return getSingingValueHelper(character) + extra + this.abilitySystem.getSingingBonus(character);
     }
     /*
         // 1. Check parsedEffects for Singer ability

@@ -236,7 +236,7 @@ export class AbilitySystemManager {
         if (!this.isGateOpen(ability, sourceCard, undefined, subject)) return false;
         const conditions = [ability.condition, effect?.condition].filter(Boolean);
         if (conditions.length === 0) return true;
-        const player = this.turnManager.game.getPlayer(sourceCard.ownerId);
+        const player = this.turnManager.game.state.players[sourceCard.ownerId];
         return conditions.every(condition => evaluateLegacyCondition(condition, {
             turnManager: this.turnManager, player, card: sourceCard, subject,
         }));
@@ -323,10 +323,45 @@ export class AbilitySystemManager {
         return this.staticEffectTargets(subject, effect.target, source);
     }
 
+    /** Effects of the wanted kind a card's own static abilities have right now, in whatever zone it is. */
+    *ownStaticEffects(card: any, wanted: (effect: any) => boolean): IterableIterator<[any, any]> {
+        for (const ability of card.parsedEffects ?? []) {
+            if (ability.type !== 'static') continue;
+            for (const effect of ability.effects ?? []) {
+                if (wanted(effect) && this.staticApplies(ability, effect, card)) yield [ability, effect];
+            }
+        }
+    }
+
+    /**
+     * "You may play characters from your discard. If you do, they enter play exerted.": the effect
+     * that lets this card be played from the discard now, if there is one.
+     */
+    playFromDiscard(card: any): any | undefined {
+        if (card.zone !== ZoneType.Discard) return undefined;
+        for (const [source, effect] of this.activeStaticEffects(e => e.type === 'play_from_discard_permission')) {
+            if (source.ownerId === card.ownerId && this.cardMatchesFilter(card, effect.filter, ctxOf(source))) return effect;
+        }
+        return undefined;
+    }
+
     /** "During challenges, your characters deal damage with their ⛉ instead of their ¤." */
     dealsDamageWithWillpower(card: any): boolean {
         return [...this.activeStaticEffects(e => e.type === 'deal_damage_with_willpower', card)]
             .some(([source, effect]) => this.staticEffectTargets(card, effect.target, source));
+    }
+
+    /** "Your characters named Stitch count as having +1 cost to sing songs." */
+    getSingingBonus(card: any): number {
+        return [...this.activeStaticEffects(e => e.type === 'modify_sing_cost', card)]
+            .filter(([source, effect]) => this.staticEffectTargets(card, effect.target, source))
+            .reduce((sum, [, effect]) => sum + effect.amount, 0);
+    }
+
+    /** "You may use this item's Shapeshift ability for free." */
+    isAbilityFree(card: any, ability: any): boolean {
+        return [...this.activeStaticEffects(e => e.type === 'ability_cost_reduction' && e.amount === 'free', card)]
+            .some(([source, effect]) => source === card && effect.abilityName.toLowerCase() === ability.abilityName?.toLowerCase());
     }
 
     /** May this character challenge that one even though it is ready? */
@@ -717,32 +752,19 @@ export class AbilitySystemManager {
             for (const ability of abilities) {
                 // Iterate through effects to find cost modifications
                 for (const effect of ability.effects) {
-                    // Handle cost_reduction effect type
-                    if (effect.type === 'cost_reduction') {
-                        // CRITICAL FIX: Check effect condition (e.g., presence of named character)
-                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, sourceCard)) {
-                            this.turnManager.logger.debug(`[AbilitySystem] Cost reduction condition not met for ${sourceCard.name}`);
-                            continue; // Skip if condition not met
-                        }
-                        // APP-612 batch 14: static "play" cost markers (Belle's House, Map of
-                        // Treasure Planet) parse the affected card type onto the marker target
-                        // (target.cardType) and the amount as `reduction`, NOT effect.filter/amount.
-                        // Left as-is, effect.filter is undefined → matchesFilter passes ALL cards, so
-                        // Belle's House wrongly reduced every card type. Derive from the marker.
-                        const { filter, amount } = this.resolveCostReductionParams(effect);
-                        // Check if this reduction applies to this card
-                        if (this.cardMatchesFilter(card, filter, ctxOf(sourceCard))) {
-                            modification -= amount;
-                            this.turnManager.logger.debug(`[AbilitySystem] Cost reduction: -${amount} from ${sourceCard.name}`);
-                        }
+                    if (effect.type === 'cost_reduction' && this.discountCovers(effect, card, sourceCard)
+                        && this.staticApplies(ability, effect, sourceCard)) {
+                        const reduction = this.discountAmount(effect, sourceCard);
+                        modification -= reduction;
+                        this.turnManager.logger.debug(`[AbilitySystem] Cost reduction: -${reduction} from ${sourceCard.name}`);
                     }
+                    // "You may play items named Microbots for free" (Yokai)
+                    if (effect.type === 'play_for_free' && (effect as any).filter && this.staticApplies(ability, effect, sourceCard)
+                        && this.cardMatchesFilter(card, (effect as any).filter, ctxOf(sourceCard))) return 0;
 
                     // Handle modify_stats with cost field (legacy format)
                     if (effect.type === 'modify_stats' && (effect as any).cost !== undefined) {
-                        // CRITICAL FIX: Check effect condition
-                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, sourceCard)) {
-                            continue;
-                        }
+                        if (!this.staticApplies(ability, effect, sourceCard)) continue;
                         if (this.cardMatchesFilter(card, (effect as any).filter, ctxOf(sourceCard))) {
                             const amount = (effect as any).cost || 1;
                             modification -= amount;
@@ -759,24 +781,18 @@ export class AbilitySystemManager {
         if (card.parsedEffects) {
             for (const ability of card.parsedEffects) {
                 if (ability.type !== 'static') continue;
-                if (!gateOpen(ability.gate, { turnManager: this.turnManager, player, card })) continue;
+                if (!this.staticApplies(ability, undefined, card)) continue;
 
                 for (const effect of ability.effects || []) {
                     // "If C, you may play this card for free" (Club Door)
-                    if (effect.type === 'play_for_free' && !effect.filter && !effect.target
-                        && (!effect.condition || this.evaluateCostCondition(effect.condition, player, card))) return 0;
+                    if (effect.type === 'play_for_free' && !effect.filter && !effect.target && !effect.payWith
+                        && this.staticApplies(ability, effect, card)) return 0;
 
-                    // Handle cost_reduction with presence condition (Tramp - Enterprising Dog)
-                    // "If you have a character named Lady in play, you pay 1 ⬡ less to play this character."
-                    if (effect.type === 'cost_reduction') {
-                        // Check condition (presence of named character)
-                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, card)) {
-                            this.turnManager.logger.debug(`[AbilitySystem] Self cost reduction condition not met for ${card.name}`);
-                            continue;
-                        }
-                        const amount = effect.amount || 1;
-                        modification -= amount;
-                        this.turnManager.logger.debug(`[AbilitySystem] Self cost reduction: -${amount} for ${card.name} (condition met)`);
+                    // "If you have a character named Lady in play, you pay 1 ⬡ less to play this character." (Tramp)
+                    if (effect.type === 'cost_reduction' && this.isOwnDiscount(effect) && this.staticApplies(ability, effect, card)) {
+                        const reduction = this.discountAmount(effect, card);
+                        modification -= reduction;
+                        this.turnManager.logger.debug(`[AbilitySystem] Self cost reduction: -${reduction} for ${card.name} (condition met)`);
                     }
 
                     if (effect.type === 'cost_reduction_per_character' && effect.appliesTo === 'self') {
@@ -834,7 +850,7 @@ export class AbilitySystemManager {
                     // Handle shift_cost_reduction effect type (cast to any for dynamic checking)
                     const effectAny = effect as any;
                     if (effectAny.type === 'shift_cost_reduction' && (!effectAny.onto || onto === sourceCard)) {
-                        if (effectAny.condition && !this.evaluateCostCondition(effectAny.condition, player, sourceCard)) {
+                        if (!this.staticApplies(ability, effectAny, sourceCard)) {
                             continue;
                         }
                         if (this.cardMatchesFilter(card, effectAny.filter, ctxOf(sourceCard))) {
@@ -855,7 +871,7 @@ export class AbilitySystemManager {
 
                 for (const effect of ability.effects || []) {
                     if (effect.type === 'shift_cost_reduction' && !effect.onto) {
-                        if (effect.condition && !this.evaluateCostCondition(effect.condition, player, card)) {
+                        if (!this.staticApplies(ability, effect, card)) {
                             continue;
                         }
                         const amount = effect.amount || 1;
@@ -911,7 +927,7 @@ export class AbilitySystemManager {
                     // Unwrap conditional markers (RLS Legacy: "If you have a character here, …").
                     if (effect?.type === 'conditional') {
                         const locOwner = this.turnManager.game.getPlayer(location.ownerId);
-                        if (effect.condition && !this.evaluateCostCondition(effect.condition, locOwner, location)) return;
+                        if (effect.condition && !this.legacyCondition(effect.condition, locOwner, location)) return;
                         effect = effect.effect;
                     }
                     if (!effect || (effect.type !== 'move_cost_reduction' && effect.type !== 'move_cost_modifier')) return;
@@ -962,11 +978,7 @@ export class AbilitySystemManager {
                                 // and we already scoped to sourceCard.ownerId === character.ownerId.
                                 : true;
                         if (!applies) continue;
-                        // NOTE: Raksha's `once_per_turn` cap is not enforced here — getModifiedMoveCost
-                        // is a pure calculator also used to DISPLAY cost, so it must not consume a
-                        // per-turn budget. The reduction correctly applies; capping it to one move per
-                        // turn is a movement-action concern tracked separately. It never over-reduces a
-                        // single move, only potentially discounts more than one move in a turn.
+                        if (!this.staticApplies(ability, effect, sourceCard)) continue;
                         const reduction = effect.reduction ?? effect.amount ?? 1;
                         modification -= reduction;
                     }
@@ -1329,36 +1341,21 @@ export class AbilitySystemManager {
         return !condition || this.legacyCondition(condition, player, card);
     }
 
-    /**
-     * Extract the (filter, amount) a `cost_reduction` effect actually applies with.
-     *
-     * Most static cost reductions carry `effect.filter` and `effect.amount`. The "play" cost
-     * markers (Belle's House, Map of Treasure Planet) instead put the affected card type on the
-     * marker target (`target.cardType`) and the amount in `reduction`. Reading `effect.filter`
-     * blind yields `undefined`, and `matchesFilter(card, undefined)` passes EVERY card — so the
-     * reduction leaked to all card types. Only marker targets contribute a filter here; a normal
-     * reduction with a real card target (not a marker) is untouched. Amount falls back to
-     * `reduction` then 1. See APP-612 batch 14.
-     */
-    private resolveCostReductionParams(effect: any): { filter: any, amount: number } {
-        let filter = effect.filter;
-        const tgt = effect.target;
-        if (tgt && typeof tgt === 'object' && tgt.type === 'play') {
-            filter = tgt.filter ?? (tgt.cardType ? { cardType: tgt.cardType } : filter);
-        }
-        const amount = effect.amount ?? effect.reduction ?? 1;
-        return { filter, amount };
+    /** Is this discount for the card that says it: "you pay 1 ⬡ less to play this character"? */
+    private isOwnDiscount({ filter, target }: any): boolean {
+        return target?.type === 'self' || !!filter?.self || (!filter && !target);
     }
 
-    /** Conditions on cost changes, like "If you have a character named Lady in play". */
-    private evaluateCostCondition(condition: any, player: any, sourceCard: any): boolean {
-        if (!condition) return true;
-        if (knowsLegacyCondition(condition, false)) return this.legacyCondition(condition, player, sourceCard);
+    /** Does a discount given by a card in play apply to playing this one? */
+    private discountCovers(effect: any, card: any, source: any): boolean {
+        const { filter, target } = effect;
+        // Any target but 'play' is something else you pay less for: moving to a location, the next card
+        if (this.isOwnDiscount(effect) || (target && target.type !== 'play')) return false;
+        return this.cardMatchesFilter(card, target ? target.filter ?? { cardType: target.cardType } : filter, ctxOf(source));
+    }
 
-        // Fails OPEN: Owl Island and Raksha still use types nothing evaluates (see the known-broken
-        // list in legacy-condition-guard.test.ts), and failing closed would kill their discounts.
-        this.turnManager.logger.debug(`[AbilitySystem] Unknown cost condition type: ${condition.type}`);
-        return true;
+    private discountAmount(effect: any, source: any): number {
+        return this.staticAmount(effect.amount ?? effect.reduction ?? 1, source);
     }
 
     /**

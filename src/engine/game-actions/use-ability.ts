@@ -58,6 +58,10 @@ export function activationCost(ability: any): ActivationCost {
     return cost;
 }
 
+/** What it costs right now: nothing while an effect lets the player use it for free (Maui's Fish Hook). */
+const costNow = (turnManager: TurnManager, card: CardInstance, ability: any): ActivationCost =>
+    turnManager.abilitySystem?.isAbilityFree(card, ability) ? {} : activationCost(ability);
+
 /** Boost has a key of its own, which the turn log and the UI also know it by. */
 const usedKey = (ability: any, abilityIndex: number) =>
     ability.keyword?.toLowerCase() === 'boost' ? 'boost' : `ability_${abilityIndex}`;
@@ -83,7 +87,7 @@ export function abilityProblem(turnManager: TurnManager, player: PlayerState, ca
     // 'on_start_turn' is for optional triggers handled manually
     if (!isActivated(ability) && ability.trigger !== 'on_start_turn') return 'it is not an activated ability';
     if (isOncePerTurn(ability) && usedThisTurn(turnManager, card, abilityIndex)) return 'already used this turn';
-    return whyUnpayable(turnManager, player, card, activationCost(ability));
+    return whyUnpayable(turnManager, player, card, costNow(turnManager, card, ability));
 }
 
 /** Why the player can't pay this cost now, or null if they can. */
@@ -122,7 +126,7 @@ export async function executeUseAbility(
     }
     const effect = card.parsedEffects![abilityIndex];
     const effectAny = effect as any;
-    const cost = activationCost(effect);
+    const cost = costNow(turnManager, card, effect);
     if (!card.meta) card.meta = {};
     if (!card.meta.usedAbilities) card.meta.usedAbilities = {};
 

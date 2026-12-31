@@ -2,6 +2,7 @@
 import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, ZoneType } from '../models';
+import { recordPaidMove } from '../conditions';
 import { moveCharacterToLocation } from './move-to-location';
 
 /**
@@ -60,6 +61,8 @@ export async function executeMove(
             costPaid++;
         }
     }
+
+    if (location.moveCost) recordPaidMove(turnManager, character);
 
     // Move character (the one sanctioned path, so CARD_MOVED_TO_LOCATION fires for the
     // "when this character moves to a location" triggers).

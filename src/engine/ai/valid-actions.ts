@@ -2,6 +2,7 @@ import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
+import { alternativeCost } from '../game-actions/alternative-cost';
 import { shiftOptions } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
@@ -72,11 +73,12 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     const isRestricted: typeof manager.abilitySystem.isRestricted = (action, subject, challenger) =>
         !!manager.abilitySystem?.isRestricted(action, subject, challenger);
 
-    player.hand.forEach(card => {
+    const playable = [...player.hand, ...player.discard.filter(card => manager.abilitySystem?.playFromDiscard(card))];
+    playable.forEach(card => {
         if (isRestricted('play', card)) return;
 
         const cost = manager.abilitySystem ? manager.abilitySystem.getModifiedCost(card, player) : card.cost;
-        if (cost <= readyInk) {
+        if (cost <= readyInk || (manager.abilitySystem && alternativeCost(manager, player, card))) {
             if (restrictedSongs && card.subtypes.includes('Song')) {
                 return; // Skip
             }
