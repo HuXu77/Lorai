@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Snapshot Tests for Card Visual Components
  * 

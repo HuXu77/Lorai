@@ -2,7 +2,7 @@
 # Every check a change needs before it is merged, with short output. Full logs: .checks/
 #   scripts/check.sh [seed]        types, lint, all unit tests, 300 random games
 #   scripts/check.sh quick <test files or folders>   types and those tests only
-cd "$(dirname "$0")/.." && mkdir -p .checks && rm -f .checks/*.log .checks/failed
+cd "$(dirname "$0")/.." && mkdir -p .checks && rm -f .checks/failed .checks/{types,lint,tests,tests1,tests2,tests3,games}.log
 run() { local n=$1; shift; "$@" > .checks/$n.log 2>&1 || { echo "FAILED: $n"; touch .checks/failed; } }
 run types npx tsc --noEmit -p . &
 if [ "$1" = quick ]; then
