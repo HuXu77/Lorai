@@ -22,7 +22,8 @@ test.describe('Where cards are played from, what it costs, and when', () => {
         await expect(play).toHaveCount(1); // the character, not the item
         await shot(gamePage, 'discard');
         await play.click();
-        await gamePage.page.getByTestId('play-card-button').first().click();
+        await expect(gamePage.page.getByTestId('card-action-menu')).not.toContainText('Inked');
+        await gamePage.clickAction('Play Card');
 
         await gamePage.expectCardInPlayState(goofy, 1);
         const { player1 } = (await gamePage.getEngineState()).players;
@@ -85,7 +86,7 @@ test.describe('Where cards are played from, what it costs, and when', () => {
         await gamePage.page.waitForTimeout(3000); // longer than the bot takes to begin
         expect((await gamePage.getEngineState()).turnPlayerId).toBe('player1');
 
-        await modal(gamePage).getByRole('button', { name: /^(no|decline|skip)/i }).first().click();
+        await modal(gamePage).getByRole('button', { name: /\bNo\b/ }).first().click();
         await expect.poll(async () => (await gamePage.getEngineState()).turnCount).toBeGreaterThan(1);
     });
 });

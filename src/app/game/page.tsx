@@ -1439,7 +1439,7 @@ function GamePageInner() {
             {actionMenuCard && yourPlayer && (
                 <CardActionMenu
                     card={actionMenuCard}
-                    hasInkedThisTurn={yourPlayer.inkedThisTurn || actionMenuCard.zone === ZoneType.Discard}
+                    hasInkedThisTurn={yourPlayer.inkedThisTurn || false}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
                     isYourTurn={isYourTurn}
                     modifiedCost={!gameEngine ? actionMenuCard.cost

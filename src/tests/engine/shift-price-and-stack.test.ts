@@ -47,6 +47,7 @@ describe('what shifting costs', () => {
         setReadyInk(6);
         const menu = shiftOptions(g.h.turnManager, g.me, card)!;
         expect([menu.cost, menu.costOnto(reading), menu.costOnto(other)]).toEqual([6, 6, 7]);
+        expect(menu.costOnto({ ...reading })).toBe(6); // the screen holds copies of the cards
         expect(offeredTargets(card)).toEqual([reading.instanceId]);
         expect(await shiftOnto(card, other)).toBe(false);
         expect(await paid(card, reading)).toBe(6);

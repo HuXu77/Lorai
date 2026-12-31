@@ -904,7 +904,7 @@ export class AbilitySystemManager {
                 for (const effect of ability.effects) {
                     // Handle shift_cost_reduction effect type (cast to any for dynamic checking)
                     const effectAny = effect as any;
-                    if (effectAny.type === 'shift_cost_reduction' && (!effectAny.onto || onto === sourceCard)) {
+                    if (effectAny.type === 'shift_cost_reduction' && (!effectAny.onto || onto?.instanceId === sourceCard.instanceId)) {
                         if (!this.staticApplies(ability, effectAny, sourceCard)) {
                             continue;
                         }
