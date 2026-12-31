@@ -1,31 +1,36 @@
 #!/usr/bin/env ts-node
 // @ts-nocheck
 
-const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
 const url = 'https://lorcanajson.org/files/current/en/allCards.json';
 const destPath = path.resolve(__dirname, '../../allCards.json');
+const tempPath = `${destPath}.download`;
 
-console.log(`Downloading allCards.json from ${url}...`);
+const countCards = (text) => {
+    const { cards } = JSON.parse(text);
+    if (!Array.isArray(cards)) throw new Error('no list of cards in the file');
+    return cards.length;
+};
 
-const file = fs.createWriteStream(destPath);
+/** The old file stays in place until the new one is known to be complete. */
+async function main() {
+    console.log(`Downloading allCards.json from ${url}...`);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`the server answered ${response.status}`);
+    const text = await response.text();
 
-https.get(url, (response) => {
-    if (response.statusCode !== 200) {
-        console.error(`Failed to get '${url}' (${response.statusCode})`);
-        response.resume();
-        return;
-    }
+    const newCount = countCards(text);
+    const oldCount = fs.existsSync(destPath) ? countCards(fs.readFileSync(destPath, 'utf-8')) : 0;
+    if (newCount < oldCount) throw new Error(`the download has ${newCount} cards, fewer than the ${oldCount} we have`);
 
-    response.pipe(file);
+    fs.writeFileSync(tempPath, text);
+    fs.renameSync(tempPath, destPath);
+    console.log(`Saved ${newCount} cards (before: ${oldCount}) to ${destPath}`);
+}
 
-    file.on('finish', () => {
-        file.close();
-        console.log(`Successfully downloaded and saved to ${destPath}`);
-    });
-}).on('error', (err) => {
-    fs.unlink(destPath, () => {});
-    console.error(`Error downloading file: ${err.message}`);
+main().catch((error) => {
+    console.error(`allCards.json was not changed: ${error.message}`);
+    process.exitCode = 1;
 });

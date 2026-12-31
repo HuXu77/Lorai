@@ -3,6 +3,7 @@ import { parseToAbilityDefinition } from '../../engine/ability-parser';
 import { activationCost, isActivated } from '../../engine/game-actions/use-ability';
 import type { ActivationCost } from '../../engine/models';
 import { clean } from './conditions/dropped-conditions';
+import { fixedGaps, isGap } from './hyperia-city-gaps';
 
 /**
  * Guard against an activated ability that is lost, or that costs less than it says. Everything before
@@ -86,7 +87,8 @@ describe('Every activated ability can be used, for what it prints', () => {
     }
 
     it('has no wrong cost that is not known', () => {
-        expect(Object.fromEntries(Object.entries(wrong).filter(([name]) => !(name in KNOWN_WRONG)))).toEqual({});
+        expect(Object.fromEntries(Object.entries(wrong).filter(([name]) => !(name in KNOWN_WRONG) && !isGap('cost', name)))).toEqual({});
+        expect(fixedGaps('cost', Object.keys(wrong)), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
         expect(Object.keys(KNOWN_WRONG).filter(name => !(name in wrong)), 'fixed: remove them from the list').toEqual([]);
     });
 

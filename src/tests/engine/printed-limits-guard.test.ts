@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseToAbilityDefinition } from '../../engine/ability-parser';
 import { ManualOverrides } from '../../engine/parsers/manual-overrides';
 import { clean, textUnits } from './conditions/dropped-conditions';
+import { fixedGaps, isGap } from './hyperia-city-gaps';
 
 /**
  * Guard against a printed limit that the parse has lost: "banish all opposing characters with 2 ¤ or
@@ -100,7 +101,9 @@ describe('Every limit a card prints is in what it parses to', () => {
     if (process.env.PRINT_LIMITS) process.stdout.write(`\n${lost.length} lost limits\n${lost.join('\n')}\n`);
 
     it('loses none that is not known', () => {
-        expect(lost.filter(limit => !(limit in KNOWN_LOST)), 'these cards hit more than they say').toEqual([]);
+        const cardOf = (limit: string) => limit.slice(0, limit.lastIndexOf(': '));
+        expect(lost.filter(limit => !(limit in KNOWN_LOST) && !isGap('limit', cardOf(limit))), 'these cards hit more than they say').toEqual([]);
+        expect(fixedGaps('limit', lost.map(cardOf)), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
         expect(Object.keys(KNOWN_LOST).filter(limit => !lost.includes(limit)), 'fixed: remove them from the list').toEqual([]);
     });
 
