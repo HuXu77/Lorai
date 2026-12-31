@@ -13,7 +13,7 @@ import { GameEvent } from '../abilities/events';
 import { isForbiddenByActiveEffect, KEYWORD_RULES, keywordRules, restrictsChallenger } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 import { checkBanishment } from './banishment';
-import { payInk, readyInk } from '../game-actions/pay-ink';
+import { payableInk, payInk } from '../game-actions/pay-ink';
 
 /**
  * Why `attacker` can't challenge `target` right now, or undefined if it can. The one check:
@@ -47,7 +47,7 @@ function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstanc
     if (keyword) return `${attacker.name} has ${keyword} and can't challenge.`;
     if (isChallengeForbidden(turnManager, attacker, target)) return `${attacker.name} can't challenge ${target.name}.`;
     const price = abilitySystem.priceOf('challenge', attacker);
-    if (price > readyInk(game.getPlayer(attacker.ownerId))) return `${attacker.name} can't challenge unless you pay ${price} ⬡.`;
+    if (price > payableInk(game.getPlayer(attacker.ownerId))) return `${attacker.name} can't challenge unless you pay ${price} ⬡.`;
     // Alert: "can challenge as if they had Evasive"
     if (hasKeyword(turnManager, target, 'evasive') && !hasKeyword(turnManager, attacker, 'evasive') && !hasKeyword(turnManager, attacker, 'alert')) {
         return `${target.name} has Evasive and can only be challenged by characters with Evasive or Alert.`;
@@ -141,7 +141,7 @@ async function resolveChallenge(
         defenderName: target.fullName || target.name
     });
 
-    payInk(player, abilitySystem.priceOf('challenge', attacker));
+    await payInk(turnManager, player, abilitySystem.priceOf('challenge', attacker), { card: attacker });
 
     // Exert Attacker
     attacker.ready = false;

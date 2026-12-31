@@ -8,6 +8,7 @@ import { banishCard, healCharacter, holdBanishmentChecks, releaseBanishmentCheck
 import { chooseAndDiscard, discardCards, randomCards } from './discard';
 import { putCardUnder } from './put-card-under';
 import { evaluateCondition } from './recalculate';
+import { payableInk, payInk } from '../game-actions/pay-ink';
 
 /**
  * Validate if a target can be chosen by the source player (checks Ward)
@@ -1046,20 +1047,13 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
         const cost = 2; // Usually specific
         // Check ink
-        const readyInk = player.inkwell.filter(i => i.ready).length;
-        if (readyInk < cost) {
+        if (payableInk(player) < cost) {
             turnManager.logger.debug("Not enough ink");
             return;
         }
 
         // Pay
-        let paid = 0;
-        for (const ink of player.inkwell) {
-            if (ink.ready && paid < cost) {
-                ink.ready = false;
-                paid++;
-            }
-        }
+        await payInk(turnManager, player, cost, { card: sourceCard, abilityName: effect.abilityName });
 
         // Return
         moveCardToZone(player, card, ZoneType.Hand);
@@ -1413,28 +1407,19 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
     // Optional Pay Ink to Draw (Webby's Diary)
     else if (effect.action === 'optional_pay_ink_to_draw') {
         const inkCost = effect.params?.inkCost || 1;
-        const payInk = payload?.payInk;
-
-        if (!payInk) {
+        if (!payload?.payInk) {
             turnManager.logger.debug(`[${player.name}] Chose not to pay ink.`);
             return;
         }
 
         // Check if player has enough ready ink
-        const readyInk = player.inkwell.filter(c => c.ready).length;
-        if (readyInk < inkCost) {
-            turnManager.logger.debug(`[${player.name}] Not enough ink. Need ${inkCost}, have ${readyInk}`);
+        if (payableInk(player) < inkCost) {
+            turnManager.logger.debug(`[${player.name}] Not enough ink. Need ${inkCost}, have ${payableInk(player)}`);
             return;
         }
 
         // Pay ink cost
-        let paid = 0;
-        for (const ink of player.inkwell) {
-            if (ink.ready && paid < inkCost) {
-                ink.ready = false;
-                paid++;
-            }
-        }
+        await payInk(turnManager, player, inkCost, { card: sourceCard, abilityName: effect.abilityName });
 
         // Draw card
         if (player.deck.length > 0) {

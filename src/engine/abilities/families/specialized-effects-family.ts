@@ -6,6 +6,7 @@ import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { GameEvent } from '../events';
 import { chooseAndDiscard, discardCards, effectsCanDiscard } from '../../effects/discard';
+import { payableInk, payInk } from '../../game-actions/pay-ink';
 
 /**
  * Specialized Effects Family Handler
@@ -360,23 +361,16 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     await this.executor.execute(effect.effect, context);
                     break;
                 }
-                const cost = effect.cost || 0;
+                // Costs that aren't ⬡ are not paid yet (Roller Bob - Sid's Toy)
+                const cost = typeof effect.cost === 'number' ? effect.cost : 0;
 
-                // 1. Check if player has enough ready ink. If it is optional, execute() has asked already.
-                const readyInk = player.inkwell.filter((c: any) => c.ready);
-                if (readyInk.length < cost) {
-                    this.turnManager.logger.info(`[Specialized] 💰 Not enough ready ink to pay ${cost}.Available: ${readyInk.length} `);
+                // If it is optional, execute() has asked already.
+                if (payableInk(player) < cost) {
+                    this.turnManager.logger.info(`[Specialized] 💰 Not enough ink to pay ${cost}. Available: ${payableInk(player)}`);
                     return;
                 }
+                await payInk(this.turnManager, player, cost, context);
 
-                // 2. Exert ink
-                this.turnManager.logger.info(`[Specialized] 💰 Paying ${cost} ink to resolve effect...`);
-                // Exert the first N ready ink cards
-                for (let i = 0; i < cost; i++) {
-                    readyInk[i].ready = false;
-                }
-
-                // 3. Resolve inner effect
                 if (effect.effect) {
                     const executor = this.turnManager.abilitySystem?.executor;
                     if (executor) {

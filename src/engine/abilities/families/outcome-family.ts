@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import { outcomeCards, recordOutcome } from '../../conditions/outcome';
+import { payableInk, payInk } from '../../game-actions/pay-ink';
 
 /**
  * Effects that act on what an earlier step of the same ability did ("play THAT card for free"),
@@ -103,12 +104,11 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
     private async unless(effect: any, context: GameContext): Promise<void> {
         const [card] = await this.resolveTargets(effect.ownerOf, context);
         const player = card && this.turnManager.game.getPlayer(card.ownerId);
-        const ink = player?.inkwell.filter((c: any) => c.ready) ?? [];
-        if (player && (!effect.ink || ink.length >= effect.ink)) {
+        if (player && payableInk(player) >= (effect.ink ?? 0)) {
             const theirs = this.asPlayer(context, player);
             const question = effect.question ?? `Pay ${effect.ink} ⬡? If you don't: ${context.abilityText ?? 'the effect happens'}`;
             if (await this.mayI({ optional: true }, theirs, question)) {
-                ink.slice(0, effect.ink ?? 0).forEach((c: any) => { c.ready = false; });
+                await payInk(this.turnManager, player, effect.ink ?? 0, theirs);
                 if (effect.avoidBy) await this.executor.execute(effect.avoidBy, theirs);
                 return;
             }
