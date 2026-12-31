@@ -195,7 +195,8 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
             // §5/B1 (2026-08-17): migrated verbatim from executor.ts. The controlling player gains
             // lore (amount may be an expression, so it goes through the executor's conditionEvaluator).
             case 'gain_lore': {
-                const amount = this.executor.conditionEvaluator.evaluateExpression(effect.amount, context);
+                const lore = this.loreAmount(effect, context);
+                const amount = typeof lore === 'number' ? lore : await lore;
                 const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
                 const gaining: any[] = effect.target?.type === 'all_players'
                     ? Object.values(this.turnManager.game.state.players) : [player];
@@ -212,8 +213,9 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
             // (floored at 0). `lose_lore` and `lore_loss` are two parser spellings of the same effect.
             case 'lose_lore':
             case 'lore_loss': {
+                const lore = this.loreAmount(effect, context);
+                const amount = typeof lore === 'number' ? lore : await lore;
                 const targets = await this.resolveTargets(effect.target, context);
-                const amount = effect.amount;
                 targets.forEach((target: any) => {
                     if (target.lore !== undefined && !this.turnManager.abilitySystem?.isRestricted?.('lose_lore', target)) {
                         target.lore = Math.max(0, target.lore - amount);
@@ -227,6 +229,20 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.warn(`[DrawLore] Unhandled draw/lore effect: ${effect.type}`);
                 break;
         }
+    }
+
+    /**
+     * How much lore. "Equal to their ◊" and "equal to the damage on chosen character of yours, to a
+     * maximum of 4" ask for the character first: `amount.of`, or for a gain the effect's target.
+     * A promise only when there is something to ask: some callers do not wait for a plain gain.
+     */
+    private loreAmount(effect: any, context: GameContext): number | Promise<number> {
+        const { amount } = effect;
+        if (amount?.type !== 'stat_of_target') {
+            return this.executor.conditionEvaluator.evaluateExpression(amount, context);
+        }
+        return this.resolveTargets(amount.of ?? effect.target, context).then(([card]) =>
+            Math.min(Math.max(0, card?.[amount.stat] ?? 0), amount.max ?? Infinity));
     }
 
     /**

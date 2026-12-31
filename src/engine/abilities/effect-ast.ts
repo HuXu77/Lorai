@@ -157,6 +157,7 @@ export type TargetAST =
     | { type: 'each_opposing_character' }
     | { type: 'all_friendly_characters' }
     | { type: 'each_opponent' }
+    | { type: 'opponents_with_more_lore' }
     | { type: 'opponent' }
     | { type: 'top_card_of_deck' }
     | { type: 'trigger_card' }
@@ -573,6 +574,8 @@ export type EffectAST =
     | { type: 'put_that_card', step: OutcomeStep, destination: 'hand' | 'bottom', optional?: boolean }
     | { type: 'repeat_while', condition: OutcomeCondition, effect: EffectAST } // "… and repeat this effect"
     | { type: 'for_owner_of', step: OutcomeStep, effect: EffectAST }
+    | { type: 'opponent_does', effect: EffectAST }
+    | { type: 'remove_keyword', keyword: string, target: TargetAST, duration?: string }
     | { type: 'opponent_discard_to_deck_bottom', amount: number }
     | { type: 'for_each', variable: string, source?: TargetAST, in?: TargetAST, effect: EffectAST }
     | { type: 'area_effect', target: TargetAST }

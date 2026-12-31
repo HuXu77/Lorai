@@ -36,9 +36,9 @@ const UNHANDLED: string[] = [
     'opponent_chooses_and_exerts', 'opponent_deck_to_inkwell', 'opponent_discard_random',
     'opponent_distribute_characters', 'play_action_from_discard_then_bottom_deck', 'play_from_under_card',
     'prevent_quest', 'put_cards_under_to_inkwell', 'put_damage_counter', 'put_under_card', 'ramp',
-    'ready_character', 'remove_keyword', 'return_from_inkwell', 'return_to_hand_to_reduce_cost',
-    'reveal_and_put_filtered', 'reveal_until', 'rule_modification', 'shuffle_from_discard_to_deck',
-    'stat_modification_unless_pay', 'steal_card', 'tutor_card', 'tutor_reveal_shuffle_on_top',
+    'ready_character', 'return_from_inkwell', 'return_to_hand_to_reduce_cost', 'reveal_and_put_filtered',
+    'reveal_until', 'rule_modification', 'shuffle_from_discard_to_deck', 'stat_modification_unless_pay',
+    'steal_card', 'tutor_card', 'tutor_reveal_shuffle_on_top',
 ];
 
 /** ⚠️ Have a branch, but it only logs "(stub)". */

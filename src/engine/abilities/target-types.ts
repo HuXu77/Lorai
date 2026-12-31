@@ -144,6 +144,7 @@ export const IMPLEMENTED_TARGET_TYPES: ReadonlySet<string> = new Set([
     'all_players',
     'chosen_opponent',
     'each_opponent',
+    'opponents_with_more_lore',
     'each_player',
     'opponent',
     'player',

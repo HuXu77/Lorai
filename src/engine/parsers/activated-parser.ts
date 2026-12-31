@@ -1,5 +1,5 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
-import { parseStaticEffects } from './static-effect-parser';
+import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
 import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parsePutUnderItemAction, parsePlayFromUnderItemAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
@@ -1473,6 +1473,10 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             }
         });
     }
+
+    // "⟳, 1 ⬡ — Chosen character of yours gains Evasive until the start of your next turn." The
+    // fallback below takes a keyword grant for a static ability, which nobody can use.
+    if (effects.length === 0 && costs.length > 0) effects.push(...parseTemporaryKeywords(effectText));
 
     // Fallback to static effects parser
     // ONLY if we have costs (explicit activated ability) OR it's an Action card (implicit activated/triggered)

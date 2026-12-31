@@ -304,6 +304,12 @@ export class AbilitySystemManager {
                 total += effect.amount ?? Number(/\d+/.exec(effect.keyword)?.[0] ?? 0);
             }
         }
+        // "Gains Challenger +2 this turn"
+        for (const e of (this.turnManager.game?.state?.activeEffects ?? []) as any[]) {
+            if (e.modificationType === 'grant_keyword' && e.targetCardIds?.includes(card.instanceId)) {
+                total += Number(/^challenger \+(\d+)/i.exec(e.params?.keyword)?.[1] ?? 0);
+            }
+        }
         return total;
     }
 
@@ -1279,6 +1285,10 @@ export class AbilitySystemManager {
 
                 if (effect.type === 'grant_keyword' && effect.keyword) {
                     keywords.add(effect.keyword);
+                }
+                // The form an effect that says "gains Evasive this turn" leaves (stat-family).
+                if ((e as any).modificationType === 'grant_keyword' && (e as any).params?.keyword) {
+                    keywords.add((e as any).params.keyword);
                 }
             }
         }

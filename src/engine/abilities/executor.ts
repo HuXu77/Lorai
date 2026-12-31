@@ -276,7 +276,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
-    for_owner_of: 'outcome', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
+    for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat', opponent_discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -1632,10 +1632,7 @@ export class EffectExecutor {
         // Ward: an opponent cannot choose a character with Ward. Unified on
         // `hasAbilityKeyword` — the preset/mock paths used `keywords.includes('Ward')`, which
         // missed Ward carried in keywordAbilities.
-        const isOpponent = context.player.id !== card.ownerId;
-        if (isOpponent && hasAbilityKeyword(card, 'ward')) return false;
-
-        return true;
+        return !this.opponentCannotChoose(card, context);
     }
 
     /**
@@ -1752,7 +1749,10 @@ export class EffectExecutor {
 
     /** An opponent cannot *choose* a character with Ward. (Ward never blocks group effects.) */
     private opponentCannotChoose(card: any, context: GameContext): boolean {
-        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward');
+        return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward')
+            // "Jafar's locations lose Ward" (Destructive Misstep)
+            && !this.turnManager?.game?.state?.activeEffects?.some((e: any) => e.modificationType === 'lose_keyword'
+                && /^ward$/i.test(e.params?.keyword) && e.targetCardIds?.includes(card.instanceId));
     }
 
     /**
@@ -2130,7 +2130,10 @@ export class EffectExecutor {
                     return [];
                 }
                 return [context.player];
-            case 'all_opponents':
+            case 'opponents_with_more_lore':
+                // "each opponent with more lore than you" (Prince John, Lady Tremaine)
+                return Object.values(this.turnManager?.game.state.players ?? {})
+                    .filter((p: any) => p.id !== context.player.id && p.lore > context.player.lore);
             case 'each_player':
             case 'all_players':
                 // Returns all players (for effects like "Each player discards their hand...")
@@ -2444,6 +2447,7 @@ export class EffectExecutor {
                 );
                 return [];
             }
+            case 'all_opponents':
             case 'each_opponent':
             case 'opponent':
                 // Return all opponents or single opponent

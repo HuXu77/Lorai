@@ -24,6 +24,12 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'for_owner_of':
                 await this.forOwnerOf(effect, context);
                 break;
+            case 'opponent_does': {
+                // "The Illumineers may choose and banish …": the opponent makes the choices.
+                const opponent = this.getOpponent(context.player.id);
+                if (opponent) await this.executor.execute(effect.effect, { ...context, player: opponent });
+                break;
+            }
             case 'repeat_while':
                 await this.repeatWhile(effect, context);
                 break;
