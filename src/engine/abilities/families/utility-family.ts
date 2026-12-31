@@ -3,6 +3,7 @@ import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone, takeCardFromTop } from '../../state';
 import { inTurnOrder } from '../../effects/discard';
+import { recordOutcome } from '../../conditions/outcome';
 import { getInkDrops } from '../../effects/ink-drops';
 
 /**
@@ -93,11 +94,14 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`[Utility] 🎨 Gained ${inkAmount} ink`);
                 break;
 
-            case 'get_ink_drops':
-                for (const who of await this.executor.resolvePlayerTargets(effect.target, context)) {
-                    await getInkDrops(this.turnManager, who, effect.amount, card);
+            case 'get_ink_drops': {
+                let got = 0;
+                for (const who of inTurnOrder(this.turnManager, await this.executor.resolvePlayerTargets(effect.target, context))) {
+                    if (await getInkDrops(this.turnManager, who, effect.amount, card)) got += effect.amount;
                 }
+                recordOutcome(context, 'got_ink_drops', [], got);
                 break;
+            }
 
             case 'lore':
                 // Gain lore directly

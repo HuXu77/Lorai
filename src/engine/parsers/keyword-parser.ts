@@ -202,6 +202,8 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
             const cost = costNum;
             // "Shift: Discard a song card": no ink, but not free (see shiftDiscard)
             const discard = parseDiscardedCards(costText?.match(/^discard (.+?)\.?$/i)?.[1] ?? '');
+            // "Shift Remove 2 ink drops" (see shiftDrops)
+            const drops = costText?.match(/^remove (\d+) ink drops?\.?$/i)?.[1];
             
             console.error(`[SHIFT PARSER] Matched: ${match[0]}, variantPrefix: ${variantPrefix}, shiftType: ${shiftType}, cost: ${cost}`);
 
@@ -212,6 +214,7 @@ export function parseKeywords(text: string, card: Card, abilities: AbilityDefini
                 keyword: shiftType,
                 value: cost,
                 ...(discard && { discard }),
+                ...(drops && { inkDrops: Number(drops) }),
                 effects: [{
                     type: shiftType,
                     cost

@@ -29,8 +29,10 @@ export interface PartialGate {
 /** What starts the ability: "⟳, 1 ⬡ — " or "Whenever this character quests, ". */
 const LEAD = /^(?:[^.•]*? ?[—–] ?|(?:(?:During|Once) [^,.]+, )?(?:When|Whenever|At the) [^,.]+, )?/i;
 
-/** "you may deal 1 damage to chosen character. If C, deal 2 damage instead": add "you may" and whom it hits. */
+/** "you may deal 1 damage to chosen character. If C, deal 2 damage instead": add "you may" and whom it hits. The same for what happens to cards looked at. */
 function completeTarget(branch: string, other: string): string {
+    const looked = /^look at the top \d+ cards of your deck$/i; // Intense Research
+    if (looked.test(branch)) return other.replace(/^look at the top \d+ cards of your deck/i, branch);
     const amount = /^(deal|remove up to) \d+ damage$/i.exec(branch);
     const target = amount && other.match(new RegExp(`^(you may )?${amount[1]} \\d+ damage( (?:to|from) .+)$`, 'i'));
     return target ? (target[1] ?? '') + branch + target[2] : branch;

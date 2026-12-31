@@ -326,11 +326,12 @@ export class EventBus {
     }
 
     /**
-     * Unregister all abilities for a card (when it leaves play)
+     * Unregister all abilities for a card (when it leaves play), except "whenever … this turn" that it has
+     * already set up (`anywhere`): that goes on without it.
      */
     unregister(card: any): void {
         this.listeners.forEach(listeners => {
-            const toRemove = Array.from(listeners).filter(l => l.card === card);
+            const toRemove = Array.from(listeners).filter(l => l.card === card && !(l.ability as any).anywhere);
             toRemove.forEach(l => listeners.delete(l));
         });
     }

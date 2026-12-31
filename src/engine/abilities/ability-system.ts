@@ -1475,6 +1475,8 @@ export class AbilitySystemManager {
                 break;
             case 'all_opposing_items':
                 return !sameOwner && card.type === 'Item';
+            case 'all_items':
+                return (sameOwner || !(targetSpec.mine || filter.mine)) && card.type === 'Item' && this.cardMatchesFilter(card, filter, ctxOf(sourceCard));
             case 'challenging_character':
                 return card.instanceId === this.turnManager.game.state.challenge?.attackerId;
             case 'your_locations':
