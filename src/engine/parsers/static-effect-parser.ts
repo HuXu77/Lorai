@@ -3317,7 +3317,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'force_quest',
             duration: 'next_turn',
-            target: { type: 'chosen_character', filter: { opponent: true } }
+            target: { type: 'same_target' }
         });
         return effects;
     }

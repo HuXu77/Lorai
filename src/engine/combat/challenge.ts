@@ -10,7 +10,7 @@
 import { moveCardToZone, PlayerState } from '../state';
 import { CardInstance, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
-import { forbiddenActions, restrictsChallenger } from '../abilities/static-restrictions';
+import { isForbiddenByActiveEffect, KEYWORD_RULES, keywordRules, restrictsChallenger } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 import { checkBanishment } from './banishment';
 
@@ -42,6 +42,8 @@ function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstanc
     if (target.ready && target.type === 'Character'
         && !attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters')
         && !abilitySystem.canChallengeReady(attacker, target)) return `${target.name} is ready and cannot be challenged.`;
+    const keyword = keywordRules(abilitySystem, attacker).find(k => KEYWORD_RULES[k].cant === 'challenge');
+    if (keyword) return `${attacker.name} has ${keyword} and can't challenge.`;
     if (isChallengeForbidden(turnManager, attacker, target)) return `${attacker.name} can't challenge ${target.name}.`;
     // Alert: "can challenge as if they had Evasive"
     if (hasKeyword(turnManager, target, 'evasive') && !hasKeyword(turnManager, attacker, 'evasive') && !hasKeyword(turnManager, attacker, 'alert')) {
@@ -51,11 +53,7 @@ function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstanc
 }
 
 function hasKeyword(turnManager: TurnManager, card: CardInstance, wanted: 'rush' | 'evasive' | 'alert' | 'bodyguard'): boolean {
-    if (turnManager.abilitySystem.getLostKeywords(card).includes(wanted)) return false;
-    const keywords = turnManager.abilitySystem.getModifiedKeywords(card, turnManager.game.getPlayer(card.ownerId));
-    return [...(card.keywords ?? []), ...keywords].some(k => k.toLowerCase() === wanted) // grants are written in either case
-        // Written into an ability's effects, which getModifiedKeywords does not read
-        || !!card.parsedEffects?.some((e: any) => e.type === 'static' && e.effects?.some((ef: any) => ef.type === wanted));
+    return turnManager.abilitySystem.hasKeyword(card, wanted);
 }
 
 /** Does an effect ("can't challenge", "can't be challenged") forbid this challenge? */
@@ -64,12 +62,8 @@ function isChallengeForbidden(turnManager: TurnManager, attacker: CardInstance, 
     return abilitySystem.isRestricted('challenge', attacker)
         || abilitySystem.isRestricted('be_challenged', target, attacker)
         // Those with a duration ("… until the start of your next turn") are kept on the game, by card
-        || (game.state.activeEffects as any[]).some(effect => {
-            const forbids = forbiddenActions({ ...effect, duration: undefined });
-            const covers = (card: CardInstance) => !!effect.targetCardIds?.includes(card.instanceId);
-            return (forbids.includes('challenge') && covers(attacker))
-                || (forbids.includes('be_challenged') && covers(target) && restrictsChallenger(effect, attacker));
-        });
+        || isForbiddenByActiveEffect(game.state, 'challenge', attacker)
+        || isForbiddenByActiveEffect(game.state, 'be_challenged', target, effect => restrictsChallenger(effect, attacker));
 }
 
 /**

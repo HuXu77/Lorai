@@ -26,11 +26,12 @@ export default function ActiveEffectsPanel({ activeEffects, currentTurn }: Activ
     if (!activeEffects || activeEffects.length === 0) return null;
 
     // Group effects by type for display
-    const restrictions = activeEffects.filter(e => e.type === 'restriction');
+    const isRestriction = (e: ContinuousEffect) => e.type === 'restriction' || !!e.restrictionType;
+    const restrictions = activeEffects.filter(isRestriction);
     const statMods = activeEffects.filter(e => e.type === 'stat_modification' || e.type === 'modify_stats');
     const abilityGrants = activeEffects.filter(e => e.type === 'ability_grant');
-    const other = activeEffects.filter(e =>
-        !['restriction', 'stat_modification', 'modify_stats', 'ability_grant'].includes(e.type)
+    const other = activeEffects.filter(e => !isRestriction(e) &&
+        !['stat_modification', 'modify_stats', 'ability_grant'].includes(e.type)
     );
 
     const formatRestriction = (effect: ContinuousEffect) => {
@@ -101,6 +102,10 @@ function getRestrictionText(restrictionType: string): string {
             return "Character can't quest";
         case 'cant_challenge':
             return "Character can't challenge";
+        case 'must_challenge':
+            return 'Character must challenge if able';
+        case 'force_quest':
+            return 'Character must quest if able';
         case 'cant_sing':
             return "Character can't sing songs";
         default:
@@ -112,6 +117,8 @@ function formatDuration(duration: string): string {
     switch (duration) {
         case 'next_turn_start':
             return 'until your next turn';
+        case 'next_turn':
+            return 'during their next turn';
         case 'end_of_turn':
             return 'this turn';
         case 'while_active':

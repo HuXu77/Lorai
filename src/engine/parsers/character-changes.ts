@@ -42,7 +42,7 @@ function parseWho(who: string): any | null {
         return { type: 'all_characters', filter: { mine: true, ...(m[1] && { other: true }), ...(m[2] && { subtypes: [m[2]] }) } };
     }
     if (/^this (?:character|location)$/i.test(who)) return { type: 'self' };
-    if (/^opposing characters$/i.test(who)) return { type: 'all_opposing_characters' };
+    if ((m = who.match(/^opposing (damaged )?characters$/i))) return { type: 'all_opposing_characters', ...(m[1] && { filter: { damaged: true } }) };
     // The character the trigger is about: "Whenever you play a character, they gain …"
     if (PRONOUN.test(who)) return { type: 'trigger_source' };
     return null;

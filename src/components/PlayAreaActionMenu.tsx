@@ -12,6 +12,8 @@ interface PlayAreaActionMenuProps {
     /** Card was just played and can't act (drying) */
     isDrying?: boolean;
     /** Opponent's exerted characters that can be challenged */
+    /** Why this character can't quest right now (TurnManager.questProblem). */
+    questProblem?: string;
     challengeTargets: CardInstance[];
     /** Available ink (ready inkwell cards) for Boost */
     availableInk?: number;
@@ -33,6 +35,7 @@ export default function PlayAreaActionMenu({
     card,
     isYourTurn,
     isDrying = false,
+    questProblem,
     challengeTargets,
     availableInk = 0,
     currentTurn = 0,
@@ -56,12 +59,10 @@ export default function PlayAreaActionMenu({
     const hasRush = hasAbilityKeyword(card, 'rush');
     const hasReckless = hasAbilityKeyword(card, 'reckless');
 
-    // Card cannot act if it's drying (just played this turn), unless it has Rush (for challenging only)
-    const canQuest = isCharacter && isReady && isYourTurn && !isDrying && (card.lore || 0) > 0 && !hasReckless;
-
-    // Challenge logic: Ready + Turn + (Not Drying OR Rush) + Targets + Strength > 0
-    // Note: Reckless "must challenge if able" doesn't force the click, but enables it.
-    const canChallenge = isCharacter && isReady && isYourTurn && (!isDrying || hasRush) && challengeTargets.length > 0 && (card.strength || 0) > 0;
+    // What the engine refuses comes in as `questProblem` and `challengeTargets`. Nothing more may be
+    // held back here: a 0-lore or 0-strength character can still be one that must quest or challenge.
+    const canQuest = isCharacter && isReady && isYourTurn && !isDrying && !questProblem;
+    const canChallenge = isCharacter && isReady && isYourTurn && challengeTargets.length > 0;
 
     const boostCost = getBoostCost(card);
     const hasBoostUsedThisTurn = card.meta?.usedAbilities?.boost === currentTurn;
@@ -263,7 +264,7 @@ export default function PlayAreaActionMenu({
                                                     ? 'Must be Ready to Quest'
                                                     : !isYourTurn
                                                         ? 'Not Your Turn'
-                                                        : 'Cannot Quest'}
+                                                        : questProblem ? `🚫 ${questProblem}` : 'Cannot Quest'}
                                     </button>
                                 )
                             )}

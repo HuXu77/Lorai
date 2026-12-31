@@ -3,7 +3,6 @@ import { PlayerState } from '../state';
 import { CardInstance, ZoneType, ActivationCost, GameAction, ActionType, CardType } from '../models';
 import { banishable, discardable } from '../game-actions/use-ability';
 import { canShift } from '../turn-manager/card-play-helpers';
-import { hasAbilityKeyword } from '../../utils/ability-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
     // CRITICAL: If game is already over, no actions are valid
@@ -20,8 +19,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     const opponentId = Object.keys(manager.game.state.players).find(id => id !== playerId);
     const opponent = opponentId ? manager.game.getPlayer(opponentId) : null;
 
-    // 0. Pass Turn and Concede (Always Valid)
-    actions.push({ type: ActionType.PassTurn, playerId });
+    // 0. Concede, and Pass Turn unless a character must still quest or challenge (offered below)
+    if (!manager.passProblem(playerId)) actions.push({ type: ActionType.PassTurn, playerId });
     actions.push({ type: ActionType.Concede, playerId });
 
     // 1. Ink Card
@@ -122,65 +121,20 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     });
 
     // 3. Quest
-    // Check if opponent has any exerted characters (for Reckless check)
-    const opponentHasExertedTargets = opponent && opponent.play.some(c => !c.ready && c.type === 'Character');
-
     player.play.forEach(card => {
-        // Must be ready and dry
-        const isDry = card.turnPlayed < manager.game.state.turnCount;
-        if (!card.ready || !isDry) return;
-
-        // Reckless keyword: Cannot quest if there's a valid challenge target
-        const hasReckless = card.meta?.hasReckless || hasAbilityKeyword(card, 'reckless');
-
-        if (hasReckless && opponentHasExertedTargets) {
-            // Reckless characters must challenge if able, skip quest action
-            return;
-        }
-
-        if (isRestricted('quest', card)) return;
-
-        actions.push({ type: ActionType.Quest, playerId, cardId: card.instanceId });
+        if (!manager.questProblem(card)) actions.push({ type: ActionType.Quest, playerId, cardId: card.instanceId });
     });
 
     // 4. Challenge
-    const restrictedChallenge = manager.game.state.activeEffects.some(e => {
-        if (e.restrictionType !== 'cant_challenge') return false;
-        const sourceOwnerId = Object.keys(manager.game.state.players).find(pid =>
-            manager.game.state.players[pid].play.some(c => c.instanceId === e.sourceCardId)
-        );
-        if (!sourceOwnerId) return false;
-
-        if (e.target === 'all') return true;
-        if (e.target === 'self' && sourceOwnerId === playerId) return true;
-        if (e.target === 'opponent' && sourceOwnerId !== playerId) return true;
-        return false;
-    });
-
-    if (opponent && !restrictedChallenge) {
-        // Rush keyword allows challenging on the turn played (bypasses dry-ink rule)
-        const readyAttackers = player.play.filter(c => {
-            if (!c.ready) return false;
-            const isDry = c.turnPlayed < manager.game.state.turnCount;
-            const hasRush = c.keywords?.includes('Rush') ||
-                c.parsedEffects?.some((e: any) => e.keyword === 'rush' || e.type === 'rush');
-            return isDry || hasRush;
+    player.play.forEach(attacker => opponent?.play.forEach(target => {
+        if (!manager.canChallenge(attacker, target)) return;
+        actions.push({
+            type: ActionType.Challenge,
+            playerId,
+            cardId: attacker.instanceId,
+            targetId: target.instanceId
         });
-        const targets = opponent.play.filter(c => c.type === 'Character' || c.type === CardType.Location);
-
-        readyAttackers.forEach(attacker => {
-            targets.forEach(target => {
-                if (!manager.canChallenge(attacker, target)) return;
-
-                actions.push({
-                    type: ActionType.Challenge,
-                    playerId,
-                    cardId: attacker.instanceId,
-                    targetId: target.instanceId
-                });
-            });
-        });
-    }
+    }));
 
     // 5. Sing Song
     // Characters with cost >= 3 (or Singer N keyword) can exert to sing songs from hand

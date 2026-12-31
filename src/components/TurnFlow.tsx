@@ -8,6 +8,8 @@ interface TurnFlowProps {
     activePlayer: 'player' | 'opponent';
     availableInk: number;
     onEndTurn: () => void;
+    /** Why the turn could not be ended, shown until that is dealt with. */
+    endTurnProblem?: string;
     children?: React.ReactNode;
 }
 
@@ -16,6 +18,7 @@ export default function TurnFlow({
     currentPhase,
     activePlayer,
     onEndTurn,
+    endTurnProblem,
     children
 }: TurnFlowProps) {
     const isYourTurn = activePlayer === 'player';
@@ -52,6 +55,9 @@ export default function TurnFlow({
                 >
                     End Turn ▶
                 </button>
+                {endTurnProblem && (
+                    <p role="alert" className="mt-1 max-w-[14rem] text-xs text-amber-300">{endTurnProblem}</p>
+                )}
             </div>
         </div>
     );

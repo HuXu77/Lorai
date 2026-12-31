@@ -76,19 +76,8 @@ describe('Gaston - TOP THAT Ability', () => {
 
         expect(cantChallenge).toBeDefined();
 
-        // Check for force_quest? static-effect-parser uses type: 'force_quest'
-        // But PreventionFamilyHandler converts valid types. force_quest is NOT in PreventionFamilyHandler exceptions list yet?
-        // Check for force_quest
-        // PreventionFamilyHandler pushes to target.restrictions with type 'force_quest'
-        // Unlike restriction type, this does not create a global active effect in my implementation.
-
-        const charRestrictions = (oppChar as any).restrictions || [];
-        const forceQuestRestriction = charRestrictions.find((r: any) => r.type === 'force_quest');
-
-        expect(forceQuestRestriction).toBeDefined();
-
-        // This was previously checking activeEffects, which is wrong for how I implemented it.
-        // const mustQuest = effects.find(e => e.type === 'force_quest' || (e as any).restrictionType === 'force_quest');
-        // expect(mustQuest).toBeDefined();
+        // "… and must quest if able": kept with the other half, so that it ends with it
+        const mustQuest = effects.find(e => (e as any).restrictionType === 'force_quest');
+        expect(mustQuest?.duration).toBe('next_turn');
     });
 });

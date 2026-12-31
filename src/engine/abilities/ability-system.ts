@@ -6,7 +6,7 @@
  */
 
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
-import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
+import { allowsChallengingReady, forbiddenActions, isInForce, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
@@ -279,6 +279,16 @@ export class AbilitySystemManager {
             if (this.staticEffectTargets(card, effect.target, source)) lost.push(effect.ability);
         }
         return lost.map(keyword => keyword.toLowerCase());
+    }
+
+    /** Does this card have the keyword right now, printed or granted, and not lost? In any case of letters. */
+    hasKeyword(card: any, keyword: string): boolean {
+        const wanted = keyword.toLowerCase();
+        if (this.getLostKeywords(card).includes(wanted)) return false;
+        const keywords = this.getModifiedKeywords(card, this.turnManager.game.getPlayer(card.ownerId));
+        return [...(card.keywords ?? []), ...keywords].some(k => k.toLowerCase() === wanted)
+            // Written into an ability's effects, which getModifiedKeywords does not read
+            || !!card.parsedEffects?.some((e: any) => e.type === 'static' && e.effects?.some((ef: any) => ef.type === wanted));
     }
 
     /**
@@ -1329,7 +1339,7 @@ export class AbilitySystemManager {
                     ((effect as any).targetCardIds && (effect as any).targetCardIds.includes(card.instanceId)) ||
                     (effect.sourceCardId === card.instanceId && (effect as any).target === 'self');
 
-                if (!isTarget) continue;
+                if (!isTarget || !isInForce(this.turnManager.game.state, effect, card)) continue;
 
                 // Check condition
                 if (effect.condition && !this.evaluateEffectCondition({ type: effect.condition }, player, card)) {

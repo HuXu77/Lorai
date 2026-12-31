@@ -245,8 +245,18 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
         });
     }
 
+    // "They gain Reckless this turn. (They can't quest and must challenge if able.)"
+    if (/\bthey gain reckless this turn/i.test(text)) {
+        effects.push({
+            type: 'grant_keyword',
+            keyword: 'Reckless',
+            target: { type: 'all_characters', filter: { mine: true } },
+            duration: 'turn'
+        });
+    }
+
     // Can't quest restriction
-    if (text.match(/can't quest/i)) {
+    if (text.replace(/\([^)]*\)/g, '').match(/can't quest/i)) {
         effects.push({
             type: 'restriction',
             restriction: 'cant_quest',

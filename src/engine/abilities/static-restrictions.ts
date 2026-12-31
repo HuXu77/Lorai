@@ -6,6 +6,8 @@
  * a rule only ask `abilitySystem.isRestricted(action, …)`. Whether the effect applies right now (its
  * gate, its conditions, its target) is decided there, once for all of them.
  */
+import type { GameState } from '../models';
+import type { AbilitySystemManager } from './ability-system';
 import { matchesFilter } from './card-filter';
 
 export type RestrictedAction =
@@ -62,6 +64,43 @@ const isContinuous = (effect: any) =>
 export function forbiddenActions(effect: any): RestrictedAction[] {
     if (!isContinuous(effect) || (effect?.unless && !effect.condition)) return [];
     return FORBIDS[nameOf(effect) ?? ''] ?? [];
+}
+
+export type RequiredAction = 'quest' | 'challenge';
+
+/**
+ * Keywords that forbid one of questing and challenging and demand the other ("must … if able"). Their
+ * enforcement is in game-actions/must-act.ts, quest-action.ts and combat/challenge.ts, which only read this.
+ */
+export const KEYWORD_RULES: Record<string, { cant: RequiredAction; must: RequiredAction }> = {
+    Reckless: { cant: 'quest', must: 'challenge' },
+    Adventurous: { cant: 'challenge', must: 'quest' },
+};
+
+/** The keywords of KEYWORD_RULES this character has right now. */
+export function keywordRules(abilitySystem: AbilitySystemManager, card: any): string[] {
+    return Object.keys(KEYWORD_RULES).filter(name => abilitySystem.hasKeyword(card, name)
+        // Set by the legacy keyword effect (effects/resolve.ts)
+        || (name === 'Reckless' && card.meta?.hasReckless && !abilitySystem.getLostKeywords(card).includes('reckless')));
+}
+
+/** What an effect on a character demands of it: "must quest during their next turn if able". */
+export function requiredAction(effect: any): RequiredAction | undefined {
+    return ({ must_challenge: 'challenge', force_quest: 'quest' } as Record<string, RequiredAction>)[nameOf(effect) ?? ''];
+}
+
+/**
+ * Does an effect with a duration apply to this card yet? "During their next turn", said of a character
+ * whose turn it is now, is about the turn after this one.
+ */
+export function isInForce(state: GameState, effect: any, card: any): boolean {
+    return effect.duration !== 'next_turn' || effect.addedOnTurn !== state.turnCount || card.ownerId !== state.turnPlayerId;
+}
+
+/** Does an effect with a duration, kept on the game by card, forbid this character to do something? */
+export function isForbiddenByActiveEffect(state: GameState, action: RestrictedAction, card: any, applies = (_effect: any) => true): boolean {
+    return (state.activeEffects as any[]).some(effect => effect.targetCardIds?.includes(card.instanceId)
+        && forbiddenActions({ ...effect, duration: undefined }).includes(action) && isInForce(state, effect, card) && applies(effect));
 }
 
 /** "Characters with cost 3 or less can't challenge this character": is this challenger one of them? */

@@ -144,12 +144,12 @@ export const chunk2Overrides: Record<string, any[]> = {
         {
           type: "cant_challenge",
           target: { type: "chosen_opposing_character" },
-          duration: "next_turn_start"
+          duration: "next_turn"
         } as any,
         {
           type: "force_quest",
-          target: { type: "chosen_opposing_character" },
-          duration: "next_turn_start"
+          target: { type: "same_target" },
+          duration: "next_turn"
         }
       ]
     }

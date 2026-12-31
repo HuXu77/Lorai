@@ -1103,32 +1103,31 @@ function GamePageInner() {
         });
     };
 
-    // Handle End Turn
-    const handleEndTurn = async () => {
+    // Set when the player tried to end the turn too early; the reason itself comes from the engine
+    const [endTurnRefused, setEndTurnRefused] = useState(false);
+
+    const handleEndTurn = () => {
         if (!gameEngine || !isYourTurn) return;
+        const { turnManager, humanController, stateManager } = gameEngine;
 
-        try {
-            console.log('[UI] Ending player turn...');
-
-            // Pass turn to game engine
-            await gameEngine.turnManager.resolveAction({
-                type: ActionType.PassTurn,
-                playerId: gameEngine.humanController.id
-            });
-
-            // Update UI state
-            setEngineState(gameEngine.stateManager.clone().state);
-
-            addLogEntry({
-                category: LogCategory.TURN,
-                message: 'You ended your turn',
-                details: {}
-            });
-
-            console.log('[UI] Turn passed, bot should start now');
-        } catch (error) {
-            console.error('[UI] Error ending turn:', error);
+        const problem = turnManager.passProblem(humanController.id);
+        setEndTurnRefused(!!problem);
+        if (problem) {
+            addLogEntry({ category: LogCategory.TURN, message: problem, details: {} });
+            return;
         }
+
+        // Add log entry for user feedback
+        addLogEntry({
+            category: LogCategory.TURN,
+            message: 'You ended your turn',
+            details: { turn: engineState?.turnCount }
+        });
+
+        turnManager.passTurn(humanController.id);
+
+        // Force state update with new object reference to trigger re-render
+        setEngineState({ ...stateManager.state });
     };
 
     // Handler for choice responses
@@ -1290,26 +1289,10 @@ function GamePageInner() {
                     currentPhase={uiPhase}
                     activePlayer={isYourTurn ? 'player' : 'opponent'}
                     availableInk={yourPlayer?.inkwell.filter(c => c.ready).length || 0}
-                    onEndTurn={() => {
-                        if (gameEngine && isYourTurn) {
-                            console.log('[GamePage] End Turn clicked');
-
-                            // Add log entry for user feedback
-                            addLogEntry({
-                                category: LogCategory.TURN,
-                                message: 'You ended your turn',
-                                details: { turn: engineState?.turnCount }
-                            });
-
-                            // Pass turn through engine
-                            gameEngine.turnManager.passTurn(gameEngine.humanController.id);
-
-                            // Force state update with new object reference to trigger re-render
-                            const newState = { ...gameEngine.stateManager.state };
-                            console.log('[GamePage] Turn passed. New turn player:', newState.turnPlayerId);
-                            setEngineState(newState);
-                        }
-                    }}
+                    onEndTurn={handleEndTurn}
+                    endTurnProblem={endTurnRefused && gameEngine
+                        ? gameEngine.turnManager.passProblem(gameEngine.humanController.id)
+                        : undefined}
                 >
                     <PlayerHand
                         cards={opponent?.hand || []}
@@ -1620,6 +1603,7 @@ function GamePageInner() {
                         playAreaMenuCard.turnPlayed === engineState.turnCount
                     }
                     allLocations={yourPlayer.play.filter(c => c.type === 'Location')}
+                    questProblem={gameEngine?.turnManager?.questProblem(playAreaMenuCard)}
                     challengeTargets={opponent.play.filter(c =>
                         (c.type === 'Character' || c.type === 'Location') &&
                         (gameEngine?.turnManager?.canChallenge(playAreaMenuCard, c) ?? true)
