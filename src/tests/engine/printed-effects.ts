@@ -130,7 +130,7 @@ export function parsedEffects(node: any, found = new Set<string>()): Set<string>
     }
     if (node.oncePerName) found.add("can't play"); // another character with that name (Remember Me)
     if (node.payWith) found.add(node.payWith.how.replace(/^put_on_.*/, 'into deck'));
-    if (node.restriction === 'no_damage_from_challenges') found.add('no damage');
+    if (/^no_damage_(?:from_challenges|while_challenging)$/.test(node.restriction)) found.add('no damage');
     if (/challenge_ready/.test([type, node.ability, node.restriction].join(' '))) found.add('challenge ready');
     if (type === 'exert_self') found.add('enters exerted');
     if (type === 'ability_loss') found.add(`lose ${node.ability}`).add(`keyword ${node.ability}`); // "… and can't gain Evasive"

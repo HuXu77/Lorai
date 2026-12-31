@@ -13,7 +13,7 @@ import { describeUnknownKeys, matchesFilter } from '../abilities/card-filter';
  */
 export type OutcomeStep =
     'chosen' | 'healed' | 'banished' | 'discarded' | 'returned' | 'revealed' | 'moved' | 'milled' | 'played'
-    | 'lore_lost' | 'damage_moved';
+    | 'lore_lost' | 'damage_moved' | 'got_ink_drops';
 
 export interface Outcome {
     cards: any[];

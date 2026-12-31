@@ -3,6 +3,7 @@ import { GameEvent } from '../abilities/events';
 import { Card } from '../models';
 import { GateCondition, parseClause } from '../conditions';
 import { parseChosenCards } from './chosen-cards';
+import { parseInkDropAbility, parseInkDropAction } from './ink-drops';
 import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { parseSteps } from './steps';
@@ -381,7 +382,7 @@ export function parseOutcomeAction(text: string, card: Card, abilities: AbilityD
         const whole = !effects && text.match(pattern);
         if (whole) effects = build(whole);
     }
-    effects ??= parseOpponentChoice(text) ?? parseDiscardText(text) ?? parseChosenCards(text) ?? parseSteps(text);
+    effects ??= parseInkDropAction(text) ?? parseOpponentChoice(text) ?? parseDiscardText(text) ?? parseChosenCards(text) ?? parseSteps(text);
     if (!effects) return false;
     abilities.push({
         id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [], effects, rawText: text,
@@ -433,7 +434,7 @@ export function parseOutcomeAbility(
         const whole = !effects && body.match(pattern);
         if (whole) [effects, started] = [build(whole), trigger];
     }
-    effects ??= parseOpponentChoice(body);
+    effects ??= parseInkDropAbility(body) ?? parseOpponentChoice(body);
     // "You may choose and discard a [Princess] card to <effect>": the ordinary parsers read the effect.
     const toEffect = !effects && body.match(/^you may choose and discard (an? (?:[^.]+? )?card) to ([^.]+\.)$/i);
     const price = toEffect && parseDiscardedCards(toEffect[1]);

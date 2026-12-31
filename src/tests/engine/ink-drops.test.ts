@@ -136,7 +136,7 @@ describe('after a trigger', () => {
 
     it('Central Station: the first character that moves there each turn', async () => {
         const station = g.board('Central Station - Transportation Hub');
-        const elsewhere = g.board('Port Authority - Center Hub');
+        const elsewhere = g.board('The Wall - Border Fortress');
         await g.move(g.board(VANILLA), elsewhere);
         expect(drops()).toEqual([0, 0]);
         await g.move(g.board(VANILLA), station);
@@ -270,6 +270,8 @@ describe('with a condition or a price that was already understood', () => {
 });
 
 it('a text that is only partly understood gives no ink drops either', () => {
-    const card = g.h.getCard('Pushing Boundaries') as any;
-    expect(JSON.stringify(parseToAbilityDefinition({ ...card, parsedEffects: undefined }))).not.toContain('get_ink_drops');
+    const parse = (text: string) => JSON.stringify(parseToAbilityDefinition(
+        { ...g.h.getCard('Pushing Boundaries'), parsedEffects: undefined, abilities: [], fullText: text, fullTextSections: [text] } as any));
+    expect(parse('Draw a card. Get 1 ink drop.')).toContain('get_ink_drops');
+    expect(parse('Chosen character juggles. Get 1 ink drop.')).not.toContain('get_ink_drops');
 });

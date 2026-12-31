@@ -239,7 +239,7 @@ export type EffectAST =
     | { type: 'damage', target: TargetAST, amount: number | Expression }
 
     | { type: 'heal', target: TargetAST, amount: number | Expression }
-    | { type: 'damage_from_trigger', target: TargetAST }
+    | { type: 'damage_from_trigger', target: TargetAST, amount?: Expression } // `amount`: instead of the trigger's
 
     // Card movement
     | { type: 'banish', target: TargetAST }
@@ -468,6 +468,7 @@ export type EffectAST =
     | { type: 'ink', amount: number }
     | { type: 'lore', amount: number }
     | { type: 'get_ink_drops', amount: number, target: TargetAST } // `target`: the players who get them
+    | { type: 'instead_of_ink_drops', effect: EffectAST } // static: done by getInkDrops
     | { type: 'self_status', status: string, value: any }
     | { type: 'grant_activated_ability', target: TargetAST, ability?: any, cost?: any, effect?: EffectAST, duration?: string }
     | { type: 'choice', options?: any[], choices?: EffectAST[] }

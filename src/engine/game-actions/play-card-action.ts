@@ -21,7 +21,7 @@ import { chooseAndDiscard } from '../effects/discard';
 import { alternativeCost, payAlternativeCost } from './alternative-cost';
 import { askDrops, payableInk, payWith } from './pay-ink';
 import { chooseWayToPlay } from './ways-to-play';
-import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftPartners, singingRequirement } from '../turn-manager/card-play-helpers';
+import { canPlayCard, isDuoShift, shiftAbility, shiftCost, shiftDiscard, shiftDrops, shiftPartners, singingRequirement } from '../turn-manager/card-play-helpers';
 import type {
     PlayCardValidationOptions,
     SingerValidationCandidate,
@@ -315,7 +315,9 @@ async function handleShift(
 
     const partner = await chooseShiftPartner(turnManager, player, card, shiftTarget);
     const covered = partner ? [shiftTarget, partner] : [shiftTarget];
-    const drops = await askDrops(turnManager, player, inkCost, { card, abilityName: 'Shift' });
+    // "Shift Remove 2 ink drops": besides those that pay ⬡
+    const toRemove = options?.free ? 0 : shiftDrops(card);
+    const drops = toRemove + await askDrops(turnManager, player, inkCost, { card, abilityName: 'Shift' });
 
     // Pay the cards ("Shift: Discard a song card"), which the preflight has counted
     const discard = options?.free ? null : shiftDiscard(player, card);
@@ -350,8 +352,10 @@ async function handleShift(
     if (card.abilities?.some(ability => /^temporary\b.*\bshift/i.test(ability.keyword ?? ''))) card.meta.temporary = true;
     applyNextCardModifiers(turnManager, player, card);
 
-    // Paid now that the card has left the hand, and before it listens itself. What this triggers can wait for a player
-    const paying = payWith(turnManager, player, inkCost, drops, card);
+    // Paid now that the card has left the hand, and before it listens itself (a card that was in play before still does).
+    // What this triggers can wait for a player
+    if (drops > 0) abilitySystem.unregisterCard(card);
+    const paying = payWith(turnManager, player, inkCost + toRemove, drops, card);
     abilitySystem.registerCard(card);
     covered.forEach(c => {
         abilitySystem.moveGrantedAbilities(c, card);
@@ -482,7 +486,8 @@ async function handleNormalPlay(
     const destination = card.type === CardType.Action ? ZoneType.Resolving : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
     recordDropsToPlay(turnManager, card, drops);
-    // Paid now that the card has left the hand, and before its own abilities listen
+    // Paid now that the card has left the hand, and before its own abilities listen (a card that was in play before still does)
+    if (drops > 0) turnManager.abilitySystem.unregisterCard(card);
     await payWith(turnManager, player, effectiveCost, drops, card);
 
     // Resolve target

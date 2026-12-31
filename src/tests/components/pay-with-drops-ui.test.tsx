@@ -39,6 +39,15 @@ it('a card can be shifted with ink and drops together', () => {
     expect(screen.getByRole('button', { name: /Need 1 more ◆ to shift/ })).toBeDisabled();
 });
 
+it('a Shift that removes ink drops says so, and ink does not pay for it', () => {
+    const shift = { cost: 0, costOnto: () => 0, discard: null, drops: 2, targets: [{ ...card, instanceId: 't' }] };
+    const { unmount } = cardMenu(0, 2, { shift, onShift: nothing });
+    expect(screen.getByRole('button', { name: /Shift \(remove 2 ink drops\)/ })).toBeEnabled();
+    unmount();
+    cardMenu(9, 1, { shift, onShift: nothing });
+    expect(screen.getByRole('button', { name: /Need 1 ink drop more to shift/ })).toBeDisabled();
+});
+
 it('a character can move with drops', () => {
     const onMove = vi.fn();
     render(<PlayAreaActionMenu card={card} isYourTurn challengeTargets={[]} payable={{ ink: 0, drops: 2 }} onMove={onMove}

@@ -68,3 +68,44 @@ test('a card can be played for ink and ink drops together', async ({ gamePage })
     expect(player1.play.map((card: any) => card.fullName)).toEqual([wall]);
     expect(player1.inkwell.filter((card: any) => card.ready)).toHaveLength(0);
 });
+
+test('Baymax - Amped Up shifts by removing 2 ink drops', async ({ gamePage }) => {
+    const [delivery, below, baymax] = ['Khan Transport Delivery', 'Baymax - Lab Assistant', 'Baymax - Amped Up'];
+    const { page } = gamePage;
+    const shot = async (name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }); };
+    const deck = Array(10).fill('Generic Ink');
+    await page.setViewportSize({ width: 1280, height: 720 }); // the hand must not cover the button that confirms
+    await gamePage.loadTestGame();
+    await gamePage.injectState({
+        player1: { hand: [delivery, delivery, baymax], play: [{ name: below, ready: true, turnPlayed: 0 }], inkwell: Array(4).fill('Ink'), deck },
+        player2: { play: [], deck },
+        turnPlayer: 'player1'
+    });
+    await page.waitForTimeout(1000);
+    const counters = page.getByTestId('ink-drops');
+    const shift = page.getByRole('button', { name: /shift/i });
+
+    await gamePage.playCardFromHand(delivery);
+    await expect(counters).toHaveText(/1\s*ink drop$/);
+    await gamePage.clickCardInHand(baymax);
+    await expect(shift.first()).toHaveText(/Need 1 ink drop more to shift/);
+    await expect(shift.first()).toBeDisabled();
+    await shot('shift-refused');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await gamePage.playCardFromHand(delivery);
+    const question = page.getByTestId('choice-modal');
+    await question.getByRole('button', { name: /2 ink(?! drop)/ }).click();
+    await expect(counters).toHaveText(/2\s*ink drops$/);
+
+    // No ink is left
+    await gamePage.clickCardInHand(baymax);
+    await shot('shift-menu');
+    await page.getByRole('button', { name: /Shift \(remove 2 ink drops\)/ }).click();
+    await shot('shift-target');
+    await question.getByTestId('choice-option').first().click();
+    await gamePage.confirmModal();
+    await expect(counters).toHaveText(/0\s*ink drops$/);
+    const { player1 } = (await gamePage.getEngineState()).players;
+    expect(player1.play.map((card: any) => card.fullName)).toEqual([baymax]);
+});

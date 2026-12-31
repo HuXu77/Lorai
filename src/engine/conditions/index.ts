@@ -1,6 +1,7 @@
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { BOARD_RULES } from './board';
 import { COMBAT_RULES } from './combat';
+import { INK_DROP_RULES } from './ink-drops';
 import { LOCATION_RULES } from './location';
 import { TURN_HISTORY_RULES } from './turn-history';
 
@@ -20,7 +21,7 @@ const UNLESS_RULE: ConditionRule = {
         conditions.every((c: GateCondition) => RULES_BY_TYPE.has(c.type)) && !gateOpen(conditions, ctx),
 };
 
-export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...COMBAT_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, UNLESS_RULE];
+export const CONDITION_RULES: ConditionRule[] = [...BOARD_RULES, ...COMBAT_RULES, ...LOCATION_RULES, ...TURN_HISTORY_RULES, ...INK_DROP_RULES, UNLESS_RULE];
 
 const RULES_BY_TYPE = new Map(CONDITION_RULES.map(r => [r.type, r]));
 

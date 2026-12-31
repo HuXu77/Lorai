@@ -19,7 +19,7 @@ Status: ☐ not started · ◐ in progress · ✅ done
 
 | Set | Released | Status |
 |---|---|---|
-| 14 Hyperia City | 2026-10-23 | imported; 118 of 204 cards work, 86 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
+| 14 Hyperia City | 2026-10-23 | imported; 139 of 204 cards work, 65 don't yet (`src/tests/engine/hyperia-city-gaps.ts`) |
 | Q3 The Great Hunny Rescue | 2026-10-02 | 38 cards so far (data incomplete); 31 need work, some a "Vine" player the game doesn't have |
 | 15 Into the Inkdark | due 2027-02-12 | no card data yet |
 
@@ -157,7 +157,8 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
 
-**Assumptions to confirm:** declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
+**Assumptions to confirm:** Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
+removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
 additional card" add up; a character played for free with Rush keeps it for this turn only; when a Temporary Shift ends, the character below stays undamaged, as ready as the one above was and at the same location, and keeps
 the effects with a duration; shifting onto a character isn't "putting a card under" it; a free shift skips its discard cost too; an effect that lets you play a card
 at its cost also lets you shift or sing it; Maui's Fish Hook "for free" also skips ⟳, so it can be repeated (least certain); Raksha's discount is spent on her first move
@@ -194,12 +195,12 @@ Every card that doesn't work is in `src/tests/engine/hyperia-city-gaps.ts` with 
 | 3.1 | Import card data | 330 cards: set 14, Q3 and 35 promos; no old id changed. The gallery works again. Pictures are not downloaded (about 115 MB for set 14): to decide | ✅ |
 | 3.2a | Ink drops, core: a pool per player, get and remove with events, paying with a mix of ink and drops, the simple "get N ink drops" texts, the counter on screen | new files, `pay-ink.ts` | ✅ |
 | 3.2b | Ink drops, wiring: the player chooses how to pay for playing, Shift, moving, singing alternatives; the bot; "removed to play" remembered on the card | `play-card-action.ts`, `ways-to-play.ts`, `move-action.ts`, `ai/`; needs 3.2a and 2.36 | ✅ |
-| 3.2c | Ink drops, remaining "get" texts: each player, another chosen player, given abilities, "may get. If you do", Yama, This Is Business, Pushing Boundaries | `parsers/`; needs 3.2a and 2.35 | 🔄 |
-| 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | 🔄 |
-| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | ☐ |
-| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | ☐ |
-| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | ☐ |
-| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | ☐ |
+| 3.2c | Ink drops, remaining "get" texts: each player, another chosen player, given abilities, "may get. If you do", Yama, This Is Business, Pushing Boundaries | `parsers/`; needs 3.2a and 2.35 | ✅ |
+| 3.3 | "While you have an ink drop", "unless you got", "if you removed an ink drop to play", "whenever you remove", Baymax - Amped Up | `conditions/`; needs 3.2b | ✅ |
+| 3.4 | Giving Adventurous (Nick Wilde - Inquisitive Harbormaster). As a printed keyword it works | needs 2.35 | 🔄 |
+| 3.5a | Zones: bottom of deck, inkwell, look and reveal, discard pile, songs without effect (about 32 cards) | needs 2.35 | 🔄 |
+| 3.5b | Lasting effects, Singer, limits (about 14 cards) | needs 2.35 | 🔄 |
+| 3.5c | Once a turn, moving, targets, durations (about 16 cards) | needs 2.35 | 🔄 |
 | 3.6 | Re-check conditions on the new cards | the guards do this since 3.1 | ✅ |
 | 3.7 | Bugs the import showed on old cards: "-2 ¤ until the start of your next turn" ends with the turn (Cogsworth - Majordomo); an action counts itself in the discard while it resolves (Juanita); "into your inkwell exerted" arrives ready (Tipo); a conditional Singer always counts; Painting the Roses Red reaches one character, not 2; nine songs parse only their sing clause (Zero to Hero, Friend Like Me, …) | part may be fixed by 2.35 and 2.36: check after they merge | 🔄 |
 
@@ -294,3 +295,6 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   returns the card at the end of the turn. 3.2c and 3.3 started together. Not deployed.
 - **2026-12-31** — 2.35 merged: 6,904 unit tests, 300 random games and a clean build passed on the combination with everything above. 207 card names
   changed in parsing, 122 of them played. The new guard found no other lost text on old cards. Not deployed.
+- **2026-12-31** — 3.5a started; 3.4, 3.5b and 3.5c started together, with moving to a location as an effect. The bugs of 3.7 are split over them.
+- **2026-12-31** — 3.2c and 3.3 merged: the last 21 ink drop cards, all played in tests. The hand no longer covers the Shift dialog in a low window.
+  6,955 unit tests, 300 random games, the browser tests of the mechanics and a clean build passed. Not deployed.
