@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 
+import { cardsUnder } from '../../cards-under';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
@@ -113,7 +114,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         const cardToPlace = peekDeckTop(player);
         (cardToPlace as any).ready = true;
         await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown: true });
-        this.turnManager?.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
+        this.turnManager?.logger.info(`📥 Placed facedown card under ${targetCharacter.name} (${cardsUnder(targetCharacter).length} total)`);
     }
 
     // §5/B1 (2026-08-17): migrated verbatim from executor.ts. Boost — place the top deck card under
@@ -130,7 +131,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         }
         const topCard = peekDeckTop(player);
         await putCardUnder(this.turnManager, card, topCard, { facedown: true });
-        this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${card.meta.cardsUnder.length} total)`);
+        this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${cardsUnder(card).length} total)`);
         // Recalculate static abilities so conditional buffs (e.g. Flynn Rider) pick up the change.
         this.turnManager.recalculateEffects();
     }
@@ -139,7 +140,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
     private async putCardsUnder(effect: any, context: GameContext): Promise<void> {
         const { card, player } = context;
         const cards: any[] = effect.source === 'self' ? [card]
-            : effect.source === 'under_self' ? [...(card?.meta?.cardsUnder ?? card?.cardsUnder ?? [])]
+            : effect.source === 'under_self' ? cardsUnder(card)
                 : await this.resolveTargets({ type: 'chosen_card_in_discard', filter: { ...effect.filter, mine: true } } as any, context);
         if (cards.length === 0) return;
         const [host] = await this.resolveTargets(effect.target, context);
@@ -176,7 +177,7 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         if (cardToPlace) {
             await putCardUnder(this.turnManager, targetCharacter, cardToPlace, { facedown });
-            this.turnManager.logger.info(`📥 Placed ${facedown ? 'facedown card' : cardToPlace.name} under ${targetCharacter.name} (${targetCharacter.meta.cardsUnder.length} total)`);
+            this.turnManager.logger.info(`📥 Placed ${facedown ? 'facedown card' : cardToPlace.name} under ${targetCharacter.name} (${cardsUnder(targetCharacter).length} total)`);
             this.turnManager.recalculateEffects();
         }
     }

@@ -4,6 +4,7 @@
  * Pure functions for quest validation and lore calculations.
  * Uses loose typing for runtime card state compatibility.
  */
+import { hasCardUnder } from '../cards-under';
 
 export interface QuestValidation {
     valid: boolean;
@@ -70,7 +71,7 @@ export function evaluateLoreCondition(
 
     switch (condition.type) {
         case 'has_card_under':
-            return (card.cardsUnder?.length || card.boostedCards?.length || 0) > 0;
+            return hasCardUnder(card) || (card.boostedCards?.length ?? 0) > 0;
 
         case 'self_exerted':
             return card.exerted === true || card.ready === false;

@@ -1,3 +1,4 @@
+import { hasCardUnder } from '../cards-under';
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { CARD_MOVED, PAID_TO_MOVE, singersOf, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
 import { GameEvent } from '../abilities/events';
@@ -265,7 +266,7 @@ const RULES: ConditionRule[] = [
         type: 'gate_had_card_under',
         parse: clause => /^s?he had a card under (?:him|her)$/.test(clause)
             ? { type: 'gate_had_card_under' } : null,
-        evaluate: (_condition, { card }) => (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length > 0,
+        evaluate: (_condition, { card }) => hasCardUnder(card),
     },
 ];
 

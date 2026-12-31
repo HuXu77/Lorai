@@ -45,6 +45,7 @@
  * @since 1.0.0
  */
 
+import { cardsUnder } from '../cards-under';
 import type { EffectAST, TargetAST, ConditionAST, Expression } from './effect-ast';
 import type { PlayOptions } from '../game-actions/play-card-action';
 import { matchesFilter } from './card-filter';
@@ -2004,14 +2005,14 @@ export class EffectExecutor {
                 // `of: 'chosen'`: under the card an earlier step chose (Come Out and Fight!)
                 const { of, shuffled } = target as any;
                 const host: any = of === 'chosen' ? (context as any).lastResolvedTargets?.[0] : context.card;
-                const under = host?.meta?.cardsUnder ?? host?.cardsUnder ?? [];
-                return shuffled ? [...under].sort(() => Math.random() - 0.5) : [...under]; // copy — the consumer mutates cardsUnder as it moves each card
+                const under = cardsUnder(host);
+                return shuffled ? under.sort(() => Math.random() - 0.5) : under;
             }
             // Cards from under this one (`of: 'self'`) or under any of your cards in play: one, or any number.
             case 'chosen_card_under': {
                 const { of, count, filter, upTo } = target as any;
                 const hosts = of === 'self' ? [context.card] : context.player.play;
-                const cards = hosts.flatMap((host: any) => (host?.meta?.cardsUnder ?? host?.cardsUnder ?? [])
+                const cards = hosts.flatMap((host: any) => cardsUnder(host)
                     .filter((card: any) => this.checkFilter(card, filter, context))
                     .map((card: any) => ({ id: card.instanceId, display: `${card.name} (under ${host.name})`, card, valid: true })));
                 if (cards.length === 0) return [];

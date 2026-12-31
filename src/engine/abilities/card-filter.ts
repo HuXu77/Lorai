@@ -22,6 +22,7 @@
  * 3. Unknown keys are IGNORED, which makes the match silently wider: that is how mass effects hit
  *    the wrong board. `filter-key-guard.test.ts` fails when a card parses to one.
  */
+import { hasCardUnder } from '../cards-under';
 
 export interface FilterContext {
     /** The player evaluating the filter — required by `mine`/`opposing`/`owner`. */
@@ -208,7 +209,7 @@ export function matchesFilter(
     if (filter.ready !== undefined && Boolean(filter.ready) !== Boolean(card.ready)) return false;
 
     if (filter.cardUnder !== undefined
-        && Boolean(filter.cardUnder) !== ((card.meta?.cardsUnder ?? card.cardsUnder ?? []).length > 0)) return false;
+        && Boolean(filter.cardUnder) !== hasCardUnder(card)) return false;
 
     // "one of your Knight characters is at a location" (any location)
     if (filter.at_location === 'self') { // "chosen character here": at the location that asks

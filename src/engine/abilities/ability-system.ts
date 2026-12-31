@@ -5,6 +5,7 @@
  * Registers abilities when cards enter play, executes them when triggered.
  */
 
+import { cardsUnder } from '../cards-under';
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, isInForce, pricedActions, RequiredAction, RestrictedAction, restrictsChallenger } from './static-restrictions';
 import { isPerAmount, perAmount } from '../conditions/for-each';
@@ -571,7 +572,7 @@ export class AbilitySystemManager {
                 damage_dealt: (eventContext as any).amount || 0,
                 damage_removed: eventContext.amountHealed || 0,
                 // A card that left play keeps its list of the cards that were under it.
-                cards_under: (eventContext.card?.meta?.cardsUnder ?? eventContext.card?.cardsUnder ?? []).length
+                cards_under: cardsUnder(eventContext.card).length
             }
         };
 

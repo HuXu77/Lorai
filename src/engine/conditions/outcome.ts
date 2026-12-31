@@ -1,3 +1,4 @@
+import { hasCardUnder } from '../cards-under';
 import { describeUnknownKeys, matchesFilter } from '../abilities/card-filter';
 
 /**
@@ -48,8 +49,6 @@ export interface OutcomeCondition {
     /** The step did not happen. */
     none?: boolean;
 }
-
-const hasCardUnder = (card: any): boolean => (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length > 0;
 
 /** Remember what a step did. Doing the same kind of step again replaces its outcome. */
 export function recordOutcome(context: any, step: OutcomeStep, cards: any[], amount = cards.length): void {
