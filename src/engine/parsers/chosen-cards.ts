@@ -11,7 +11,7 @@ import { outcome, when, type Effect } from './whole-bodies';
  */
 const KIND = '(?:character|item|location)';
 const CHOSEN = new RegExp('^chosen (?<opposing>opposing )?(?<state>damaged |exerted )?(?<subtypes>[A-Z]\\w+(?:(?: or)? [A-Z]\\w+)* )?'
-    + `(?<kinds>${KIND}(?:, ${KIND})*(?:,? or ${KIND})?)(?<mine> of yours)?(?: with (?<quality>(?:cost \\d+|\\d+ [¤◊⛉]) or (?:less|more)))?$`);
+    + `(?<kinds>${KIND}(?:, ${KIND})*(?:,? or ${KIND})?)(?<mine> of yours)?(?: with (?:(?<quality>(?:cost \\d+|\\d+ [¤◊⛉]) or (?:less|more))|(?<keyword>[A-Z]\\w+)))?$`);
 
 interface Chosen { target: any; opposing: boolean; misread: boolean; limited?: boolean }
 
@@ -40,12 +40,13 @@ function parseChosen(text: string, declinable: boolean): Chosen | null {
         ...(subtypes.length === 1 && { subtype: subtypes[0] }),
         ...(subtypes.length > 1 && { subtypes }),
         ...(g.quality && describeQuality(g.quality)),
+        ...(g.keyword && { keyword: g.keyword }),
     };
     return {
         target: { type, ...(Object.keys(filter).length > 0 && { filter }), ...(declinable && { upTo: true }) },
         opposing: !!g.opposing,
         limited: !!g.quality,
-        misread: kinds.length > 1 || / /.test(g.subtypes?.trim() ?? '') || /[¤◊⛉]/.test(g.quality ?? ''),
+        misread: kinds.length > 1 || !!g.keyword || / /.test(g.subtypes?.trim() ?? '') || /[¤◊⛉]/.test(g.quality ?? ''),
     };
 }
 
@@ -55,6 +56,7 @@ const CANT_READY: Effect = { type: 'cant_ready', target: { type: 'same_target' }
 const SENTENCES: [RegExp, (target: any, m: RegExpMatchArray) => Effect][] = [
     [/^deal (\d+) damage to (.+)$/i, (target, m) => ({ type: 'damage', amount: Number(m[1]), target })],
     [/^remove up to (\d+) damage from (.+)$/i, (target, m) => ({ type: 'heal', amount: Number(m[1]), target })],
+    [/^remove all damage from (.+)$/i, target => ({ type: 'heal', amount: 99, target })],
     [/^(?<target>chosen .+) gets ([+-]\d+) ([¤◊⛉]) this turn$/i, (target, m) =>
         ({ type: 'modify_stats', stat: parseStat(m[3]), amount: Number(m[2]), target, duration: 'turn' })],
     [/^ready (.+)$/i, target => ({ type: 'ready', target })],

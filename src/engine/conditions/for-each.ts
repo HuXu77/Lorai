@@ -28,6 +28,7 @@ type Count =
     | { of: 'banished_in_challenge' }
     | { of: 'cards_under' }
     | { of: 'ink_types' }
+    | { of: 'item_names' }
     /** "Each different ink type of cards revealed this way." */
     | { of: 'outcome_ink_types', step: OutcomeStep }
     | { of: 'outcome', step: OutcomeStep }
@@ -39,6 +40,7 @@ const WHAT_HAPPENED: [RegExp, OutcomeStep][] = [
     [/^damage counter moved this way$/i, 'damage_moved'],
     [/^1 lore lost this way$/i, 'lore_lost'],
     [/^(?:item )?card moved this way$/i, 'chosen'],
+    [/^character you moved$/i, 'moved'],
 ];
 
 /** The words after "for each". Null when they are not fully understood. */
@@ -61,6 +63,7 @@ export function parseCount(text: string): Count | null {
         return phrase && { of: 'discard', phrase };
     }
     if (/^card in (?:your )?opponents['’] hands$/i.test(text)) return { of: 'zone', who: 'opponent', zone: 'hand' };
+    if (/^item with a different name you have in play$/i.test(text)) return { of: 'item_names' };
     if (/^different ink type of characters you have in play$/i.test(text)) return { of: 'ink_types' };
     if (/^different ink (?:type of|symbol on) cards revealed this way$/i.test(text)) return { of: 'outcome_ink_types', step: 'revealed' };
 
@@ -108,6 +111,7 @@ function countOf(count: Count, ctx: CountContext): number {
             .filter(e => e.inChallenge && e.card?.ownerId !== player.id).map(e => e.card?.instanceId)).size;
         case 'cards_under': return cardsUnder(card).length;
         case 'ink_types': return inkTypes(player.play.filter((c: any) => c.type === 'Character'));
+        case 'item_names': return new Set(player.play.filter((c: any) => c.type === 'Item').map((c: any) => c.name)).size;
         case 'outcome_ink_types': return inkTypes(ctx.outcomes?.[count.step]?.cards ?? []);
         case 'outcome': return ctx.outcomes?.[count.step]?.amount ?? 0;
         case 'outcome_cards':

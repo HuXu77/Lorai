@@ -108,7 +108,7 @@ describe('Generated Execution Tests Batch 1', () => {
     });
 
     describe('Moana - Kakamora Leader - Gain Lore', () => {
-        it('should gain 1 lore when played', async () => {
+        it('should gain 1 lore for the character that moved', async () => {
             const test = new TestHarness();
             await test.initialize();
             const player = test.getPlayer('Player 1');
@@ -117,6 +117,11 @@ describe('Generated Execution Tests Batch 1', () => {
             test.setHand('Player 1', ['Moana - Kakamora Leader']);
             test.setInk('Player 1', 10); // sufficient ink
             
+            // The lore is for each character she moves to a location, herself included
+            test.setPlay('Player 1', ['Never Land - Mermaid Lagoon']);
+            test.turnManager.registerChoiceHandler(player.id, async (choice: any) =>
+                ({ requestId: choice.id, playerId: choice.playerId, selectedIds: [choice.options[0].id], timestamp: Date.now() }));
+
             const initialLore = player.lore;
             
             // Execute

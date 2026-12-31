@@ -524,40 +524,6 @@ export function parsePutDamageCounterAction(text: string, card: Card, abilities:
     return false;
 }
 
-export function parseMoveCharactersAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "Move up to 2 of your characters to the same location for free."
-    // "That location gains Resist +2 until the start of your next turn."
-    const moveMatch = text.match(/^move up to (\d+) of your characters to the same location for free/i);
-    if (moveMatch) {
-        const amount = parseInt(moveMatch[1]);
-        const effects: any[] = [{
-            type: 'move_characters',
-            destination: { type: 'chosen_location', filter: { mine: true } },
-            target: { type: 'chosen_own_character', count: amount, upTo: true }
-        }];
-
-        // "That location" is the last thing chosen: the destination.
-        const resist = text.match(/that location gains Resist \+(\d+) until the start of your next turn/i);
-        if (resist) {
-            effects.push({
-                type: 'grant_keyword', keyword: 'Resist', amount: parseInt(resist[1]),
-                target: { type: 'same_target' }, duration: 'next_turn_start'
-            });
-        }
-
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects,
-            rawText: text
-        } as any);
-        return true;
-    }
-    return false;
-}
-
 export function parseMassInkwellAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     // "Put all characters with cost 3 or less into their players' inkwells facedown and exerted."
     const match = text.match(/^put all characters (?:with cost (\d+) or less )?into their players'? inkwells/i);

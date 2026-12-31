@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { CardInstance } from '../engine/models';
 
 export type KeywordType =
     | 'resist'
@@ -10,6 +11,7 @@ export type KeywordType =
     | 'bodyguard'
     | 'rush'
     | 'reckless'
+    | 'adventurous'
     | 'singer'
     | 'shift'
     | 'support';
@@ -28,6 +30,7 @@ const keywordConfig: Record<KeywordType, { icon: string; color: string; label: s
     bodyguard: { icon: '🛡️', color: 'bg-orange-600', label: 'Bodyguard' },
     rush: { icon: '⚡', color: 'bg-yellow-500', label: 'Rush' },
     reckless: { icon: '💢', color: 'bg-red-500', label: 'Reckless' },
+    adventurous: { icon: '🧭', color: 'bg-teal-600', label: 'Adventurous' },
     singer: { icon: '🎵', color: 'bg-pink-600', label: 'Singer' },
     shift: { icon: '⬆️', color: 'bg-cyan-600', label: 'Shift' },
     support: { icon: '🤝', color: 'bg-green-600', label: 'Support' },
@@ -85,4 +88,17 @@ export function extractKeywords(parsedEffects: any[]): Array<{ keyword: KeywordT
     }
 
     return keywords;
+}
+
+/** The keywords a card has now: the printed ones, and those given to it ("gains Adventurous until …"). */
+export function currentKeywords(card: CardInstance): Array<{ keyword: KeywordType; value?: number }> {
+    const keywords = extractKeywords(card.parsedEffects as any[]);
+    for (const text of card.keywords ?? []) {
+        const [, name, value] = text.match(/^(.+?)(?: \+?(\d+))?$/)!;
+        const keyword = name.toLowerCase() as KeywordType;
+        // Card.tsx shows Resist, added up
+        if (keyword === 'resist' || !keywordConfig[keyword] || keywords.some(k => k.keyword === keyword)) continue;
+        keywords.push({ keyword, ...(value && { value: Number(value) }) });
+    }
+    return keywords.filter(k => !card.lostKeywords?.includes(k.keyword));
 }

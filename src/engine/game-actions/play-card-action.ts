@@ -343,7 +343,7 @@ async function handleShift(
 
     // Inherit state: of two characters, exerted and drying win (rule 8.10.4.2)
     card.ready = covered.every(c => c.ready) && !entersExerted;
-    card.damage = covered.reduce((sum, c) => sum + c.damage, 0);
+    card.damage = covered.reduce((sum, c) => sum + c.damage, 0) + (turnManager.abilitySystem?.damageOnEntry(card) ?? 0);
     card.turnPlayed = Math.max(...covered.map(c => c.turnPlayed));
     keepLocationOnShift(card, shiftTarget);
     if (partner) player.play = player.play.filter(c => c !== partner);
@@ -632,8 +632,7 @@ async function handlePermanentCard(
     card.turnPlayed = game.state.turnCount;
     applyNextCardModifiers(turnManager, player, card);
     // It may have left play damaged, by way of a deck or an inkwell. "This character enters play with 1 damage."
-    card.damage = (card.parsedEffects ?? []).flatMap((ability: any) => ability.effects ?? [])
-        .find((effect: any) => effect.type === 'enters_with_damage')?.amount ?? 0;
+    card.damage = abilitySystem?.damageOnEntry(card) ?? 0;
 
     // Register abilities
     if (abilitySystem) {

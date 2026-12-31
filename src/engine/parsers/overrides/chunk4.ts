@@ -93,25 +93,6 @@ export const chunk4Overrides: Record<string, any[]> = {
       ]
     }
   ],
-  "Russell - Junior Wilderness Explorer": [
-    {
-      type: "triggered",
-      abilityName: "ASSISTING THE ELDERLY BADGE",
-      event: GameEvent.CARD_QUESTED,
-      optional: true,
-      effects: [
-        {
-          type: "move_to_location",
-          target: {
-            type: "self_and_chosen_other",
-            filter: { owner: "self", cardType: "character" }
-          },
-          destination: { type: "chosen_location" } as any,
-          free: true
-        } as any
-      ]
-    }
-  ],
   "Kevin - Flightless Bird": [
     {
       type: "triggered",
@@ -202,9 +183,10 @@ export const chunk4Overrides: Record<string, any[]> = {
           type: "move_to_location",
           target: {
             type: "self_and_chosen_other",
+            upTo: true,
             filter: { owner: "self", cardType: "character" }
           },
-          destination: { type: "event_target" } as any,
+          destination: { type: "trigger_card" } as any,
           free: true
         } as any
       ]
@@ -223,22 +205,6 @@ export const chunk4Overrides: Record<string, any[]> = {
             target: { type: "location_at_self" } as any
           }
         }
-      ]
-    }
-  ],
-  "Colonel Hathi - On the March": [
-    {
-      type: "triggered",
-      abilityName: "HUP, TWO, THREE, FOUR",
-      event: GameEvent.CARD_QUESTED,
-      optional: true,
-      effects: [
-        {
-          type: "move_to_location",
-          target: { type: "self" },
-          destination: { type: "chosen_location", filter: { owner: "self" } } as any,
-          free: true
-        } as any
       ]
     }
   ],

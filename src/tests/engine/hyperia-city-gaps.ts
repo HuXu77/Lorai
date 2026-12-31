@@ -10,42 +10,7 @@ export type Guard = 'unparseable' | 'unread ability' | 'inert action' | 'cost' |
 
 export interface Gap { why: string; guards: Guard[] }
 
-export const HYPERIA_CITY_GAPS: Record<string, Gap> = {
-    'Arthur - Merlin\'s Assistant': { why: 'he does not move to a location for free when played', guards: ['unread ability', 'effect'] },
-    // Adventurous
-    'Nick Wilde - Inquisitive Harbormaster': { why: 'giving Adventurous to a character is unread (as a printed keyword it works)', guards: ['adventurous', 'unread ability'] },
-    // wording that is new, or read wrongly
-    'Clawhauser - Safety Officer': { why: 'can be played without another character played this turn', guards: ['unread ability', 'effect'] },
-    'Lionheart - Incumbent Mayor': { why: 'one character gets the lore instead of up to 2', guards: [] },
-    'Miguel Rivera - Street Musician': { why: 'sings as Singer 3 even without a song in the discard', guards: [] },
-    'Ancestral Guitar': { why: '"counts as having +2 cost to sing" is read as a keyword without meaning', guards: [] },
-    'Speaker Stack': { why: '+1 ⛉ is lost', guards: [] },
-    'Mamá Imelda\'s Blessing': { why: '"can\'t ⟳ to sing songs" is lost, and -1 ¤ ends with the turn', guards: ['effect'] },
-    'Goliath - Transformed Warrior': { why: 'the once-a-turn discard cannot be used', guards: [] },
-    'Hiro Hamada - Versatile Inventor': { why: 'pay 1 ⬡ to give Evasive', guards: ['unread ability', 'effect'] },
-    'Don Karnage - Debonair Pirate': { why: 'Resist reduces the damage; each opposing damaged character keeps its ◊', guards: ['limit', 'unread ability', 'effect'] },
-    'Belle - Exceptional Writer': { why: '"whenever you play a third action"', guards: ['unread ability', 'effect'] },
-    'Minnie Mouse - Busy Go-Getter': { why: 'Resist on every turn, not only on the opponents\'', guards: [] },
-    'Air Drop': { why: 'never 5 damage', guards: ['clause', 'effect'] },
-    'Flippant Taunt': { why: 'gives your own characters Reckless', guards: ['clause', 'effect'] },
-    'Chemical Reaction': { why: 'must banish, can take an item of the opponent, and the opponent discards nothing', guards: ['effect'] },
-    'Leaning Tower of Cheese-a': { why: 'Ward for 4 items with one name', guards: ['unread ability', 'effect'] },
-    'The Beanstalk - Onward and Upward': { why: '"get +1 ¤ and gain Evasive while here"', guards: ['unparseable', 'unread ability', 'effect'] },
-    'HeiHei - At the Crosswalk': { why: 'the once-a-turn move cannot be used', guards: ['effect'] },
-    'Ernesto de la Cruz - Ruthless Musician': { why: 'can banish a character without Singer', guards: [] },
-    'Roxanne - Concert Lover': { why: 'asks twice who the other character is, and gives +1 ◊ without a move', guards: ['effect'] },
-    'Lady Tremaine - Scornful Snob': { why: '"you may" is not asked; characters with Singer enter undamaged', guards: ['unread ability'] },
-    'Mulan - Martial Arts Master': { why: 'the ability for the chosen character is read as her own, +2 ¤ is lost', guards: ['effect'] },
-    'If She Doesn\'t Scare You': { why: 'nothing of yours has to be banished', guards: [] },
-    'Lionheart - Cleaning Up the City': { why: 'does not heal a location', guards: [] },
-    'Ariel - Collector of Oddities': { why: '+1 ◊ in all instead of for each different name', guards: [] },
-    'Flash - Efficient Clerk': { why: 'lose and can\'t gain Rush', guards: ['unread ability', 'effect'] },
-    'Chief Bogo - Police Commissioner': { why: 'the free move to a Hyperia City location is unread', guards: ['unread ability', 'effect'] },
-    'People Gonna Come Here': { why: 'the singer does not move there', guards: ['clause'] },
-    'Hyperia City Express': { why: 'Hyperia City locations get no ⛉', guards: ['unread ability', 'effect'] },
-    // bugs that old cards have too
-    'Priya Mangal - Immovable Fan': { why: '"until the start of your next turn" on a stat change ends with this turn', guards: [] },
-};
+export const HYPERIA_CITY_GAPS: Record<string, Gap> = {};
 
 /** The Great Hunny Rescue is a co-op quest against "the Vine", with a boss deck. The game has no such player. */
 const QUEST = 'quest rules are not supported';

@@ -9,7 +9,7 @@ import type { ILogger } from './logger';
 import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as drawCardsHelper } from './phases';
 import { executeRecalculateEffects, executeResolveEffect } from './effects';
 import type { PlayOptions } from './game-actions/play-card-action';
-import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
+import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper } from './game-actions';
 import { returnTemporaryShifts } from './game-actions/temporary-shift';
 import { questProblem } from './game-actions/quest-action';
 import { passProblem } from './game-actions/must-act';
@@ -665,16 +665,9 @@ export class TurnManager {
         const extra = (this.game.state.activeEffects as any[])
             .filter(e => e.modificationType === 'modify_sing_cost' && e.targetCardIds?.includes(character.instanceId))
             .reduce((sum, e) => sum + (e.params?.amount ?? 0), 0);
-        return getSingingValueHelper(character) + extra + this.abilitySystem.getSingingBonus(character);
+        return Math.max(getSingingValueHelper(character), this.abilitySystem.getGrantedSinger(character))
+            + extra + this.abilitySystem.getSingingBonus(character);
     }
-
-    /**
-     * Check if a character can sing a song with the given cost requirement
-     */
-    private canCharacterSingSong(character: CardInstance, requiredCost: number): boolean {
-        return canCharacterSingSongHelper(character, requiredCost);
-    }
-
 
     public trackZoneChange(card: CardInstance, fromZone: ZoneType, toZone: ZoneType) {
         if (!this.game.state.turnHistory) {
@@ -737,13 +730,13 @@ export class TurnManager {
      * `dealDamage` (combat/deal-damage.ts), which does.
      * @returns the damage actually dealt.
      */
-    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string): number {
+    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string, ignoresResist = false): number {
         if (!(amount > 0) || this.abilitySystem.isRestricted('be_dealt_damage', card) || isUnharmedNow(this.game.state, card)) return 0;
 
         let finalAmount = amount;
 
         // Check Resist - use getModifiedResist to include dynamically granted Resist (e.g., from "I'm Still Here")
-        const resistAmount = this.abilitySystem.getModifiedResist(card, player);
+        const resistAmount = ignoresResist ? 0 : this.abilitySystem.getModifiedResist(card, player);
         this.logger.debug(`[TurnManager] applyDamage: resistAmount=${resistAmount}`);
         if (resistAmount > 0) {
             finalAmount = Math.max(0, finalAmount - resistAmount);

@@ -34,6 +34,7 @@ export interface OutcomeFilter {
     keyword?: string;
     minCost?: number;
     maxCost?: number;
+    damaged?: boolean;
 }
 
 type AnyFilter = OutcomeFilter | { type: 'or', filters: OutcomeFilter[] };

@@ -1,3 +1,4 @@
+import { parseClause } from '../../engine/conditions';
 import { parseToAbilityDefinition } from '../../engine/ability-parser';
 import { CardType } from '../../engine/models';
 
@@ -31,8 +32,7 @@ describe('Batch 37: Conditional Play & Restrictions', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('static');
             expect((abilities[0] as any).effects[0].restriction).toBe('cant_play_unless');
-            expect((abilities[0] as any).effects[0].condition.type).toBe('presence');
-            expect((abilities[0] as any).effects[0].condition.amount).toBe(5);
+            expect((abilities[0] as any).effects[0].condition.gate).toEqual(parseClause('unless you have 5 or more characters in play'));
         });
     });
 

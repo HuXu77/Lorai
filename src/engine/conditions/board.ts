@@ -129,7 +129,7 @@ export function parseCardPhrase(text: string, zone: string, trailing?: string): 
 
     for (const part of parts) {
         // "characters named Dewey and Louie" is the one phrase that needs no article or number.
-        const m = part.match(/^(?:(?:an?|(another)|(?:(any|no|one or more)|(\d+) or more)( other)?) )?(.+)$/i)!;
+        const m = part.match(/^(?:(?:an?|(another)|(?:(any|no|one or more)|(\d+)(?: or more)?)( other)?) )?(.+)$/i)!;
         const [, another, word, count, other, body] = m;
         const bare = body.length === part.length;
         if (parts.length > 1 && (word || count)) return null;
@@ -285,6 +285,15 @@ export const BOARD_RULES: ConditionRule[] = [
             (who === 'you' ? [ctx.player] : opponentsOf(ctx)).some(p => p[zone].length >= min && p[zone].length <= max),
     },
     {
+        // Flippant Taunt
+        type: 'gate_opponents',
+        parse: clause => {
+            const m = clause.match(/^you have (\d+) or more opponents$/i);
+            return m && { type: 'gate_opponents', min: Number(m[1]) };
+        },
+        evaluate: ({ min }, ctx) => opponentsOf(ctx).length >= min,
+    },
+    {
         // "you have more items in play than each opponent", "an opponent has more characters in play than you"
         type: 'gate_compare_in_play',
         parse: clause => {
@@ -330,7 +339,7 @@ export const BOARD_RULES: ConditionRule[] = [
         evaluate: (_condition, { player, eventContext }) => player.discard.some((c: any) => sameName(c, eventContext?.card)),
     },
     {
-        // Spyglass Hat
+        // Spyglass Hat, Ariel - Collector of Oddities
         type: 'gate_new_item_name',
         parse: clause => /^the item you played has a different name than each other item you have in play$/i.test(clause)
             ? { type: 'gate_new_item_name' } : null,

@@ -29,15 +29,17 @@ function parseWho(subtype?: string, preposition?: string, detail?: string): any 
 
 /** The effects of a "characters get/gain … while here" ability, or null if the text is something else. */
 export function parseWhileHere(text: string): any[] | null {
-    const m = text.match(/^(?:(\S+) )?characters(?: (named|with) (.+?))? (get|gain) ([^.“"]+) while here\b/i);
+    const m = text.match(/^(?:(\S+) )?characters(?: (named|with) (.+?))? ((?:get|gain) [^.“"]+) while here\b/i);
     if (!m) return null;
     const filter = parseWho(m[1], m[2], m[3]);
     if (!filter) return null;
 
     const effects: any[] = [];
-    for (const part of m[5].split(/,? and |, /)) {
+    let verb = '';
+    for (const words of m[4].split(/,? and |, /)) {
+        const part = words.replace(/^(?:get|gain) /i, own => { verb = own.trim().toLowerCase(); return ''; });
         const target = { type: 'all_characters', filter: { ...filter } };
-        if (m[4].toLowerCase() === 'get') {
+        if (verb === 'get') {
             const change = part.match(STAT_CHANGE);
             if (!change) return null;
             effects.push({ type: 'modify_stats', stat: parseStat(change[2]), amount: parseInt(change[1]), target });

@@ -8,7 +8,7 @@ import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
-import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
+import { parseCharacterChanges, parseGift, parseTemporaryRestrictions } from './character-changes';
 import { parseForEach, splitForEach } from './for-each-parser';
 import { parseInkDrops } from './ink-drops';
 
@@ -56,9 +56,13 @@ export function parseStaticEffects(text: string): any[] {
     const whileHere = parseWhileHere(text);
     if (whileHere) return whileHere;
 
+    const gift = parseGift(text);
+    if (gift) return gift;
+
     // Plain stat changes are read further down, except for the parts nothing there understands
     const changes = parseCharacterChanges(text);
-    if ((changes?.length ?? 0) > 1 || changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name || e.target.filter?.at_location)) return changes!;
+    if ((changes?.length ?? 0) > 1 || changes?.some(e => e.type !== 'modify_stats' || typeof e.amount === 'object' || e.target.filter?.name || e.target.filter?.at_location
+        || e.target.type === 'your_locations' || e.target.filter?.damaged)) return changes!;
 
     const forbidden = parseTemporaryRestrictions(text);
     if (forbidden) return forbidden;
@@ -1233,15 +1237,14 @@ export function parseStaticEffects(text: string): any[] {
     }
 
     // Characters named X lose Y and can't gain Y (Captain Hook)
-    const loseAbilityMatch = text.match(/^characters named (.+) lose (.+) and can't gain \2/i);
+    const loseAbilityMatch = text.match(/^(?:all characters|characters named (.+)) lose (.+) and can't gain \2/i);
     if (loseAbilityMatch) {
-        const name = loseAbilityMatch[1];
-        const ability = loseAbilityMatch[2];
+        const [, name, ability] = loseAbilityMatch;
 
         effects.push({
             type: 'ability_loss',
             ability: ability.toLowerCase(),
-            target: { type: 'all_characters', filter: { name } },
+            target: { type: 'all_characters', ...(name && { filter: { name } }) },
             prevention: true
         });
         return effects;
@@ -3083,36 +3086,10 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Can't Play Unless (Not Without My Family)
-    // "you can't play this character unless you have 5 or more characters in play"
-    const cantPlayUnlessMatch = text.match(/you can't play this character unless you have (\d+) or more characters in play/i);
-    if (cantPlayUnlessMatch) {
-        const amount = parseInt(cantPlayUnlessMatch[1]);
-        effects.push({
-            type: 'restriction',
-            restriction: 'cant_play_unless',
-            condition: {
-                type: 'presence',
-                amount,
-                filter: { type: 'character', mine: true },
-                negate: true
-            }
-        });
-        return effects;
-    }
-
-    // "You can't play this character unless an opposing character was damaged / took damage this turn" (Nathaniel Flint)
-    if (text.match(/you can't play this character unless an opposing character (?:was damaged|took damage) this turn/i)) {
-        effects.push({
-            type: 'restriction',
-            restriction: 'cant_play_unless',
-            condition: {
-                type: 'opposing_character_damaged_this_turn',
-                negate: true
-            }
-        });
-        return effects;
-    }
+    // Mirabel Madrigal - Family Gatherer, Nathaniel Flint, Clawhauser - Safety Officer
+    const unless = text.match(/^you can't play this character (unless [^,.]+)\.?$/i);
+    const gate = unless && parseClause(unless[1]);
+    if (gate) return [{ type: 'restriction', restriction: 'cant_play_unless', condition: { type: 'gate', gate } }];
 
     // Opponents can't play actions (Pete)
     // "Opponents can't play actions until the start of your next turn."
@@ -3971,25 +3948,16 @@ export function parseStaticEffects(text: string): any[] {
 
     // Enters Play With Damage (Mother Gothel)
     // "This character enters play with 3 damage counters on her."
+    const othersEnterDamaged = text.match(/^opposing characters with ([A-Z]\w+) enter play with (\d+) damage\.?$/i);
+    if (othersEnterDamaged) {
+        const [, keyword, amount] = othersEnterDamaged;
+        return [{ type: 'enters_with_damage', amount: Number(amount), target: { type: 'all_opposing_characters', filter: { keyword } } }];
+    }
     const entersWithDamageMatch = text.match(/this character enters play with (\d+) damage(?: counters)?(?: on (?:her|him|it|them))?/i);
     if (entersWithDamageMatch) {
         effects.push({
             type: 'enters_with_damage',
             amount: parseInt(entersWithDamageMatch[1])
-        });
-        return effects;
-    }
-
-    // Move Characters to Location (Voyage)
-    // "Move up to 2 characters of yours to the same location for free."
-    const moveCharactersMatch = text.match(/move up to (\d+) characters of yours to the same location for free/i);
-    if (moveCharactersMatch) {
-        effects.push({
-            type: 'move_to_location',
-            amount: parseInt(moveCharactersMatch[1]),
-            target: { type: 'chosen_characters', filter: { mine: true } },
-            destination: 'same_location',
-            free: true
         });
         return effects;
     }
@@ -4331,7 +4299,8 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'restriction', // or rule_modification
             restriction: 'cant_exert_to_sing',
-            target: { type: 'all_characters', other: text.includes('Other') }
+            target: { type: 'all_characters', other: text.includes('Other') },
+            ...(/ until /.test(text) && { includesLater: true }),
         });
         return effects;
     }

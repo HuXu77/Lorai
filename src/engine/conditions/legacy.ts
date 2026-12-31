@@ -258,9 +258,6 @@ const RULES: Record<string, Evaluate> = {
     opponent_has_more_ink: (_c, ctx) => opponents(ctx).some(p => p.inkwell.length > ctx.player.inkwell.length),
     opposing_character_has_damage: (_c, ctx) =>
         opponents(ctx).some(p => p.play.some((c: any) => isCharacter(c) && (c.damage ?? 0) > 0)),
-    opposing_character_damaged_this_turn: (_c, ctx) => gateOpen([{
-        type: 'gate_took_damage', subject: { noun: { type: 'Character' }, owner: 'opponent', min: 1 },
-    }], ctx),
     // Genie - Towering Phantasm: "if each Illumineer has an exerted character in play"
     each_opponent_has: (condition, ctx) => {
         const all = opponents(ctx);

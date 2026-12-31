@@ -63,12 +63,9 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
         });
     });
 
-    /**
-     * Who a continuous effect applies to, by the same rule getModifiedStat and getModifiedKeywords use.
-     * Only the controller's own cards, or the challenging one: "opposing characters get …" is roadmap 4.1.
-     */
-    const targetsOf = (source: CardInstance, controller: { play: CardInstance[] }, target: any) =>
-        (target?.type === 'challenging_character' ? players.flatMap(p => p.play) : controller.play).filter(c => turnManager.abilitySystem.staticEffectTargets(c, target, source));
+    /** Who a continuous effect applies to, by the same rule getModifiedStat and getModifiedKeywords use. */
+    const targetsOf = (source: CardInstance, target: any) =>
+        players.flatMap(p => p.play).filter(c => turnManager.abilitySystem.staticEffectTargets(c, target, source));
     const afterKeywords: (() => void)[] = [];
 
     // PASS 2: Apply effects
@@ -200,7 +197,7 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                                     const amount = turnManager.abilitySystem.staticAmount(subEffect.amount, card);
                                     // `modifiers` is the other way to write it: { willpower: 2, lore: 1 }
                                     const changes: Record<string, number> = subEffect.modifiers ?? { [subEffect.stat]: amount };
-                                    const apply = () => targetsOf(card, player, subEffect.target).forEach(targetCard => {
+                                    const apply = () => targetsOf(card, subEffect.target).forEach(targetCard => {
                                         // Items and actions don't have these stats
                                         const isCharacter = targetCard.type === CardType.Character;
                                         if (!isCharacter && targetCard.type !== CardType.Location) return;
@@ -216,8 +213,8 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                                     // Handle string or object keyword
                                     const keyword = subEffect.keyword;
                                     const keywordName = typeof keyword === 'string' ? keyword : keyword.name;
-                                    targetsOf(card, player, subEffect.target).forEach(targetCard => {
-                                        if (targetCard.type !== CardType.Character) return;
+                                    targetsOf(card, subEffect.target).forEach(targetCard => {
+                                        if (targetCard.type !== CardType.Character && subEffect.target?.type !== 'your_items') return;
                                         if (!targetCard.keywords) targetCard.keywords = [];
                                         if (!targetCard.keywords.includes(keywordName)) targetCard.keywords.push(keywordName);
                                     });
