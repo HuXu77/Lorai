@@ -1,6 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../../state';
-import { returnCardToHand } from '../../combat';
+import { dealDamage, returnCardToHand } from '../../combat';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
 import { GameEvent } from '../events';
@@ -507,7 +507,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'self_damage_cost_for_effect':
                 // Pay damage to activate effect
                 if (card) {
-                    card.damage = (card.damage || 0) + effect.damageAmount;
+                    await dealDamage(this.turnManager, [card], effect.damageAmount, card);
                     // Then execute the effect
                     if (effect.effect) {
                         await this.execute(effect.effect, context);

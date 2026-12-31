@@ -16,7 +16,10 @@ const mockTurnManager = {
         effect: vi.fn()
     },
     requestChoice: vi.fn(),
+    applyDamage: vi.fn((_owner: any, card: any, amount: number) => { card.damage += amount; return amount; }),
+    checkBanishment: vi.fn(),
     game: {
+        getPlayer: vi.fn(),
         getOpponents: vi.fn()
     }
 } as any;

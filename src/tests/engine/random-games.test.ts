@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
  * Plays full games with random decks and random choices, and checks after every action that no
- * card was duplicated, lost or left in the wrong place, that nothing threw, and that no action
- * set off an endless chain of triggers.
+ * card was duplicated, lost or left in the wrong place, that no character or location stayed in play
+ * with damage at or above its willpower, that nothing threw, and that no action set off an endless chain of triggers.
  *
  * Everything is seeded, Math.random included, so a failure names the game that reproduces it:
  *   RANDOM_GAMES_SEED=1234 RANDOM_GAMES=1 npx vitest run src/tests/engine/random-games.test.ts
@@ -62,6 +62,9 @@ function findProblems(players: any[], cards: Map<string, any>): string[] {
     for (const player of players) {
         for (const zone of ZONES) {
             for (const card of player[zone]) {
+                if (zone === 'play' && ['Character', 'Location'].includes(card.type) && card.damage >= card.willpower) {
+                    problems.push(`${card.fullName} is in play with ${card.damage} damage and ${card.willpower} willpower`);
+                }
                 if (card.ownerId !== player.id) problems.push(`${card.fullName} of ${card.ownerId} is in the ${zone} of ${player.id}`);
                 if (card.zone !== ZoneType[zone[0].toUpperCase() + zone.slice(1) as keyof typeof ZoneType]) {
                     problems.push(`${card.fullName} is in ${zone} but its zone says ${card.zone}`);

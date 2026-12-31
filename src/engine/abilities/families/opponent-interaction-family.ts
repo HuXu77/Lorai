@@ -3,8 +3,7 @@ import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import type { GameContext } from '../executor';
 import { ChoiceType, ZoneType } from '../../models';
 import { banishCard } from '../../combat/banishment';
-import { returnCardToHand } from '../../combat';
-import { recordDamage } from '../../conditions';
+import { dealDamage, returnCardToHand } from '../../combat';
 
 /**
  * Opponent Interaction Family Handler
@@ -476,9 +475,9 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
 
             // === BATCH 15: Advanced Opponent Interactions ===
             case 'opponent_choice_damage':
-                // Opponent chooses which of YOUR characters to damage
+                // "Each opponent chooses one of THEIR characters and deals N damage to them."
                 const damageAmount = effect.amount || 1;
-                const damageableChars = player.play.filter((c: any) => c.type === 'character' || c.type === 'Character');
+                const damageableChars = opponent.play.filter((c: any) => c.type === 'character' || c.type === 'Character');
                 if (damageableChars.length > 0) {
                     // Build choice options
                     const damageOptions = damageableChars.map((c: any) => ({
@@ -510,8 +509,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         if (response.selectedIds.length > 0) {
                             const chosen = damageableChars.find((c: any) => c.instanceId === response.selectedIds[0]);
                             if (chosen) {
-                                chosen.damage = (chosen.damage || 0) + damageAmount;
-                                recordDamage(this.turnManager, chosen, damageAmount);
+                                await dealDamage(this.turnManager, [chosen], damageAmount, context.card);
                                 this.turnManager.logger.info(`[OpponentInteraction] 💥 Opponent chose to damage ${chosen.name} for ${damageAmount}`);
                             }
                         }
@@ -756,8 +754,7 @@ export class OpponentInteractionFamilyHandler extends BaseFamilyHandler {
                         this.turnManager.logger.info(`[OpponentInteraction] ↩️ Opponent chose to return ${chosen.name} to hand`);
                     } else if (action === 'damage') {
                         const amount = effect.amount || 0;
-                        chosen.damage = (chosen.damage || 0) + amount;
-                        recordDamage(this.turnManager, chosen, amount);
+                        await dealDamage(this.turnManager, [chosen], amount, context.card);
                         this.turnManager.logger.info(`[OpponentInteraction] 💥 Opponent chose to deal ${amount} damage to ${chosen.name}`);
                     }
                 } else {

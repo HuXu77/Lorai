@@ -53,7 +53,9 @@ describe('TDD Batches 29-31: Opponent Choice & Conditions', () => {
             },
             applyDamage: vi.fn((player, target, amount) => {
                 target.damage = (target.damage || 0) + amount;
-            })
+                return amount;
+            }),
+            checkBanishment: vi.fn()
         };
 
         executor = new EffectExecutor(turnManager);

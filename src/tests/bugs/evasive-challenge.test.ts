@@ -1,7 +1,6 @@
 // // Jest globals are automatically available
 import { TestHarness } from '../engine-test-utils';
 import { ZoneType, CardType } from '../../engine/models';
-import { canChallenge } from '../../engine/combat';
 
 describe('Evasive Challenge Logic', () => {
     let harness: TestHarness;
@@ -59,7 +58,7 @@ describe('Evasive Challenge Logic', () => {
         normalAttacker.turnPlayed = -1; // Not drying
 
         // Attempt challenge
-        const isValid = canChallenge(normalAttacker, evasiveTarget);
+        const isValid = harness.turnManager.canChallenge(normalAttacker, evasiveTarget);
 
         expect(isValid).toBe(false);
     });
@@ -119,7 +118,7 @@ describe('Evasive Challenge Logic', () => {
         evasiveAttacker.ready = true;
         evasiveAttacker.turnPlayed = -1;
 
-        const isValid = canChallenge(evasiveAttacker, evasiveTarget);
+        const isValid = harness.turnManager.canChallenge(evasiveAttacker, evasiveTarget);
         expect(isValid).toBe(true);
     });
 });

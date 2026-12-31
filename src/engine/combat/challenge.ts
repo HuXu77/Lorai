@@ -7,86 +7,68 @@
  * - Combat resolution and banishment
  */
 
-import { moveCardToZone, PlayerState, GameStateManager } from '../state';
-import { CardInstance, ZoneType, ChoiceRequest, ChoiceType } from '../models';
+import { moveCardToZone, PlayerState } from '../state';
+import { CardInstance, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
+import { forbiddenActions, restrictsChallenger } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 import { checkBanishment } from './banishment';
 
 /**
- * Check if a challenge is valid (without executing)
- * 
- * @param attacker - The attacking character
- * @param target - The target character
- * @param abilitySystem - The AbilitySystem instance (for querying modified keywords)
- * @param attackerPlayer - The player who owns the attacker
- * @param targetPlayer - The player who owns the target
- * @returns True if challenge is valid
+ * Why `attacker` can't challenge `target` right now, or undefined if it can. The one check:
+ * executeChallenge enforces it, and the UI and the bots ask it (TurnManager.canChallenge) for what
+ * to offer.
  */
-export function canChallenge(
-    attacker: CardInstance,
-    target: CardInstance,
-    abilitySystem?: any,
-    attackerPlayer?: any,
-    targetPlayer?: any
-): boolean {
-    // Rule: Attacker must be ready
-    if (!attacker.ready) return false;
+export function challengeProblem(turnManager: TurnManager, attacker: CardInstance, target: CardInstance): string | undefined {
+    const problem = problemWithoutBodyguard(turnManager, attacker, target);
+    if (problem || target.type !== 'Character' || hasKeyword(turnManager, target, 'bodyguard')) return problem;
 
-    // Rule: Target must be exerted (unless attacker can challenge ready OR target is Location)
-    const canChallengeReady = attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters')
-        || abilitySystem?.canChallengeReady(attacker, target);
-    const isLocation = target.type === 'Location';
-
-    if (target.ready && !isLocation && !canChallengeReady) return false;
-
-    if (isChallengeForbidden(abilitySystem, attacker, target)) return false;
-
-    // Rule: Evasive - Only characters with Evasive can challenge Evasive
-    // Use AbilitySystem.getModifiedKeywords() for clean, condition-aware keyword checking
-    if (abilitySystem && targetPlayer) {
-        const targetKeywords = abilitySystem.getModifiedKeywords(target, targetPlayer);
-        const targetIsEvasive = targetKeywords.includes('Evasive');
-
-        if (targetIsEvasive) {
-            const attackerKeywords = abilitySystem.getModifiedKeywords(attacker, attackerPlayer);
-            const attackerIsEvasive = attackerKeywords.includes('Evasive');
-            const attackerHasAlert = attackerKeywords.includes('Alert');
-
-            if (!attackerIsEvasive && !attackerHasAlert) return false;
-        }
-    } else {
-        // Fallback: Check parsedEffects and keywords array (for backwards compatibility)
-        const targetIsEvasive = target.parsedEffects?.some(e =>
-            e.action === 'keyword_evasive' ||
-            (e as any).keyword === 'evasive' ||
-            ((e as any).effects && (e as any).effects.some((eff: any) => eff.type === 'evasive'))
-        ) || target.keywords?.includes('Evasive') || target.baseKeywords?.includes('Evasive');
-
-        if (targetIsEvasive) {
-            const attackerIsEvasive = attacker.parsedEffects?.some(e =>
-                e.action === 'keyword_evasive' ||
-                (e as any).keyword === 'evasive' ||
-                ((e as any).effects && (e as any).effects.some((eff: any) => eff.type === 'evasive'))
-            ) || attacker.keywords?.includes('Evasive') || attacker.baseKeywords?.includes('Evasive');
-
-            const attackerHasAlert = attacker.parsedEffects?.some(e =>
-                e.action === 'keyword_alert' ||
-                (e as any).keyword === 'alert' ||
-                ((e as any).effects && (e as any).effects.some((eff: any) => eff.type === 'alert'))
-            ) || attacker.keywords?.includes('Alert') || attacker.baseKeywords?.includes('Alert');
-
-            if (!attackerIsEvasive && !attackerHasAlert) return false;
-        }
-    }
-
-    return true;
+    // "An opposing character who challenges one of your characters must choose one with Bodyguard if
+    // able": it does not protect locations, nor count when this attacker can't challenge it either.
+    const bodyguard = turnManager.game.getPlayer(target.ownerId).play.find(card => !card.ready && card.type === 'Character'
+        && hasKeyword(turnManager, card, 'bodyguard') && !problemWithoutBodyguard(turnManager, attacker, card));
+    return bodyguard && `Must challenge a Bodyguard character (e.g., ${bodyguard.name}).`;
 }
 
-/** Does a continuous effect ("can't challenge", "can't be challenged") forbid this challenge? */
-export function isChallengeForbidden(abilitySystem: any, attacker: CardInstance, target: CardInstance): boolean {
-    return !!abilitySystem && (abilitySystem.isRestricted('challenge', attacker)
-        || abilitySystem.isRestricted('be_challenged', target, attacker));
+function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstance, target: CardInstance): string | undefined {
+    const { abilitySystem, game } = turnManager;
+    if (attacker.type !== 'Character') return `${attacker.name} is not a character.`;
+    if (target.type !== 'Character' && target.type !== 'Location') return 'Only characters and locations can be challenged.';
+    if (!attacker.ready) return `${attacker.name} is exerted and cannot challenge.`;
+    if (attacker.turnPlayed === game.state.turnCount && !hasKeyword(turnManager, attacker, 'rush')) {
+        return `${attacker.name} is drying and cannot challenge.`;
+    }
+    // Locations can be challenged whether they are ready or exerted
+    if (target.ready && target.type === 'Character'
+        && !attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters')
+        && !abilitySystem.canChallengeReady(attacker, target)) return `${target.name} is ready and cannot be challenged.`;
+    if (isChallengeForbidden(turnManager, attacker, target)) return `${attacker.name} can't challenge ${target.name}.`;
+    // Alert: "can challenge as if they had Evasive"
+    if (hasKeyword(turnManager, target, 'evasive') && !hasKeyword(turnManager, attacker, 'evasive') && !hasKeyword(turnManager, attacker, 'alert')) {
+        return `${target.name} has Evasive and can only be challenged by characters with Evasive or Alert.`;
+    }
+    return undefined;
+}
+
+function hasKeyword(turnManager: TurnManager, card: CardInstance, wanted: 'rush' | 'evasive' | 'alert' | 'bodyguard'): boolean {
+    const keywords = turnManager.abilitySystem.getModifiedKeywords(card, turnManager.game.getPlayer(card.ownerId));
+    return [...(card.keywords ?? []), ...keywords].some(k => k.toLowerCase() === wanted) // grants are written in either case
+        // Written into an ability's effects, which getModifiedKeywords does not read
+        || !!card.parsedEffects?.some((e: any) => e.type === 'static' && e.effects?.some((ef: any) => ef.type === wanted));
+}
+
+/** Does an effect ("can't challenge", "can't be challenged") forbid this challenge? */
+function isChallengeForbidden(turnManager: TurnManager, attacker: CardInstance, target: CardInstance): boolean {
+    const { abilitySystem, game } = turnManager;
+    return abilitySystem.isRestricted('challenge', attacker)
+        || abilitySystem.isRestricted('be_challenged', target, attacker)
+        // Those with a duration ("… until the start of your next turn") are kept on the game, by card
+        || (game.state.activeEffects as any[]).some(effect => {
+            const forbids = forbiddenActions({ ...effect, duration: undefined });
+            const covers = (card: CardInstance) => !!effect.targetCardIds?.includes(card.instanceId);
+            return (forbids.includes('challenge') && covers(attacker))
+                || (forbids.includes('be_challenged') && covers(target) && restrictsChallenger(effect, attacker));
+        });
 }
 
 /**
@@ -127,9 +109,9 @@ export async function executeChallenge(
         return false;
     }
 
-    // CRITICAL RULE: Can only challenge characters or locations
-    if (target.type !== 'Character' && target.type !== 'Location') {
-        logger.warn(`[${player.name}] Cannot challenge ${target.type} "${target.name}" - only characters and locations can be challenged.`);
+    const problem = challengeProblem(turnManager, attacker, target);
+    if (problem) {
+        logger.debug(`[${player.name}] ${problem}`);
         return false;
     }
 
@@ -140,74 +122,6 @@ export async function executeChallenge(
         attackerName: attacker.fullName || attacker.name,
         defenderName: target.fullName || target.name
     });
-
-    // Rule: Attacker must be ready
-    if (!attacker.ready) {
-        logger.debug(`${attacker.name} is exerted and cannot challenge.`);
-        return false;
-    }
-
-    // Rule: Attacker must be dry (unless Rush)
-    // Use getModifiedKeywords for clean, condition-aware keyword checking
-    const attackerKeywords = abilitySystem.getModifiedKeywords(attacker, player);
-    const hasRush = attackerKeywords.includes('Rush');
-    if (attacker.turnPlayed === game.state.turnCount && !hasRush) {
-        logger.debug(`${attacker.name} is drying and cannot challenge.`);
-        return false;
-    }
-
-    // Rule: Target must be exerted (Locations can be challenged even if ready)
-    const canChallengeReadyAbility = attacker.parsedEffects?.some(e => e.action === 'can_challenge_ready_characters')
-        || abilitySystem.canChallengeReady(attacker, target);
-    const isLocation = target.type === 'Location';
-
-    if (target.ready && !isLocation && !canChallengeReadyAbility) {
-        logger.debug(`${target.name} is ready and cannot be challenged.`);
-        return false;
-    }
-
-    if (isChallengeForbidden(abilitySystem, attacker, target)) {
-        logger.debug(`${attacker.name} can't challenge ${target.name}.`);
-        return false;
-    }
-
-    // Rule: Bodyguard
-    const opponentBodyguards = opponent.play.filter(c => {
-        if (c.ready) return false;
-        return c.parsedEffects?.some((e: any) =>
-            e.action === 'keyword_bodyguard' ||
-            e.keyword === 'bodyguard' ||
-            (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'bodyguard'))
-        );
-    });
-
-    if (opponentBodyguards.length > 0) {
-        const targetHasBodyguard = target.parsedEffects?.some((e: any) =>
-            e.action === 'keyword_bodyguard' ||
-            e.keyword === 'bodyguard' ||
-            (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'bodyguard'))
-        );
-        if (!targetHasBodyguard) {
-            logger.debug(`[${player.name}] Must challenge a Bodyguard character (e.g., ${opponentBodyguards[0].name}).`);
-            return false;
-        }
-    }
-
-    // Rule: Evasive
-    // Use getModifiedKeywords for clean, condition-aware keyword checking
-    const targetKeywords = abilitySystem.getModifiedKeywords(target, opponent);
-    const targetIsEvasive = targetKeywords.includes('Evasive');
-
-    if (targetIsEvasive) {
-        // attackerKeywords already computed above for Rush check
-        const attackerIsEvasive = attackerKeywords.includes('Evasive');
-        const attackerHasAlert = attackerKeywords.includes('Alert');
-
-        if (!attackerIsEvasive && !attackerHasAlert) {
-            logger.debug(`[${player.name}] ${target.name} has Evasive and can only be challenged by characters with Evasive or Alert.`);
-            return false;
-        }
-    }
 
     // Exert Attacker
     attacker.ready = false;
@@ -279,27 +193,27 @@ export async function executeChallenge(
     );
 
     // Apply Damage
-    turnManager.applyDamage(player, attacker, targetDmg, target.instanceId);
-    turnManager.applyDamage(opponent, target, attackerDmg, attacker.instanceId);
+    const dealtToAttacker = turnManager.applyDamage(player, attacker, targetDmg, target.instanceId);
+    const dealtToTarget = turnManager.applyDamage(opponent, target, attackerDmg, attacker.instanceId);
 
-    // Emit CARD_DEALS_DAMAGE events (for triggers like Mulan)
-    if (attackerDmg > 0) {
+    // Emit CARD_DEALS_DAMAGE events (for triggers like Mulan), with what was left after Resist
+    if (dealtToTarget > 0) {
         // Attacker deals damage to target
         await abilitySystem.emitEvent(GameEvent.CARD_DEALS_DAMAGE, {
             card: attacker,
             target: target,
-            amount: attackerDmg,
+            amount: dealtToTarget,
             source: 'challenge',
             player: player
         });
     }
 
-    if (targetDmg > 0) {
+    if (dealtToAttacker > 0) {
         // Defender deals damage to attacker
         await abilitySystem.emitEvent(GameEvent.CARD_DEALS_DAMAGE, {
             card: target,
             target: attacker,
-            amount: targetDmg,
+            amount: dealtToAttacker,
             source: 'challenge',
             player: opponent
         });

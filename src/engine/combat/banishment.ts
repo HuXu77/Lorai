@@ -115,6 +115,12 @@ export async function banishCard(
     card: CardInstance,
     banisher?: CardInstance
 ): Promise<void> {
+    putBanishedCard(turnManager, player, card);
+    await announceBanish(turnManager, player, card, banisher);
+}
+
+/** The first half of a banish: the card leaves play. Nothing has triggered yet. */
+export function putBanishedCard(turnManager: TurnManager, player: PlayerState, card: CardInstance): void {
     const logger = turnManager.logger;
 
     // Board membership is the authority, not the `zone` field.
@@ -157,7 +163,16 @@ export async function banishCard(
             `(zone: ${card.zone}) — nothing banished.`
         );
     }
-    logger.effect(player.name, 'Banish', card.name, {
+}
+
+/** The second half: log it and resolve what it triggers. */
+export async function announceBanish(
+    turnManager: TurnManager,
+    player: PlayerState,
+    card: CardInstance,
+    banisher?: CardInstance
+): Promise<void> {
+    turnManager.logger.effect(player.name, 'Banish', card.name, {
         card,
         type: 'banish',
         banisher: banisher

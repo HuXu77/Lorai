@@ -2,7 +2,6 @@ import { expireCostReductions } from './cost-reductions';
 import { GameStateManager, PlayerState, drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromBottom, takeCardFromTop } from './state';
 import { matchesFilter as matchesCardFilterPredicate } from './abilities/card-filter';
 import { CardInstance, ZoneType, CardType, ContinuousEffect, ActionType, GameAction, ActivationCost, ChoiceRequest, ChoiceType } from './models';
-import { canBeChallenged, canInitiateChallenge } from './turn-manager/combat-helpers';
 import { canShift } from './turn-manager/card-play-helpers';
 import { EventBus, AbilityBag, EffectExecutor, GameEvent, EventContext } from './abilities';
 import { AbilitySystemManager } from './abilities/ability-system';
@@ -11,7 +10,7 @@ import { executeReadyPhase, executeSetPhase, executeDrawPhase, drawCards as draw
 import { executeRecalculateEffects, evaluateCondition, executeResolveEffect } from './effects';
 import { executeInkCard, executeQuest, executePlayCard, executeUseAbility, executeSingSong, executeMove, getSingingValue as getSingingValueHelper, canCharacterSingSong as canCharacterSingSongHelper } from './game-actions';
 import { getValidActions as getValidActionsHelper } from './ai/valid-actions';
-import { executeChallenge, isChallengeForbidden, canChallenge as canChallengeHelper, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
+import { executeChallenge, challengeProblem, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, banishLethallyDamaged, whileResolving, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
 
 // Conditional import for Node.js environment only
 let GameLogger: any, LogLevel: any, LogColor: any;
@@ -358,7 +357,8 @@ export class TurnManager {
             const isNextTurnEffect = e.duration === 'until_source_next_start' ||
                 e.duration === 'next_turn_start' ||
                 e.duration === 'until_next_turn' ||
-                e.duration === 'until_next_turn_start';
+                e.duration === 'until_next_turn_start' ||
+                (e.duration as string) === 'until_start_of_next_turn';
 
             if (isNextTurnEffect && e.sourcePlayerId === playerId) {
                 return false; // Expire
@@ -381,7 +381,7 @@ export class TurnManager {
             });
         });
 
-        this.recalculateEffects();
+        this.banishAfterDuration();
 
         // 1. Ready
         this.readyPhase(player);
@@ -431,11 +431,38 @@ export class TurnManager {
      * Use this instead of modifying activeEffects directly to prevent sync bugs.
      */
     public addActiveEffect(effect: ContinuousEffect) {
+        // Needed to know when it ends; most handlers leave them out
+        effect.sourcePlayerId ??= Object.values(this.game.state.players).find(p =>
+            [p.play, p.discard, p.hand, p.inkwell, p.deck].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
+        effect.addedOnTurn ??= this.game.state.turnCount;
         this.game.state.activeEffects.push(effect);
         this.recalculateEffects();
     }
 
+    /** "During their next turn": it ends with the next turn of whoever it affects, not with this one. */
+    private endsWithTurnOf(effect: ContinuousEffect, player: PlayerState): boolean {
+        if ((effect.duration as string) !== 'next_turn' || effect.addedOnTurn === this.game.state.turnCount) return false;
+        const ids = [effect.targetCardIds, (effect as any).targetCardId, effect.targetPlayerIds].flat().filter(Boolean);
+        return ids.includes(player.id) || player.play.some(c => ids.includes(c.instanceId))
+            // It has left play
+            || (!effect.targetPlayerIds && !Object.values(this.game.state.players).some(p => p.play.some(c => ids.includes(c.instanceId))));
+    }
+
+    /**
+     * Banish what the end of an effect's duration left with lethal damage. The cards leave play right
+     * away; passTurn and startTurn can't wait for what that triggers, but resolveAction does.
+     */
+    private banishAfterDuration() {
+        this.durationBanishes = Promise.all([this.durationBanishes, banishLethallyDamaged(this)])
+            .then(() => {}, e => this.logger.error('Error banishing after an effect ended', e));
+    }
+    private durationBanishes: Promise<void> = Promise.resolve();
+
     public async resolveAction(action: GameAction): Promise<boolean> {
+        return whileResolving(this, () => this.takeAction(action));
+    }
+
+    private async takeAction(action: GameAction): Promise<boolean> {
         console.log(`[DEBUG-SERVER] resolveAction called: ${action.type} from ${action.playerId}`);
         if (this.game.state.phase !== Phase.Main) {
             this.logger.debug('Actions can only be taken during Main Phase');
@@ -502,6 +529,7 @@ export class TurnManager {
 
             case ActionType.PassTurn:
                 result = this.passTurn(player.id, action.payload);
+                await this.durationBanishes;
                 break;
             default:
                 this.logger.debug('Action not implemented yet:', action.type);
@@ -546,11 +574,11 @@ export class TurnManager {
      * @returns True if card was successfully played, false otherwise
      */
     public async playCard(player: PlayerState, cardId: string, singerId?: string, shiftTargetId?: string, targetId?: string, payload?: any, singerIds?: string[], options?: { free?: boolean }): Promise<boolean> {
-        return executePlayCard(this, player, cardId, singerId, shiftTargetId, targetId, payload, singerIds, options);
+        return whileResolving(this, () => executePlayCard(this, player, cardId, singerId, shiftTargetId, targetId, payload, singerIds, options));
     }
 
     public async quest(player: PlayerState, cardId: string, payload?: any): Promise<boolean> {
-        return executeQuest(this, player, cardId, payload);
+        return whileResolving(this, () => executeQuest(this, player, cardId, payload));
     }
 
     /**
@@ -579,7 +607,7 @@ export class TurnManager {
      * @returns True if challenge was successful, false if invalid
      */
     public async challenge(player: PlayerState, attackerId: string, targetId: string, payload?: any): Promise<boolean> {
-        return executeChallenge(this, player, attackerId, targetId, payload);
+        return whileResolving(this, () => executeChallenge(this, player, attackerId, targetId, payload));
     }
 
     public async checkBanishment(player: PlayerState, card: CardInstance, banisher?: CardInstance) {
@@ -611,7 +639,7 @@ export class TurnManager {
      * @returns True if ability was successfully activated, false if invalid or costs couldn't be paid
      */
     public async useAbility(player: PlayerState, cardId: string, abilityIndex: number, payload?: any): Promise<boolean> {
-        return await executeUseAbility(this, player, cardId, abilityIndex, payload);
+        return whileResolving(this, () => executeUseAbility(this, player, cardId, abilityIndex, payload));
     }
     /*
         const card = player.play.find(c => c.instanceId === cardId);
@@ -783,7 +811,7 @@ export class TurnManager {
      * Sing a song using a character
      */
     public async singSong(player: PlayerState, songId: string, singerId: string, payload?: any): Promise<boolean> {
-        return await executeSingSong(this, player, songId, singerId, payload);
+        return whileResolving(this, () => executeSingSong(this, player, songId, singerId, payload));
     }
     /*
         // Find the song card in hand
@@ -840,97 +868,9 @@ export class TurnManager {
     */
     // }
 
-    /**
-     * Check validity of challenge
-     */
+    /** Can this character challenge that card right now? The same check the challenge itself makes. */
     public canChallenge(attacker: CardInstance, target: CardInstance): boolean {
-        // Use shared helper for Evasive and Exerted checks
-        // We assume 'attackerCanChallengeReady' is false unless specific effects are active (not passed here yet, but we can check effects)
-        // Check for "can challenge ready characters" effect on attacker
-        const canChallengeReady = attacker.keywords?.includes('Charge') || // Not Charge, maybe specific ability?
-            attacker.parsedEffects?.some((e: any) => e.type === 'can_challenge_ready') ||
-            this.abilitySystem.canChallengeReady(attacker, target);
-
-        // Alert = "This character can challenge as if they had Evasive", so it must
-        // satisfy the same gate. combat/challenge.ts was taught this (APP-602) but this
-        // method was not — and the UI calls THIS one to decide which defenders to offer
-        // and whether to show the Challenge button at all. The result was that Alert
-        // passed execution-time validation while the player was never offered the
-        // target, so the keyword still did nothing in practice.
-        const attackerKeywords = [
-            ...(attacker.keywords || []),
-            ...(attacker.baseKeywords || []),
-            ...((attacker.abilities || []) as any[])
-                .filter((a: any) => a?.keyword)
-                .map((a: any) => a.keyword),
-        ].map((k: string) => String(k).toLowerCase());
-
-        const attackerHasEvasive = attackerKeywords.some(k => k.includes('evasive'));
-        const attackerHasAlert = attackerKeywords.some(k => k.includes('alert'));
-
-        const validation = canBeChallenged(target, attackerHasEvasive || attackerHasAlert, !!canChallengeReady);
-        if (!validation.valid) {
-            // Need to allow Bodyguard to override "not exerted" check? No, Bodyguard must be exerted.
-            // Need to allow "can challenge ready" override? Passed above.
-
-            // Only return false if the reason is NOT "Target is not exerted" OR if we care about exerted state here.
-            // valid-actions.ts filters for Exerted targets anyway.
-            // But strict validation should check it.
-            return false;
-        }
-
-        // Restrictions
-        if (isChallengeForbidden(this.abilitySystem, attacker, target)) return false;
-
-        const restrictions = this.game.state.activeEffects.filter(e =>
-            e.type === 'restriction' &&
-            e.targetCardIds?.includes(target.instanceId)
-        );
-
-        for (const r of restrictions) {
-            if (r.restrictionType === 'cant_be_challenged') return false;
-
-            if (r.restrictionType === 'cant_be_challenged_by' && r.params) {
-                const { minStat, stat } = r.params;
-                if (stat && minStat !== undefined) {
-                    const attackerStat = (attacker as any)[stat] || 0;
-                    if (attackerStat >= minStat) return false;
-                }
-            }
-        }
-
-        // Bodyguard Check
-        const opponentId = target.ownerId;
-        const opponent = this.game.getPlayer(opponentId);
-
-        if (opponent) {
-            // Check for any exerted Bodyguard characters
-            const hasExertedBodyguard = opponent.play.some(c => {
-                if (c.ready) return false;
-
-                // Check if card has Bodyguard keyword (parsed or explicit)
-                return (c.keywords || []).includes('Bodyguard') ||
-                    c.parsedEffects?.some((e: any) =>
-                        e.action === 'keyword_bodyguard' ||
-                        e.keyword === 'bodyguard' ||
-                        (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'bodyguard'))
-                    );
-            });
-
-            if (hasExertedBodyguard) {
-                // If opponent has exerted bodyguard(s), target MUST be a bodyguard
-                const isBodyguard = (target.keywords || []).includes('Bodyguard') ||
-                    target.parsedEffects?.some((e: any) =>
-                        e.action === 'keyword_bodyguard' ||
-                        e.keyword === 'bodyguard' ||
-                        (e.type === 'static' && e.effects?.some((ef: any) => ef.type === 'bodyguard'))
-                    );
-
-                if (!isBodyguard) return false;
-            }
-        }
-
-        return true;
+        return !challengeProblem(this, attacker, target);
     }
 
     /**
@@ -3930,8 +3870,13 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
 
     */
-    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string) {
-        if (amount <= 0 || this.abilitySystem.isRestricted('be_dealt_damage', card)) return;
+    /**
+     * Deal damage to one card, after Resist and prevention. It does not banish: effects use
+     * `dealDamage` (combat/deal-damage.ts), which does.
+     * @returns the damage actually dealt.
+     */
+    public applyDamage(player: PlayerState, card: CardInstance, amount: number, sourceId?: string): number {
+        if (!(amount > 0) || this.abilitySystem.isRestricted('be_dealt_damage', card)) return 0;
 
         let finalAmount = amount;
 
@@ -3997,6 +3942,7 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
                 });
             }
         }
+        return finalAmount;
     }
 
     /**
@@ -4083,11 +4029,12 @@ moveCardToZone(player, revealedCard, ZoneType.Hand);
 
         // Cleanup end of turn effects
         this.game.state.activeEffects = this.game.state.activeEffects.filter(e =>
+            !this.endsWithTurnOf(e, player) &&
             e.duration !== 'until_end_of_turn' &&
             (e.duration as string) !== 'turn' &&
             (e.duration as string) !== 'this_turn'
         );
-        this.recalculateEffects();
+        this.banishAfterDuration();
 
         // Reset revealed hands
         Object.values(this.game.state.players).forEach(p => {

@@ -305,7 +305,7 @@ export class TestHarness {
             cost: 0,
             inkwell: false,
             strength: 0,
-            willpower: 0,
+            willpower: 1, // every printed character has some; with 0 it would be banished at once
             lore: 0,
             abilities: [],
             // Instance properties
@@ -317,7 +317,7 @@ export class TestHarness {
             turnPlayed: 0,
             meta: {},
             baseStrength: data.strength || 0,
-            baseWillpower: data.willpower || 0,
+            baseWillpower: data.willpower ?? 1,
             baseLore: data.lore || 0,
             baseCost: data.cost || 0,
             subtypes: [],

@@ -67,6 +67,8 @@ describe('Executor: Challenge & Combat Mechanics', () => {
             effect: vi.fn()
         };
 
+        turnManager.applyDamage.mockImplementation((_owner: any, card: any, amount: number) => { card.damage += amount; return amount; });
+
         // Mock getPlayer
         game.getPlayer = vi.fn((id) => game.state.players[id]);
 
