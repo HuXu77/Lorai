@@ -167,9 +167,9 @@ async function playGame(seed: number) {
             // once the microtasks have run.
             for (let i = 0; i < 3 || (!settled && i < 100); i++) await new Promise(resolve => setImmediate(resolve));
             if (!settled) problems.push(`action never finished: ${trail[trail.length - 1]}`);
-            // Nobody may get stuck: a turn that can't end yet offers something to quest or challenge with, and it works.
+            // What is offered works. Nobody may get stuck: a turn that can't end yet offers something to quest or challenge with.
             const accepted = action.type === ActionType.PassTurn ? mayPass : true;
-            if ([ActionType.PassTurn, ActionType.Quest, ActionType.Challenge].includes(action.type) && settled && done !== accepted) {
+            if (settled && done !== accepted) {
                 problems.push(`${trail[trail.length - 1]} was ${done ? 'accepted' : 'refused'}`);
             }
             if (!mayPass && !options.some(option => [ActionType.Quest, ActionType.Challenge].includes(option.type))) {
