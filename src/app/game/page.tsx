@@ -1285,6 +1285,7 @@ function GamePageInner() {
                     handSize={opponent?.hand.length || 0}
                     isActive={!isYourTurn}
                     inkwellCards={opponent?.inkwell || []}
+                    inkDrops={opponent?.inkDrops}
                     inkLabel="Opponent Ink"
                     discardCards={opponent?.discard || []}
                     discardLabel="Opponent Discard"
@@ -1391,7 +1392,7 @@ function GamePageInner() {
                         hasPriority={isYourTurn}
                         testId="player-lore"
                     />
-                    <InkPile cards={yourPlayer?.inkwell || []} label="Your Ink" />
+                    <InkPile cards={yourPlayer?.inkwell || []} label="Your Ink" drops={yourPlayer?.inkDrops} />
                     {/* Active Effects Panel */}
                     {engineState?.activeEffects && engineState.activeEffects.length > 0 && (
                         <ActiveEffectsPanel activeEffects={engineState.activeEffects} />

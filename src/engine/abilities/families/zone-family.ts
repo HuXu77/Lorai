@@ -23,6 +23,7 @@ import { moveCardToZone, peekDeckTop, putCardsOnTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { putCardUnder } from '../../effects/put-card-under';
 import { recordOutcome } from '../../conditions/outcome';
+import { payableInk, payInk } from '../../game-actions/pay-ink';
 
 export class ZoneFamilyHandler extends BaseFamilyHandler {
 
@@ -93,16 +94,12 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         const boostCost = effect.keywordValueNumber || parseInt(effect.keywordValue || '0');
         const player = context.player;
 
-        const availableInk = player.inkwell.filter((c: any) => c.ready).length;
-        if (availableInk < boostCost) {
-            this.turnManager?.logger.debug(`[BOOST] Not enough ink to Boost. Need ${boostCost}, have ${availableInk}`);
+        if (payableInk(player) < boostCost) {
+            this.turnManager?.logger.debug(`[BOOST] Not enough ink to Boost. Need ${boostCost}, have ${payableInk(player)}`);
             return;
         }
 
-        let paid = 0;
-        for (const ink of player.inkwell) {
-            if (ink.ready && paid < boostCost) { ink.ready = false; paid++; }
-        }
+        await payInk(this.turnManager, player, boostCost, context);
         this.turnManager?.logger.action(player.name, `Paid ${boostCost} ink to Boost`);
 
         const targetCharacter = context.card;

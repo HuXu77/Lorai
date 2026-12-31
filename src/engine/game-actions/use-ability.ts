@@ -8,7 +8,7 @@ import { dealDamage } from '../combat/deal-damage';
 import { recordOutcome } from '../conditions/outcome';
 import { GameEvent, EventContext } from '../abilities';
 import { gateOpen } from '../conditions';
-import { payInk, readyInk } from './pay-ink';
+import { payableInk, payInk } from './pay-ink';
 
 const isType = (card: CardInstance, type: string) => (card.type || '').toLowerCase() === type;
 
@@ -110,7 +110,7 @@ export function whyUnpayable(turnManager: TurnManager, player: PlayerState, card
         const { subtype, cardType, here } = cost.exertOther;
         return `no ${[subtype, cardType].filter(Boolean).join(' ')} ${here ? 'here ' : ''}to exert`;
     }
-    if (cost.ink && readyInk(player) < cost.ink) return `not enough ink (need ${cost.ink}, have ${readyInk(player)})`;
+    if (cost.ink && payableInk(player) < cost.ink) return `not enough ink (need ${cost.ink}, have ${payableInk(player)})`;
     if (cost.lore && player.lore < cost.lore) return `not enough lore (need ${cost.lore}, have ${player.lore})`;
     if (cost.discard && discardable(player, cost).length < cost.discard) return `not enough cards to discard (need ${cost.discard})`;
     return null;
@@ -170,7 +170,7 @@ export async function executeUseAbility(
     if (cost.exert) exerted.push(card);
     for (const c of exerted) c.ready = false;
 
-    if (cost.ink) payInk(player, cost.ink);
+    if (cost.ink) await payInk(turnManager, player, cost.ink, paying);
     if (cost.lore) player.lore -= cost.lore;
     if (cost.discard) {
         const { discardType } = cost;

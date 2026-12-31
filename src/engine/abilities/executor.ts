@@ -78,6 +78,7 @@ import { outcomeCards, recordOutcome, type Outcomes } from '../conditions/outcom
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
 import { putCardUnder } from '../effects/put-card-under';
+import { payableInk } from '../game-actions/pay-ink';
 
 /**
  * Game execution context passed to all effect handlers
@@ -242,6 +243,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     ink: 'utility', lore: 'utility', self_status: 'utility', grant_activated_ability: 'stat',
     additional_ink: 'utility', ink_from_hand: 'utility', enters_with_damage: 'utility', // §5/B1: migrated from the execute() switch
     keyword: 'zone', // §5/B1: Boost keyword-as-effect (put top card under) migrated to the zone family
+    get_ink_drops: 'utility',
     boost: 'zone', put_card_under: 'zone', // §5/B1: put-under effects migrated to the zone family
     choice: 'utility', event_target: 'utility',
     cascade: 'utility', each_player_chooses_action: 'utility', play_additional_card: 'utility',
@@ -701,9 +703,8 @@ export class EffectExecutor {
         const inkCost = typeof effect.cost === 'number' ? effect.cost : effect.cost?.ink;
         if (inkCost) {
             const player = context.player;
-            const readyInk = player.inkwell.filter((c: any) => c.ready !== false && !c.exerted).length;
-            if (readyInk < inkCost) {
-                this.turnManager.logger.info(`[EffectExecutor] Auto-declining optional ability for ${context.card.name}: Insufficient ink (${readyInk}/${inkCost})`);
+            if (payableInk(player) < inkCost) {
+                this.turnManager.logger.info(`[EffectExecutor] Auto-declining optional ability for ${context.card.name}: Insufficient ink (${payableInk(player)}/${inkCost})`);
                 return false;
             }
         }

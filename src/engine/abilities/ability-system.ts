@@ -12,6 +12,7 @@ import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
 import { costReductionCovers } from '../cost-reductions';
+import { payableInk } from '../game-actions/pay-ink';
 import { EventBus } from './event-bus';
 import { matchesFilter } from './card-filter';
 import { EffectExecutor, GameContext } from './executor';
@@ -551,9 +552,8 @@ export class AbilitySystemManager {
             const player = cardOwner || eventContext.player;
 
             if (triggeredAbility.cost.ink) {
-                const readyInk = player.inkwell.filter((c: any) => !c.exerted).length;
-                if (readyInk < triggeredAbility.cost.ink) {
-                    this.turnManager.logger.debug(`   [Cost] Skipping optional ability for ${card.name}: Insufficient ink (${readyInk}/${triggeredAbility.cost.ink})`);
+                if (payableInk(player) < triggeredAbility.cost.ink) {
+                    this.turnManager.logger.debug(`   [Cost] Skipping optional ability for ${card.name}: Insufficient ink (${payableInk(player)}/${triggeredAbility.cost.ink})`);
                     return;
                 }
             }

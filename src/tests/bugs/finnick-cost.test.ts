@@ -62,8 +62,8 @@ describe('Bug Reproduction: Finnick - Tiny Terror Cost', () => {
     });
 
     it('should prompt for payment if sufficient ink matches cost', async () => {
-        // Control: 2 Ink start. Cost 1 (ignored in harness). Remaining 2. Ability Cost 2. OK.
-        await harness.setInk(harness.p1Id, 2);
+        // Control: 3 Ink start. Cost 1. Remaining 2. Ability Cost 2. OK.
+        await harness.setInk(harness.p1Id, 3);
         await harness.setInk(harness.p2Id, 2);
 
         await harness.setHand(harness.p1Id, ['Finnick - Tiny Terror']);

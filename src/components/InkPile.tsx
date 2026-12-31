@@ -5,9 +5,11 @@ import { CardInstance } from '../engine/models';
 interface InkPileProps {
     cards: CardInstance[];
     label?: string;
+    /** Ink drops the player has. Not set until they get their first, and nothing is shown until then. */
+    drops?: number;
 }
 
-export default function InkPile({ cards, label = 'Ink' }: InkPileProps) {
+export default function InkPile({ cards, label = 'Ink', drops }: InkPileProps) {
     const totalInk = cards.length;
     const availableInk = cards.filter(c => c.ready).length;
     const usedInk = totalInk - availableInk;
@@ -43,6 +45,18 @@ export default function InkPile({ cards, label = 'Ink' }: InkPileProps) {
                     />
                 ))}
             </div>
+
+            {drops !== undefined && (
+                <div
+                    data-testid="ink-drops"
+                    className="mt-2 flex items-center justify-center gap-2 text-sm text-gray-300"
+                    title="You may remove an ink drop to pay 1 ⬡"
+                >
+                    <span aria-hidden>💧</span>
+                    <span className="text-lg font-bold text-cyan-300">{drops}</span>
+                    <span>ink drop{drops === 1 ? '' : 's'}</span>
+                </div>
+            )}
         </div>
     );
 }

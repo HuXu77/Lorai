@@ -39,7 +39,7 @@ export const GameStatePanel: React.FC<GameStatePanelProps> = ({
 
     return (
         <div className={`
-            rounded-xl p-4 transition-all duration-300 backdrop-blur-md border border-white/10 relative overflow-hidden group
+            flex-shrink-0 rounded-xl p-4 transition-all duration-300 backdrop-blur-md border border-white/10 relative overflow-hidden group
             ${isActive
                 ? 'bg-gradient-to-br from-indigo-900/90 to-purple-900/90 shadow-[0_0_25px_rgba(99,102,241,0.3)] border-indigo-400/30'
                 : 'bg-black/60 hover:bg-black/70'

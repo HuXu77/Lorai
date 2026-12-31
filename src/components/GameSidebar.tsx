@@ -21,6 +21,8 @@ interface GameSidebarProps {
     isActive: boolean;
     /** Cards in the inkwell */
     inkwellCards: CardInstance[];
+    /** Ink drops the player has (see InkPile) */
+    inkDrops?: number;
     /** Label for the ink pile */
     inkLabel: string;
     /** Cards in the discard pile */
@@ -49,6 +51,7 @@ export default function GameSidebar({
     handSize,
     isActive,
     inkwellCards,
+    inkDrops,
     inkLabel,
     discardCards,
     discardLabel,
@@ -68,7 +71,7 @@ export default function GameSidebar({
                 hasPriority={false}
                 testId={testId}
             />
-            <InkPile cards={inkwellCards} label={inkLabel} />
+            <InkPile cards={inkwellCards} label={inkLabel} drops={inkDrops} />
             <DiscardPile
                 cards={discardCards}
                 label={discardLabel}
