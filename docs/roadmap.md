@@ -71,13 +71,13 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.12 | Location buffs "while here" | `parsers/while-here.ts`, `effects/recalculate.ts` | ✅ 2026-12-30 (51 → 35 cards; 18 locations. Hundred Acre Island - Pooh's Home is 2.24) |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
 | 2.14 | Effects with no handler on 14 cards ("reveal the top card, if it's …", Desperate Plan, Dinner Bell, Remember Who You Are) | `parsers/outcome-parser.ts` | ✅ 2026-12-30 (61 → 51 cards) |
-| 2.15 | Wisdom of the Willow resolves once and never listens (99 Puppies and Steal from the Rich were fixed in 2.26) | `parsers/this-turn-trigger.ts` | 🔄 |
-| 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | 🔄 |
+| 2.15 | Wisdom of the Willow listens for the rest of the turn | `parsers/this-turn-trigger.ts` | ✅ 2026-12-31 |
+| 2.16 | Discounts once a turn, playing for free or for another cost, playing from the discard, conditions about the challenge being resolved | `alternative-cost.ts`, `pay-ink.ts`, `conditions/combat.ts` | ✅ 2026-12-31 (legacy guard 19 → 0) |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | One way to discard, which asks about prevention first (Kronk - Laid Back, Magica De Spell - Cruel Sorceress); the player chooses, never the engine; discard costs are really paid | `effects/discard.ts`, `discard-guard.test.ts` | ✅ 2026-12-30 (dropped conditions 1 → 0) |
 | 2.19 | **Duplicated and lost cards**: every zone move goes through one function that uses the owner's zones; random full games are now part of the test suite (`random-games.test.ts`) | `state.ts`, zone moves | ✅ 2026-12-30 (105 of 500 games affected → 0 of 4,500) |
 | 2.20 | "Enters play exerted" did nothing when unconditional (21 cards) | `play-card-action.ts` | ✅ 2026-12-30 |
-| 2.21 | Clauses needing their own parser work: Pepa Madrigal - Weather Maker, RC - Remote-Controlled Car (can't quest at all now), Winter Camp, Seven Dwarfs' Mine, Flynn Rider - Breaking and Entering, Sherwood Forest, The Great Illuminary - Abandoned Laboratory | per card | 🔄 |
+| 2.21 | Pepa Madrigal - Weather Maker, RC, Winter Camp, Seven Dwarfs' Mine, Sherwood Forest, The Great Illuminary (Flynn Rider already worked) | per card | ✅ 2026-12-31 |
 | 2.22 | Damage bugs: moved damage never banished, effect damage fired "banished in a challenge" (59 cards listen for it), five cards healed twice | `combat/`, damage and heal handlers | ✅ 2026-12-30 |
 | 2.23a | Common effect types that did nothing: into the inkwell, lore loss with a gain, "⟳ — chosen character gains …", can't quest / be challenged, damage counters, random discards | effect handlers and their emitters | ✅ 2026-12-30 (66 types on 93 cards → 46 on 48) |
 | 2.23b | The remaining one-card types: 46 types on 48 cards. One is left: `steal_card` (needs The Reforged Crown, which is not in the card data) | `parsers/whole-bodies.ts`, `families/*` | ✅ 2026-12-30 |
@@ -91,30 +91,24 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.30 | What a player and the bot are offered matches what the engine allows: ability costs and reasons in the card menu, "⟳ one of your …" as a cost, every Shift variant for the bot, the bot always ends its turn. Abilities without "once" can be repeated (~20 cards); a bot still uses each once a turn | `use-ability.ts` `abilityProblem`, `card-play-helpers.ts` `shiftOptions`, `ai/bot-turn.ts` | ✅ 2026-12-31 |
 | 2.31 | Filters mean what the card says: 75 kinds of unread or impossible filter on 218 cards → 0, with a guard. The opponent makes their own choices, also on ties | `card-filter.ts`, `parsers/{pattern-matchers,opponent-choice-parser}.ts`, `filter-key-guard.test.ts` | ✅ 2026-12-31 |
 | 2.32 | Printed limits and ability costs are never dropped: limits 25 → 1 card, costs 18 → 7, with a guard for each. The player picks what to pay with | `ability-cost.ts`, `chosen-cards.ts`, `use-ability.ts`, `printed-{limits,costs}-guard.test.ts` | ✅ 2026-12-31 |
-| 2.33 | Order of play: start- and end-of-turn triggers finish before the game goes on; every way of playing or inking a card goes through one path and is announced; discounts on Shift; both characters go under a Combo or Duo Shift | `phases/`, `actions.ts`, `play-card-action.ts`, `families/*` | 🔄 |
-| 2.34 | Activated abilities given to other characters ("Your characters gain “⟳ — …”"): the engine has none. 7 cards, listed in `printed-costs-guard.test.ts` | `ability-system.ts`, `use-ability.ts`, parsers | ☐ |
+| 2.33 | Order of play: each turn step finishes before the next, no second action meanwhile; every card is played through `playCard`; every card put into an inkwell is announced; one Shift price for engine, bot and menu; Combo and Duo Shift cover both characters | `phases/`, `actions.ts`, `play-card-action.ts`, `card-play-helpers.ts` | ✅ 2026-12-31 |
+| 2.34 | Activated abilities given to other characters (7 cards) | `parsers/granted-ability.ts`, `ability-system.ts` | ✅ 2026-12-31 (done with 2.21) |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
 **2.10 list** (reported by the 2.3 agent; confirm each before fixing):
-- Bestow a Gift and Making Magic do nothing: parser writes `source`/`destination`, handler reads `from`/`to`.
-- Some "play from discard / revealed card" paths never emit `CARD_PLAYED`, so "when you play" triggers don't fire.
-- `passTurn` does not wait for end-of-turn triggers. Conditions are now decided up front, but the effects still overlap the next turn.
-- These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
-- Putting a card into the inkwell by an effect emits no `card_inked`, so "this turn" ink counts can miss cards.
+- These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount.
 - `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
 - Red Alert's lore loss may do nothing (its "3 ¤ or less" limit is fixed); The Terror That Flaps in the Night can target your own characters.
 - From reading only: `cant_quest`/`cant_challenge` effects look unread; effects can ready a "can't ready" character; Prince
   Charming's one challenge per turn is not enforced; Dale - Friend in Need always enters exerted; the action menu still shows Quest
   for a restricted character (the engine refuses it).
-- Start-of-turn triggers are not awaited, so the turn's draw happens before Jack-Jack Parr's "top card" step.
-- Confirmed by play: Figaro - Tuxedo Cat does nothing (opposing items enter ready); We Don't Talk About Bruno returns two characters and discards nothing (parsed twice, like the double heals);
+- Confirmed by play:
   Cinderella - Gentle and Kind can heal a non-Princess; Baymax - Personal Healthcare Companion can heal himself despite "another".
-- `play_that_card` with "enters play exerted" exerts the card just after its own "when you play" abilities have run. The bot always picks
+- The bot always picks
   exactly one card for "any number".
-- From the code only: Pete - Wrestling Champ probably never plays anything (`cardName` vs `name`); Colors of the Wind is just "draw 1"; Dash
+- From the code only: Colors of the Wind is just "draw 1"; Dash
   Parr's reveal is not parsed.
-- Confirmed by play: Heal What Has Been Hurt never draws.
 - From the 2.26 agent, by reading: Vitalisphere grants a nonsense
   keyword. Its parser changes to Lyle Tiberius Rourke, Jaq, Louis, Bellwether, Zipper, Fidget, Goofy - Expert Shipwright, Emerald Coil and Fairy
   Godmother's Wand were not played (Lyle, Jaq, Louis and Bellwether have been since).
@@ -127,18 +121,20 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 - From the 2.28 agent, by reading: Rapunzel & Flynn's FRESH START and It Calls Me's second sentence are unread.
   Changed but not played: You Have Forgotten Me, Daisy Duck, Chip, Pumbaa, Snowball Fight, Gaetan Moliere, Namaari, Aladdin -
   Created by the Vine, Lilo - Escape Artist.
-- From the 2.23b agent, by reading: `play_that_card` exerts a
-  card only after its "when you play" abilities; `look_and_move_to_top_or_bottom` always goes to the bottom; `executePlayRevealedCardForFree`
-  bypasses `playCard`; The Black Cauldron's characters must be played as the ability resolves, not later in the turn. `choose` and `choose_target`
+- From the 2.23b agent, by reading: `look_and_move_to_top_or_bottom` always goes to the bottom; The Black Cauldron's characters must be played as the ability resolves, not later in the turn. `choose` and `choose_target`
   do nearly the same thing and could be one effect.
-- From the 2.30 agent: Combo and Duo Shift put only one of the two characters underneath
-  (see 4.4). By reading: a shifted character can
-  look as if it had used its ability when the one beneath did. The bot is never offered moves to a location.
+- From the 2.30 agent: The bot is never offered moves to a location.
 - From the 2.8 agent: an optional effect on a chosen target asks yes/no after the target is picked. By reading: Goofy - Set for Adventure can probably
   choose a character already at that location and still draw. About 45 cards changed in parsing but were not played (list in the merge commit).
-- From the 2.31 agent, by reading the parses: "Next card" discounts don't apply to Shift (Mrs. Incredible - Created by the Vine), and the menu and bot don't see
-  Belle - Always Reading's Shift discount. Most of the 218 cards were
-  checked by comparing parses, not played (24 were). Unused code: `executeBanish` and `executePlayFromDiscard` in `executor.ts`.
+- From the 2.31 agent, by reading the parses: Most of the 218 cards were
+  checked by comparing parses, not played (24 were).
+- From the 2.33 agent. Seen: Sulley & Boo's banish ability and Dash & Violet's draw aren't parsed; "cards under" ignores characters covered by Shift;
+  Metamorphosis plays instead of shifting; Bambi - Little Prince returns to hand when his own player plays him; Safety Rope draws without banishing itself;
+  Ursula - Deceiver of All's second half isn't parsed; Max Goof - Chart Topper's "may" is forced; Kristoff's Lute can't shift or sing the card. By
+  reading: effects on a covered character are probably lost (rule 8.10.5); "until the start of your next turn" ends before readying, the rules say after.
+- From the 2.15/2.16 agent: the menu doesn't show RC's 1 ⬡ price unless you can't pay it; `preparePlay` may compare the discounted cost with what a
+  singer needs; a `targetId` sent with an action answers every choice on it. I'm Never Not by Your Side drops its lore. Choose-one cards, Gloyd, Beast -
+  Aggressive Lord, Negaduck, Little John, Revive and Circle of Life changed in parsing but were not played.
 - From the 2.32 agent, by reading the parses: Syndrome's Robot can be played but not shifted; Sugar Rush Speedway - Finish Line draws without banishing
   itself or giving lore; Cinderella - The Right One gives lore without putting The Glass Slipper back; Stegmutt and Max Goof - Rebellious Teen lose
   their cost; Belle - Mechanic Extraordinaire loses "up to 3"; Chernabog's Followers unchecked. Part or all of the text is lost on The Cold Never
@@ -146,28 +142,29 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
   About 100 cards changed in parsing; most look-at-the-top and return-from-discard cards among them were not played. The limits guard checks that a
   limit is in the parse, not that it is on the right target.
 - From the 2.29 agent, by reading: Divebomb loses its Reckless cost and strength limit; `server/game-session.ts` sends songs and
-  abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`); `hexproof` and `unexertable` never end.
+  abilities with wrong field names and doesn't await (dead code: nothing starts `game-server.ts`).
 - From the 2.27 agent. Seen in play: Tuk Tuk moves nobody; an action played with a preset target finds nobody for its second "chosen" (Last-Ditch Effort).
-  From reading: Louie - One Cool Duck, The Game's Afoot! (location Resist), Donald Duck - Coin Collector (garbage keyword); "for each" still wrong on Moana -
+  From reading: Louie - One Cool Duck, The Game's Afoot! (location Resist); "for each" still wrong on Moana -
   Kakamora Leader, Royal Tantrum, I'm Never Not by Your Side, Dash & Violet, Yokai; stats lost on Beast - Gracious Prince, Prince Eric - Ursula's Groom,
-  Ranger Plane, Russell - Senior Wilderness Explorer, Heads Held High, Hero Work; "they gain Rush" after a free play goes to the wrong card (Gruesome and
+  Ranger Plane, Russell - Senior Wilderness Explorer, Heads Held High; "they gain Rush" after a free play goes to the wrong card (Gruesome and
   Grim, Madam Mim - Rival of Merlin, Mystical Inkcaster); Winner Take All reads "other Steel" as a subtype.
 - From reading: Can't Hold It Back Anymore moves none; Mystical Tree
-  - Mama Odie's Home ignores "here"; Casa Madrigal - Courtyard heals chosen characters.
+  - Mama Odie's Home ignores "here".
 - Asks twice for one target: Translation Collar (confirmed).
-- Mystical Rose: "Beast gets +2 ◊" is dropped. Launchpad - Trusty Sidekick loses his "unless".
 - Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype its set 9 printing has.
 - From parses only (2.7 agent), half the text lost: Search for Clues, Don't Be Nervous, Fantastical and
   Magical, Sail the Azurite Sea, Strange Things, They Never Come Back, You Broke My Smolder, Pete - Space Pirate, Little John, Mickey - Brave
   Little Prince, Sleepy Hollow, What Else Can I Do? (other card goes to the deck, not the inkwell).
-- From parses only, wrong recipient or target: Aladdin - Barreling Through, Cogsworth - Talking Clock, Hades - Looking for a Deal, Moana - Born Leader.
+- From parses only, wrong recipient or target: Hades - Looking for a Deal, Moana - Born Leader.
 - From parses only, nothing parsed: Containment Unit, Merida - Gifted Archer, Source of the Vine, Carl Fredricksen & Russell, Island of
   Nomanisan (Robot buff), Magic Feather, Bunch of Balloons. `lore_loss` to `all_opponents` may hit every player.
 - "Put them back in any order" (The Queen - Mirror Seeker, Pascal - Inquisitive Pet) puts one card on top and the rest on the bottom.
 - From the code only: Hen Wen - Prophetic Pig can only choose "top"; "return a card from your discard" can offer the opponent's cards
   (picking one does nothing).
 
-**Assumptions to confirm:** a drying character can't pay Sugar Rush Speedway's ⟳, and if the damage banishes it, nothing moves; "another location" means one
+**Assumptions to confirm:** Maui's Fish Hook "for free" also skips ⟳, so it can be repeated (least certain); Raksha's discount is spent on her first move
+even if that was free; Grandmother Willow's discount covers the first character played after she enters; RC never has to pay for "must quest"; an alternative
+cost can be declined, and then the ink is paid; damage on two characters under a Duo or Combo Shift is added; the new card is where the first chosen one was; a drying character can't pay Sugar Rush Speedway's ⟳, and if the damage banishes it, nothing moves; "another location" means one
 of yours; with only one card that can pay a cost, it is taken without asking; "chosen damaged character or location" means either must be damaged; Pocahontas - Peacekeeper also stops characters
 played later; "may play for free" always costs 0; "chosen opponent has more cards" is read as "any opponent" (same in two-player);
 an empty inkwell counts as "all cards in your inkwell are exerted"; playing an action counts toward "cards put into your discard this turn" (but not for
@@ -276,3 +273,5 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-31** — Deployed `cd3612a` (2.8, 2.30, 2.31): 6,390 unit tests, 525 browser tests, clean build and 1,200 random games passed.
 - **2026-12-31** — Next wave started: 2.32, 2.33, and 2.15 with 2.16 and 2.21.
 - **2026-12-31** — 2.32 merged: 6,439 unit tests and 36 related browser tests passed. Not yet deployed. 2.34 split off.
+- **2026-12-31** — 2.15, 2.16, 2.21, 2.33 and 2.34 merged. The guards for conditions, limits and costs are all at zero. The browser tests found what the engine
+  tests could not: the menu compared card copies, so Belle - Always Reading's Shift discount never showed.
