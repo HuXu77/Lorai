@@ -12,7 +12,9 @@ type Parse = (text: string, card: Card, abilities: AbilityDefinition[]) => boole
  * itself, which is in the discard by then.
  */
 export function parseThisTurnTrigger(text: string, card: Card, abilities: AbilityDefinition[], parse: Parse): boolean {
-    const m = text.match(/^(?:([^.]+\.) )?(Whenever ([^,.]+) this turn, ([^.]+)\.?)$/);
+    // Wisdom of the Willow says it the other way round
+    const worded = text.replace(/^For the rest of this turn, whenever ([^,.]+),/, 'Whenever $1 this turn,');
+    const m = worded.match(/^(?:([^.]+\.) )?(Whenever ([^,.]+) this turn, ([^.]+)\.?)$/);
     if (!m || (!m[1] && card.type !== 'Action')) return false;
     const [, before, rawText, clause, reward] = m;
 

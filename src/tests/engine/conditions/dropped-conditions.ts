@@ -96,7 +96,7 @@ function representedOtherwise(kind: string, clause: string, defs: any[]): boolea
     if (kind === 'unless') return /"unlessPay"|"type":"unless"|owner_of_chosen/.test(shape);
     if (kind === 'if') return /conditional|_if|if_|otherwise|require|reveal|instead/i.test(shape)
         || replacesEvent(clause, defs);
-    if (/\bhere$/.test(clause)) return /"location(?:Id)?":|"at_location":"self"|characters_here|characters_at_location/.test(shape);
+    if (/\bhere$/.test(clause)) return /"location(?:Id)?":|"at_location":"self"|characters_here|characters_at_location|"usableWhile"/.test(shape);
     if (/^this (?:item|location) is in play$/.test(clause)) return defs.some(d => /while_(?:source_)?in_play|"whileCondition"/.test(JSON.stringify(d)));
     return /"whileCondition"|"at_location":true|selfExerted/.test(shape);
 }

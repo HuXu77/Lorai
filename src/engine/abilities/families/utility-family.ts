@@ -107,18 +107,6 @@ export class UtilityFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'grant_activated_ability':
-                // Grant activated ability to target
-                const grantTargets = await this.resolveTargets(effect.target, context);
-                grantTargets.forEach((target: any) => {
-                    if (!target.grantedAbilities) {
-                        target.grantedAbilities = [];
-                    }
-                    target.grantedAbilities.push(effect.ability);
-                });
-                this.turnManager.logger.info(`[Utility] ⚡ Granted activated ability to ${grantTargets.length} target(s)`);
-                break;
-
             case 'choice':
                 if (effect.target) {
                     // Resolve targets (triggers UI if needed via resolveTargets -> requestChoice)

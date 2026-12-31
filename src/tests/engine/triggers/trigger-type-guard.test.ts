@@ -7,10 +7,7 @@ import { parseToAbilityDefinition } from '../../../engine/ability-parser';
  * "When/whenever …" and "At the start of your turn, …" are triggered abilities. Read as anything else it silently never triggers, or its
  * effect applies all the time. These lists may only shrink.
  */
-const KNOWN_STATIC = [
-    // Grants a quoted trigger to other cards for as long as it is in play, which nothing can do yet.
-    'Flotsam - Ursula\'s "Baby"',
-];
+const KNOWN_STATIC: string[] = [];
 
 const KNOWN_ACTIVATED = [
     // Triggers from the hand or the deck, and then plays itself from the discard for its cost.

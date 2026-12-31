@@ -11,9 +11,7 @@ import { clean, textUnits } from './conditions/dropped-conditions';
  *
  * KNOWN_LOST is a RATCHET: it may only shrink. PRINT_LIMITS=1 prints what is found.
  */
-const KNOWN_LOST: Record<string, string> = {
-    "Shenzi - Scar's Accomplice: damaged": '2.16: "while challenging a damaged character" needs a combat-time condition',
-};
+const KNOWN_LOST: Record<string, string> = {};
 
 const cards: any[] = require('../../../allCards.json').cards;
 

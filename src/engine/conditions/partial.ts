@@ -27,12 +27,13 @@ export interface PartialGate {
 }
 
 /** What starts the ability: "⟳, 1 ⬡ — " or "Whenever this character quests, ". */
-const LEAD = /^(?:[^.•]*? ?[—–] ?|(?:During [^,.]+, )?(?:When|Whenever|At the) [^,.]+, )?/i;
+const LEAD = /^(?:[^.•]*? ?[—–] ?|(?:(?:During|Once) [^,.]+, )?(?:When|Whenever|At the) [^,.]+, )?/i;
 
-/** "deal 1 damage to chosen opposing character. If C, deal 2 damage instead": add whom it hits. */
+/** "you may deal 1 damage to chosen character. If C, deal 2 damage instead": add "you may" and whom it hits. */
 function completeTarget(branch: string, other: string): string {
-    const target = /^deal \d+ damage$/i.test(branch) && other.match(/^deal \d+ damage( to .+)$/i);
-    return target ? branch + target[1] : branch;
+    const amount = /^(deal|remove up to) \d+ damage$/i.exec(branch);
+    const target = amount && other.match(new RegExp(`^(you may )?${amount[1]} \\d+ damage( (?:to|from) .+)$`, 'i'));
+    return target ? (target[1] ?? '') + branch + target[2] : branch;
 }
 
 /** "any in play with 10 ¤ or more" after "any characters in play with 5 ¤ or more". */

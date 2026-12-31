@@ -538,6 +538,28 @@ export const ACTION_BODIES: Body[] = [
         ],
     },
     {
+        // Bestow a Gift, Making Magic
+        pattern: /^move (\d+) damage counter from chosen character to chosen opposing character\.( Draw a card\.)?$/i,
+        build: m => [
+            { type: 'move_damage', amount: Number(m[1]), from: { type: 'chosen_character' }, to: { type: 'chosen_opposing_character' } },
+            ...(m[2] ? [{ type: 'draw', amount: 1 }] : []),
+        ],
+    },
+    {
+        // Heal What Has Been Hurt, Healing Touch
+        pattern: /^remove up to (\d+) damage from chosen character\. Draw a card\.$/i,
+        build: m => [{ type: 'heal', amount: Number(m[1]), target: { type: 'chosen_character' } }, { type: 'draw', amount: 1 }],
+    },
+    {
+        // Try Everything
+        pattern: /^remove up to (\d+) damage from chosen character and ready them\. They can't quest or challenge for the rest of this turn\.$/i,
+        build: m => [
+            { type: 'heal', amount: Number(m[1]), target: { type: 'chosen_character' } },
+            { type: 'ready', target: { type: 'same_target' } },
+            { type: 'restriction', restriction: 'cant_challenge_or_quest', target: { type: 'same_target' }, duration: 'turn' },
+        ],
+    },
+    {
         // Come Out and Fight!
         pattern: /^put all cards from under chosen character, item, or location on the bottom of their player['’]s deck in a random order\. Draw a card\.?$/i,
         build: () => [

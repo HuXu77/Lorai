@@ -5,6 +5,7 @@
  * This module calculates current stats by applying all relevant effects.
  */
 
+import { gateOpen } from './conditions';
 import { Card, ContinuousEffect } from './models';
 
 /**
@@ -93,6 +94,7 @@ function canApplyEffect(effect: any, card: any, gameState: any): boolean {
         (effect.sourceCardId === card.instanceId && effect.target === 'self');
 
     if (!isTarget) return false;
+    if (effect.whileCondition) return gateOpen(effect.whileCondition, { turnManager: { game: { state: gameState } }, player: undefined, card });
 
     // Condition check
     if (effect.condition) {

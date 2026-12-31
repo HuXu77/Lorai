@@ -13,6 +13,7 @@ import { GameEvent } from '../abilities/events';
 import { isForbiddenByActiveEffect, KEYWORD_RULES, keywordRules, restrictsChallenger } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 import { checkBanishment } from './banishment';
+import { payInk, readyInk } from '../game-actions/pay-ink';
 
 /**
  * Why `attacker` can't challenge `target` right now, or undefined if it can. The one check:
@@ -45,6 +46,8 @@ function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstanc
     const keyword = keywordRules(abilitySystem, attacker).find(k => KEYWORD_RULES[k].cant === 'challenge');
     if (keyword) return `${attacker.name} has ${keyword} and can't challenge.`;
     if (isChallengeForbidden(turnManager, attacker, target)) return `${attacker.name} can't challenge ${target.name}.`;
+    const price = abilitySystem.priceOf('challenge', attacker);
+    if (price > readyInk(game.getPlayer(attacker.ownerId))) return `${attacker.name} can't challenge unless you pay ${price} ⬡.`;
     // Alert: "can challenge as if they had Evasive"
     if (hasKeyword(turnManager, target, 'evasive') && !hasKeyword(turnManager, attacker, 'evasive') && !hasKeyword(turnManager, attacker, 'alert')) {
         return `${target.name} has Evasive and can only be challenged by characters with Evasive or Alert.`;
@@ -91,7 +94,6 @@ export async function executeChallenge(
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
-    const abilitySystem = turnManager.abilitySystem;
 
     const attacker = player.play.find(c => c.instanceId === attackerId);
     if (!attacker) {
@@ -116,6 +118,21 @@ export async function executeChallenge(
         return false;
     }
 
+    game.state.challenge = { attackerId, targetId };
+    try {
+        await resolveChallenge(turnManager, player, attacker, opponent, target);
+    } finally {
+        delete game.state.challenge;
+        turnManager.recalculateEffects(); // "While being challenged, …" is over
+    }
+    return true;
+}
+
+async function resolveChallenge(
+    turnManager: TurnManager, player: PlayerState, attacker: CardInstance, opponent: PlayerState, target: CardInstance,
+): Promise<void> {
+    const { logger, game, abilitySystem } = turnManager;
+
     logger.action(player.name, `Challenge`, {
         type: 'challenge_start',
         attacker,
@@ -124,8 +141,11 @@ export async function executeChallenge(
         defenderName: target.fullName || target.name
     });
 
+    payInk(player, abilitySystem.priceOf('challenge', attacker));
+
     // Exert Attacker
     attacker.ready = false;
+    turnManager.recalculateEffects(); // "While being challenged, …" begins
 
     // Emit CARD_EXERTED event (await to ensure triggers process)
     await abilitySystem.emitEvent(GameEvent.CARD_EXERTED, {
@@ -148,7 +168,7 @@ export async function executeChallenge(
 
     // Calculate damage
     let attackerDmg = attacker.strength || 0;
-    const targetDmg = target.strength || 0;
+    const targetDmg = (abilitySystem.dealsDamageWithWillpower(target) ? target.willpower : target.strength) || 0;
 
     // Apply Challenger Bonus
     const challengerEffect = attacker.parsedEffects?.find((e: any) =>
@@ -171,6 +191,8 @@ export async function executeChallenge(
     activeChallengerEffects.forEach(e => {
         attackerDmg += (e.modification?.challenger || 0);
     });
+    // Challenger is a bonus to ¤, which doesn't matter then
+    if (abilitySystem.dealsDamageWithWillpower(attacker)) attackerDmg = attacker.willpower || 0;
 
     // Calculate Resist
     const targetResist = target.meta?.resist || 0;
@@ -261,6 +283,4 @@ export async function executeChallenge(
     // Check Banishment
     await checkBanishment(turnManager, player, attacker, target, true);
     await checkBanishment(turnManager, opponent, target, attacker, true);
-
-    return true;
 }

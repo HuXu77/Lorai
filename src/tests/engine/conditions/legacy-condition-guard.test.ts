@@ -17,39 +17,9 @@ import { allowsChallengingReady, forbiddenActions } from '../../../engine/abilit
 const ROOT = path.resolve(__dirname, '../../../..');
 
 /** ⚠️ RATCHET: why it is broken → `ability type | where | condition type`. May only shrink. */
-const KNOWN_BROKEN: Record<string, string[]> = {
-    'Actions with a delayed trigger ("whenever one of your characters quests this turn") resolve on the spot when played and never listen': [
-        'triggered | condition | <none>',
-    ],
-    'Really a replacement effect ("takes no damage instead"); a trigger on card_damaged is too late': [
-        'triggered | eventConditions | during_opponent_turn_first_time',
-    ],
-    'Once-per-turn discounts: nothing records that the discount was used, so it always applies': [
-        'static | cost_reduction | first_per_turn',
-        'static | cost_reduction | once_per_turn',
-    ],
-    'Combat-time conditions: the damage step would have to ask, and doesn\'t': [
-        'activated | modify_stats | while_challenging_location', // Olympus Would Be That Way, an action
-        'static | conditional_stat_modification | self_being_challenged',
-        'static | deal_damage_with_willpower_instead_of_strength | in_challenge',
-        'static | grant_keyword | while_being_challenged',
-        'static | prevent_damage | <none>',
-    ],
-    'Static permissions and alternative costs that the play/activate/sing paths don\'t consult': [
-        'static | ability_cost_reduction | presence',
-        'static | activated | opponents_turn',
-        'static | conditional_activated_ability | characters_at_location',
-        'static | cost_modification | singing_song',
-    ],
-    'Condition on a static ability with no effect that anything enforces: mostly "During your turn, whenever …" triggers misparsed as static, and play permissions': [
-        'static | condition | during_illumineers_turn',
-        'static | condition | during_your_turn',
-        'static | condition | event_occurred',
-        'static | condition | self_exerted',
-    ],
-};
+const KNOWN_BROKEN: Record<string, string[]> = {};
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 19;
+const MAX_BROKEN_CARDS = 0;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(
@@ -63,6 +33,8 @@ const withoutEvent: Evaluator = c => knowsLegacyCondition(c, false);
 const executor: Evaluator = c => EXECUTOR_TYPES.has(c?.type) || knowsLegacyCondition(c, true);
 /** AbilitySystemManager.isRestricted / canChallengeReady, which say which card or player they ask about. */
 const withSubject: Evaluator = c => knowsLegacyCondition(c, false, true);
+/** What a card or an ability costs, from where it can be played, and what it grants. AbilitySystemManager asks staticApplies about each. */
+const ASKED = ['cost_reduction', 'shift_cost_reduction', 'play_for_free', 'ability_cost_reduction', 'play_from_discard_permission', 'grant_activated_ability'];
 const isEnforced = (effect: any) => forbiddenActions(effect).length > 0 || allowsChallengingReady(effect);
 const nobody: Evaluator = () => false;
 
@@ -73,7 +45,7 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
     if (ability.type === 'triggered') return withEvent;
     if (ability.type === 'activated') return withoutEvent; // executeResolveEffect
     const continuous = ability.type === 'static'
-        && (ability.keyword || ability.effects?.some((e: any) => ['modify_stats', 'grant_keyword'].includes(e.type)));
+        && (ability.keyword || ability.effects?.some((e: any) => ['modify_stats', 'grant_keyword', ...ASKED].includes(e.type)));
     if (continuous) return withoutEvent;
     return ability.type === 'static' && ability.effects?.some(isEnforced) ? withSubject : nobody;
 }
@@ -81,7 +53,7 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
 /** Which code reads a condition written on an effect? */
 function effectEvaluator(ability: any, card: any, effect: any, topLevel: boolean): Evaluator {
     const isStatic = ability.type === 'static' && card.type !== 'Action';
-    if (['cost_reduction', 'shift_cost_reduction', 'play_for_free'].includes(effect.type)) return c => withoutEvent(c);
+    if (ASKED.includes(effect.type)) return withoutEvent;
     if (isStatic) {
         if (effect.type === 'conditional') return withoutEvent; // getModifiedMoveCost
         if (topLevel && ['modify_stats', 'grant_keyword'].includes(effect.type)) {

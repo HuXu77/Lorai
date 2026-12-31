@@ -53,6 +53,7 @@ export interface ActivationCost {
         here?: boolean; damage?: number; // "⟳ chosen character here and deal them 1 damage" (Sugar Rush Speedway)
     };
     ink?: number;         // Ink cost (⬡)
+    lore?: number;        // "pay 3 lore" (Hercules - Manipulated Hero)
     banish?: boolean;     // Requires banishing the card itself, or else what banishTarget says
     banishTarget?: string; // One of your 'character' / 'item', or 'other_character' / 'other_item'
     banishCount?: number; // … how many (Beast - Frustrated Designer), 1 if absent
@@ -305,6 +306,7 @@ export interface GameState {
     winnerId?: string;
     turnHistory?: TurnHistory; // Track zone changes and events this turn
     turnLog?: TurnLog; // Every event emitted this turn (engine/conditions/turn-log)
+    challenge?: { attackerId: string; targetId: string }; // The challenge being resolved right now
 }
 
 // =============================================================================

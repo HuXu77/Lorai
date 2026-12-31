@@ -1,6 +1,6 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { describeCards, describeQuality, parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
@@ -12,6 +12,8 @@ import { parseTriggered } from './triggered-parser';
 import { parseNameAndReveal } from './name-and-reveal';
 import { parseThisTurnTrigger } from './this-turn-trigger';
 import { startsWithTrigger } from './triggered/turn-prefix';
+import { knownEffects } from './triggered/event-clause';
+import { grantsAbility } from './granted-ability';
 
 /**
  * Parse activated abilities from text
@@ -42,6 +44,17 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // Use normalizedText for all pattern matching below
     text = normalizedText;
 
+    // Quest decks: "During the opposing players' turn, they may together pay 3 lore to banish this character."
+    const theirs = text.match(/^During the (?:opposing players'|Illumineers') turn, they may (?:together )?pay (\d+) (lore|⬡)(?: each)? to banish this character\.?$/i);
+    if (theirs) {
+        abilities.push({
+            id: generateAbilityId(), cardId: card.id.toString(), type: 'activated', usableBy: 'opponents',
+            costs: [{ type: theirs[2] === '⬡' ? 'ink' : 'lore', amount: Number(theirs[1]) }],
+            effects: [{ type: 'banish', target: { type: 'self' } }], rawText: text,
+        } as any);
+        return true;
+    }
+
     // "Once during your turn, you may <pay> to <effect>": what is paid is the ability's cost, and every
     // activated ability can be used once per turn. (Angel - Experiment 624, Kronk - Meat Hut Cook)
     const once = text.match(/^Once during your turn, you may (pay (\d+ ⬡)|choose and discard a card) to (.+)$/i);
@@ -57,6 +70,14 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "<do something>. If <what happened>, <reward>": before the patterns below, which match the
     // first sentence and drop the condition. Triggered abilities included, as some match here too.
     if (parseOutcomeAbility(text, card, abilities, (t, c, found) => parseActivated(t, c, found) || parseTriggered(t, c, found))) {
+        return true;
+    }
+
+    // "Your characters gain “⟳ — Draw a card”": the cost is theirs, not this card's
+    if (grantsAbility(text)) {
+        const effects = card.type === 'Action' ? text.split(/(?<=this turn\.) /).map(parseStaticEffects) : [];
+        if (effects.length === 0 || effects.some(e => e.length === 0)) return false;
+        abilities.push({ id: generateAbilityId(), cardId: card.id.toString(), type: 'activated', costs: [], effects: effects.flat(), rawText: text } as any);
         return true;
     }
 
@@ -411,11 +432,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "Remove damage" patterns  
     if (text.match(/^remove up to \d+ damage/i)) {
         return parseSimpleHealAction(text, card, abilities);
-    }
-
-    // "Move damage" patterns
-    if (text.match(/^move \d+ damage counter/i)) {
-        return parseMoveDamageAction(text, card, abilities);
     }
 
     // "Put into inkwell" patterns
@@ -1300,7 +1316,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             }
         } else {
             // console.log(`[ACTIVATED] Fallback for: "${text}"`);
-            const staticEffects = parseStaticEffects(effectText);
+            const staticEffects = knownEffects(effectText) ?? parseStaticEffects(effectText);
             // console.log(`[ACTIVATED] Static Effects found: ${staticEffects.length}`);
 
             // FILTER: If all parsed effects are purely static (cost reduction, keyword granting),
@@ -1407,7 +1423,10 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         // PHASE 1: Play from hand or discard (Prince John - Gold Lover)
         if (effectText.match(/play (?:a|an) (?:character|item|action).*from your (?:hand or discard|discard)/i)) {
             log(`      [ACTIVATED] Matched play from hand/discard pattern, calling helper with effectText: "${effectText}"`);
-            return parsePlayFromDiscardAction(effectText, card, abilities);
+            const played: AbilityDefinition[] = [];
+            if (!parsePlayFromDiscardAction(effectText, card, played)) return false;
+            abilities.push(...played.map(ability => ({ ...ability, costs, rawText: text } as AbilityDefinition)));
+            return true;
         }
 
         // Return from Discard (Pooh Pirate Ship)

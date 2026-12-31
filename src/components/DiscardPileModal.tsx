@@ -8,9 +8,12 @@ interface DiscardPileModalProps {
     label: string;
     isOpen: boolean;
     onClose: () => void;
+    /** "You may play characters from your discard": which cards, and what to do with the one picked. */
+    canPlay?: (card: CardInstance) => boolean;
+    onPlay?: (card: CardInstance) => void;
 }
 
-export default function DiscardPileModal({ cards, label, isOpen, onClose }: DiscardPileModalProps) {
+export default function DiscardPileModal({ cards, label, isOpen, onClose, canPlay, onPlay }: DiscardPileModalProps) {
     if (!isOpen) return null;
 
     // Reverse to show most recent first
@@ -70,6 +73,14 @@ export default function DiscardPileModal({ cards, label, isOpen, onClose }: Disc
                                             <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-xs px-2 py-1 rounded-full font-bold shadow-lg z-20">
                                                 TOP
                                             </div>
+                                        )}
+                                        {onPlay && canPlay?.(card) && (
+                                            <button
+                                                onClick={() => onPlay(card)}
+                                                className="mt-2 w-full py-1 bg-green-600 hover:bg-green-700 text-white text-sm rounded font-semibold"
+                                            >
+                                                Play
+                                            </button>
                                         )}
                                     </div>
                                 ))}

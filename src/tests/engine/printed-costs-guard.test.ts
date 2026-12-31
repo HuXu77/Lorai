@@ -7,20 +7,11 @@ import { clean } from './conditions/dropped-conditions';
 /**
  * Guard against an activated ability that is lost, or that costs less than it says. Everything before
  * the "—" is a cost: each part of it must be in the ability's `activationCost`, which must ask for
- * nothing else.
+ * nothing else. The same goes for an ability given to other characters: “⟳ — Draw a card”.
  *
  * KNOWN_WRONG is a RATCHET: it may only shrink. PRINT_COSTS=1 prints what is found.
  */
-const GRANTED = 'an ability given to other characters: the engine has no granted activated abilities';
-const KNOWN_WRONG: Record<string, string> = {
-    'Aladdin - Barreling Through': GRANTED,
-    'Bad-Anon - Villain Support Center': GRANTED,
-    'Cogsworth - Talking Clock': GRANTED,
-    'Donald Duck - Coin Collector': GRANTED,
-    'Dumbo - Ninth Wonder of the Universe': GRANTED,
-    'Sherwood Forest - Outlaw Hideaway': GRANTED,
-    'The Great Illuminary - Abandoned Laboratory': GRANTED,
-};
+const KNOWN_WRONG: Record<string, string> = {};
 
 const cards: any[] = require('../../../allCards.json').cards;
 
@@ -57,24 +48,33 @@ function printedCost(text: string): string[] | null {
     return before.split(', ');
 }
 
+/** Every ability this card gives to others, wherever it is in the parse. */
+const grantedIn = (node: any): any[] => !node || typeof node !== 'object' ? []
+    : node.type === 'grant_activated_ability' ? [node.ability] : Object.values(node).flatMap(grantedIn);
+
 function findWrong(all: any[], parse: (card: any) => any[]): Record<string, string> {
     const wrong: Record<string, string> = {};
     for (const card of all) {
         if (card.type === 'Action') continue;
         const texts = (card.abilities ?? []).filter((a: any) => a.type !== 'keyword').map((a: any) =>
             clean(a.fullText || a.effect || '').replace(a.name ? `${clean(a.name)} ` : '', ''));
-        if (texts.some((text: string) => /“[^”]* — /.test(text))) wrong[card.fullName] = 'grants an activated ability';
+        const granted: string[][] = texts.flatMap((text: string) => [...text.matchAll(/“([^”]*?) — /g)].map(m => m[1].split(', ')));
         const printed = texts.map(printedCost).filter(Boolean) as string[][];
-        if (printed.length === 0) continue;
+        if (printed.length + granted.length === 0) continue;
         let abilities: any[] = [];
         try { abilities = parse(card) || []; } catch { /* parser-coverage-guard owns parse failures */ }
         const usable = abilities.filter(a => isActivated(a) && a.effects?.length && a.keyword?.toLowerCase() !== 'boost');
         // A free one is "Once during your turn, you may <do something>".
         const costs = usable.map(activationCost).filter(cost => Object.values(cost).some(Boolean));
         const sorted = (list: any[]) => list.map(cost => JSON.stringify(Object.entries(cost).filter(([, value]) => value).sort())).sort();
-        const wanted = printed.map(parts => Object.assign({}, ...parts.map(part => expected(part) ?? { [`not understood: ${part}`]: true })));
-        const [has, needs] = [sorted(costs), sorted(wanted)];
-        if (JSON.stringify(has) !== JSON.stringify(needs)) wrong[card.fullName] = `prints ${needs.join(' and ')}, costs ${has.join(' and ')}`;
+        const wanted = (list: string[][]) => sorted(list.map(parts =>
+            Object.assign({}, ...parts.map(part => expected(part) ?? { [`not understood: ${part}`]: true }))));
+        for (const [has, needs] of [
+            [sorted(costs), wanted(printed)],
+            [sorted(grantedIn(abilities).filter(a => a.effects?.length).map(activationCost)), wanted(granted)],
+        ]) {
+            if (JSON.stringify(has) !== JSON.stringify(needs)) wrong[card.fullName] = `prints ${needs.join(' and ')}, costs ${has.join(' and ')}`;
+        }
     }
     return wrong;
 }
@@ -106,5 +106,16 @@ describe('Every activated ability can be used, for what it prints', () => {
         ]) {
             expect(report(...bad)).toEqual(['Fake']);
         }
+    });
+
+    it('can fail: an ability given to others that is lost, or read as the card\'s own', () => {
+        const ability = { type: 'activated', costs: [{ type: 'exert' }], effects: [{ type: 'draw', amount: 1 }] };
+        const report = (...abilities: any[]) => Object.keys(findWrong(
+            [{ fullName: 'Fake', type: 'Item', abilities: [{ name: 'NAME', fullText: 'NAME Your characters gain “⟳ — Draw a card.”' }] }],
+            () => abilities,
+        ));
+        expect(report({ type: 'static', effects: [{ type: 'grant_activated_ability', ability }] })).toEqual([]);
+        expect(report()).toEqual(['Fake']);
+        expect(report(ability)).toEqual(['Fake']);
     });
 });

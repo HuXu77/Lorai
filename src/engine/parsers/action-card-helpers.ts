@@ -142,7 +142,7 @@ export function parsePlayFromDiscardAction(text: string, card: Card, abilities: 
         effects: [{
             type: 'play_from_discard',
             free: true,
-            exerted,
+            ...(exerted && { enters_exerted: true }),
             sources: sources.length > 0 ? sources : ['discard'],
             target: {
                 type: 'chosen_card_in_discard',
@@ -338,30 +338,6 @@ export function parseHighestCostDamageAction(text: string, card: Card, abilities
     } as any);
 
     log(`        [HELPER] Ability created and pushed!`);
-
-    return true;
-}
-
-export function parseMoveDamageAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    // "Move 1 damage counter from chosen character to chosen opposing character."
-    const moveMatch = text.match(/move (\d+) damage counter from chosen character to chosen opposing character/i);
-    if (!moveMatch) return false;
-
-    const amount = parseInt(moveMatch[1]);
-
-    abilities.push({
-        id: generateAbilityId(),
-        cardId: card.id.toString(),
-        type: 'activated',
-        costs: [],
-        effects: [{
-            type: 'move_damage',
-            amount,
-            source: { type: 'chosen_character' },
-            destination: { type: 'chosen_opposing_character' }
-        }],
-        rawText: text
-    } as any);
 
     return true;
 }

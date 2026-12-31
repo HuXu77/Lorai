@@ -14,8 +14,8 @@ describe('Batch 36: Remaining Patterns', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).effects[0].type).toBe('move_damage');
             expect((abilities[0] as any).effects[0].amount).toBe(1);
-            expect((abilities[0] as any).effects[0].source.type).toBe('chosen_character');
-            expect((abilities[0] as any).effects[0].destination.type).toBe('chosen_opposing_character');
+            expect((abilities[0] as any).effects[0].from.type).toBe('chosen_character');
+            expect((abilities[0] as any).effects[0].to.type).toBe('chosen_opposing_character');
         });
     });
 

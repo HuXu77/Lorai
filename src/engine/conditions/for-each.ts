@@ -1,5 +1,7 @@
 import { matchesFilter } from '../abilities/card-filter';
 import { CardPhrase, countPhrase, parseCardPhrase } from './board';
+import { GameEvent } from '../abilities/events';
+import { turnEntries } from './turn-log';
 import type { GateContext } from './types';
 import type { Outcomes, OutcomeStep } from './outcome';
 
@@ -19,7 +21,9 @@ type Count =
     | { of: 'cards', who: 'you' | 'opponent' | 'anyone', here?: boolean, phrase: CardPhrase }
     | { of: 'zone', who: 'you' | 'opponent', zone: 'hand' | 'discard' | 'inkwell' }
     /** 'self' is this card, 'target' the card the effect is applied to. */
-    | { of: 'damage', on: 'self' | 'target' | 'opposing' }
+    | { of: 'damage', on: 'self' | 'target' | 'opposing_characters' }
+    /** Opposing characters, this turn. */
+    | { of: 'banished_in_challenge' }
     | { of: 'cards_under' }
     | { of: 'ink_types' }
     | { of: 'outcome', step: OutcomeStep }
@@ -43,7 +47,8 @@ export function parseCount(text: string): Count | null {
     if ((m = text.match(/^1 damage on (him|her|this character|them)$/i))) {
         return { of: 'damage', on: /them/i.test(m[1]) ? 'target' : 'self' };
     }
-    if (/^1 damage on opposing characters$/i.test(text)) return { of: 'damage', on: 'opposing' };
+    if (/^1 damage on opposing characters$/i.test(text)) return { of: 'damage', on: 'opposing_characters' };
+    if (/^opposing character banished in a challenge this turn$/i.test(text)) return { of: 'banished_in_challenge' };
     if (/^cards? under (?:him|her|it|them|this character)$/i.test(text)) return { of: 'cards_under' };
     if ((m = text.match(/^card in your (hand|discard|inkwell)$/i))) return { of: 'zone', who: 'you', zone: m[1].toLowerCase() as 'hand' };
     if (/^card in (?:your )?opponents['’] hands$/i.test(text)) return { of: 'zone', who: 'opponent', zone: 'hand' };
@@ -81,9 +86,13 @@ function countOf(count: Count, ctx: CountContext): number {
         }
         case 'zone': return of(count.who).reduce((sum, p) => sum + p[count.zone].length, 0);
         case 'damage':
-            if (count.on === 'opposing') return of('opponent').flatMap(p => p.play)
-                .reduce((sum, c) => sum + (c.type === 'Character' ? c.damage ?? 0 : 0), 0);
+            if (count.on === 'opposing_characters') {
+                return of('opponent').flatMap(p => p.play).filter((c: any) => c.type === 'Character')
+                    .reduce((sum: number, c: any) => sum + (c.damage ?? 0), 0);
+            }
             return (count.on === 'self' ? card : ctx.target)?.damage ?? 0;
+        case 'banished_in_challenge': return new Set(turnEntries(ctx.turnManager, GameEvent.CHARACTER_BANISHED_IN_CHALLENGE)
+            .filter(e => e.inChallenge && e.card?.ownerId !== player.id).map(e => e.card?.instanceId)).size;
         case 'cards_under': return (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length;
         case 'ink_types': {
             const inks = player.play.filter((c: any) => c.type === 'Character').flatMap((c: any) => String(c.color ?? '').split('-'));

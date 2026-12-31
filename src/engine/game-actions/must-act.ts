@@ -24,9 +24,10 @@ export function remainingDuties(turnManager: TurnManager, playerId: string): Dut
     if (winnerId || playerId !== turnPlayerId) return [];
 
     const opposing = Object.values(players).filter(p => p.id !== playerId).flatMap(p => p.play);
-    const isAble = (card: CardInstance, action: RequiredAction) => action === 'quest'
+    // Nobody has to pay for it: a character that costs ink to quest with is not "able"
+    const isAble = (card: CardInstance, action: RequiredAction) => !turnManager.abilitySystem.priceOf(action, card) && (action === 'quest'
         ? !questProblem(turnManager, card)
-        : opposing.some(target => !challengeProblem(turnManager, card, target));
+        : opposing.some(target => !challengeProblem(turnManager, card, target)));
 
     return players[playerId].play.filter(card => card.type === 'Character' && card.ready).flatMap(card => {
         const name = card.fullName || card.name;

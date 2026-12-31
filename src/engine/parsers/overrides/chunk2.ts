@@ -69,25 +69,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 4. Lilo - Bundled Up
-  "Lilo - Bundled Up": [
-    {
-      type: "triggered",
-      abilityName: "EXTRA LAYERS",
-      event: GameEvent.CARD_DAMAGED,
-      eventConditions: [
-        { type: "during_opponent_turn_first_time" } as any
-      ],
-      effects: [
-        {
-          type: "prevent_next_damage",
-          target: { type: "self" },
-          amount: "all"
-        } as any
-      ]
-    }
-  ],
-
   // 5. Monterey Jack - Watchful Ranger
   "Monterey Jack - Watchful Ranger": [
     {
@@ -152,20 +133,6 @@ export const chunk2Overrides: Record<string, any[]> = {
   ],
 
   // 8. Dale - Ready for His Shot
-  "Dale - Ready for His Shot": [
-    {
-      type: "static",
-      abilityName: "SPIKE SUIT",
-      effects: [
-        {
-          type: "deal_damage_with_willpower_instead_of_strength",
-          target: { type: "all_friendly_characters" },
-          condition: "in_challenge"
-        } as any
-      ]
-    }
-  ],
-
   // 9. Ranger Team-Up
   "Ranger Team-Up": [
     {

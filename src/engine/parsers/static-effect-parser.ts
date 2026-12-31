@@ -8,7 +8,7 @@ import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
 import { parseWhileHere } from './while-here';
 import { parseCharacterChanges, parseTemporaryRestrictions } from './character-changes';
-import { parseForEach } from './for-each-parser';
+import { parseForEach, splitForEach } from './for-each-parser';
 
 /** Only "chosen character gains … this turn / until the start of your next turn"; empty for anything else. */
 export function parseTemporaryKeywords(text: string): any[] {
@@ -160,15 +160,12 @@ export function parseStaticEffects(text: string): any[] {
     if (text.includes('Dragon characters') || text.includes('Support') || text.includes('next item')) {
     }
 
-    // Atlantica - Concert Hall: "Characters count as having +2 cost to sing songs while here."
-    if (text.match(/^characters count as having ([+\-]\d+) cost to sing songs while here/i)) {
-        const match = text.match(/([+\-]\d+)/);
-        const costMod = parseInt(match![1]);
+    // Atlantica - Concert Hall
+    const singingHere = text.match(/^characters count as having \+(\d+) cost to sing songs while here/i);
+    if (singingHere) {
         effects.push({
-            type: 'cost_modification',
-            amount: costMod,
-            target: { type: 'characters_at_location' },
-            condition: { type: 'singing_song' }
+            type: 'modify_sing_cost', amount: Number(singingHere[1]),
+            target: { type: 'all_characters', filter: { at_location: 'self' } },
         });
         return effects;
     }
@@ -204,25 +201,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Pride Lands: "While you have 3 or more characters here, you may banish this location to play a character from your discard for free."
-    const prideLandsMatch = text.match(/^while you have (\d+) or more characters here, you may banish this location to play a character from your discard for free/i);
-    if (prideLandsMatch) {
-        const threshold = parseInt(prideLandsMatch[1]);
-        effects.push({
-            type: 'conditional_activated_ability',
-            condition: { type: 'characters_at_location', count: threshold, comparison: 'gte' },
-            activation: {
-                cost: { type: 'banish_self' },
-                effect: {
-                    type: 'play_from_discard',
-                    target: { type: 'character' },
-                    free: true
-                }
-            }
-        });
-        return effects;
-    }
-
     // Seeking the Half Crown: "For each Sorcerer character you have in play, you pay 1 ⬡ less to play this action."
     // Tramp: "For each character you have in play, you pay 1 ⬡ less to play this character."
     // Sheriff: "For each item you have in play, you pay 1 ⬡ less to play this character."
@@ -241,12 +219,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Olaf - Happy Passenger: "For each exerted character opponents have in play, you pay 1 ⬡ less …"
-    const forEachCostReduction = !forEachDiscardCostReductionMatch
-        && text.match(/^for each (.+?), you pay (\d+) ⬡ less to play this character/i);
-    const each = forEachCostReduction && parseCount(forEachCostReduction[1]);
-    if (each) return [{ type: 'cost_reduction', amount: { type: 'per', each: Number(forEachCostReduction[2]), count: each }, target: { type: 'self' } }];
-
     if (forEachDiscardCostReductionMatch) {
         const reduction = parseInt(forEachDiscardCostReductionMatch[2]);
         effects.push({
@@ -256,6 +228,14 @@ export function parseStaticEffects(text: string): any[] {
             location: 'discard',
             appliesTo: 'self'
         });
+        return effects;
+    }
+
+    // Olaf - Happy Passenger: "For each exerted character opponents have in play, you pay 1 ⬡ less to play this character."
+    const each = splitForEach(text);
+    const discount = each?.sentence.match(/^you pay (\d+) ⬡ less to play this (?:character|item|action|card)$/i);
+    if (each && discount) {
+        effects.push({ type: 'cost_reduction', amount: each.per(Number(discount[1])), target: { type: 'self' } });
         return effects;
     }
 
@@ -335,19 +315,18 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Louie: "While this character is being challenged, the challenging character gets -1 ¤."
-    const whileBeingChallengedMatch = text.match(/^while this character is being challenged, the challenging character gets ([+\-]\d+) ([¤◊⛉])/i);
-    if (whileBeingChallengedMatch) {
-        const amount = parseInt(whileBeingChallengedMatch[1]);
-        const statSymbol = whileBeingChallengedMatch[2];
-        const stat = statSymbol === '¤' ? 'strength' : statSymbol === '◊' ? 'lore' : 'willpower';
-        effects.push({
-            type: 'conditional_stat_modification',
-            condition: { type: 'self_being_challenged' },
-            stat,
-            amount,
-            target: { type: 'challenging_character' }
-        });
+    // Louie: "[While this character is being challenged,] the challenging character gets -1 ¤."
+    const challengingCharacter = text.match(/^the challenging character gets ([+\-]\d+) ([¤◊⛉])/i);
+    if (challengingCharacter) {
+        const [, amount, symbol] = challengingCharacter;
+        const stat = symbol === '¤' ? 'strength' : symbol === '◊' ? 'lore' : 'willpower';
+        effects.push({ type: 'modify_stats', stat, amount: Number(amount), target: { type: 'challenging_character' } });
+        return effects;
+    }
+
+    // Dale - Ready for His Shot
+    if (/^during challenges, your characters deal damage with their ⛉ instead of their ¤/i.test(text)) {
+        effects.push({ type: 'deal_damage_with_willpower', target: { type: 'your_characters' } });
         return effects;
     }
 
@@ -526,7 +505,7 @@ export function parseStaticEffects(text: string): any[] {
     // "Opposing items enter play exerted."
     if (text.match(/^opposing items enter play exerted/i)) {
         effects.push({
-            type: 'enters_play_exerted',
+            type: 'enter_play_exerted',
             target: { type: 'all_opposing_items' }
         });
         return effects;
@@ -823,18 +802,6 @@ export function parseStaticEffects(text: string): any[] {
         });
     }
 
-    // CAMPAIGN: Monumental Scarab - "they may pay 3 ⬡ each to banish this character"
-    const payBanishMatch = text.match(/they may pay (\d+) ⬡ each to banish this character/i);
-    if (payBanishMatch) {
-        effects.push({
-            type: 'ability_grant', // Grant ability to opponents? Or just static effect?
-            // "During their turn they may pay..." = Static permission/ability.
-            // Let's model it as a static effect that grants an action/ability to opponents.
-            ability: 'pay_ink_to_banish',
-            cost: parseInt(payBanishMatch[1])
-        });
-    }
-
     // CAMPAIGN: Sand Wave
     if (text.match(/Return all opposing exerted characters to their Illumineers' hands/i)) {
         effects.push({
@@ -951,6 +918,17 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // RC - Remote-Controlled Car: a price for each quest and challenge, not a prohibition
+    const toll = text.match(/^this character can't quest or challenge unless you pay (\d+) ⬡\.?$/i);
+    if (toll) {
+        return [{ type: 'restriction', restriction: 'cant_challenge_or_quest', unlessPay: Number(toll[1]), target: { type: 'self' } }];
+    }
+
+    // Lilo - Bundled Up
+    if (/^during each opponent's turn, the first time this character would take damage, s?he takes no damage instead\.?$/i.test(text)) {
+        return [{ type: 'prevent_first_damage', target: { type: 'self' } }];
+    }
+
     // Willie the Giant: "This character can't quest or challenge unless you put a card under him this turn."
     if (text.match(/^this character can't quest or challenge unless you put a card under (?:him|her|them|it) this turn/i)) {
         effects.push({
@@ -1056,7 +1034,7 @@ export function parseStaticEffects(text: string): any[] {
             stat,
             amount,
             target: { type: 'all_characters', filter: { mine: true } },
-            condition: { type: 'while_challenging_location' }
+            whileCondition: parseClause('challenging a location')
         });
         return effects;
     }
@@ -1330,31 +1308,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // PHASE 7C: While being challenged, grant keyword (Captain Amelia)
-    // "While being challenged, your other characters gain Resist +1"
-    const whileBeingChallengedGrantMatch = text.match(/^while being challenged, your other characters gain (.+)/i);
-    if (whileBeingChallengedGrantMatch) {
-        const keyword = whileBeingChallengedGrantMatch[1].trim().replace(/\.$/, '');
-        effects.push({
-            type: 'grant_keyword',
-            keyword,
-            target: {
-                type: 'other_characters',
-                filter: { mine: true }
-            },
-            condition: { type: 'while_being_challenged' }
-        });
-        return effects;
-    }
-
-    // While Challenging Location (Olympus Would Be That Way)
-    // "Your characters get +3 ¤ while challenging a location this turn."
-
-
-
-
-
-
     // While you have a character named X in play (Chief Bogo)
     // "While you have a character named Gazelle in play, this character gains Singer 6."
     const whileNamedMatch = text.match(/^(?:while|if) you have a character named ((?:(?! or ).)+) in play, (.+)/i);
@@ -1538,34 +1491,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // PHASE 2B: Characters gain compound abilities while here (Sherwood Forest)
-    // "Characters gain Ward and "⟳, 1 ⬡ — Deal 2 damage to chosen damaged character" while here."
-    const compoundWhileHereMatch = text.match(/^characters gain (.+) and "?(.+?)"? while here/i);
-    if (compoundWhileHereMatch) {
-        const firstGrant = compoundWhileHereMatch[1].trim();
-        const secondGrant = compoundWhileHereMatch[2].trim().replace(/^[""]|[""]$/g, '');
-
-        // First grant - likely a keyword
-        if (firstGrant.match(/^(ward|evasive|support|bodyguard)/i)) {
-            effects.push({
-                type: 'grant_keyword',
-                keyword: firstGrant.toLowerCase(),
-                target: { type: 'all_characters', filter: { at_this_location: true } },
-                condition: { type: 'while_at_this_location' }
-            });
-        }
-
-        // Second grant - likely an activated ability
-        effects.push({
-            type: 'grant_activated_ability_while_here',
-            abilityText: secondGrant,
-            target: { type: 'all_characters', filter: { at_this_location: true } },
-            condition: { type: 'while_at_this_location' }
-        });
-
-        return effects;
-    }
-
     // Location Restrictions (Tiana's Palace)
     // "Characters can't be challenged while here."
     const locationRestrictionMatch = text.match(/^characters can't be (.+?) while here/i);
@@ -1626,13 +1551,13 @@ export function parseStaticEffects(text: string): any[] {
     // PHASE 4: Turn-based Static Conditionals (Chief Bogo - My Jurisdiction)
     // "During your turn, this character can't be dealt damage."
     // Relaxed regex: handle optional prefix (due to STATIC_PATTERNS stripping) and apostrophe
-    const duringTurnCantBeDealtDamageMatch = text.match(/(?:during your turn, )?this character can.?t be dealt damage/i);
+    const duringTurnCantBeDealtDamageMatch = text.match(/(during your turn, )?this character can.?t be dealt damage/i);
     if (duringTurnCantBeDealtDamageMatch) {
         const ret = [{
             type: 'restriction',
             restriction: 'cant_be_dealt_damage',
             target: { type: 'self' },
-            condition: { type: 'during_your_turn' }
+            ...(duringTurnCantBeDealtDamageMatch[1] && { condition: { type: 'during_your_turn' } })
         }];
         effects.push(...ret);
         return effects;
@@ -2736,6 +2661,22 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // "You may banish chosen item of yours to play this character for free." (Belle - Apprentice Inventor)
+    // "You may put 5 character cards from your discard on the bottom of your deck in any order to shift …"
+    const payWith = text.match(/^you may (?:(banish) chosen|(exert) (\d+)|put (an?|\d+)) (.+?)(?: cards?)?(?: of yours| from your discard on the bottom of your deck(?: in any order)?) to (play|shift) this character for free\.?$/i);
+    if (payWith) {
+        const [, banish, exert, items, cards, what, to] = payWith;
+        effects.push({
+            type: `${to.toLowerCase()}_for_free`,
+            payWith: {
+                how: banish ? 'banish' : exert ? 'exert' : 'put_on_bottom',
+                amount: Number(items ?? cards) || 1,
+                filter: describeCards(what),
+            },
+        });
+        return effects;
+    }
+
     // Play for free (Fan the Flames)
     // "play this character for free"
     if (text.match(/play this (?:character|item|card) for free/i)) {
@@ -3505,32 +3446,15 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Hercules: Conditional damage prevention (unless being challenged)
-    // "This character can't be dealt damage unless he's being challenged."
-    // "Your other Hero characters can't be dealt damage unless they're being challenged."
-    const conditionalDamagePreventMatch = text.match(/^(this character|your other (.+?) characters) can't be dealt damage unless (?:he's|she's|they're) being challenged/i);
-    if (conditionalDamagePreventMatch) {
-        const targetText = conditionalDamagePreventMatch[1].toLowerCase();
-        const subtype = conditionalDamagePreventMatch[2]?.toLowerCase();
-
-        let target: any;
-        if (targetText === 'this character') {
-            target = { type: 'self' };
-        } else {
-            target = {
-                type: 'other_characters',
-                filter: { mine: true }
-            };
-            if (subtype) {
-                target.filter.subtype = subtype;
-            }
-        }
-
+    // Hercules - Mighty Leader: "[While this character is exerted,] your other Hero characters can't be
+    // dealt damage [unless they're being challenged]."
+    const othersCantBeDamaged = text.match(/^[Yy]our other (?:([A-Z][\w ]*) )?characters can['’]t be dealt damage\.?$/);
+    if (othersCantBeDamaged) {
+        const [, subtype] = othersCantBeDamaged;
         effects.push({
-            type: 'prevent_damage',
-            source: 'any',
-            target,
-            condition: { unless: 'being_challenged' }
+            type: 'restriction',
+            restriction: 'cant_be_dealt_damage',
+            target: { type: 'other_characters', filter: { mine: true, ...(subtype && { subtype }) } },
         });
         return effects;
     }
@@ -3554,9 +3478,9 @@ export function parseStaticEffects(text: string): any[] {
 
         effects.push({
             type: 'cost_reduction',
-            amount: { type: 'per_character_at_location', multiplier: amount },
+            amount: { type: 'per', each: amount, count: parseCount('character you have here') },
             filter: { cardType },
-            condition: { type: 'first_per_turn' }
+            condition: { type: 'gate', gate: parseClause(`unless you've played ${/^[aeiou]/.test(cardType) ? 'an' : 'a'} ${cardType} this turn`) }
         });
         return effects;
     }
@@ -4396,7 +4320,7 @@ export function parseStaticEffects(text: string): any[] {
             type: 'cost_reduction',
             reduction: parseInt(rakshaMatch[1]),
             target: { type: 'move_to_location', target: { type: 'self' } },
-            condition: { type: 'once_per_turn' }
+            condition: { type: 'gate', gate: parseClause("unless you've paid to move this character this turn") }
         });
         return effects;
     }
@@ -4466,21 +4390,6 @@ export function parseStaticEffects(text: string): any[] {
             type: 'restriction', // or rule_modification
             restriction: 'cant_exert_to_sing',
             target: { type: 'all_characters', other: text.includes('Other') }
-        });
-        return effects;
-    }
-
-    // Hercules - Manipulated Hero: "During the opposing players' turn, they may together pay 3 lore to banish this character."
-    if (text.match(/during the opposing players' turn, they may together pay (\d+) lore to banish this character/i)) {
-        const loreCost = parseInt(text.match(/pay (\d+) lore/i)![1]);
-        effects.push({
-            type: 'granted_ability_to_opponent',
-            ability: {
-                type: 'activated',
-                costs: [{ type: 'lore', amount: loreCost }],
-                effects: [{ type: 'banish', target: { type: 'this_character' } }],
-                condition: { type: 'opponents_turn' }
-            }
         });
         return effects;
     }
@@ -4585,38 +4494,6 @@ export function parseStaticEffects(text: string): any[] {
                     subtype,
                     at_location: true
                 }
-            }
-        });
-        return effects;
-    }
-
-    // Bad-Anon - Villain Support Center: "Villain characters gain "⟳, 3 ⬡ — Play a character with the same name as this character for free" while here."
-    // Note: Card text uses smart quotes ("") instead of straight quotes ("")
-    if (text.match(/(.+?) characters gain [“”"](.+?)[“”"] while here/i)) {
-        const subtypeMatch = text.match(/(.+?) characters gain/i);
-        const abilityTextMatch = text.match(/gain [“”"](.+?)[“”"] while/i);
-        const subtype = subtypeMatch![1];
-        const abilityText = abilityTextMatch![1];
-
-        // Parse the granted ability (simplified - assumes it's an activated ability with costs)
-        // "⟳, 3 ⬡ — Play a character with the same name as this character for free"
-        effects.push({
-            type: 'grant_activated_ability',
-            target: {
-                type: 'characters_here',
-                filter: { subtype }
-            },
-            grantedAbility: {
-                type: 'activated',
-                costs: [{ type: 'exert' }, { type: 'ink', amount: 3 }],
-                effects: [{
-                    type: 'play_for_free',
-                    target: {
-                        type: 'card_from_hand',
-                        filter: { name: 'same_name_as_self' }
-                    }
-                }],
-                rawText: abilityText
             }
         });
         return effects;
