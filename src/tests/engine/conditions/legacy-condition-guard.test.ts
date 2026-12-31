@@ -33,16 +33,13 @@ const KNOWN_BROKEN: Record<string, string[]> = {
         'static | conditional_stat_modification | self_being_challenged',
         'static | deal_damage_with_willpower_instead_of_strength | in_challenge',
         'static | grant_keyword | while_being_challenged',
-        'static | invulnerable | card_put_under_this_turn',
         'static | prevent_damage | <none>',
     ],
     'Static permissions and alternative costs that the play/activate/sing paths don\'t consult': [
         'static | ability_cost_reduction | presence',
         'static | activated | opponents_turn',
         'static | conditional_activated_ability | characters_at_location',
-        'static | conditional_play_for_free | is_self',
         'static | cost_modification | singing_song',
-        'static | play_for_free | presence',
     ],
     'Condition on a static ability with no effect that anything enforces: mostly "During your turn, whenever …" triggers misparsed as static, and play permissions': [
         'static | condition | during_illumineers_turn',
@@ -52,7 +49,7 @@ const KNOWN_BROKEN: Record<string, string[]> = {
     ],
 };
 const KNOWN_SPOTS = new Set(Object.values(KNOWN_BROKEN).flat());
-const MAX_BROKEN_CARDS = 25;
+const MAX_BROKEN_CARDS = 19;
 
 /** Condition types ConditionEvaluator handles itself, read from its switch. */
 const EXECUTOR_TYPES = new Set(
@@ -84,7 +81,7 @@ function abilityEvaluator(ability: any, card: any): Evaluator {
 /** Which code reads a condition written on an effect? */
 function effectEvaluator(ability: any, card: any, effect: any, topLevel: boolean): Evaluator {
     const isStatic = ability.type === 'static' && card.type !== 'Action';
-    if (['cost_reduction', 'shift_cost_reduction'].includes(effect.type)) return c => withoutEvent(c);
+    if (['cost_reduction', 'shift_cost_reduction', 'play_for_free'].includes(effect.type)) return c => withoutEvent(c);
     if (isStatic) {
         if (effect.type === 'conditional') return withoutEvent; // getModifiedMoveCost
         if (topLevel && ['modify_stats', 'grant_keyword'].includes(effect.type)) {

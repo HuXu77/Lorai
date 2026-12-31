@@ -35,9 +35,9 @@ describe('Batch 30: Complex Locations & Conditions', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('static'); // Or 'cost_reduction'
             expect((abilities[0] as any).effects[0].type).toBe('play_for_free');
-            expect((abilities[0] as any).condition.type).toBe('event_occurred');
-            expect((abilities[0] as any).condition.event).toBe('character_banished_in_challenge');
-            expect((abilities[0] as any).condition.turn).toBe('this_turn');
+            expect((abilities[0] as any).gate).toEqual([{
+                type: 'gate_banished', subject: { noun: { type: 'Character' }, owner: 'opponent', min: 1 }, inChallenge: true,
+            }]);
         });
     });
 

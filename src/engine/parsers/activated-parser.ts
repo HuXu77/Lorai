@@ -1217,10 +1217,11 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
     // Cost Reduction
     // "⟳ — you pay 1 ⬡ less for the next character you play this turn."
-    const costRedMatch = text.match(/⟳\s*—\s*you pay (\d+) ⬡ less for the next (character|action|item) you play this turn/i);
+    const costRedMatch = text.match(/⟳\s*—\s*you pay (\d+) ⬡ less for the next (character|action|item)(?: or (character|action|item))? you play this turn/i);
     if (costRedMatch) {
         const amount = parseInt(costRedMatch[1]);
         const cardType = costRedMatch[2].toLowerCase();
+        const other = costRedMatch[3]?.toLowerCase(); // Buzz's Arm
 
         abilities.push({
             id: generateAbilityId(),
@@ -1232,7 +1233,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 amount,
                 target: {
                     type: 'next_card_played',
-                    filter: { cardType }
+                    filter: other ? { cardTypes: [cardType, other] } : { cardType }
                 },
                 duration: 'next_card'
             }],

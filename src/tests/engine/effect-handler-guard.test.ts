@@ -24,7 +24,7 @@ const read = (file: string) => fs.readFileSync(path.join(ENGINE, file), 'utf8');
 
 /** ⚠️ Reach the executor, which logs a warning and does nothing. */
 const UNHANDLED: string[] = [
-    'invulnerable', 'steal_card',
+    'steal_card',
 ];
 
 /** ⚠️ Have a branch, but it only logs "(stub)". */
@@ -38,7 +38,7 @@ const UNREAD_STATIC: string[] = [
     'conditional_stat_modification', 'cost_increase', 'cost_modification',
     'deal_damage_with_willpower_instead_of_strength', 'deck_building_ignore_ink_restriction',
     'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'duo_shift', 'enter_play_exerted',
-    'grant_classification', 'grant_inkwell', 'granted_ability_to_opponent', 'invulnerable',
+    'grant_classification', 'grant_inkwell', 'granted_ability_to_opponent',
     'madrigal_shift', 'play_from_discard_permission', 'potato_shift', 'rule_modification',
     'wildcard_shift_target',
 ];

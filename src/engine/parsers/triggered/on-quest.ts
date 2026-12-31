@@ -216,51 +216,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Whenever this character quests, chosen Pirate gets stats and ability (Mickey Mouse - Pirate Captain)
-        // "Whenever this character quests, chosen Pirate character gets +2 ¤ and gains “This character takes no damage from challenges” this turn."
-        {
-            pattern: /whenever this character quests, chosen (.+?) character gets ([+-]\d+) ([◊¤⛉]) and gains [“"](.+?)[”"] this turn/i,
-            handler: (match, card, text) => {
-                const targetSubtype = match[1];
-                const amount = parseInt(match[2]);
-                const statSymbol = match[3];
-                const gainedText = match[4];
-
-                const stat = statSymbol === '◊' ? 'lore'
-                    : (statSymbol === '¤' || statSymbol === 'strength') ? 'strength'
-                        : 'willpower';
-
-                // Re-parse the gained ability text if needed, or construct manually 
-                // BUT "This character takes no damage from challenges" is now supported by static-effect-parser (invulnerable).
-                const grantedEffects = parseStaticEffects(gainedText);
-
-                if (grantedEffects.length > 0) {
-                    return {
-                        id: generateAbilityId(),
-                        cardId: card.id.toString(),
-                        type: 'triggered',
-                        event: GameEvent.CARD_QUESTED,
-                        effects: [
-                            {
-                                type: 'modify_stats',
-                                stat,
-                                amount,
-                                target: { type: 'chosen_character', subtype: targetSubtype },
-                                duration: 'turn'
-                            },
-                            {
-                                type: 'grant_ability',
-                                ability: { type: 'static', effects: grantedEffects },
-                                target: { type: 'chosen_character', subtype: targetSubtype },
-                                duration: 'turn'
-                            }
-                        ],
-                        rawText: text
-                    } as any;
-                }
-                return null;
-            }
-        },
         // Max Goof - Chart Topper: Quest and play song (with bottom replacement)
         // "Whenever this character quests, you may play a song card with cost 4 or less from your discard for free, then put it on the bottom of your deck instead of into your discard."
         {

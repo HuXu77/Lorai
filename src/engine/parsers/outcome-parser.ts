@@ -2,6 +2,7 @@ import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { GameEvent } from '../abilities/events';
 import { Card } from '../models';
 import { GateCondition, parseClause } from '../conditions';
+import { parseChosenCards } from './chosen-cards';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
 import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, Condition, Effect, outcome, when } from './whole-bodies';
@@ -390,7 +391,7 @@ export function parseOutcomeAction(text: string, card: Card, abilities: AbilityD
         const whole = !effects && text.match(pattern);
         if (whole) effects = build(whole);
     }
-    effects ??= parseDiscardText(text);
+    effects ??= parseDiscardText(text) ?? parseChosenCards(text);
     if (!effects) return false;
     abilities.push({
         id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [], effects, rawText: text,
@@ -409,7 +410,7 @@ export function parseOutcomeAbility(
     parseShell: (text: string, card: Card, abilities: AbilityDefinition[]) => boolean
 ): boolean {
     const m = text.match(
-        /^((?:During (?:your|an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
+        /^((?:(?:(?:Once |Twice )?during your|During an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
     if (!m) return false;
     const [, head, body] = m;
     // The shell would lose whose exertion this is (The Glass Slipper): its own parser knows the cost.
@@ -436,6 +437,7 @@ export function parseOutcomeAbility(
     }
     // Not for an ability with a cost: the ordinary parsers read those, and pay the cost.
     if (!effects && !/ — $/.test(head)) effects = parseDiscardText(body);
+    effects ??= parseChosenCards(body);
     if (!effects) return false;
 
     // "When you play this character and whenever she's challenged, …" is one ability for each trigger.

@@ -77,11 +77,9 @@ describe('Batch 42: Complex Conditional Effects', () => {
         expect(abilities.length).toBe(1);
         expect((abilities[0] as any).type).toBe('static');
         expect((abilities[0] as any).effects[0].type).toBe('play_for_free');
-        expect((abilities[0] as any).condition).toEqual({
-            type: 'event_occurred',
-            event: 'character_banished_in_challenge',
-            turn: 'this_turn'
-        });
+        expect((abilities[0] as any).gate).toEqual([{
+            type: 'gate_banished', subject: { noun: { type: 'Character' }, owner: 'opponent', min: 1 }, inChallenge: true,
+        }]);
     });
 
     // 4. "If you have a character named X in play" (Anna - Loving Heart)

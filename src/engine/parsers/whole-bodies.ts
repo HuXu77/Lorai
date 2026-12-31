@@ -50,6 +50,9 @@ const search = (m: RegExpMatchArray, destination: string): Effect[] | null => {
     }];
 };
 
+/** "You may do this to a card of yours. If you do, …": choosing nothing declines. */
+const mineUpTo = (type: string, filter: any = {}) => ({ type, filter: { ...filter, mine: true }, upTo: true });
+
 /** What follows a trigger or a cost. */
 export const ABILITY_BODIES: Body[] = [
     {
@@ -235,10 +238,139 @@ export const ABILITY_BODIES: Body[] = [
             { type: 'put_that_card', step: 'played', from: 'discard', destination: 'bottom' },
         ],
     },
+    {
+        // Pedro Madrigal - Family Patriarch
+        pattern: /^you may remove up to (\d+) damage from (?:him|her|this character)\.?$/i,
+        build: m => [{ type: 'heal', amount: Number(m[1]), target: { type: 'self' }, optional: true }],
+    },
+    {
+        // Pocahontas - Peacekeeper
+        pattern: /^characters can['’]t challenge until the start of your next turn\.?$/i,
+        build: () => [{
+            type: 'restriction', restriction: 'cant_challenge', target: { type: 'all_characters' }, duration: 'next_turn_start',
+            includesLater: true,
+        }],
+    },
+    {
+        // Kenai - Protective Brother
+        pattern: /^you may ready another chosen character of yours and remove all damage from them\.?$/i,
+        build: () => [
+            { type: 'ready', target: mineUpTo('chosen_character', { excludeSelf: true }) },
+            { type: 'heal', amount: 99, target: { type: 'same_target' } },
+        ],
+    },
+    {
+        // Simba - Pride Protector
+        pattern: /^you may ready your other characters\.?$/i,
+        build: () => [{ type: 'ready', target: { type: 'all_characters', filter: { mine: true, other: true } }, optional: true }],
+    },
+    {
+        // Ursula - Deal Maker
+        pattern: /^put chosen character of yours into your inkwell facedown and exerted\.?$/i,
+        build: () => [{ type: 'put_into_inkwell', target: { type: 'chosen_character', filter: { mine: true } }, exerted: true }],
+    },
+    {
+        // Cinderella - Dream Come True
+        pattern: /^you may put a card from your hand into your inkwell facedown to draw a card\.?$/i,
+        build: () => [
+            { type: 'put_into_inkwell', target: mineUpTo('chosen_card', { zone: 'hand' }) },
+            when(outcome('chosen'), { type: 'draw', amount: 1 }),
+        ],
+    },
+    {
+        // Sid Phillips - Toy Surgeon
+        pattern: /^you may banish another chosen character of yours\. If you do, each opponent chooses and banishes one of their characters\.?$/i,
+        build: () => [
+            { type: 'banish', target: mineUpTo('chosen_character', { excludeSelf: true }) },
+            when(outcome('banished'), { type: 'opponent_choice_banish', amount: 1 }),
+        ],
+    },
+    {
+        // Source of the Vine
+        pattern: /^you gain (\d+) lore unless their player pays (\d+) ⬡\.?$/i,
+        build: m => [{
+            type: 'unless', ownerOf: { type: 'trigger_card' }, ink: Number(m[2]), effect: { type: 'gain_lore', amount: Number(m[1]) },
+        }],
+    },
+    {
+        // Mr. Litwak - Arcade Owner, Abby Park - Over the Top
+        pattern: /^you may ready this character\. (?:If you do, )?(?:he|she|they) can['’]t quest or challenge for the rest of this turn\.?$/i,
+        build: () => [
+            { type: 'ready', target: { type: 'self' }, optional: true },
+            { type: 'restriction', restriction: 'cant_challenge_or_quest', target: { type: 'self' }, duration: 'turn' },
+        ],
+    },
+    {
+        // Goofy - Set for Adventure
+        pattern: /^you may move one of your other characters to that location for free\. If you do, draw a card\.?$/i,
+        build: () => [
+            {
+                type: 'move_to_location', free: true, destination: { type: 'location_at_self' },
+                target: mineUpTo('chosen_character', { excludeSelf: true }),
+            },
+            when(outcome('chosen'), { type: 'draw', amount: 1 }),
+        ],
+    },
+    {
+        // Alien - True Believer
+        pattern: /^return another character card named ([A-Z]\w+) from your discard to your hand\.?$/,
+        build: m => [{
+            type: 'return_from_discard', destination: 'hand',
+            target: { type: 'card_in_discard', filter: { cardType: 'character', name: m[1], mine: true, excludeSelf: true } },
+        }],
+    },
+    {
+        // Fergus - Outpost Builder. The hand is offered first.
+        pattern: /^you may play a location from your hand or discard with cost (\d+) or less for free\.?$/i,
+        build: m => {
+            const filter = { cardType: 'location', maxCost: Number(m[1]) };
+            return [
+                { type: 'play_for_free', optional: true, target: { type: 'card_from_hand', filter } },
+                when(outcome('played', { none: true }),
+                    { type: 'play_from_discard', free: true, target: { type: 'chosen_card_in_discard', filter, upTo: true } }),
+            ];
+        },
+    },
+    {
+        // Rapunzel & Flynn Rider - Unlikely Pair
+        pattern: /^you may play that character from your discard\.?$/i,
+        build: () => [{ type: 'play_from_discard', target: { type: 'trigger_card' }, optional: true }],
+    },
+    {
+        // Bambi - Ethereal Fawn
+        pattern: /^reveal a number of cards from the top of your deck equal to the number of cards under (?:him|her)\. Put all revealed character cards into your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
+        build: () => [{
+            type: 'look_and_move', amount: { type: 'per', each: 1, count: { of: 'cards_under' } }, moveAmount: 'all', reveal: true,
+            filter: { cardType: 'character' }, destination: 'hand', restDestination: 'bottom',
+        }],
+    },
+    {
+        // Morty Fieldmouse - Tiny Tim
+        pattern: /^put the top card of your deck facedown under this character\.?$/i,
+        build: () => [{ type: 'put_card_under', source: 'top_of_deck', facedown: true, target: { type: 'self' } }],
+    },
 ];
 
 /** Whole texts of actions. */
 export const ACTION_BODIES: Body[] = [
+    {
+        // Nothing We Won't Do
+        pattern: /^ready all your characters\. For the rest of this turn, they take no damage from challenges and can['’]t quest\.?$/i,
+        build: () => [
+            { type: 'ready', target: { type: 'your_characters' } },
+            ...['no_damage_from_challenges', 'cant_quest']
+                .map(restriction => ({ type: 'restriction', restriction, target: { type: 'same_target' }, duration: 'turn' })),
+        ],
+    },
+    {
+        // Come Out and Fight!
+        pattern: /^put all cards from under chosen character, item, or location on the bottom of their player['’]s deck in a random order\. Draw a card\.?$/i,
+        build: () => [
+            { type: 'choose', target: { type: 'chosen_character_item_or_location' } },
+            { type: 'put_on_bottom', target: { type: 'card_put_under_this_turn', of: 'chosen', shuffled: true } },
+            { type: 'draw', amount: 1 },
+        ],
+    },
     {
         // Double Trouble
         pattern: /^deal (\d+) damage each to up to (\d+) chosen characters\.?$/i,

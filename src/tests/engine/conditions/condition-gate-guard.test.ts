@@ -15,7 +15,7 @@ const MAX_CLAUSES: Record<ClauseGroup, Record<string, number>> = {
     reprint: {},
     action: {},
     later: {},
-    loose: { open: 3 },
+    loose: { open: 2 },
 };
 
 describe('No card may silently lose its "if …" condition', () => {

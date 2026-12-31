@@ -8,8 +8,6 @@ import { parseToAbilityDefinition } from '../../../engine/ability-parser';
  * effect applies all the time. These lists may only shrink.
  */
 const KNOWN_STATIC = [
-    // Applies at the wrong moment: the trigger stands at the end, "… when he enters play".
-    'Basil - Great Mouse Detective',
     // Grants a quoted trigger to other cards for as long as it is in play, which nothing can do yet.
     'Flotsam - Ursula\'s "Baby"',
 ];
