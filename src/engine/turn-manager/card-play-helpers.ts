@@ -22,6 +22,8 @@ export interface SingerValidationCandidate {
 
 interface BasePlayValidationOptions {
     phase: string;
+    /** An effect plays the card, which it can do in any phase and from any zone. */
+    byEffect?: boolean;
     activeEffects?: any[];
 }
 
@@ -57,14 +59,14 @@ export function canPlayCard(
     card: any | undefined,
     options: PlayCardValidationOptions
 ): PlayValidation {
-    if (options.phase !== 'Main') {
+    if (options.phase !== 'Main' && !options.byEffect) {
         return {
             valid: false,
             reason: `Cards can only be played during Main Phase. Current: ${options.phase}`,
         };
     }
 
-    if (!card || !player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId)) {
+    if (!card || !options.byEffect && !player.hand?.some((candidate: any) => candidate.instanceId === card.instanceId)) {
         return { valid: false, reason: 'Card not found in hand' };
     }
 

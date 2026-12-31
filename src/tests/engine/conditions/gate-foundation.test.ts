@@ -13,7 +13,7 @@ describe('ability gates', () => {
         p1 = h.getPlayer(h.p1Id);
         h.setInk(h.p1Id, 20);
         h.setDeck(h.p1Id, Array(5).fill('Mickey Mouse - Brave Little Tailor'));
-        h.setTurn(h.p1Id);
+        await h.setTurn(h.p1Id);
     });
 
     const TAFFYTA = 'Taffyta Muttonfudge - Crowd Favorite'; // "if you have a location in play, each opponent loses 1 lore"

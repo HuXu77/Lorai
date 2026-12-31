@@ -56,7 +56,7 @@ describe('Blessed Bagpipes Bug', () => {
         const flynnInPlay = p1.play[0];
 
         harness.setInk(harness.p1Id, 10);
-        harness.setTurn(harness.p1Id);
+        await harness.setTurn(harness.p1Id);
 
         // Mock requestChoice to select Flynn
         const requestChoiceSpy = vi.spyOn(harness.turnManager, 'requestChoice').mockResolvedValue({

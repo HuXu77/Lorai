@@ -24,7 +24,7 @@ describe('Turn Phase: Ready', () => {
             { id: 4, name: 'Ink1', type: CardType.Character, ready: false } as any
         ];
 
-        executeReadyPhase(harness.turnManager, p1);
+        await executeReadyPhase(harness.turnManager, p1);
 
         expect(p1.play[0].ready).toBe(true);
         expect(p1.play[1].ready).toBe(true);
@@ -51,7 +51,7 @@ describe('Turn Phase: Ready', () => {
         });
         
         harness.turnManager.recalculateEffects(); // Apply active effects
-        executeReadyPhase(harness.turnManager, p1);
+        await executeReadyPhase(harness.turnManager, p1);
 
         expect(character.ready).toBe(false);
     });
@@ -76,7 +76,7 @@ describe('Turn Phase: Ready', () => {
         } as any;
         p1.play = [character];
         
-        executeReadyPhase(harness.turnManager, p1);
+        await executeReadyPhase(harness.turnManager, p1);
 
         expect(character.ready).toBe(false);
     });

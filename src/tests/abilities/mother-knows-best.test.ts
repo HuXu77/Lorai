@@ -63,7 +63,7 @@ describe('Mother Knows Best - Song Sing Cost', () => {
             inkCard.ready = true;
         }
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         // Spy on logger to detect warnings
         const loggerSpy = vi.spyOn(harness.turnManager.logger, 'warn');
@@ -126,7 +126,7 @@ describe('Mother Knows Best - Song Sing Cost', () => {
                 inkCard.ready = true;
             }
 
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             const loggerSpy = vi.spyOn(harness.turnManager.logger, 'warn');
 
@@ -190,7 +190,7 @@ describe('Mother Knows Best - Song Sing Cost', () => {
             inkCard.ready = true;
         }
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         const initialHandSize = p1.hand.length;
 

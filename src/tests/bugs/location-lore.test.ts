@@ -10,7 +10,7 @@ describe('Location Lore Mechanics', () => {
         await testHarness.initGame([], []);
     });
 
-    it('should grant lore from locations at start of turn', () => {
+    it('should grant lore from locations at start of turn', async () => {
         const p1 = testHarness.getPlayer(testHarness.p1Id);
 
         // Create a Location with 1 Lore
@@ -37,7 +37,7 @@ describe('Location Lore Mechanics', () => {
         // But passTurn calls startTurn for next player.
 
         // Simulate start of P1 turn
-        testHarness.turnManager.startTurn(p1.id);
+        await testHarness.turnManager.startTurn(p1.id);
 
         // Verify lore gain
         expect(p1.lore).toBe(1);
@@ -46,7 +46,7 @@ describe('Location Lore Mechanics', () => {
         // expect(testHarness.logger.logs).toContain... 
     });
 
-    it('should use modified lore for locations', () => {
+    it('should use modified lore for locations', async () => {
         const p1 = testHarness.getPlayer(testHarness.p1Id);
 
         // Create a Location with 1 Lore
@@ -77,7 +77,7 @@ describe('Location Lore Mechanics', () => {
 
         // Start turn
         expect(location.lore).toBe(2);
-        testHarness.turnManager.startTurn(p1.id);
+        await testHarness.turnManager.startTurn(p1.id);
 
         // Verify lore gain (1 base + 1 buff = 2)
         expect(p1.lore).toBe(2);

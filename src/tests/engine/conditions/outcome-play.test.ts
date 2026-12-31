@@ -298,9 +298,7 @@ describe('Jack-Jack Parr - Incredible Potential', () => {
         const jack = g.board('Jack-Jack Parr - Incredible Potential');
         const victim = g.board(VANILLA, g.opp);
         await g.pass();
-        // Two copies: set-phase does not wait for start-of-turn triggers, so the turn's draw comes first.
         const card = top(g, topCard);
-        top(g, topCard);
         const base = { strength: jack.strength!, lore: jack.lore! };
         g.prefer.add(victim.instanceId);
         if (decline) g.prefer.add('no');

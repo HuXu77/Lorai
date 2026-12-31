@@ -210,7 +210,7 @@ describe('Buff Ability Execution', () => {
 
             // End Turn
             // End Turn
-            harness.turnManager.passTurn(harness.p1Id);
+            await harness.turnManager.passTurn(harness.p1Id);
 
             // Verify reverted
             // Note: Card might be readied/structure changed, but stats should reset

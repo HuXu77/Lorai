@@ -280,7 +280,7 @@ export class GameController {
     /**
      * Process mulligan decisions and start the game
      */
-    processMulligan(playerMulliganIds: string[]): void {
+    async processMulligan(playerMulliganIds: string[]): Promise<void> {
         const player1 = this.stateManager.getPlayer(this.player1Id);
         const player2 = this.stateManager.getPlayer(this.player2Id);
 
@@ -292,7 +292,7 @@ export class GameController {
         this.turnManager.mulligan(player2, botMulliganIds);
 
         // Start game
-        this.turnManager.startGame(this.player1Id);
+        await this.turnManager.startGame(this.player1Id);
 
         this.log('turn', 'Game started!');
         this.notifyStateChange();
@@ -364,7 +364,7 @@ export class GameController {
     /**
      * Quest with a character
      */
-    quest(cardId: string): boolean {
+    async quest(cardId: string): Promise<boolean> {
         if (!this.isMyTurn()) return false;
 
         const player = this.stateManager.getPlayer(this.player1Id);
@@ -373,7 +373,7 @@ export class GameController {
         if (!card || !card.ready) return false;
 
         try {
-            this.turnManager.resolveAction({
+            await this.turnManager.resolveAction({
                 type: ActionType.Quest,
                 playerId: this.player1Id,
                 cardId

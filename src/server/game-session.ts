@@ -29,6 +29,7 @@ export class GameSession {
 
     private player1Id: string;
     private botId: string = 'bot';
+    private started: Promise<void>;
 
     constructor(config: GameSessionConfig, loader: any) {
         this.sessionId = uuidv4();
@@ -66,7 +67,7 @@ export class GameSession {
         this.bot.onGameStart(this.botId, this.gameState.state);
 
         // Start game
-        this.turnManager.startGame(config.player1Id);
+        this.started = this.turnManager.startGame(config.player1Id);
     }
 
     /**
@@ -75,6 +76,8 @@ export class GameSession {
      */
     public async executeAction(action: GameAction): Promise<{ success: boolean; error?: string }> {
         try {
+            await this.started;
+
             // Validate it's the player's turn
             if (this.gameState.state.turnPlayerId !== action.playerId) {
                 return { success: false, error: 'Not your turn' };
@@ -89,7 +92,7 @@ export class GameSession {
             }
 
             // Execute action through turn manager (validates automatically)
-            this.turnManager.resolveAction(engineAction);
+            await this.turnManager.resolveAction(engineAction);
 
             // Check if bot needs to take turn
             if (this.gameState.state.turnPlayerId === this.botId) {
@@ -114,11 +117,11 @@ export class GameSession {
             const action = await this.bot.decideAction(this.gameState.state);
 
             if (action.type === ActionType.PassTurn) {
-                this.turnManager.resolveAction(action);
+                await this.turnManager.resolveAction(action);
                 break;
             }
 
-            this.turnManager.resolveAction(action);
+            await this.turnManager.resolveAction(action);
 
             // Small delay between bot actions for visual clarity
             await new Promise(resolve => setTimeout(resolve, 300));

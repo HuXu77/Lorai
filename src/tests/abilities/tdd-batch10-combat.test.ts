@@ -112,7 +112,7 @@ describe('TDD Batch 10: Combat & Play Free', () => {
                 undefined,
                 undefined,
                 undefined,
-                { free: true }
+                { free: true, byEffect: true }
             );
         });
 

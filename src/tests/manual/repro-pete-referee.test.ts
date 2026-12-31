@@ -19,7 +19,7 @@ describe('Pete - Games Referee Duration Bug', () => {
         harness.setDeck(harness.p1Id, fillers);
         harness.setDeck(harness.p2Id, fillers);
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
 
         const p1 = harness.game.getPlayer(harness.p1Id);
         const p2 = harness.game.getPlayer(harness.p2Id);
@@ -50,7 +50,7 @@ describe('Pete - Games Referee Duration Bug', () => {
         // P1 turn still active. P2 shouldn't affect P1 turn, but restriction is on P2.
 
         console.log("--- Ending Turn 1 (P1) ---");
-        harness.turnManager.passTurn(p1.id);
+        await harness.turnManager.passTurn(p1.id);
 
         // Turn 2: P2
         console.log("--- Starting Turn 2 (P2) ---");
@@ -68,7 +68,7 @@ describe('Pete - Games Referee Duration Bug', () => {
         expect(playAction).toBeUndefined();
 
         console.log("--- Ending Turn 2 (P2) ---");
-        harness.turnManager.passTurn(p2.id);
+        await harness.turnManager.passTurn(p2.id);
 
         // Turn 3: P1 again
         console.log("--- Starting Turn 3 (P1) ---");
@@ -83,7 +83,7 @@ describe('Pete - Games Referee Duration Bug', () => {
 
         // Let's pass turn 3 (P1) to Turn 4 (P2)
         console.log("--- Ending Turn 3 (P1) ---");
-        harness.turnManager.passTurn(p1.id);
+        await harness.turnManager.passTurn(p1.id);
 
         console.log("--- Starting Turn 4 (P2) ---");
         // Now P2 should be able to play action

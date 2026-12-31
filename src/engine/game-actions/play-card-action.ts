@@ -1,7 +1,7 @@
 /**
  * Play Card Action Handler
  * 
- * Handles playing cards from hand:
+ * Every card that is played goes through here, whether a player takes the action or an effect plays it:
  * - Shift: Play onto existing character with reduced cost
  * - Sing: Use characters to pay for Song cards
  * - Normal Play: Pay ink cost and put into play/discard
@@ -33,6 +33,39 @@ type PreparedPlay =
         requiredSingingValue: number;
     };
 
+export interface PlayOptions {
+    /** Without paying its cost. */
+    free?: boolean;
+    /** An effect plays the card: from wherever it is, and in any phase. */
+    byEffect?: boolean;
+    /** "… and it enters play exerted." */
+    exerted?: boolean;
+}
+
+/**
+ * Actions still resolving. The engine puts an action into the discard first, but by the rules it gets
+ * there only when it is over: it can't choose itself (We Know the Way would play itself for ever).
+ */
+const resolving = new WeakSet<object>();
+export const isResolving = (card: object) => resolving.has(card);
+
+async function resolveActionCard(turnManager: TurnManager, card: CardInstance, player: PlayerState, target?: any, payload?: any) {
+    resolving.add(card);
+    try {
+        await turnManager.abilitySystem.executeActionCard(card, player, target, payload);
+    } finally {
+        resolving.delete(card);
+    }
+}
+
+/** The card a player can play: from their hand, and by an effect from any of their zones or under one of their cards. */
+function findPlayable(player: PlayerState, cardId: string, byEffect?: boolean): CardInstance | undefined {
+    const zones = byEffect
+        ? [player.hand, player.discard, player.deck, player.inkwell, player.play.flatMap(host => host.meta?.cardsUnder ?? [])]
+        : [player.hand];
+    return zones.flat().find(c => c.instanceId === cardId);
+}
+
 /**
  * Execute play card action
  * 
@@ -44,7 +77,6 @@ type PreparedPlay =
  * @param targetId - Optional: ID of target for the card's effect
  * @param payload - Optional: Additional data for effects
  * @param singerIds - Optional: Array of singer IDs for multi-singer Songs
- * @param options - Optional: { free?: boolean } for playing without cost
  * @returns True if card was played successfully
  */
 export async function executePlayCard(
@@ -56,11 +88,11 @@ export async function executePlayCard(
     targetId?: string,
     payload?: any,
     singerIds?: string[],
-    options?: { free?: boolean }
+    options?: PlayOptions
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
-    const card = player.hand.find(c => c.instanceId === cardId);
+    const card = findPlayable(player, cardId, options?.byEffect);
     const effectiveSingerIds = singerIds || (singerId ? [singerId] : []);
     const prepared = card
         ? preparePlay(turnManager, player, card, shiftTargetId, effectiveSingerIds, options)
@@ -69,6 +101,7 @@ export async function executePlayCard(
     const validationOptions: PlayCardValidationOptions = prepared.mode === 'normal'
         ? {
             mode: 'normal',
+            byEffect: options?.byEffect,
             phase: game.state.phase,
             activeEffects: game.state.activeEffects,
             effectiveCost: prepared.effectiveCost,
@@ -139,7 +172,7 @@ function preparePlay(
     card: CardInstance,
     shiftTargetId: string | undefined,
     singerIds: string[],
-    options?: { free?: boolean }
+    options?: PlayOptions
 ): PreparedPlay {
     const abilitySystem = turnManager.abilitySystem;
 
@@ -332,7 +365,7 @@ async function handleSing(
     const targetCard = await resolveTarget(turnManager, targetId);
 
     // Execute action card abilities
-    await abilitySystem.executeActionCard(card, player, targetCard, payload);
+    await resolveActionCard(turnManager, card, player, targetCard, payload);
 
     // Emit event
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
@@ -378,7 +411,7 @@ async function handleNormalPlay(
     effectiveCost: number,
     targetId?: string,
     payload?: any,
-    options?: { free?: boolean }
+    options?: PlayOptions
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
@@ -411,7 +444,7 @@ async function handleNormalPlay(
         }
     }
 
-    // Move card from hand to its destination before resolving targets.
+    // Move card to its destination before resolving targets.
     const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
 
@@ -422,7 +455,7 @@ async function handleNormalPlay(
     if (card.type === CardType.Action) {
         return handleActionCard(turnManager, player, card, targetCard, targetPlayer, payload);
     } else {
-        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, payload);
+        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, options?.exerted);
     }
 }
 
@@ -448,7 +481,7 @@ async function handleActionCard(
     });
 
     // Execute Action Card Abilities
-    await abilitySystem.executeActionCard(card, player, targetCard || targetPlayer, payload);
+    await resolveActionCard(turnManager, card, player, targetCard || targetPlayer, payload);
 
     // Emit CARD_PLAYED event
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
@@ -484,13 +517,13 @@ async function handlePermanentCard(
     card: CardInstance,
     targetCard?: CardInstance,
     targetPlayer?: any,
-    payload?: any
+    exerted?: boolean
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
     const abilitySystem = turnManager.abilitySystem;
 
-    const entersExerted = card.parsedEffects?.some((e: any) => e.action === 'enters_play_exerted' || e.type === 'enters_play_exerted'
+    const entersExerted = exerted || card.parsedEffects?.some((e: any) => e.action === 'enters_play_exerted' || e.type === 'enters_play_exerted'
         || (e.effects?.some(exertsItselfOnEntry) && abilitySystem.isGateOpen(e, card)))
         || abilitySystem.isRestricted('enter_play_ready', card);
 

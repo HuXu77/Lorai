@@ -59,7 +59,7 @@ describe('Deal Damage Effects', () => {
             ink.ready = true;
         }
 
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Play Attacker targeting Victim
         await turnManager.resolveAction({
@@ -108,7 +108,7 @@ describe('Deal Damage Effects', () => {
             ink.ready = true;
         }
 
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Play Attacker targeting Victim
         // Attacker enters play, so count should be 3 (Broom 1, Broom 2, Attacker)

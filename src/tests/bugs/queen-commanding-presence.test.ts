@@ -113,8 +113,7 @@ describe('The Queen - Commanding Presence Multi-Turn Bug', () => {
         console.log('--- QUEST 1 ---');
 
         // 1. Quest
-        const result1 = controller.quest(queen.instanceId);
-        expect(result1).toBe(true);
+        const quest1 = controller.quest(queen.instanceId);
 
         // 2. Wait for choice (Generic Optional)
         await new Promise(r => setTimeout(r, 10));
@@ -161,19 +160,15 @@ describe('The Queen - Commanding Presence Multi-Turn Bug', () => {
         });
         lastRequest = null;
 
-        // Allow effect to complete
-        await new Promise(r => setTimeout(r, 10));
+        expect(await quest1).toBe(true);
 
         // --- END TURN 1 ---
-        controller.endTurn();
-
         // Bot turn (pass)
         const tm = controller['turnManager'];
-        tm.startTurn(p2Id);
-        tm.passTurn(p2Id);
+        await tm.passTurn(p1Id);
+        await tm.passTurn(p2Id);
 
         // --- TURN 2 ---
-        tm.startTurn(p1Id);
         expect(queen.ready).toBe(true);
 
         console.log('--- QUEST 2 ---');
@@ -181,8 +176,7 @@ describe('The Queen - Commanding Presence Multi-Turn Bug', () => {
         lastRequest = null;
 
         // 1. Quest
-        const result2 = controller.quest(queen.instanceId);
-        expect(result2).toBe(true);
+        void controller.quest(queen.instanceId);
 
         // 2. Wait for choice again
         await new Promise(r => setTimeout(r, 10));

@@ -46,6 +46,7 @@
  */
 
 import type { EffectAST, TargetAST, ConditionAST, Expression } from './effect-ast';
+import type { PlayOptions } from '../game-actions/play-card-action';
 import { matchesFilter } from './card-filter';
 import { GameEvent } from './events';
 import { Card, CardInstance, Player, ChoiceType, ChoiceRequest, ChoiceResponse, ChoiceOption, ZoneType } from '../models';
@@ -958,209 +959,6 @@ export class EffectExecutor {
         }
     }
 
-    /**
-     * Vanish - Character banishes itself when targeted by opponent's action
-     */
-    /**
-     * Banish card
-     */
-    private async executeBanish(effect: Extract<EffectAST, { type: 'banish' }>, context: GameContext): Promise<boolean | void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        if (!this.turnManager) return;
-
-        // Check if optional
-        const shouldExecute = await this.checkOptional(effect, context, `Do you want to banish ${targets.length > 1 ? targets.length + ' cards' : 'card'}?`);
-        if (!shouldExecute) return false;
-
-        targets.forEach((target: any) => {
-            const targetPlayer = this.turnManager.game.getPlayer(target.ownerId);
-            this.turnManager.banishCard(targetPlayer, target);
-        });
-
-        const targetNames = targets.map((t: any) => t.name).join(', ');
-        this.turnManager.logger.info(`🗑️  Banished ${targetNames}`, {
-            targets: targets.map((t: any) => t.name)
-        });
-
-        return true;
-    }
-
-    /**
-     * Return to hand
-     */
-    private async executeReturnToHand(effect: any, context: GameContext, isSelfTarget: boolean = false): Promise<void> {
-        let targets: any[] = [];
-        if (isSelfTarget) {
-            targets = [context.card];
-        } else {
-            targets = await this.resolveTargets(effect.target, context);
-        }
-
-        // Return cards to owner's hand (the one sanctioned path, so CARD_RETURNED_TO_HAND fires)
-        for (const target of targets) {
-            const owner = this.turnManager.game.getPlayer(target.ownerId);
-            await returnCardToHand(this.turnManager, owner, target);
-        }
-
-        if (this.turnManager) {
-            const targetNames = targets.map((t: any) => t.name).join(', ');
-            const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`↩️ Returned ${targetNames} to hand${source}`);
-        }
-    }
-
-
-    /**
-     * Modify stats
-     */
-    private async executeModifyStats(effect: Extract<EffectAST, { type: 'modify_stats' }>, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        // Create active effects AND directly update card stats for immediate UI display
-        targets.forEach(target => {
-            if (!this.turnManager?.game?.state?.activeEffects) {
-                if (!this.turnManager?.game?.state) return;
-                this.turnManager.game.state.activeEffects = [];
-            }
-
-            let effectType: 'modify_strength' | 'modify_willpower' | 'modify_lore' | 'modify_damage';
-            if (effect.stat === 'strength') {
-                effectType = 'modify_strength';
-                // DIRECTLY update card strength for immediate UI display
-                target.strength = (target.strength || 0) + (effect.amount || 0);
-            } else if (effect.stat === 'willpower') {
-                effectType = 'modify_willpower';
-                // DIRECTLY update card willpower
-                target.willpower = (target.willpower || 0) + (effect.amount || 0);
-            } else if (effect.stat === 'lore') {
-                effectType = 'modify_lore';
-                // DIRECTLY update card lore
-                target.lore = (target.lore || 0) + (effect.amount || 0);
-            } else if (effect.stat === 'damage') {
-                effectType = 'modify_damage';
-                // DIRECTLY update card damage
-                target.damage = (target.damage || 0) + (effect.amount || 0);
-            } else {
-                return; // Unknown stat type
-            }
-
-            // Create effect for tracking/cleanup
-            const activeEffect = {
-                id: `effect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-                sourceCardId: context.card?.instanceId || 'unknown',
-                targetCardId: target.instanceId,
-                type: effectType,
-                value: effect.amount,
-                duration: effect.duration || 'until_end_of_turn',
-                timestamp: Date.now()
-            };
-
-            this.turnManager.addActiveEffect(activeEffect);
-
-            // Log effect creation
-            const durationStr = effect.duration === 'until_end_of_turn' ? 'this_turn' : effect.duration;
-            const amount = effect.amount || 0;
-            console.log(`→ Effect: ${target.name} ${amount > 0 ? '+' : ''}${amount} ${effect.stat} (${durationStr})`);
-        });
-
-        if (this.turnManager) {
-            const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[EffectExecutor] Modified ${effect.stat} by ${effect.amount} for ${targets.length} target(s)${source}`);
-        }
-    }
-
-    /**
-     * Grant keyword
-     */
-    private async executeGrantKeyword(effect: Extract<EffectAST, { type: 'grant_keyword' }>, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        // Determine final keyword string (e.g. "Resist +2")
-        let finalKeyword = effect.keyword;
-        // Check if amount is present (e.g. for Resist)
-        // Note: EffectAST type for grant_keyword might need 'amount' if not present?
-        // But parser output showed 'amount: 2'. So it's there on runtime object.
-        const effectAny = effect as any;
-        if (effectAny.amount !== undefined && (effect.keyword === 'Resist' || effect.keyword === 'Challenger')) {
-            finalKeyword = `${effect.keyword} +${effectAny.amount}`;
-        }
-
-        // Grant keyword abilities via Continuous Effects
-        targets.forEach(target => {
-            if (!this.turnManager?.game?.state?.activeEffects) {
-                if (!this.turnManager?.game?.state) return;
-                this.turnManager.game.state.activeEffects = [];
-            }
-
-            // CRITICAL: Also add to target.meta.grantedKeywords for direct access
-            // This is what tests expect and allows simpler keyword checking
-            if (!target.meta) target.meta = {};
-            if (!target.meta.grantedKeywords) target.meta.grantedKeywords = [];
-            if (!target.meta.grantedKeywords.includes(finalKeyword)) {
-                target.meta.grantedKeywords.push(finalKeyword);
-            }
-
-            // Create effect for tracking/cleanup
-            const activeEffect = {
-                id: `effect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-                sourceCardId: context.card?.instanceId || 'unknown',
-                targetCardIds: [target.instanceId], // Expects array for grant_keyword?
-                // modify_stats above used targetCardId (singular).
-                // Let's check ContinuousEffect definition.
-                // Assuming singular targetCardId is valid or it supports array?
-                // Legacy system used targetCardIds (array).
-                // New system seems to use targetCardId?
-                // Wait. modify_stats used targetCardId.
-                // But actions.ts `calculateContinuousEffects` iterates...
-                // Let's check actions.ts usage of grant_keyword.
-                // It checks `effect.targetCardIds?.includes(card.instanceId)`.
-                // So for grant_keyword it expects ARRAY `targetCardIds`.
-                // Whereas modify_stats likely uses `targetCardId` or `targetCardIds`.
-                // I will use targetCardIds: [target.instanceId].
-
-                type: 'modification', // Must match actions.ts check
-                modificationType: 'grant_keyword',
-                params: { keyword: finalKeyword },
-                duration: effect.duration || 'until_end_of_turn',
-                targetPlayerIds: [target.ownerId], // Required for duration cleanup?
-                sourcePlayerId: context.card?.ownerId || target.ownerId, // Correctly track source for expiration
-                timestamp: Date.now()
-            };
-
-            // @ts-ignore
-            this.turnManager.addActiveEffect(activeEffect);
-        });
-
-        if (this.turnManager) {
-            const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[EffectExecutor] Granted ${finalKeyword} to ${targets.length} target(s)${source}`);
-        }
-    }
-
-    /**
-     * Grant special ability (like can_challenge_ready)
-     */
-    private async executeGrantAbility(effect: { type: 'grant_ability', target: TargetAST, ability: string, duration?: string }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-        const duration = effect.duration || 'turn';
-
-        if (!this.turnManager) return;
-
-        targets.forEach(target => {
-            // Add ability grant to activeEffects
-            this.turnManager.addActiveEffect({
-                type: 'ability_grant',
-                ability: effect.ability,
-                targetCardIds: [target.instanceId],
-                duration,
-                sourceCardId: context.card?.instanceId
-            });
-        });
-
-        this.turnManager.logger.info(`[EffectExecutor] Granted ability "${effect.ability}" to ${targets.length} card(s)`);
-    }
-
 
     /**
      * Execute sequence of effects
@@ -1261,99 +1059,6 @@ export class EffectExecutor {
         );
     }
 
-    // ============================================================================
-    // TIER 1 CRITICAL EFFECTS (Essential for gameplay)
-    // ============================================================================
-
-    /**
-     * Search deck (enhanced implementation)
-     */
-
-
-    /**
-     * Set strength (absolute value, not modify)
-     */
-
-    /**
-     * Set willpower (absolute value, not modify)
-     */
-
-    /**
-     * Add counter to card
-     */
-
-    /**
-     * Play card from discard
-     */
-    private async executePlayFromDiscard(
-        effect: { type: 'play_from_discard', target?: TargetAST, filter?: any, free?: boolean, costAdjust?: number },
-        context: GameContext
-    ): Promise<void> {
-        const player = context.player;
-        
-        // Normalize filter to target if needed
-        const target = effect.target || {
-            type: 'chosen_card_in_discard',
-            filter: effect.filter || {}
-        };
-        
-        const targets = await this.resolveTargets(target, context);
-
-        if (targets.length > 0) {
-            const card = targets[0]; // Play first matching card (player would choose in real game)
-
-            // Remove from discard
-            const index = player.discard.indexOf(card);
-            if (index !== -1) {
-                moveCardToZone(player, card, ZoneType.Play, 'played');
-
-                if (this.turnManager) {
-                    this.turnManager.logger.action(player.name, `plays ${card.name} from discard${effect.free ? ' for free' : ''}`);
-                }
-            }
-        }
-    }
-
-    /**
-     * Modify stats based on card count
-     */
-
-    /**
-     * Return card from discard to hand/deck
-     */
-    private async executeReturnFromDiscard(
-        effect: { type: 'return_from_discard', target: TargetAST, destination?: string },
-        context: GameContext
-    ): Promise<void> {
-        const player = context.player;
-        const targets = await this.resolveTargets(effect.target, context);
-        const destination = effect.destination || 'hand';
-
-        if (this.turnManager) {
-            this.turnManager.logger.debug(`[executeReturnFromDiscard] Resolved ${targets.length} targets from discard`);
-        }
-
-        targets.forEach((card: any) => {
-            const index = player.discard.indexOf(card);
-            if (index !== -1) {
-                // moveCardToZone / putCardsOnBottom detach from discard and set card.zone.
-                if (destination === 'hand') {
-                    moveCardToZone(player, card, ZoneType.Hand);
-                } else if (destination === 'top_of_deck') {
-                    putCardsOnBottom(player, card);
-                }
-
-                if (this.turnManager) {
-                    this.turnManager.logger.info(`[EffectExecutor] Returned ${card.name} from discard to ${destination}`);
-                }
-            } else {
-                if (this.turnManager) {
-                    this.turnManager.logger.warn(`[executeReturnFromDiscard] Card ${card.name} not found in discard (index ${index})`);
-                }
-            }
-        });
-    }
-
     /**
      * Request a choice from a player
      * This method is async and will wait for the choice to be resolved
@@ -1428,56 +1133,6 @@ export class EffectExecutor {
         }
 
         return toDraw;
-    }
-
-    /**
-     * Banish a card (move to discard from any zone)
-     */
-    private banishCard(card: any, owner: any): void {
-        moveCardToZone(owner, card, ZoneType.Discard);
-    }
-
-    /**
-     * Apply stat modifier to a target
-     */
-    private applyStatModifier(target: any, stat: string, amount: number, duration?: string): void {
-        if (!target.modifiers) {
-            target.modifiers = [];
-        }
-        target.modifiers.push({
-            stat,
-            amount,
-            duration: duration || 'permanent',
-            type: 'stat_modification'
-        });
-    }
-
-    /**
-     * Grant keyword to target
-     */
-    private grantKeyword(target: any, keyword: string, duration?: string): void {
-        if (!target.grantedKeywords) {
-            target.grantedKeywords = [];
-        }
-        target.grantedKeywords.push({
-            keyword,
-            duration: duration || 'permanent'
-        });
-    }
-
-    /**
-     * Modify lore for a player
-     */
-    private modifyLore(player: any, amount: number): void {
-        player.lore = Math.max(0, player.lore + amount);
-    }
-
-    /**
-     * Put card into inkwell
-     */
-    private putIntoInkwell(card: any, owner: any, exerted: boolean = false): void {
-        card.ready = !exerted;
-        moveCardToZone(owner, card, ZoneType.Inkwell);
     }
 
     // =============================================================================
@@ -2802,8 +2457,7 @@ export class EffectExecutor {
         // Play the card using TurnManager to ensure triggers and state updates happen correctly.
         if (this.turnManager && cardToPlay) {
             this.turnManager.logger.info(`[EffectExecutor] ${player.name} playing ${cardToPlay.name} for free`);
-            const played = await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
-            if (played) recordOutcome(context, 'played', [cardToPlay]);
+            await this.playCard(cardToPlay, context, { free: true });
         }
     }
 
@@ -2831,9 +2485,10 @@ export class EffectExecutor {
         }
         if (hadNameSentinel && !filter.name) return; // the name sentinel resolved to nothing
 
-        const eligible = player.hand.filter((c: any) => matchesCardFilter(c, filter));
+        const zone: 'hand' | 'discard' = effect.target?.type === 'card_in_discard' ? 'discard' : 'hand';
+        const eligible = player[zone].filter((c: any) => matchesCardFilter(c, filter));
         if (eligible.length === 0) {
-            this.turnManager.logger.info(`[EffectExecutor] play_card: no card matching ${JSON.stringify(filter)} in hand`);
+            this.turnManager.logger.info(`[EffectExecutor] play_card: no card matching ${JSON.stringify(filter)} in ${zone}`);
             return;
         }
 
@@ -2850,68 +2505,15 @@ export class EffectExecutor {
         }
 
         this.turnManager.logger.info(`[EffectExecutor] ${player.name} plays ${cardToPlay.name}${effect.free ? ' for free' : ''}`);
-        const options = effect.free ? { free: true } : undefined;
-        await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, options);
-    }
-    /**
-     * Reveal top card of deck
-     */
-    private async executeRevealTopCard(effect: Extract<EffectAST, { type: 'reveal_top_card' }>, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-        const player = context.player;
-
-        if (player.deck.length > 0) {
-            const card = peekDeckTop(player);
-            if (this.turnManager) {
-                this.turnManager.logger.info(`[EffectExecutor] ${player.name} revealed top card: ${card.name}`);
-            }
-            // In a real game, this would show the card to all players.
-            // For now, logging is sufficient.
-            // We might need to store this "revealed" state if subsequent effects depend on it (like check_revealed_card).
-            // Let's assume context.eventContext can store it or we attach it to player meta temporarily.
-            if (!context.eventContext) context.eventContext = {} as any;
-            (context.eventContext as any).revealedCard = card;
-        } else {
-            if (this.turnManager) {
-                this.turnManager.logger.info(`[EffectExecutor] ${player.name} has no cards to reveal.`);
-            }
-        }
+        await this.playCard(cardToPlay, context, { free: effect.free });
     }
 
-    /**
-     * Look at top cards and move to top or bottom
-     */
-    private async executeLookAndMoveToTopOrBottom(effect: Extract<EffectAST, { type: 'look_and_move_to_top_or_bottom' }>, context: GameContext): Promise<void> {
-        if (!this.turnManager) return;
-        const player = context.player;
-        const amount = effect.amount;
-
-        // Look at top X cards
-        const cardsToLook = peekCardsFromTop(player, amount).reverse(); // top first
-
-        if (cardsToLook.length === 0) return;
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} looking at top ${cardsToLook.length} cards`);
-        }
-
-        // Bot Logic: Put best cards on top, others on bottom.
-        // Simple heuristic: Put all on bottom to cycle deck, or keep high cost on bottom?
-        // Let's just put them back on top for now to minimize disruption, or put all on bottom.
-        // "Look at top X, put any number on bottom, rest on top in any order."
-        // Bot will put ALL on bottom for now (simple logic).
-
-        cardsToLook.forEach(card => {
-            putCardsOnBottom(player, card); // Unshift puts at start (bottom of stack if pop is top? No, pop is end.)
-            // Array: [bottom, ..., top]
-            // pop() takes from end (top).
-            // unshift() adds to start (bottom).
-            // So this puts them on bottom.
-        });
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} put ${cardsToLook.length} cards on bottom of deck`);
-        }
+    /** Play a card because an effect says so, wherever it is now. If it can't be played it stays there. Records 'played' if it was. */
+    async playCard(card: any, context: GameContext, options: Omit<PlayOptions, 'byEffect'>): Promise<boolean> {
+        const played = await this.turnManager.playCard(context.player, card.instanceId,
+            undefined, undefined, undefined, undefined, undefined, { ...options, byEffect: true });
+        recordOutcome(context, 'played', played ? [card] : []);
+        return played;
     }
 
     /**
@@ -2967,19 +2569,9 @@ export class EffectExecutor {
             }
         }
 
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} playing revealed card ${revealedCard.name} for free`);
-        }
-
-        // Add the existing instance to play; never re-instantiate a revealed card.
-        revealedCard.ready = false;
-        revealedCard.playedThisTurn = true;
-        moveCardToZone(player, revealedCard, ZoneType.Play, 'played');
-
-        if (this.turnManager) {
-            this.turnManager.trackZoneChange(revealedCard, 'deck', 'play');
-            // Trigger on_play effects?
-        }
+        const played = await this.playCard(revealedCard, context, { free: effect.free !== false });
+        if (!played && effect.otherwise === 'bottom') putRevealedOnBottom();
+        if (!played && effect.otherwise === 'discard') await this.execute({ type: 'mill', amount: 1 } as any, context);
     }
 
     // ====== TIER 2: SIMPLE STATE EFFECTS ======

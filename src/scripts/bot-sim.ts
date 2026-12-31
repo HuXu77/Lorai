@@ -120,7 +120,7 @@ async function runSimulation(games: number = 100, deck1Path?: string, deck2Path?
         populateDeck(p2Id, deck2);
 
         // Start Game
-        turnManager.startGame(p1Id);
+        await turnManager.startGame(p1Id);
 
         let gameOver = false;
         let turns = 0;
@@ -134,7 +134,7 @@ async function runSimulation(games: number = 100, deck1Path?: string, deck2Path?
                 const action = await currentBot.decideAction(game.state);
 
                 // Execute Action
-                turnManager.resolveAction(action);
+                await turnManager.resolveAction(action);
 
                 // Check Win Condition
                 if (game.state.winnerId) {

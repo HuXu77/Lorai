@@ -264,7 +264,7 @@ export type EffectAST =
     | { type: 'exert_characters', amount: number, optional?: boolean }
     | { type: 'play_for_free', filter: any, optional?: boolean }
     | { type: 'play_card', target?: TargetAST, filter?: any, free?: boolean } // APP-612 b25: play a specific hand card (Hades)
-    | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, otherwise?: 'bottom' }
+    | { type: 'play_revealed_card_for_free', filter?: any, optional?: boolean, free?: false, otherwise?: 'bottom' | 'discard' }
     | { type: 'reveal_top_card', amount?: number }
     | { type: 'shuffle_from_discard', optional?: boolean, target?: TargetAST }
     | { type: 'cost_reduction', amount: number, filter?: { cardType?: string }, duration?: string, condition?: any }

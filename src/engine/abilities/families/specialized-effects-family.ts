@@ -1,3 +1,4 @@
+import { matchesFilter } from '../card-filter';
 import { BaseFamilyHandler } from './base-family-handler';
 import { moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../../state';
 import { dealDamage, returnCardToHand } from '../../combat';
@@ -194,12 +195,10 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'reveal_top_and_play_if_name':
                 if (player.deck.length > 0) {
                     const top = peekDeckTop(player);
-                    if (top.name === effect.cardName) {
-                        // Play it
-                        moveCardToZone(player, top, ZoneType.Play, 'played');
-                        this.turnManager.logger.info(`[Specialized] ✨ Revealed and played ${top.name}`);
-                    } else {
-                        this.turnManager.logger.info(`[Specialized] 👁️ Revealed ${top.name}, not matching ${effect.cardName}`);
+                    this.turnManager.logger.info(`[Specialized] 👁️ Revealed ${top.name}`);
+                    if (matchesFilter(top, { name: effect.name ?? effect.cardName, cardType: effect.cardType })
+                        && await this.executor.checkOptional({ optional: true }, context, `Play ${top.fullName || top.name} for free?`)) {
+                        await this.executor.playCard(top, context, { free: true });
                     }
                 }
                 break;
@@ -318,7 +317,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                         if (selected.length > 0) {
                             const toPlay = selected[0].card || playable.find((c: any) => c.instanceId === selected[0].id);
                             if (toPlay) {
-                                await this.turnManager.playCard(player, toPlay.instanceId, undefined, undefined, undefined, undefined, undefined, { free: effect.free || false });
+                                await this.executor.playCard(toPlay, context, { free: effect.free });
                                 this.turnManager.logger.info(`[Specialized] 🎴 Played ${toPlay.name} from hand`);
                             }
                         } else {
@@ -327,16 +326,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                     } else {
                         // Fallback: auto-select first card (for testing)
                         const toPlay = playable[0];
-                        await this.turnManager.playCard(
-                            player,
-                            toPlay.instanceId,
-                            undefined,
-                            undefined,
-                            undefined,
-                            undefined,
-                            undefined,
-                            { free: effect.free || false }
-                        );
+                        await this.executor.playCard(toPlay, context, { free: effect.free });
                         this.turnManager.logger.info(`[Specialized] 🎴 Played ${toPlay.name} from hand (fallback)`);
                     }
                 }
@@ -350,16 +340,7 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'play_named_card_free':
                 const namedCard = player.hand.find((c: any) => c.name === effect.cardName);
                 if (namedCard) {
-                    await this.turnManager.playCard(
-                        player,
-                        namedCard.instanceId,
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                        { free: true }
-                    );
+                    await this.executor.playCard(namedCard, context, { free: true });
                     this.turnManager.logger.info(`[Specialized] 🎴 Played ${effect.cardName} for free`);
                 }
                 break;

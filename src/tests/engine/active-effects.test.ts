@@ -34,7 +34,7 @@ describe('Active Effects System', () => {
                 lore: 1
             } as any, ZoneType.Play);
 
-            harness.turnManager.startGame(harness.p1Id);
+            await harness.turnManager.startGame(harness.p1Id);
 
             // Check initial state
             const initialEffects = harness.game.state.activeEffects?.length || 0;

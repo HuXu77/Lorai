@@ -102,7 +102,7 @@ describe('TDD Batch 3: Advanced Targeting', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             await harness.turnManager.resolveAction({
                 type: ActionType.PlayCard,
@@ -141,7 +141,7 @@ describe('TDD Batch 3: Advanced Targeting', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             await harness.turnManager.resolveAction({
                 type: ActionType.PlayCard,
@@ -178,7 +178,7 @@ describe('TDD Batch 3: Advanced Targeting', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             const initialLore = p1.lore;
 

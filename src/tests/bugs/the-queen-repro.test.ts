@@ -38,7 +38,7 @@ describe('The Queen - Commanding Presence Bug', () => {
         };
 
         // Start game and turn to enable questing
-        harness.turnManager.startTurn(harness.p1Id);
+        await harness.turnManager.startTurn(harness.p1Id);
 
         // Resolve quest action
         await harness.turnManager.resolveAction({

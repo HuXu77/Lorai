@@ -114,7 +114,7 @@ describe('Draw Effect Execution', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             const initialHandSize = p1.hand.length;
             const initialDeckSize = p1.deck.length;
@@ -149,7 +149,7 @@ describe('Draw Effect Execution', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             const initialHandSize = p1.hand.length;
 
@@ -187,7 +187,7 @@ describe('Draw Effect Execution', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             const initialDeckSize = p1.deck.length;
 

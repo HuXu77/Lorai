@@ -1,3 +1,4 @@
+import { isResolving } from '../../game-actions/play-card-action';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType, ChoiceType } from '../../models';
@@ -131,26 +132,16 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
 
 
-            case 'play_from_inkwell':
-                // Play a card from inkwell
-                // Usually triggered by an ability "You may play a card from your inkwell"
-                const playInkTargets = await this.resolveTargets(effect.target, context);
-
-                if (playInkTargets.length > 0) {
-                    const cardToPlay = playInkTargets[0];
-                    if (cardToPlay.zone === ZoneType.Inkwell) {
-                        // Use turnManager logic to play the card
-                        // We assume turnManager.playCard handles the generic "moves to play" logic
-                        // and validation. We pass { fromZone: 'inkwell' } context.
-                        await this.turnManager.playCard(player, cardToPlay, { fromZone: 'inkwell' });
-
-                        this.turnManager.logger.info(`[DeckManipulation] 🎴 Played ${cardToPlay.name} from inkwell`, {
-                            effectType: 'play_from_inkwell',
-                            card: cardToPlay.name
-                        });
-                    }
-                }
+            case 'play_from_inkwell': {
+                const inInkwell = player.inkwell.filter((c: any) => this.executor.checkFilter(c, effect.filter ?? {}, context));
+                if (inInkwell.length === 0) break;
+                const [fromInkwell] = await this.executor.requestTargetChoice({
+                    type: 'card', prompt: 'Choose a card from your inkwell to play', min: effect.optional ? 0 : 1, max: 1,
+                    options: inInkwell.map((c: any) => ({ id: c.instanceId, display: c.fullName || c.name, card: c, valid: true })),
+                }, context);
+                if (fromInkwell) await this.executor.playCard(fromInkwell.card, context, { free: effect.free });
                 break;
+            }
 
             case 'shuffle_from_discard':
                 // Shuffle chosen cards from discard into deck
@@ -459,10 +450,11 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 recordOutcome(context, 'played', []);
                 // Play card from discard (paying cost or free). Always YOUR discard, which most
                 // parsers leave out of the target.
+                const playTarget = effect.target ?? (effect.filter && { type: 'chosen_card_in_discard', filter: effect.filter });
                 let playTargets = await this.executor.resolveTargets(
-                    effect.target && typeof effect.target === 'object'
-                        ? { ...effect.target, filter: { ...effect.target.filter, mine: true } }
-                        : effect.target,
+                    playTarget && typeof playTarget === 'object'
+                        ? { ...playTarget, filter: { ...playTarget.filter, mine: true } }
+                        : playTarget,
                     context
                 );
 
@@ -481,46 +473,23 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // vitest worker, which surfaced only as a silent "Worker exited
                 // unexpectedly" and quietly dropped 7-26 tests from every full run.
                 const selfIsInDiscard = context.card
-                    && (context.card.zone === ZoneType.Discard || context.card.zone === ZoneType.Discard);
+                    && context.card.zone === ZoneType.Discard;
                 const selfIsLegalTarget = context.card
-                    && matchesCardFilter(context.card, (effect.target as any)?.filter);
+                    && matchesCardFilter(context.card, (playTarget as any)?.filter);
 
                 if (playTargets.length === 0 && selfIsInDiscard && selfIsLegalTarget) {
                     playTargets = [context.card];
                 }
 
-                if (playTargets.length > 0) {
-                    const cardToPlay = playTargets[0]; // Usually only one
-
-                    // Check if we have playCard method (production) or need fallback (test)
-                    const hasPlayCard = this.turnManager && this.turnManager.playCard;
-
-                    if (hasPlayCard) {
-                        // Production path: Move to hand first, then call playCard
-                        moveCardToZone(player, cardToPlay, ZoneType.Hand);
-
-                        this.turnManager.logger.info(`[DeckManipulation] Playing ${cardToPlay.name} from discard (via hand)`);
-                        const options = effect.free ? { free: true } : undefined;
-                        const success = await this.turnManager.playCard(player, cardToPlay.instanceId, undefined, undefined, undefined, undefined, undefined, options);
-
-                        if (success) recordOutcome(context, 'played', [cardToPlay]);
-                        if (success && effect.enters_exerted) {
-                            const playedCard = player.play.find((c: any) => c.instanceId === cardToPlay.instanceId);
-                            if (playedCard) {
-                                playedCard.ready = false;
-                                this.turnManager.logger.info(`[DeckManipulation] ${playedCard.name} entered play exerted.`);
-                            }
-                        } else if (!success) {
-                            // If failed, move back to discard
-                            moveCardToZone(player, cardToPlay, ZoneType.Discard, 'undo');
-                            this.turnManager.logger.warn(`[DeckManipulation] Failed to play ${cardToPlay.name} from discard.`);
-                        }
-                    } else {
-                        // Test/Fallback path: Direct move from discard to play
-                        cardToPlay.ready = !effect.enters_exerted;
-                        moveCardToZone(player, cardToPlay, ZoneType.Play, 'played');
-                    }
+                const playedCards: any[] = [];
+                for (const card of playTargets.filter((c: any) => !isResolving(c))) {
+                    const options = { free: effect.free, exerted: effect.enters_exerted || effect.exerted };
+                    if (!await this.executor.playCard(card, context, options)) continue;
+                    playedCards.push(card);
+                    // "… then put it on the bottom of your deck instead of into your discard."
+                    if (effect.destination === 'bottom') putCardsOnBottom(player, card);
                 }
+                recordOutcome(context, 'played', playedCards);
                 break;
 
             case 'put_from_hand_to_deck': {
@@ -985,8 +954,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         if (!card) return;
         recordOutcome(context, 'revealed', [card]);
         this.turnManager.logger.info(`[DeckManipulation] ${player.name} reveals ${card.fullName || card.name}`);
-        await this.executor.execute({ type: 'play_that_card', step: 'revealed' }, context);
-        if (card.zone === ZoneType.Deck) putCardsOnBottom(player, card); // it could not be played
+        if (!await this.executor.playCard(card, context, { free: true })) putCardsOnBottom(player, card);
     }
 
     /** "Look at the top card of chosen player's deck. Put it on top of their deck or into their discard." */
@@ -1303,7 +1271,8 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
 
         // Step 1: shuffle a chosen card from the discard into the deck; remember its name.
         let chosenName: string | undefined;
-        if (player.discard.length > 0) {
+        const inDiscard = player.discard.filter((c: any) => !isResolving(c));
+        if (inDiscard.length > 0) {
             let chosen: any;
             try {
                 const response = await this.turnManager.requestChoice({
@@ -1311,16 +1280,16 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                     type: 'choose_card_from_zone',
                     playerId: player.id,
                     prompt: 'Choose a card from your discard to shuffle into your deck',
-                    options: player.discard.map((c: any) => ({ id: c.instanceId, display: c.name, card: c, valid: true })),
+                    options: inDiscard.map((c: any) => ({ id: c.instanceId, display: c.name, card: c, valid: true })),
                     min: 1,
                     max: 1,
                     timestamp: Date.now(),
                 });
-                chosen = player.discard.find((c: any) => c.instanceId === response.selectedIds?.[0]);
+                chosen = inDiscard.find((c: any) => c.instanceId === response.selectedIds?.[0]);
             } catch {
                 // benign: no choice handler (bot/test) — fall back to the first discard card below.
             }
-            if (!chosen) chosen = player.discard[0];
+            if (!chosen) chosen = inDiscard[0];
             chosenName = chosen.name;
             moveCardToZone(player, chosen, ZoneType.Deck);
         }
@@ -1350,9 +1319,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // the beneficial outcome the effect offers.
             }
             if (shouldPlay) {
-                top.ready = false;
-                top.playedThisTurn = true;
-                moveCardToZone(player, top, ZoneType.Play, 'played');
+                await this.executor.playCard(top, context, { free: true });
                 this.turnManager.logger.info(`[DeckManipulation] Played revealed ${top.name} for free`);
             }
             // Declined: the card stays revealed on top of the deck.

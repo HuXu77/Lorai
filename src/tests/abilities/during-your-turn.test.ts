@@ -83,7 +83,7 @@ describe('During Your Turn Triggers', () => {
         victimCard.ready = false; // Exerted to be challenged
 
         // Start Player 1's turn
-        turnManager.startGame(player1.id);
+        await turnManager.startGame(player1.id);
 
         // Action: Te Ka challenges Victim
         await turnManager.resolveAction({

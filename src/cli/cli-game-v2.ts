@@ -47,9 +47,9 @@ const turnManager = new TurnManager(gameStateManager, logger);
 const deckLoader = new DeckLoader();
 
 /**
- * Main game function (FULLY SYNCHRONOUS)
+ * Main game function
  */
-function playGame() {
+async function playGame() {
     try {
         // Display welcome screen
         console.clear();
@@ -209,7 +209,7 @@ function playGame() {
         console.log('Bot kept all cards\n');
 
         // Start game
-        turnManager.startGame(humanPlayerId);
+        await turnManager.startGame(humanPlayerId);
 
         console.log('🎮 Game started! You are playing first.\n');
         readlineSync.question('Press ENTER to begin...');
@@ -231,24 +231,7 @@ function playGame() {
                     // Human player - fully synchronous
                     action = human.decideAction(gameStateManager.state);
                 } else {
-                    // Bot player - async but we block synchronously
-                    let botAction: any = null;
-                    let done = false;
-
-                    bot.decideAction(gameStateManager.state).then(a => {
-                        botAction = a;
-                        done = true;
-                    }).catch(err => {
-                        console.error('Bot error:', err);
-                        done = true;
-                    });
-
-                    // Busy wait (synchronous block)
-                    while (!done) {
-                        // Spin wait - not ideal but keeps everything synchronous
-                    }
-
-                    action = botAction || { type: ActionType.PassTurn, playerId: currentPlayerId };
+                    action = await bot.decideAction(gameStateManager.state);
                 }
 
                 // Execute action
@@ -265,7 +248,7 @@ function playGame() {
                         if (action.cardId) {
                             const card = currentPlayer.hand.find(c => c.instanceId === action.cardId);
                             console.log(`\n🎭 Playing: ${card?.name || 'card'}`);
-                            turnManager.playCard(currentPlayer, action.cardId, action.targetId, action.payload);
+                            await turnManager.playCard(currentPlayer, action.cardId, action.targetId, action.payload);
                         }
                         break;
 
@@ -273,7 +256,7 @@ function playGame() {
                         if (action.cardId) {
                             const card = currentPlayer.play.find(c => c.instanceId === action.cardId);
                             console.log(`\n⭐ Questing with: ${card?.name || 'character'}`);
-                            turnManager.quest(currentPlayer, action.cardId);
+                            await turnManager.quest(currentPlayer, action.cardId);
                         }
                         break;
 
@@ -283,13 +266,13 @@ function playGame() {
                             const opponentId = Object.keys(gameStateManager.state.players).find(id => id !== currentPlayerId)!;
                             const defender = gameStateManager.getPlayer(opponentId).play.find(c => c.instanceId === action.targetId);
                             console.log(`\n⚔️  Challenge: ${attacker?.name} → ${defender?.name}`);
-                            turnManager.challenge(currentPlayer, action.cardId, action.targetId);
+                            await turnManager.challenge(currentPlayer, action.cardId, action.targetId);
                         }
                         break;
 
                     case ActionType.PassTurn:
                         console.log('\n⏭️  Passing turn...\n');
-                        turnManager.passTurn(currentPlayerId);
+                        await turnManager.passTurn(currentPlayerId);
                         turns++;
                         break;
 
@@ -301,7 +284,7 @@ function playGame() {
                 console.error(`\n❌ Error during turn: ${error}`);
                 console.error((error as Error).stack);
                 // Pass turn on error
-                turnManager.passTurn(currentPlayerId);
+                await turnManager.passTurn(currentPlayerId);
                 turns++;
             }
         }

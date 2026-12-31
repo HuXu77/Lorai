@@ -60,9 +60,10 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
             effect: vi.fn()
         };
         turnManager.playCard = vi.fn(async (player: any, cardId: string) => {
-            const card = player.hand.find((candidate: any) => candidate.instanceId === cardId);
+            const card = [...player.hand, ...player.deck].find((candidate: any) => candidate.instanceId === cardId);
             if (!card) return false;
-            player.hand = player.hand.filter((candidate: any) => candidate.instanceId !== cardId);
+            player.hand = player.hand.filter((candidate: any) => candidate !== card);
+            player.deck = player.deck.filter((candidate: any) => candidate !== card);
             card.zone = ZoneType.Play;
             player.play.push(card);
             return true;
@@ -134,6 +135,7 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
 
         it('should reveal top and play if name matches', async () => {
             const topCard = createCard('d1', 'Mickey Mouse');
+            turnManager.requestChoice = vi.fn().mockResolvedValue({ selectedIds: ['yes'] });
             p1.deck = [topCard];
 
             await executor.execute({
@@ -174,7 +176,7 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
                 undefined,
                 undefined,
                 undefined,
-                { free: true }
+                { free: true, byEffect: true }
             );
         });
 
@@ -202,7 +204,7 @@ describe('Executor: Specialized Effects - Final 100% Coverage', () => {
                 undefined,
                 undefined,
                 undefined,
-                { free: true }
+                { free: true, byEffect: true }
             );
         });
     });

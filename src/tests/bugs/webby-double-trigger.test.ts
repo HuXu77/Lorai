@@ -54,7 +54,7 @@ describe('Webby Double Trigger Bug', () => {
         // Set up hand
         harness.setHand(harness.p1Id, [webby, other]);
         harness.setInk(harness.p1Id, 10);
-        harness.setTurn(harness.p1Id);
+        await harness.setTurn(harness.p1Id);
 
         // Spy on requestChoice to detect triggers
         const requestChoiceSpy = vi.spyOn(harness.turnManager, 'requestChoice');

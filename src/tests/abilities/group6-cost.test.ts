@@ -12,7 +12,7 @@ describe('Group 6: Cost Modification & Free Play', () => {
     describe('Cost Reduction (Lantern style)', () => {
         it('should reduce the cost of the next character played', async () => {
             const player1 = testHarness.createPlayer('Player 1');
-            testHarness.setTurn(player1.id);
+            await testHarness.setTurn(player1.id);
 
             // Setup: Lantern in play, 3-cost Character in hand, 2 Ink in Inkwell
             const lanternRaw = testHarness.createCard(player1, {
@@ -77,7 +77,7 @@ describe('Group 6: Cost Modification & Free Play', () => {
     describe('Free Play (Lady Tremaine style)', () => {
         it('should play a card for free', async () => {
             const player1 = testHarness.createPlayer('Player 1');
-            testHarness.setTurn(player1.id);
+            await testHarness.setTurn(player1.id);
 
             // Setup: 5-cost card in hand, 0 Ink
             const expensiveCardRaw = testHarness.createCard(player1, {

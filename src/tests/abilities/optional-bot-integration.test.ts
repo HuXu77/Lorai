@@ -50,7 +50,7 @@ describe('Optional Effects - Bot Integration', () => {
         }
 
         // Start game and mock choice requests to use bot
-        turnManager.startGame(playerId);
+        await turnManager.startGame(playerId);
         (turnManager as any).requestChoice = (request: any) => {
             return bot.respondToChoiceRequest(request);
         };

@@ -65,7 +65,7 @@ export class TestHarness {
         await this.loader.loadCards();
         this.game.addPlayer(this.p1Id, 'Player 1');
         this.game.addPlayer(this.p2Id, 'Player 2');
-        this.turnManager.startGame(this.p1Id);
+        await this.turnManager.startGame(this.p1Id);
     }
 
     // Backward compatibility: allow tests to call harness.getPlayer() instead of harness.game.getPlayer()
@@ -290,8 +290,8 @@ export class TestHarness {
         return this.game.getPlayer(id);
     }
 
-    setTurn(playerId: string) {
-        this.turnManager.startTurn(playerId);
+    async setTurn(playerId: string) {
+        await this.turnManager.startTurn(playerId);
     }
 
     createCard(player: any, data: Partial<CardInstance> & { name: string, type: CardType }): CardInstance {

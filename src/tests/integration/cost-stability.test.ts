@@ -12,7 +12,7 @@ describe('Integration: Cost Stability & UI Loop Simulation', () => {
 
     it('should maintain stable cost even when deeply mutated by UI loop', async () => {
         const player = testHarness.createPlayer('Player 1');
-        testHarness.setTurn(player.id);
+        await testHarness.setTurn(player.id);
 
         // 1. Setup: Tramp (3 cost) + Cost Reducer (Lantern -1)
         // We use a manual card to represent Tramp's 3 cost
@@ -99,7 +99,7 @@ describe('Integration: Cost Stability & UI Loop Simulation', () => {
 
     it('should correctly handle Tramp self-reduction with recursive updates', async () => {
         const player = testHarness.createPlayer('Player 1');
-        testHarness.setTurn(player.id);
+        await testHarness.setTurn(player.id);
 
         // Setup: Tramp - Enterprising Dog
         // Ability: "This costs 1 less for each penalty..." (We'll simulate -1 static)

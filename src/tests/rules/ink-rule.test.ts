@@ -19,7 +19,7 @@ describe('Ink Rule Verification', () => {
         const p2Id = game.addPlayer('Player 2');
 
         const turnManager = new TurnManager(game);
-        turnManager.startGame(p1Id);
+        await turnManager.startGame(p1Id);
 
         const p1 = game.getPlayer(p1Id);
 

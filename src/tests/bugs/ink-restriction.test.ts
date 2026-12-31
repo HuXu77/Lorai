@@ -9,12 +9,12 @@ describe('Ink Restriction Bug', () => {
     let turnManager: TurnManager;
     let player: any;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         stateManager = new GameStateManager();
         turnManager = new TurnManager(stateManager);
         const playerId = stateManager.addPlayer('player1', 'Player 1');
         player = stateManager.getPlayer(playerId);
-        turnManager.startGame(playerId);
+        await turnManager.startGame(playerId);
     });
 
     it('should allow inking after playing a card (spending ink)', async () => {

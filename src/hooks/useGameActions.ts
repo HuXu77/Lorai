@@ -249,7 +249,7 @@ export function useGameActions(options: GameActionsOptions): UseGameActionsRetur
 
         try {
             const player = engine.stateManager.getPlayer(engine.humanController.id);
-            engine.turnManager.useAbility(player, card.instanceId, abilityIndex);
+            await engine.turnManager.useAbility(player, card.instanceId, abilityIndex);
             updateState();
             return true;
         } catch (error) {

@@ -94,37 +94,25 @@ describe('Executor: Inkwell Interactions', () => {
         });
     });
 
-    // TODO: Debug environment issue preventing play_from_inkwell test from passing (execution logic verified manually)
     describe('play_from_inkwell', () => {
-        it('should move card from inkwell to play', async () => {
-            // process.stderr.write('>>> TEST START: play_from_inkwell <<<\n');
-            // Setup: 1 card in inkwell
+        it('plays the chosen card straight from the inkwell', async () => {
             createInk(p1, 1, false);
             const inkCard = p1.inkwell[0];
+            turnManager.playCard = vi.fn().mockResolvedValue(true);
+            turnManager.requestChoice = vi.fn(async (choice: any) => ({ selectedIds: [choice.options[0].id] }));
 
-            // Execute: Play from inkwell
-            const effect = {
-                type: 'play_from_inkwell',
-                target: { type: 'chosen', filter: { zone: 'inkwell' } }
-            } as any;
-
-            // Mock turnManager playCard
-            turnManager.playCard = vi.fn();
-
-            await executor.execute(effect, {
+            await executor.execute({ type: 'play_from_inkwell', free: true } as any, {
                 player: p1,
                 card: {} as any,
                 gameState: game,
-                payload: { targets: [inkCard] },
                 eventContext: {
                     event: GameEvent.ABILITY_ACTIVATED,
                     timestamp: Date.now()
                 }
             });
 
-            expect(turnManager.playCard).toHaveBeenCalledWith(p1, inkCard, expect.objectContaining({
-                fromZone: 'inkwell'
-            }));
+            expect(turnManager.playCard).toHaveBeenCalledWith(p1, inkCard.instanceId,
+                undefined, undefined, undefined, undefined, undefined, { free: true, byEffect: true });
         });
     });
 });

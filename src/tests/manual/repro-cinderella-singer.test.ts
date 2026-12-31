@@ -18,7 +18,7 @@ describe('Cinderella - Ballroom Sensation Singer Bug', () => {
         harness.setDeck(harness.p1Id, fillers);
         harness.setDeck(harness.p2Id, fillers);
 
-        harness.turnManager.startGame(harness.p1Id);
+        await harness.turnManager.startGame(harness.p1Id);
         const p1 = harness.game.getPlayer(harness.p1Id);
 
         // Setup: P1 plays Cinderella from hand
@@ -59,10 +59,10 @@ describe('Cinderella - Ballroom Sensation Singer Bug', () => {
         expect(singActionTurn1).toBeUndefined();
 
         // Pass Turn (P1 -> P2)
-        harness.turnManager.passTurn(harness.p1Id);
+        await harness.turnManager.passTurn(harness.p1Id);
 
         // Pass Turn (P2 -> P1)
-        harness.turnManager.passTurn(harness.p2Id);
+        await harness.turnManager.passTurn(harness.p2Id);
 
         // Now P1 Turn 3 (Turn 2 was P2)
         // Cinderella should be ready and dry (playedThisTurn reset).

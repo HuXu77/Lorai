@@ -47,7 +47,7 @@ describe('Mechanic: Support', () => {
         expect(stitch.strength).toBe(4);
 
         // Pass turn to verify expiration
-        harness.turnManager.passTurn(harness.p1Id);
+        await harness.turnManager.passTurn(harness.p1Id);
 
         // Stitch should revert to 3
         expect(stitch.strength).toBe(3);

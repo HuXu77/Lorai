@@ -88,7 +88,7 @@ describe('TDD Batch 7: Prevention & Move Damage', () => {
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             // Mock choices: Choice 1 = Source Char, Choice 2 = Target Char
             (harness.turnManager as any).mockPendingChoice = [sourceChar.instanceId, targetChar.instanceId];
@@ -127,7 +127,7 @@ describe('TDD Batch 7: Prevention & Move Damage', () => {
             // Add Ink
             p1.addCardToZone({ name: 'Ink', inkwell: true } as any, ZoneType.Inkwell).ready = true;
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             // Mock choice: Target Char
             (harness.turnManager as any).mockPendingChoice = [targetChar.instanceId];

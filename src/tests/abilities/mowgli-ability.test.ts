@@ -110,7 +110,7 @@ describe('Mowgli - Ability Triggering', () => {
         const initialP2HandSize = harness.getPlayer('Player 2').hand.length;
 
         // Make it Player 2's turn so they can play
-        harness.turnManager.passTurn('Player 1');
+        await harness.turnManager.passTurn('Player 1');
 
         // Player 2 plays Merlin - Mowgli's ability should NOT trigger
         await harness.playCard('Player 2', 'Merlin');

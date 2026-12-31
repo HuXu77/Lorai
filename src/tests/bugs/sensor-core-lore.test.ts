@@ -29,13 +29,13 @@ describe('Queen\'s Sensor Core Ability', () => {
 
         // 2. Start Turn (Condition Failed)
         // Should NOT trigger lore gain
-        harness.turnManager.startTurn(p1.id);
+        await harness.turnManager.startTurn(p1.id);
         expect(p1.lore).toBe(0);
 
         // End turn to reset for next pass
-        harness.turnManager.passTurn(p1.id);
+        await harness.turnManager.passTurn(p1.id);
         // Bot turn (pass back)
-        harness.turnManager.passTurn(harness.p2Id);
+        await harness.turnManager.passTurn(harness.p2Id);
 
         // 3. Add a Princess
         const cinderella = harness.createCard(p1, {
@@ -48,7 +48,7 @@ describe('Queen\'s Sensor Core Ability', () => {
         harness.turnManager.abilitySystem.registerCard(cinderella);
 
         // 4. Start Turn (Condition Met)
-        harness.turnManager.startTurn(p1.id);
+        await harness.turnManager.startTurn(p1.id);
         expect(p1.lore).toBe(1);
     });
 });

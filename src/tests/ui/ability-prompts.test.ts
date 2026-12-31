@@ -51,7 +51,7 @@ describe('Ability Prompts Integration', () => {
 
         harness.setHand(harness.p1Id, [webby]);
         harness.setInk(harness.p1Id, 10);
-        harness.setTurn(harness.p1Id);
+        await harness.setTurn(harness.p1Id);
 
         // Spy on requestChoice
         const requestChoiceSpy = vi.spyOn(harness.turnManager, 'requestChoice').mockReturnValue({

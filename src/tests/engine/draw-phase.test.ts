@@ -23,7 +23,7 @@ describe('Turn Phase: Draw', () => {
         expect(harness.game.state.turnCount).toBe(1);
         expect(harness.game.state.turnPlayerId).toBe(harness.p1Id);
 
-        executeDrawPhase(harness.turnManager, p1);
+        await executeDrawPhase(harness.turnManager, p1);
 
         // Deck should still have 1 card, hand should have 0
         expect(p1.deck.length).toBe(1);
@@ -46,7 +46,7 @@ describe('Turn Phase: Draw', () => {
 
         const emitSpy = vi.spyOn(harness.turnManager.abilitySystem, 'emitEvent');
 
-        executeDrawPhase(harness.turnManager, p2);
+        await executeDrawPhase(harness.turnManager, p2);
 
         expect(p2.deck.length).toBe(1);
         expect(p2.hand.length).toBe(1);
@@ -69,7 +69,7 @@ describe('Turn Phase: Draw', () => {
         harness.game.state.turnCount = 3;
         harness.game.state.turnPlayerId = harness.p1Id;
 
-        executeDrawPhase(harness.turnManager, p1);
+        await executeDrawPhase(harness.turnManager, p1);
 
         // Player 2 should be the winner
         expect(harness.game.state.winnerId).toBe(harness.p2Id);

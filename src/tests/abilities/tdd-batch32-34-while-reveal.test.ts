@@ -1,5 +1,6 @@
 import { EffectExecutor } from '../../engine/abilities/executor';
-import { CardType } from '../../engine/models';
+import { CardType, ZoneType } from '../../engine/models';
+import { moveCardToZone } from '../../engine/state';
 
 describe('TDD Batches 32-34: While, Look, Reveal', () => {
     let executor: EffectExecutor;
@@ -150,6 +151,7 @@ describe('TDD Batches 32-34: While, Look, Reveal', () => {
                 };
 
                 // Mock resolveTargets to return the card from discard
+                (executor as any).turnManager.playCard = async (p: any, id: string) => moveCardToZone(p, p.discard.find((c: any) => c.instanceId === id), ZoneType.Play);
                 vi.spyOn(executor as any, 'resolveTargets').mockReturnValue([card]);
 
                 await executor.execute(effect as any, context);

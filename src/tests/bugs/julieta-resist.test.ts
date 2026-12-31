@@ -12,7 +12,7 @@ describe('Bug Reproduction: Julieta Madrigal', () => {
     let p1Id: string;
     let p2Id: string;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         logger = new GameLogger();
         gameState = new GameStateManager();
         turnManager = new TurnManager(gameState, logger);
@@ -39,7 +39,7 @@ describe('Bug Reproduction: Julieta Madrigal', () => {
 
         turnManager.registerChoiceHandler(p1Id, mockHandler);
         turnManager.registerChoiceHandler(p2Id, mockHandler);
-        turnManager.startGame(p1Id);
+        await turnManager.startGame(p1Id);
     });
 
     it('should prompt to remove damage and apply Resist +1', async () => {

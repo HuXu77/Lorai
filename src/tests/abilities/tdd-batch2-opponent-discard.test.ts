@@ -88,7 +88,7 @@ describe('TDD Batch 2: Opponent Discard & Reveal', () => {
             const song = p2.addCardToZone({ name: 'Let It Go', type: 'Action' as CardType, subtypes: ['Song'] } as any, ZoneType.Hand);
             const char = p2.addCardToZone({ name: 'Mickey', type: 'Character' as CardType } as any, ZoneType.Hand);
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             // Play Ursula
             // We need to specify the discard choice in the payload if it's "your choice"
@@ -138,7 +138,7 @@ describe('TDD Batch 2: Opponent Discard & Reveal', () => {
             const item = p2.addCardToZone({ name: 'Dinglehopper', type: 'Item' as CardType } as any, ZoneType.Hand);
             const char = p2.addCardToZone({ name: 'Mickey', type: 'Character' as CardType } as any, ZoneType.Hand);
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             // Play Mowgli
             // "their choice" implies P2 chooses. 
@@ -190,7 +190,7 @@ describe('TDD Batch 2: Opponent Discard & Reveal', () => {
             // P2 has only characters (no songs)
             p2.addCardToZone({ name: 'Mickey', type: 'Character' as CardType } as any, ZoneType.Hand);
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             await harness.turnManager.resolveAction({
                 type: ActionType.PlayCard,
@@ -230,7 +230,7 @@ describe('TDD Batch 2: Opponent Discard & Reveal', () => {
             const item = p2.addCardToZone({ name: 'Dinglehopper', type: 'Item' as CardType } as any, ZoneType.Hand);
             const other = p2.addCardToZone({ name: 'Other Card', type: 'Action' as CardType } as any, ZoneType.Hand);
 
-            harness.turnManager.startGame(p1.id);
+            await harness.turnManager.startGame(p1.id);
 
             // Initial state: not revealed
             expect(p2.handRevealed).toBeFalsy();

@@ -1,9 +1,8 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
-import { moveCardToZone, peekDeckTop, putCardsOnBottom, putCardsOnTop } from '../../state';
+import { moveCardToZone, peekDeckTop, putCardsOnBottom } from '../../state';
 import { outcomeCards, recordOutcome } from '../../conditions/outcome';
-import { putCardUnder } from '../../effects/put-card-under';
 
 /**
  * Effects that act on what an earlier step of the same ability did ("play THAT card for free"),
@@ -107,21 +106,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         if (!card || card.ownerId !== player.id || card.zone === ZoneType.Play) return;
         if (!await this.mayI(effect, context, `Play ${card.fullName || card.name} for free?`)) return;
 
-        const from = card.zone;
-        // playCard only plays cards from hand.
-        if (from !== ZoneType.Hand) moveCardToZone(player, card, ZoneType.Hand);
-        const played = await this.turnManager.playCard(
-            player, card.instanceId, undefined, undefined, undefined, undefined, undefined, { free: true });
-        if (played) {
-            recordOutcome(context, 'played', [card]);
-            // "… and they enter play exerted." Known gap: playCard has no option for this, so the
-            // card's own "when you play" abilities still see it ready.
-            if (effect.exerted && (card.zone as ZoneType) === ZoneType.Play) card.ready = false;
-        } else if (from === ZoneType.Deck) {
-            putCardsOnTop(player, card);
-        } else if (from !== ZoneType.Hand) {
-            moveCardToZone(player, card, from, 'undo');
-        }
+        await this.executor.playCard(card, context, { free: true, exerted: effect.exerted });
     }
 
     /**
@@ -138,11 +123,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             const [card] = await this.resolveTargets({
                 type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, excludeIds: tooExpensive }, upTo: true,
             } as any, context);
-            if (!card) return;
-            moveCardToZone(player, card, ZoneType.Hand); // playCard only plays cards from hand
-            if (await this.turnManager.playCard(player, card.instanceId)) continue;
-            await putCardUnder(this.turnManager, host, card, { facedown: false });
-            return;
+            if (!card || !await this.executor.playCard(card, context, {})) return;
         }
     }
 

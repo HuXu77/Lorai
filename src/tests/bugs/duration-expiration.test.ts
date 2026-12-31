@@ -40,13 +40,13 @@ describe('Effect Duration Bug', () => {
         expect(card.keywords).toContain('Ward');
 
         // Pass Turn -> P2 Turn 1
-        testHarness.turnManager.passTurn(p1.id);
+        await testHarness.turnManager.passTurn(p1.id);
 
         // Verify effect is still active during opponent's turn
         expect(card.keywords).toContain('Ward');
 
         // Pass Turn -> P1 Turn 2 (Start of next turn)
-        testHarness.turnManager.passTurn(testHarness.p2Id);
+        await testHarness.turnManager.passTurn(testHarness.p2Id);
 
         // Verify effect has EXPIRED at start of P1's next turn
         expect(card.keywords).not.toContain('Ward');
@@ -83,7 +83,7 @@ describe('Effect Duration Bug', () => {
         expect(card.strength).toBe(3); // 1 + 2
 
         // Pass Turn -> P2 Turn 1
-        testHarness.turnManager.passTurn(p1.id);
+        await testHarness.turnManager.passTurn(p1.id);
 
         expect(card.strength).toBe(1);
     });
