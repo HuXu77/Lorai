@@ -60,6 +60,7 @@ function harness(cardToPlay: any, board: any[] = [], opponentBoard: any[] = []) 
             getModifiedCost: vi.fn(() => 0),
             playFromDiscard: vi.fn(),
             ownStaticEffects: vi.fn(() => []),
+            damageOnEntry: () => 0,
             registerCard: vi.fn(),
             executeActionCard: vi.fn(async () => undefined),
             emitEvent: vi.fn(async () => []),

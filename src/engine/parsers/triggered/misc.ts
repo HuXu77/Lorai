@@ -754,13 +754,13 @@ export const MISC_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Owl Island & Minnie: Play second action trigger
+    // Owl Island, Minnie, Belle - Exceptional Writer
     // "Whenever you play a second action in a turn, gain X lore"
     // "Whenever you play a second action in a turn, this character gets +X stat this turn"
     {
-        pattern: /^whenever you play a second action in a turn, (.+)/i,
+        pattern: /^whenever you play a (?:second|(third)) action(?: in a turn)?, (.+)/i,
         handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const effectText = match[1];
+            const effectText = match[2];
             const effects = parseStaticEffects(effectText);
 
             if (effects.length === 0) return null;
@@ -770,7 +770,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                triggerFilter: { mine: true, cardType: 'action', nthThisTurn: 2 },
+                triggerFilter: { mine: true, cardType: 'action', nthThisTurn: match[1] ? 3 : 2 },
                 effects,
                 rawText: text
             } as any;
@@ -1493,7 +1493,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 effects: [{
                     type: 'move_to_location',
                     target: { type: 'self' },
-                    location: { type: 'trigger_card' },
+                    destination: { type: 'trigger_card' },
                     free: true,
                     optional: true
                 }],

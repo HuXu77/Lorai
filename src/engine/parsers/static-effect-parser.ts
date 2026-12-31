@@ -3970,25 +3970,16 @@ export function parseStaticEffects(text: string): any[] {
 
     // Enters Play With Damage (Mother Gothel)
     // "This character enters play with 3 damage counters on her."
+    const othersEnterDamaged = text.match(/^opposing characters with ([A-Z]\w+) enter play with (\d+) damage\.?$/i);
+    if (othersEnterDamaged) {
+        const [, keyword, amount] = othersEnterDamaged;
+        return [{ type: 'enters_with_damage', amount: Number(amount), target: { type: 'all_opposing_characters', filter: { keyword } } }];
+    }
     const entersWithDamageMatch = text.match(/this character enters play with (\d+) damage(?: counters)?(?: on (?:her|him|it|them))?/i);
     if (entersWithDamageMatch) {
         effects.push({
             type: 'enters_with_damage',
             amount: parseInt(entersWithDamageMatch[1])
-        });
-        return effects;
-    }
-
-    // Move Characters to Location (Voyage)
-    // "Move up to 2 characters of yours to the same location for free."
-    const moveCharactersMatch = text.match(/move up to (\d+) characters of yours to the same location for free/i);
-    if (moveCharactersMatch) {
-        effects.push({
-            type: 'move_to_location',
-            amount: parseInt(moveCharactersMatch[1]),
-            target: { type: 'chosen_characters', filter: { mine: true } },
-            destination: 'same_location',
-            free: true
         });
         return effects;
     }

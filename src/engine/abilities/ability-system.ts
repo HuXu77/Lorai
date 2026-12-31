@@ -404,6 +404,14 @@ export class AbilitySystemManager {
         return undefined;
     }
 
+    /** "This character enters play with 1 damage." "Opposing characters with Singer enter play with 1 damage." */
+    damageOnEntry(card: any): number {
+        const own = [...this.ownStaticEffects(card, e => e.type === 'enters_with_damage' && !e.target)].map(([, effect]) => effect.amount);
+        const others = [...this.activeStaticEffects(e => e.type === 'enters_with_damage' && e.target, card)]
+            .filter(([source, effect]) => this.staticEffectTargets(card, effect.target, source)).map(([, effect]) => effect.amount);
+        return [...own, ...others].reduce((sum, amount) => sum + amount, 0);
+    }
+
     /** "During challenges, your characters deal damage with their ⛉ instead of their ¤." */
     dealsDamageWithWillpower(card: any): boolean {
         return [...this.activeStaticEffects(e => e.type === 'deal_damage_with_willpower', card)]

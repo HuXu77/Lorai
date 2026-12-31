@@ -19,6 +19,6 @@ export function parseGrantedAbility(quoted: string): any | null {
     }
     const [, clause, reward] = quoted.match(/^When(?:ever)? ([^,]+), (.+)$/) ?? [];
     const trigger = clause && parseTrigger(clause);
-    const effects = trigger && knownEffects(reward);
+    const effects = trigger && (/^draw a card$/i.test(reward) ? [{ type: 'draw', amount: 1 }] : knownEffects(reward));
     return trigger && effects ? { type: 'grant_triggered_ability', ability: { ...trigger, effects, rawText: quoted } } : null;
 }
