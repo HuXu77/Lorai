@@ -19,6 +19,15 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'play_that_card':
                 await this.playThatCard(effect, context);
                 return;
+            case 'play_up_to_cost_of': {
+                // "Play a character with cost up to 2 more than the banished character for free."
+                const [card] = outcomeCards(context, effect.step);
+                if (card) await this.executor.execute({
+                    type: 'play_for_free', optional: effect.may,
+                    target: { type: 'card_from_hand', filter: { ...effect.filter, maxCost: (card.cost ?? 0) + (effect.more ?? 0) } },
+                }, context);
+                return; // it asks by itself
+            }
             case 'put_that_card':
                 await this.putThatCard(effect, context);
                 break;

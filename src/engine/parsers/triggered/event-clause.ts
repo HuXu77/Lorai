@@ -2,6 +2,7 @@ import { AbilityDefinition, Card, GameEvent, generateAbilityId } from '../parser
 import { parseStaticEffects, parseTemporaryKeywords } from '../static-effect-parser';
 import { parseNameAndReveal } from '../name-and-reveal';
 import { parseClause } from '../../conditions';
+import { describeExactly } from '../pattern-matchers';
 
 /**
  * "When(ever) <something happens>, <effect>" for the triggers no pattern lists as a whole.
@@ -104,6 +105,13 @@ export function parseTrigger(clause: string): Trigger | null {
         if (!m) continue;
         const subject = m[1] ? parseSubject(m[1]) : {};
         return subject && { event, triggerFilter: { ...subject, ...filter } };
+    }
+    const challenge = clause.match(/^(.+) challenges (?:a|an|another) (.+)$/);
+    const challenged = challenge && !/ while here$/.test(clause) && challenge[2] !== 'character' && describeExactly(challenge[2]);
+    if (challenged) {
+        const subject = parseSubject(challenge[1]);
+        const challenger = subject?.target === 'self' ? { source: 'self' } : subject;
+        return challenger && { event: GameEvent.CARD_CHALLENGES, triggerFilter: { ...challenger, target: challenged } };
     }
     for (const [pattern, event, filter, eventConditions] of HAPPENS) {
         const m = clause.match(pattern);

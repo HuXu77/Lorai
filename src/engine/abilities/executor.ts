@@ -271,7 +271,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     discard_chosen: 'choice',
 
     // outcome
-    look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
+    look_at_top_card: 'outcome', play_that_card: 'outcome', play_up_to_cost_of: 'outcome', put_that_card: 'outcome',
     for_owner_of: 'outcome', opponent_does: 'outcome', choose_target: 'outcome', remove_keyword: 'stat',
     cost_to_effect: 'outcome', modify_sing_cost: 'stat', modify_next_card: 'stat', add_subtype: 'stat', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', play_from_under_card: 'outcome', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', choose: 'outcome', unless: 'outcome', repeat_while: 'outcome',
 

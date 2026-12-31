@@ -3,6 +3,7 @@ import { parseCardFilter } from '../conditions/outcome';
 import { GameEvent } from '../abilities/events';
 import { parseCount } from '../conditions/for-each';
 import type { GateCondition } from '../conditions';
+import { describeExactly } from './pattern-matchers';
 
 /**
  * Texts that are matched whole and written as a few effects that already exist, for cards whose
@@ -13,11 +14,12 @@ import type { GateCondition } from '../conditions';
  */
 export type Effect = any;
 export type Condition = OutcomeCondition | { type: 'gate'; gate: GateCondition[] };
+type Trigger = { event: GameEvent; triggerFilter: any };
 export interface Body {
     pattern: RegExp;
     build: (m: RegExpMatchArray) => Effect[] | null;
     /** What starts it, where that is not simply the event its trigger names. */
-    trigger?: { event: GameEvent; triggerFilter: any };
+    trigger?: Trigger | ((parsed: any) => Trigger);
 }
 
 export const outcome = (step: OutcomeStep, rest: Partial<OutcomeCondition> = {}): OutcomeCondition =>
@@ -53,8 +55,126 @@ const search = (m: RegExpMatchArray, destination: string): Effect[] | null => {
 /** "You may do this to a card of yours. If you do, …": choosing nothing declines. */
 const mineUpTo = (type: string, filter: any = {}) => ({ type, filter: { ...filter, mine: true }, upTo: true });
 
+const playFromDiscard = (filter: any, may: unknown): Effect => ({
+    type: 'play_from_discard', free: true,
+    target: { type: 'chosen_card_in_discard', filter, ...(may ? { upTo: true } : {}) },
+});
+
+/** Texts that say which cards they are about, with any description. On an ability or an action. */
+export const CARD_BODIES: Body[] = [
+    {
+        pattern: /^look at the top (\d+) cards of your deck\. You may reveal (an?|any number of|up to (\d+)) (.+?) and put (?:it|them) in(?:to)? your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[4]);
+            const moveAmount = m[3] ? Number(m[3]) : /^any/i.test(m[2]) ? Number(m[1]) : 1;
+            return filter && [{
+                type: 'look_and_move', amount: Number(m[1]), moveAmount, optional: true, reveal: true,
+                filter, destination: 'hand', restDestination: 'bottom',
+            }];
+        },
+    },
+    {
+        pattern: /^look at the top (\d+) cards of your deck\. You may reveal (an? .+?) and play it for free\. Put the rest (?:on the bottom of your deck in any order|in your (discard))\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[2]);
+            return filter && [{ type: 'look_and_play', amount: Number(m[1]), filter, restDestination: m[3] ?? 'bottom' }];
+        },
+    },
+    {
+        pattern: /^(you may )?return (?:up to (\d+) )?(.+?) from your discard to your hand\.?$/i,
+        build: m => {
+            const filter = /^chosen |^this /i.test(m[3]) ? null : describeExactly(m[3]);
+            return filter && [{
+                type: 'return_from_discard', destination: 'hand', optional: !!m[1],
+                target: {
+                    type: 'chosen_card_in_discard', filter: { ...filter, mine: true },
+                    ...((m[1] || m[2]) && { count: Number(m[2] ?? 1), upTo: true }),
+                },
+            }];
+        },
+    },
+    {
+        pattern: /^(you may )?play (an? .+?) from your discard for free\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[2]);
+            return filter && [playFromDiscard(filter, m[1])];
+        },
+    },
+    {
+        pattern: /^you may play (an? card with .+?) for free\.?$/i, // Woody & Buzz Lightyear - Best Buddies
+        build: m => {
+            const filter = describeExactly(m[1]);
+            return filter && [{ type: 'play_for_free', optional: true, target: { type: 'card_from_hand', filter } }];
+        },
+    },
+];
+
+/** The same texts in the middle of an ability: in a mode of "choose one", or with a sentence after it. */
+export function parseCardBody(text: string): Effect[] | null {
+    for (const { pattern, build } of CARD_BODIES) {
+        const m = text.replace(/^then,? /i, '').match(pattern);
+        if (m) return build(m);
+    }
+    return null;
+}
+
 /** What follows a trigger or a cost. */
 export const ABILITY_BODIES: Body[] = [
+    {
+        // Darkwing Duck - Dashing Gadgeteer
+        pattern: /^you may put (an? .+?) from your discard on the bottom of your deck\. If you do, you may play (an? .+?) from your discard for free\.?$/i,
+        build: m => {
+            const [moved, played] = [describeExactly(m[1]), describeExactly(m[2])];
+            return moved && played && [
+                { type: 'discard_to_deck_bottom', filter: { ...moved, mine: true } },
+                when(outcome('moved'), playFromDiscard(played, true)),
+            ];
+        },
+    },
+    {
+        // Syndrome - Out for Revenge. Known gap: the character can be played, not shifted.
+        pattern: /^return (an? .+?) from your discard to your hand\. Then, you may play or shift (an? .+?) for free\.?$/i,
+        build: m => {
+            const [returned, played] = [describeExactly(m[1]), describeExactly(m[2])];
+            return returned && played && [
+                { type: 'return_from_discard', destination: 'hand', target: { type: 'chosen_card_in_discard', filter: { ...returned, mine: true } } },
+                { type: 'play_for_free', optional: true, target: { type: 'card_from_hand', filter: played } },
+            ];
+        },
+    },
+    {
+        // Morgana Macawber - Reformed Spellcaster. Her other characters are whoever is not chosen.
+        pattern: /^you may choose an opposing character and move (\d+) damage from each other character to them\.?$/i,
+        build: m => [{
+            type: 'move_damage', amount: Number(m[1]), from: { type: 'all_characters', filter: { damaged: true } },
+            to: { type: 'chosen_opposing_character', upTo: true },
+        }],
+    },
+    {
+        // Retro Evolution Device
+        pattern: /^play (an? .+?) with cost up to (\d+) more than the banished character for free\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[1]);
+            return filter && [{ type: 'play_up_to_cost_of', step: 'banished', more: Number(m[2]), filter }];
+        },
+    },
+    {
+        // Ursula - Voice Stealer
+        pattern: /^exert chosen opposing ready character\. Then, you may play (an? .+?) with cost equal to or less than the exerted character's cost for free\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[1]);
+            return filter && [
+                { type: 'exert', target: { type: 'chosen_opposing_character', filter: { ready: true } } },
+                { type: 'play_up_to_cost_of', step: 'chosen', filter, may: true },
+            ];
+        },
+    },
+    {
+        // Boo - Energetic Child: before any damage is dealt, so not at CARD_CHALLENGES
+        trigger: parsed => ({ event: GameEvent.CARD_CHALLENGED, triggerFilter: { ...parsed.triggerFilter?.target, target: 'challenger' } }),
+        pattern: /^banish that character\.?$/i,
+        build: () => [{ type: 'banish', target: { type: 'trigger_target' } }],
+    },
     {
         // Magic Broom - Bucket Brigade
         pattern: /^you may shuffle a card from any discard into its player['’]s deck\.?$/i,
@@ -353,6 +473,17 @@ export const ABILITY_BODIES: Body[] = [
 
 /** Whole texts of actions. */
 export const ACTION_BODIES: Body[] = [
+    {
+        // Everybody's Got a Weakness
+        pattern: /^move (\d+) damage counter from each damaged character you have in play to chosen opposing character\. Draw a card for each damage counter moved this way\.?$/i,
+        build: m => [
+            {
+                type: 'move_damage', amount: Number(m[1]), from: { type: 'all_characters', filter: { mine: true, damaged: true } },
+                to: { type: 'chosen_opposing_character' },
+            },
+            { type: 'draw', amount: { type: 'per', each: 1, count: { of: 'outcome', step: 'damage_moved' } } },
+        ],
+    },
     {
         // Nothing We Won't Do
         pattern: /^ready all your characters\. For the rest of this turn, they take no damage from challenges and can['’]t quest\.?$/i,
