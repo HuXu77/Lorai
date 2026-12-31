@@ -2,6 +2,7 @@ import { TurnManager } from '../actions';
 import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
+import { moveProblem } from '../game-actions/move-action';
 import { alternativeCost } from '../game-actions/alternative-cost';
 import { shiftOptions } from '../turn-manager/card-play-helpers';
 
@@ -111,6 +112,12 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             cardId: attacker.instanceId,
             targetId: target.instanceId
         });
+    }));
+
+    // Move to a location
+    player.play.filter(card => card.type === CardType.Character).forEach(character => player.play.forEach(location => {
+        if (location.type !== CardType.Location || moveProblem(manager, player, character, location)) return;
+        actions.push({ type: ActionType.Move, playerId, cardId: character.instanceId, destinationId: location.instanceId });
     }));
 
     // 5. Sing Song
