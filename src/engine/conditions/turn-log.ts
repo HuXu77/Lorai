@@ -80,8 +80,7 @@ export function gameOf(player: object): GameState | undefined {
 }
 
 /**
- * The log of the turn each event happened in. passTurn does not wait for end-of-turn triggers, so
- * the second of them is checked after the next turn has begun and must still see its own turn.
+ * The log of the turn each event happened in, so that an ability checked late still sees its own turn.
  */
 const logOfEvent = new WeakMap<object, TurnLog>();
 
