@@ -161,11 +161,10 @@ describe('TDD Batch 8: Complex Targeting & Edge Cases', () => {
             // Verify exerted
             expect(mockOpposingCard.ready).toBe(false);
 
-            // Verify restriction added
-            expect(mockOpposingCard.restrictions).toBeDefined();
-            const restriction = mockOpposingCard.restrictions.find((r: any) => r.type === 'cant_ready');
-            expect(restriction).toBeDefined();
-            expect(restriction.duration).toBe('next_turn_start');
+            // An active effect that ends with their next turn, not a mark on the card that never ends
+            expect(mockTurnManager.game.state.activeEffects).toEqual([expect.objectContaining({
+                type: 'restriction', restrictionType: 'cant_ready', targetCardIds: [mockOpposingCard.instanceId], duration: 'next_turn',
+            })]);
         });
 
         it('should execute "return a character card from discard to hand"', async () => {

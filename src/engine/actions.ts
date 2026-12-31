@@ -959,25 +959,6 @@ export class TurnManager {
         });
 
         this.logger.debug(`[Zone Change Tracked] ${card.name}: ${fromZone} → ${toZone}`);
-
-        // Batch 12: Emit Zone Change Events
-        if (fromZone === ZoneType.Play && toZone !== ZoneType.Play) {
-            const context: EventContext = {
-                event: GameEvent.CARD_LEAVES_PLAY,
-                timestamp: Date.now(),
-                card: card,
-                player: this.game.state.players[card.ownerId] || { id: card.ownerId } as any,
-                source: 'zone_change',
-                fromZone,
-                toZone
-            };
-
-            // Fire and forget event emission to avoid refactoring generic trackZoneChange to async everywhere
-            // ideally this should be awaited, but for now we trust the event loop or refactor later
-            this.abilitySystem.emitEvent(GameEvent.CARD_LEAVES_PLAY, context).catch(err => {
-                this.logger.error(`[TurnManager] Error emitting CARD_LEAVES_PLAY: ${err}`);
-            });
-        }
     }
 
 

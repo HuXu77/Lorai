@@ -1,9 +1,48 @@
 import { TurnManager } from '../actions';
 import { moveCardToZone, PlayerState } from '../state';
-import { CardInstance, ZoneType, ActivationCost } from '../models';
+import { CardInstance, ChoiceType, ZoneType, ActivationCost } from '../models';
 import { executeResolveEffect } from '../effects/resolve';
 import { banishCard } from '../combat/banishment';
 import { GameEvent, EventContext } from '../abilities';
+import { matchesFilter } from '../abilities/card-filter';
+import { recordOutcome } from '../conditions/outcome';
+
+const discardable = (player: PlayerState, cost: ActivationCost): CardInstance[] =>
+    player.hand.filter(c => matchesFilter(c, cost.discardFilter));
+
+/** "Choose and discard a card —". Returns what was discarded, for an effect that asks about it. */
+async function payDiscard(
+    turnManager: TurnManager, player: PlayerState, card: CardInstance, ability: any, cost: ActivationCost, payload: any
+): Promise<any> {
+    const context: any = {};
+    const discarded: CardInstance[] = [];
+    for (let i = 0; i < cost.discard!; i++) {
+        const options = discardable(player, cost);
+        let chosen = options.find(c => c.instanceId === payload?.discardCardId);
+        if (!chosen) {
+            const response = await turnManager.requestChoice({
+                id: `discard_cost_${Date.now()}_${i}`,
+                type: ChoiceType.DISCARD_FROM_HAND,
+                playerId: player.id,
+                prompt: `Choose a card to discard for ${card.fullName || card.name}`,
+                options: options.map(c => ({ id: c.instanceId, display: c.fullName || c.name, label: c.name, card: c, valid: true })),
+                min: 1,
+                max: 1,
+                source: { card, player, abilityName: ability.abilityName, abilityText: ability.rawText },
+                timestamp: Date.now(),
+            } as any);
+            // The cost was accepted by using the ability, so it is paid even without an answer.
+            chosen = options.find(c => c.instanceId === response.selectedIds[0]) ?? options[0];
+        }
+        moveCardToZone(player, chosen, ZoneType.Discard);
+        turnManager.trackZoneChange(chosen, ZoneType.Hand, ZoneType.Discard);
+        turnManager.logger.action(player.name, `Paid discard cost: ${chosen.name}`);
+        discarded.push(chosen);
+        await turnManager.abilitySystem.emitEvent(GameEvent.CARD_DISCARDED, { card: chosen, player, source: card });
+    }
+    recordOutcome(context, 'discarded', discarded);
+    return context.outcomes;
+}
 
 /**
  * Activate a card's ability during the player's turn
@@ -65,7 +104,10 @@ export async function executeUseAbility(
         (effect as any).costs.forEach((c: any) => {
             if (c.type === 'exert') cost.exert = true;
             if (c.type === 'ink') cost.ink = (cost.ink || 0) + (c.amount || 0);
-            if (c.type === 'discard') cost.discard = (cost.discard || 0) + (c.amount || 0);
+            if (c.type === 'discard') {
+                cost.discard = (cost.discard || 0) + (c.amount || 0);
+                cost.discardFilter = c.filter;
+            }
             if (c.type === 'banish') {
                 cost.banish = true;
                 if (c.target) cost.banishTarget = c.target; // e.g. 'other_character' (Hades)
@@ -107,7 +149,7 @@ export async function executeUseAbility(
 
     // 3. Discard Cost
     if (cost.discard) {
-        if (player.hand.length < cost.discard) {
+        if (discardable(player, cost).length < cost.discard) {
             turnManager.logger.debug(`[${player.name}] Not enough cards to discard (Need ${cost.discard}, Have ${player.hand.length}).`);
             return false;
         }
@@ -128,17 +170,7 @@ export async function executeUseAbility(
         }
     }
     if (cost.discard) {
-        // Handle discard payment
-        if (payload?.discardCardId) {
-            const cardToDiscard = player.hand.find(c => c.instanceId === payload.discardCardId);
-            if (cardToDiscard) {
-                moveCardToZone(player, cardToDiscard, ZoneType.Discard);
-                turnManager.trackZoneChange(cardToDiscard, ZoneType.Hand, ZoneType.Discard);
-                turnManager.logger.action(player.name, `Paid discard cost: ${cardToDiscard.name}`);
-            }
-        } else if (cost.discard > 0) {
-            turnManager.logger.debug(`[${player.name}] Discard cost paid but no card specified in payload.`);
-        }
+        payload = { ...payload, outcomes: await payDiscard(turnManager, player, card, effect, cost, payload) };
     }
 
     if (cost.banish) {

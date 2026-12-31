@@ -65,6 +65,10 @@ export class ConditionEvaluator {
                 return outcomeCards(context, expr.step).filter(card => matchesFilter(card, expr.filter)).length
                     * (expr.multiplier ?? 1);
 
+            case 'outcome_stat':
+                // "Gain lore equal to the discarded character's ◊"
+                return outcomeCards(context, expr.step).reduce((sum, card) => sum + (card[expr.stat] ?? 0), 0);
+
             case 'attribute_of_self':
                 if (context.card) {
                     return (context.card as any)[expr.attribute] || 0;

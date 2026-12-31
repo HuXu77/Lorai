@@ -57,7 +57,8 @@ export async function executeResolveEffect(
             targetCard
         },
         abilityName: effect.abilityName || sourceCard?.name,
-        modalChoice: payload?.modalChoice // Pass modal choice
+        modalChoice: payload?.modalChoice, // Pass modal choice
+        ...(payload?.outcomes && { outcomes: payload.outcomes }) // What paying the cost did
     };
 
     // Handle AbilityDefinition (container of effects). Its effects are one resolution and share one

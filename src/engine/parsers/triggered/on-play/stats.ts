@@ -58,23 +58,6 @@ export const STATS_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Gain lore equal to discarded character's stats
-    {
-        pattern: /gain lore equal to the discarded character's (lore|◊|⬡)/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'gain_lore',
-                    amount: { type: 'variable', source: 'discarded_card_lore' }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Go Go Tomago - Darting Dynamo: Pay to gain lore equal to damage
     {
         pattern: /when you play this character, you may pay (\d+) (?:⬡|ink) to gain lore equal to the damage on chosen opposing character/i,

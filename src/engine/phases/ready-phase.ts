@@ -9,6 +9,7 @@
 
 import { PlayerState } from '../state';
 import { GameEvent } from '../abilities/events';
+import { forbiddenActions } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 
 /**
@@ -34,11 +35,9 @@ export function executeReadyPhase(turnManager: TurnManager, player: PlayerState)
         let canReady = true;
 
         // 1. Check game state active effects
-        const activeRestrictions = turnManager.game.state.activeEffects.filter((e: any) => 
-            e.type === 'restriction' || e.type === 'cant_ready' || 
-            e.effect?.type === 'cant_ready' || 
-            e.restrictionType === 'cant_ready'
-        );
+        // Other restrictions, like "can't challenge during their next turn", last into this phase too
+        const activeRestrictions = (turnManager.game.state.activeEffects as any[]).filter(e =>
+            [e, e.effect].some(effect => effect && forbiddenActions({ ...effect, duration: undefined }).includes('ready')));
 
         if (activeRestrictions.some((e: any) => {
             const targetIds = e.targetCardIds || e.targetInstanceIds || [];

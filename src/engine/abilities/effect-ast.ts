@@ -13,6 +13,7 @@ import type { OutcomeCondition, OutcomeFilter, OutcomeStep } from '../conditions
  */
 export type Expression =
     // "2 damage for each action card discarded this way"
+    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore' }
     | { type: 'outcome_count', step: OutcomeStep, filter: OutcomeFilter, multiplier?: number }
     | { type: 'constant', value: number }
     | { type: 'variable', name: string } // e.g., "damage_removed"
@@ -400,7 +401,7 @@ export type EffectAST =
     | { type: 'prevent_play', target?: TargetAST, filter?: any }
     | { type: 'inkwell_enters_exerted', target?: string }
     | { type: 'reveal_and_put_multiple', amount: number, filter?: any, destination?: string }
-    | { type: 'name_and_reveal', promptForName?: boolean }
+    | { type: 'name_and_reveal', effect?: EffectAST }
     | { type: 'move_cost_reduction', amount: number | 'free', target: TargetAST }
     | { type: 'challenge_banish_both' }
     | { type: 'challenge_banish_both_characters' }

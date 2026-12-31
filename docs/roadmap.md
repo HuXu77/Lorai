@@ -71,7 +71,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.12 | Location buffs "while here" | `parsers/while-here.ts`, `effects/recalculate.ts` | ✅ 2026-12-30 (51 → 35 cards; 18 locations. Hundred Acre Island - Pooh's Home is 2.24) |
 | 2.13 | Conditions on activated abilities, and one shared context per ability so "reveal, then if …" works | `effects/resolve.ts`, `executor.ts` | ✅ 2026-12-30 (66 → 61 cards) |
 | 2.14 | Effects with no handler on 14 cards ("reveal the top card, if it's …", Desperate Plan, Dinner Bell, Remember Who You Are) | `parsers/outcome-parser.ts` | ✅ 2026-12-30 (61 → 51 cards) |
-| 2.15 | Actions with delayed triggers (99 Puppies, Steal from the Rich, Wisdom of the Willow) resolve once and never listen | `ability-system.ts`; after 2.11 | ☐ |
+| 2.15 | Wisdom of the Willow resolves once and never listens (99 Puppies and Steal from the Rich were fixed in 2.26) | `parsers/this-turn-trigger.ts` | ☐ |
 | 2.16 | Leftovers: play-for-free and alternative-cost permissions, "while being challenged", once-per-turn discounts (Owl Island, Raksha), Lilo - Bundled Up, Hercules - Mighty Leader on opponents' turns | one agent per item | ☐ |
 | 2.17 | Actions the guard skipped (Get to Safety!, Right Behind You, Time to Go! and 13 more) | `parsers/outcome-parser.ts`, guard | ✅ 2026-12-30 (16 → 0) |
 | 2.18 | Kronk - Laid Back, the last dropped condition: a replacement effect. Needs one discard function that checks for prevention first; Magica De Spell needs the same | every discard site | 🔄 |
@@ -84,7 +84,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 | 2.23c | 31 static effect types on 38 cards that no engine code mentions (Shift variants, deck-building rules, `dual_name` …) | static handling | ☐ |
 | 2.24 | Triggers that never fired: "During an opponent's turn, whenever …" (12 cards), "During your turn, whenever …" read as static (~20), 13 of 15 misread as "a card is played". "Once per turn" is now enforced (~30 cards) | `parsers/triggered/{turn-prefix,event-clause}.ts`, `event-bus.ts` | ✅ 2026-12-30 (35 → 26 cards) |
 | 2.25 | Lethal damage after losing willpower; one shared way to deal damage; one shared challenge check for the UI, the bot and the engine | `combat/{lethal-damage,deal-damage,challenge}.ts` | ✅ 2026-12-30 |
-| 2.26 | 21 trigger abilities read as activated, listed in `trigger-type-guard.test.ts` (Cogsworth, David Xanatos, Simba - Fighting Prince …), plus The Queen - Disguised Peddler. (Exert events from effects and "until the start of your next turn" are done) | `activated-parser.ts` | 🔄 |
+| 2.26 | Triggers read as activated abilities, "choose one" on play, "whenever … this turn" from an action, name a card, discard costs | `activated-parser.ts`, `parsers/{this-turn-trigger,name-and-reveal}.ts`, `event-clause.ts` | ✅ 2026-12-30 (21 → 1 card; Look What You've Done waits for a way to play itself from the discard) |
 | 2.27 | Stat and keyword changes read wrongly: "+1 ◊ this turn" as willpower, "loses Reckless" as a gain, granted Bodyguard, location buffs, lost "for each" amounts (cards in the 2.10 list) | `static-effect-parser.ts`, `stat-family.ts`, `recalculate.ts` | 🔄 |
 
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
@@ -110,8 +110,6 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
 - `passTurn` does not wait for end-of-turn triggers. Conditions are now decided up front, but the effects still overlap the next turn.
 - These do nothing: Clarabelle's draw-until-equal, HeiHei - Bumbling Rooster's `ramp`, Carl Fredricksen's draw amount, Capsize's target.
 - Putting a card into the inkwell by an effect emits no `card_inked`, so "this turn" ink counts can miss cards.
-- "When you play this character, choose one:" is parsed as activated and never fires (Baloo - Carefree Bear, Jasmine - Royal
-  Seafarer, Little John - Sir Reginald). Same for "At the start of your turn … choose one".
 - `put_from_discard` has no target and looks inert (Gyro Gearloose, Stitch - Alien Buccaneer, Gazelle, Safety Rope).
 - Red Alert's lore loss does nothing and its "3 ¤ or less" limit is missing; The Terror That Flaps in the Night can target your own characters.
 - `getModifiedKeywords` treats a card's own triggered or activated keyword grants as always on (up to 9 cards, e.g. Raya - Guidance Seeker, Royal Guard).
@@ -131,6 +129,11 @@ your turn, whenever …" abilities parsed as static (Grimorum Arcanorum, Sid Phi
   Came Zeus can't target a location; Heal What Has Been Hurt never draws.
 - Confirmed by play: Safe and Sound, Mother Will Protect You, Winterspell and This Growing Pressure create no effect when played (re-check Safe and
   Sound after 2.23a).
+- From the 2.26 agent, by reading: Ransack never discards; RLS Legacy's Cannon can't target locations; Reckless has a wrong or missing duration on
+  John Silver - Alien Pirate, Don Karnage, Chaca, Basil - Secret Informer, The Beast is Mine! and Night Howler Rage; Vitalisphere, Obscurosphere and
+  Detective's Badge grant nonsense keywords; "is challenged" on Joshua Sweet and Peter Pan - Created by the Vine listens to the attacker's event;
+  the bot reads `effect.cost`, not the `costs` array. Its parser changes to Lyle Tiberius Rourke, Jaq, Louis, Bellwether, Zipper, Fidget, Goofy -
+  Expert Shipwright, Emerald Coil and Fairy Godmother's Wand were not played.
 - From the 2.25 agent, by reading: "+1 ◊ this turn" parsed as willpower (Chip - Friend Indeed, Darling Dear, Donald Duck - Musketeer Soldier,
   Pocahontas - Finding the Way, Sneezy - Startlingly Loud); Fix-It Felix, Jr. - Niceland Steward's location buff is read by nothing; older move-damage
   code lets Resist reduce moved damage; `challenge_banish_both` fires no banish triggers.
@@ -173,6 +176,7 @@ Declining to play or take a revealed card counts as "Otherwise" (Oswald, Simba -
 "Put a damage counter" is not dealing damage (no Resist) but can be lethal. On Jafar cards, whoever plays the card is Jafar.
 Lethal damage from lost willpower is checked after the whole action. Bodyguard doesn't protect locations, and doesn't count if the attacker can't
 challenge that Bodyguard. Mulan - Elite Archer splashes what she dealt after Resist.
+Naming a card means its full name with the version; the choices are the names of all cards the player owns.
 Declining an optional "once per turn" ability uses it up for the turn; an unmet "if" does not. When a card is banished as a cost, its own triggers
 resolve before the ability's effect.
 
@@ -247,3 +251,4 @@ Counts are from running the current parser on the new set. Start after Phase 2.
 - **2026-12-30** — 2.23a merged, with two follow-ups from 2.24.
 - **2026-12-30** — 2.25 merged. Deployed `86ad0e6` (2.23a, 2.24, 2.25): unit tests, 521 browser tests, clean build and 1,200 random games passed.
 - **2026-12-30** — Next wave started: 2.26, 2.18 and 2.27.
+- **2026-12-30** — 2.26 merged. Also fixed: any restriction on a card, like "can't challenge during their next turn", stopped it from readying (live since `86ad0e6` or earlier). Not yet deployed.

@@ -52,6 +52,7 @@ export interface ActivationCost {
     banish?: boolean;     // Requires banishing
     banishTarget?: string; // What the banish cost targets: undefined = self, 'other_character' = a chosen other character (Hades)
     discard?: number;     // Requires discarding N cards
+    discardFilter?: any;  // Which cards may be discarded: "Choose and discard a character card"
 }
 
 /**
