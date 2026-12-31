@@ -1565,9 +1565,9 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 trigger: { oncePerTurn: true, duringMyTurn: true, mine: true },
                 effects: [{
                     type: 'ready',
-                    target: { type: 'singing_characters' }
+                    target: { type: 'singing_characters' },
+                    optional: true
                 }],
-                optional: true,
                 rawText: text
             } as any;
         }

@@ -907,10 +907,12 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "Play from under item" patterns (The Black Cauldron)
     const playFromUnderMatch = effectText.match(/^this turn, you may play (\w+)s? from under this (item|character|location)/i);
     if (playFromUnderMatch) {
-        const cardType = playFromUnderMatch[1]; // e.g. "character"
-        effects.push({
-            type: 'play_from_under_card',
-            filter: { cardType: cardType.toLowerCase().replace(/s$/, '') }
+        const [, plural, host] = playFromUnderMatch;
+        const cardType = plural.toLowerCase().replace(/s$/, '');
+        const play = { type: 'play_from_under_card', filter: { cardType } };
+        effects.push(play, {
+            type: 'grant_activated_ability', target: { type: 'self' }, duration: 'turn',
+            ability: { type: 'activated', costs: [], effects: [{ ...play, later: true }], rawText: `Play a ${cardType} from under this ${host}.` },
         });
     }
 

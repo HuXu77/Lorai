@@ -21,6 +21,8 @@ export interface Outcome {
     amount: number;
     /** Which of the cards had a card under them at that moment: a banish scatters them. */
     hadCardUnder: Set<string>;
+    /** The ¤ of the first card at that moment. */
+    strength: number;
 }
 
 export type Outcomes = Partial<Record<OutcomeStep, Outcome>>;
@@ -59,7 +61,7 @@ export interface OutcomeCondition {
 /** Remember what a step did. Doing the same kind of step again replaces its outcome. */
 export function recordOutcome(context: any, step: OutcomeStep, cards: any[], amount = cards.length): void {
     const hadCardUnder = new Set(cards.filter(hasCardUnder).map(card => card.instanceId));
-    (context.outcomes ??= {})[step] = { cards: [...cards], amount, hadCardUnder };
+    (context.outcomes ??= {})[step] = { cards: [...cards], amount, hadCardUnder, strength: Math.max(0, cards[0]?.strength ?? 0) };
 }
 
 export function outcomeCards(context: any, step: OutcomeStep): any[] {

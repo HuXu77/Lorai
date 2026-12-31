@@ -37,7 +37,7 @@ describe('"Put 1 damage counter on …"', () => {
     it.each([['yes', 1], ['no', 0]])('Dormouse: "you may" (%s)', async (answer, damage) => {
         const g = await Game.start();
         const target = g.board(BIG, g.opp);
-        g.prefer = new Set([answer as string, target.instanceId]);
+        g.answer = () => answer === 'yes' ? [target.instanceId] : []; // declined by choosing nobody
         await g.play('Dormouse - Easily Agitated');
         expect(target.damage).toBe(damage);
     });

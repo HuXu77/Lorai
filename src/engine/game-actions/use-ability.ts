@@ -8,7 +8,9 @@ import { dealDamage } from '../combat/deal-damage';
 import { recordOutcome } from '../conditions/outcome';
 import { GameEvent, EventContext } from '../abilities';
 import { gateOpen } from '../conditions';
+import { cardsUnder } from '../cards-under';
 import { payableInk, payInk } from './pay-ink';
+import { waysToPlay } from './ways-to-play';
 
 const isType = (card: CardInstance, type: string) => (card.type || '').toLowerCase() === type;
 
@@ -34,6 +36,12 @@ function exertProblem(turnManager: TurnManager, card: CardInstance): string | nu
     if (isType(card, 'character') && card.turnPlayed === turnManager.game.state.turnCount) return 'it is drying';
     return null;
 }
+
+/** The cards under this one that the player could play now, paying for them. */
+export const playableFromUnder = (turnManager: TurnManager, player: PlayerState, host: CardInstance): CardInstance[] =>
+    cardsUnder(host).filter(c => waysToPlay(turnManager, player, c, {}).length > 0);
+
+const playsFromUnderLater = (ability: any): boolean => !!ability.effects?.some((e: any) => e.type === 'play_from_under_card' && e.later);
 
 /** What "⟳ one of your …" can be paid with. */
 function exertable(turnManager: TurnManager, player: PlayerState, source: CardInstance, { exertOther }: ActivationCost): CardInstance[] {
@@ -88,7 +96,7 @@ export const usedThisTurn = (turnManager: TurnManager, card: CardInstance, abili
 /** Boost and "Once during your turn, …". One read as costing nothing is limited too: its cost was probably misread. */
 const isOncePerTurn = (ability: any): boolean =>
     usedKey(ability, 0) === 'boost' || /\bonce\b/i.test(ability.rawText ?? '')
-    || !Object.values(activationCost(ability)).some(Boolean);
+    || (!Object.values(activationCost(ability)).some(Boolean) && !playsFromUnderLater(ability));
 
 /**
  * Why the player can't use this ability of a card in play now, or null if they can. The engine, the
@@ -102,6 +110,7 @@ export function abilityProblem(turnManager: TurnManager, player: PlayerState, ca
     if ((ability.usableBy === 'opponents') === player.play.some(c => c.instanceId === card.instanceId)) return 'it is for the other player to use';
     if (!gateOpen(ability.usableWhile, { turnManager, player, card })) return 'its condition is not met';
     if (isOncePerTurn(ability) && usedThisTurn(turnManager, card, abilityIndex)) return 'already used this turn';
+    if (playsFromUnderLater(ability) && playableFromUnder(turnManager, player, card).length === 0) return 'there is no card under it that you can play';
     return whyUnpayable(turnManager, player, card, costNow(turnManager, card, ability));
 }
 

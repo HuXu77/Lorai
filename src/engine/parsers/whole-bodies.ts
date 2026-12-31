@@ -87,7 +87,8 @@ export const CARD_BODIES: Body[] = [
         }],
     },
     {
-        pattern: /^chosen opposing character can't ready at the start of their next turn\.?$/i, // Hamish, Hubert & Harris
+        // Hamish, Hubert & Harris; Anna - Heir to Arendelle
+        pattern: /^(?:chosen opposing character can't|choose an opposing character\. The chosen character doesn't) ready at the start of their next turn\.?$/i,
         build: () => [{ type: 'restriction', restriction: 'cant_ready', target: { type: 'chosen_opposing_character' }, duration: 'next_turn' }],
     },
     {
@@ -162,6 +163,31 @@ export const CARD_BODIES: Body[] = [
             { type: 'look_and_move_to_top_or_bottom', amount: 1, source: 'deck' }),
     },
     {
+        // The Queen - Mirror Seeker, Pascal - Inquisitive Pet
+        pattern: /^(you may )?look at the top (\d+) cards of your deck and put them back in any order\.?$/i,
+        build: m => ifYouWant(m[1], { type: 'look_and_move', amount: Number(m[2]), picks: [], restDestination: 'top' }),
+    },
+    {
+        // Hen Wen's Visions
+        pattern: /^look at the top (\d+) cards of your deck\. Put (?:1|one) on the top of your deck and the rest on the bottom(?: of your deck)? in any order\.?$/i,
+        build: m => [{ type: 'look_and_move', amount: Number(m[1]), destination: 'top', restDestination: 'bottom' }],
+    },
+    {
+        // Sulley & Boo - Scare Buddies
+        pattern: /^if any of the cards that were under (?:them|him|her|it) are character cards, you may play those characters from your discard for free\.?$/i,
+        build: () => [{
+            type: 'play_that_card', target: { type: 'card_put_under_this_turn', filter: { cardType: 'character' } }, from: 'discard', optional: true,
+        }],
+    },
+    {
+        // Zipper - Big Helper
+        pattern: /^you may add (?:his|her|their) ⛉ to another chosen character['’]s ¤ this turn\.?$/i,
+        build: () => [{
+            type: 'modify_stats', stat: 'strength', amount: { type: 'attribute_of_self', attribute: 'willpower' }, duration: 'turn',
+            target: { type: 'chosen_character', filter: { excludeSelf: true }, upTo: true },
+        }],
+    },
+    {
         // Everything Else Is Obsolete
         pattern: /^look at the top 3 cards of your deck\. Put one into your inkwell facedown and exerted, one on the top of your deck, and one on the bottom of your deck\.?$/i,
         build: () => [{
@@ -221,6 +247,11 @@ export const CARD_BODIES: Body[] = [
             target: m[2] ? { type: 'all_cards', filter: { zone: 'hand', mine: true } }
                 : { type: 'chosen_card', filter: { zone: 'hand', mine: true }, ...(m[1] && { upTo: true }) },
         }],
+    },
+    {
+        // Ursula - Deal Maker, All Funned Out
+        pattern: /^put chosen character of yours into your inkwell facedown and exerted\.?$/i,
+        build: () => [{ type: 'put_into_inkwell', target: { type: 'chosen_character', filter: { mine: true } }, exerted: true }],
     },
     {
         // Jiminy Cricket - Ghost of Christmas Past
@@ -517,11 +548,11 @@ export const ABILITY_BODIES: Body[] = [
         build: m => search(m, 'top_of_deck'),
     },
     {
-        // Mad Hatter - Eccentric Host
-        pattern: /^you may look at the top card of chosen player['’]s deck\. Put it on top of their deck or into their discard\.?$/i,
-        build: () => [{
+        // Mad Hatter - Eccentric Host, Bruno Madrigal - Seeing the Future
+        pattern: /^you may look at the top card of chosen player['’]s deck\. Put it on (?:top of their deck or into their (discard)|either the top or the bottom of their deck)\.?$/i,
+        build: m => [{
             type: 'look_at_top_and_choose_placement', target: { type: 'chosen_player' },
-            destinations: ['top', 'discard'], optional: true,
+            destinations: ['top', m[1] ? 'discard' : 'bottom'], optional: true,
         }],
     },
     {
@@ -717,15 +748,12 @@ export const ABILITY_BODIES: Body[] = [
         }],
     },
     {
-        // Lady Tremaine - Sinister Socialite
-        pattern: /^you may play an action with cost (\d+) or less from your discard for free, then put that action card on the bottom of your deck instead of into your discard\.?$/i,
-        build: m => [
-            {
-                type: 'play_from_discard', free: true,
-                target: { type: 'chosen_card_in_discard', filter: { cardType: 'action', maxCost: Number(m[1]) }, upTo: true },
-            },
-            { type: 'put_that_card', step: 'played', from: 'discard', destination: 'bottom' },
-        ],
+        // Lady Tremaine - Sinister Socialite, Max Goof - Chart Topper
+        pattern: /^you may play (an? .+?) from your discard for free, then put (?:it|that action card) on the bottom of your deck instead of into your discard\.?$/i,
+        build: m => {
+            const filter = describeExactly(m[1]);
+            return filter && [{ ...playFromDiscard(filter, true), destination: 'bottom' }];
+        },
     },
     {
         // Pedro Madrigal - Family Patriarch
@@ -737,7 +765,7 @@ export const ABILITY_BODIES: Body[] = [
         pattern: /^characters can['’]t challenge until the start of your next turn\.?$/i,
         build: () => [{
             type: 'restriction', restriction: 'cant_challenge', target: { type: 'all_characters' }, duration: 'next_turn_start',
-            includesLater: true,
+            includesLater: 'all',
         }],
     },
     {
@@ -752,11 +780,6 @@ export const ABILITY_BODIES: Body[] = [
         // Simba - Pride Protector
         pattern: /^you may ready your other characters\.?$/i,
         build: () => [{ type: 'ready', target: { type: 'all_characters', filter: { mine: true, other: true } }, optional: true }],
-    },
-    {
-        // Ursula - Deal Maker
-        pattern: /^put chosen character of yours into your inkwell facedown and exerted\.?$/i,
-        build: () => [{ type: 'put_into_inkwell', target: { type: 'chosen_character', filter: { mine: true } }, exerted: true }],
     },
     {
         // Cinderella - Dream Come True
@@ -821,11 +844,6 @@ export const ABILITY_BODIES: Body[] = [
             type: 'look_and_move', amount: m[1] ? Number(m[1]) : { type: 'per', each: 1, count: { of: 'cards_under' } }, moveAmount: 'all', reveal: true,
             filter: { cardType: 'character' }, destination: 'hand', restDestination: 'bottom',
         }],
-    },
-    {
-        // Morty Fieldmouse - Tiny Tim
-        pattern: /^put the top card of your deck facedown under this character\.?$/i,
-        build: () => [{ type: 'put_card_under', source: 'top_of_deck', facedown: true, target: { type: 'self' } }],
     },
 ];
 

@@ -380,7 +380,8 @@ async function handleShift(
         card,
         player,
         wasShifted: true,
-        shiftedOnto: covered
+        shiftedOnto: covered,
+        costPaid: options?.free || discard ? undefined : inkCost
     });
     covered.forEach(c => abilitySystem.unregisterCard(c));
 
@@ -494,10 +495,12 @@ async function handleNormalPlay(
     const targetCard = await resolveTarget(turnManager, targetId);
     const targetPlayer = targetId && !targetCard ? game.state.players[targetId] : undefined;
 
+    // Nobody pays for a card that is played for free, or sung
+    const costPaid = options?.free ? undefined : effectiveCost;
     if (card.type === CardType.Action) {
-        return handleActionCard(turnManager, player, card, targetCard, targetPlayer, payload);
+        return handleActionCard(turnManager, player, card, targetCard, targetPlayer, payload, costPaid);
     } else {
-        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, entersExerted);
+        return handlePermanentCard(turnManager, player, card, targetCard, targetPlayer, entersExerted, costPaid);
     }
 }
 
@@ -526,7 +529,8 @@ async function handleActionCard(
     card: CardInstance,
     targetCard?: CardInstance,
     targetPlayer?: any,
-    payload?: any
+    payload?: any,
+    costPaid?: number
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const abilitySystem = turnManager.abilitySystem;
@@ -545,7 +549,8 @@ async function handleActionCard(
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
         card,
         player,
-        targetCard: targetCard || targetPlayer
+        targetCard: targetCard || targetPlayer,
+        costPaid
     });
 
     if (targetCard) {
@@ -575,7 +580,8 @@ async function handlePermanentCard(
     card: CardInstance,
     targetCard?: CardInstance,
     targetPlayer?: any,
-    exerted?: boolean
+    exerted?: boolean,
+    costPaid?: number
 ): Promise<boolean> {
     const logger = turnManager.logger;
     const game = turnManager.game;
@@ -652,7 +658,8 @@ async function handlePermanentCard(
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
         card,
         player,
-        targetCard: targetCard || targetPlayer
+        targetCard: targetCard || targetPlayer,
+        costPaid
     });
 
     // Emit CARD_ENTERS_PLAY — a permanent entering play. Distinct from CARD_PLAYED (which also

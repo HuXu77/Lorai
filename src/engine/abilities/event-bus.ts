@@ -207,8 +207,7 @@ export class EventBus {
                     }
 
                     if (filter.maxCostPaid !== undefined) {
-                        const costPaid = context.costPaid ?? context.card?.cost;
-                        if (typeof costPaid !== 'number' || costPaid > filter.maxCostPaid) return false;
+                        if (context.costPaid === undefined || context.costPaid > filter.maxCostPaid) return false;
                     }
 
                     // "...quests WHILE AT A LOCATION", "...WHILE THIS CHARACTER IS EXERTED".

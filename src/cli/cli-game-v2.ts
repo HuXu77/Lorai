@@ -88,7 +88,7 @@ async function playGame() {
         console.log('✓ Game ready!\n');
 
         // Initialize player controllers
-        const human = new HumanPlayer('You');
+        const human = new HumanPlayer(turnManager, 'You');
         const bot = new HeuristicBot(turnManager, logger);
 
         // =========================================================================

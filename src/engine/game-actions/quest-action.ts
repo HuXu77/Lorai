@@ -170,6 +170,9 @@ export async function executeQuest(
     return true;
 }
 
+/** What Support adds. A negative ¤ counts as 0, as it does for the damage in a challenge. */
+const supportOf = (card: CardInstance): number => Math.max(0, card.strength || 0);
+
 /**
  * Handle Support keyword during quest
  */
@@ -195,7 +198,7 @@ async function handleSupport(
             id: `support_${card.instanceId}_${Date.now()}`,
             type: ChoiceType.TARGET_CHARACTER,
             playerId: player.id,
-            prompt: `Choose a character for ${card.name} to support (add ${card.strength || 0} strength)`,
+            prompt: `Choose a character for ${card.name} to support (add ${supportOf(card)} strength)`,
             options: supportTargets.map(t => ({
                 id: t.instanceId,
                 display: `${t.name} (${t.strength || 0} STR)`,
@@ -257,7 +260,7 @@ async function applySupport(
     target: CardInstance
 ): Promise<void> {
     const logger = turnManager.logger;
-    const strengthBonus = card.strength || 0;
+    const strengthBonus = supportOf(card);
 
     // Use the correct effect structure that stat-calculator.ts expects
     const supportEffect: any = {

@@ -133,27 +133,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Aladdin: "Whenever this character quests, you may play an Ally character with cost 3 or less for free."
-        {
-            pattern: /^whenever this character quests, you may play an? (.+?) character with cost (\d+) or less for free/i,
-            handler: (match, card, text) => {
-                const classification = match[1];
-                const maxCost = parseInt(match[2]);
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'play_for_free',
-                        target: { type: 'character', filter: { classification, maxCost } }
-                    }],
-                    optional: true,
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Basil: "Whenever this character quests, chosen opponent discards a card at random."
         {
             pattern: /^whenever this character quests, chosen opponent discards a card at random/i,
@@ -415,27 +394,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                 } as any;
             }
         },
-
-        // Genie - Supportive Friend
-        {
-            pattern: /whenever this character quests, you may shuffle this card into your deck to draw (\d+) cards/i,
-            handler: (match, card, text) => {
-                const amount = parseInt(match[1]);
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [
-                        { type: 'shuffle_self_into_deck' },
-                        { type: 'draw', amount, target: { type: 'self' } }
-                    ],
-                    optional: true,
-                    rawText: text
-                } as any;
-            }
-        },
-
 
         // The Queen - Commanding Presence: "Whenever this character quests, chosen opposing character gets -4 ¤ and chosen character gets +4 ¤."
         {

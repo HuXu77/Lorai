@@ -299,6 +299,8 @@ describe('single triggers', () => {
             await g.play(SMALL);
             expect(ours.zone, 'not when something is played').toBe(ZoneType.Play);
             g.prefer.add(theirs.instanceId).add(ours.instanceId);
+            // Declined by choosing nobody
+            if (answer === 'no') g.answer = choice => choice.options.some((o: any) => o.id === olaf.instanceId) ? undefined : [];
             await g.play(leave, olaf);
             await new Promise(r => setTimeout(r, 5));
             expect(olaf.zone).not.toBe(ZoneType.Play);

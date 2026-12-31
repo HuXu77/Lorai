@@ -1,5 +1,4 @@
-import { cardsUnder } from '../../cards-under';
-import { waysToPlay } from '../../game-actions/ways-to-play';
+import { playableFromUnder } from '../../game-actions/use-ability';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
@@ -130,33 +129,33 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         return this.executor.checkOptional(effect, context, question);
     }
 
-    /** "You may play that character for free." Records 'played' if it was. */
+    /** "You may play that character for free", or those (`target`), each of which is asked about. Records 'played' if it was. */
     private async playThatCard(effect: any, context: GameContext): Promise<void> {
         const { player } = context;
-        const card = outcomeCards(context, effect.step)[0];
+        const cards = effect.target ? await this.resolveTargets(effect.target, context) : outcomeCards(context, effect.step).slice(0, 1);
         recordOutcome(context, 'played', []);
-        if (!card || card.ownerId !== player.id || card.zone === ZoneType.Play) return;
         const free = !effect.pay;
-        if (!await this.mayI(effect, context, `Play ${card.fullName || card.name}${free ? ' for free' : ''}?`)) return;
-
-        await this.executor.playCard(card, context, { free, exerted: effect.exerted });
+        for (const card of cards) {
+            if (card.ownerId !== player.id || card.zone === ZoneType.Play) continue;
+            if (effect.from && String(card.zone).toLowerCase() !== effect.from) continue;
+            if (!await this.mayI(effect, context, `Play ${card.fullName || card.name}${free ? ' for free' : ''}?`)) continue;
+            await this.executor.playCard(card, context, { free, exerted: effect.exerted });
+        }
     }
 
     /**
      * "This turn, you may play characters from under this item" (The Black Cauldron), paying for each.
-     * Known gap: they are chosen as the ability resolves, not at any later moment of the turn.
+     * It asks right away; for the rest of the turn the item has an ability to play one more (`later`).
      */
     private async playFromUnderCard(effect: any, context: GameContext): Promise<void> {
         const { player, card: host } = context;
-        for (;;) {
-            const tooExpensive = cardsUnder(host)
-                .filter((c: any) => waysToPlay(this.turnManager, player, c, {}).length === 0)
-                .map((c: any) => c.instanceId);
-            const [card] = await this.resolveTargets({
-                type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, excludeIds: tooExpensive }, upTo: true,
+        let card: any;
+        do {
+            const onlyIds = playableFromUnder(this.turnManager, player, host).map(c => c.instanceId);
+            [card] = await this.resolveTargets({
+                type: 'chosen_card_under', of: 'self', filter: { ...effect.filter, onlyIds }, upTo: !effect.later,
             } as any, context);
-            if (!card || !await this.executor.playCard(card, context, {})) return;
-        }
+        } while (card && await this.executor.playCard(card, context, {}) && !effect.later);
     }
 
     /** "Put it into your hand", "put it on the bottom of your deck". Records 'moved' if it was. */

@@ -1536,7 +1536,8 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'restriction',
             restriction: 'cant_be_challenged',
-            target
+            target,
+            ...(/ until /.test(text) && { includesLater: 'mine' }),
         });
         return effects;
     }
@@ -3434,9 +3435,8 @@ export function parseStaticEffects(text: string): any[] {
     if (text.match(/each turn, only one character can challenge/i)) {
         effects.push({
             type: 'restriction',
-            restriction: 'max_challenges_per_turn',
-            value: 1,
-            target: { type: 'all_players' }
+            restriction: 'one_challenger_per_turn',
+            target: { type: 'all_characters' }
         });
         return effects;
     }
@@ -4014,34 +4014,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // ... (existing parsers)
-
-
-
-    // PHASE 2: Put/Return from Discard (Gazelle, etc.)
-    // "put a song card from your discard on the top of your deck"
-    // "put a card from your discard into your hand"
-    const putFromDiscardMatch = text.match(/put (?:a|an) (song|character|item|action|card) (?:card )?from (?:your )?discard (?:on (?:the )?top of (?:your )?deck|on (?:the )?bottom of (?:your )?deck|into (?:your )?hand)/i);
-    if (putFromDiscardMatch) {
-        const typeStr = putFromDiscardMatch[1].toLowerCase();
-        let destination = 'hand';
-        if (text.match(/top of (?:your )?deck/i)) destination = 'top_deck';
-        if (text.match(/bottom of (?:your )?deck/i)) destination = 'bottom_deck';
-
-        const effect: any = {
-            type: 'put_from_discard',
-            destination,
-            optional: text.includes('may put')
-        };
-
-        if (typeStr !== 'card') {
-            effect.filter = { cardType: typeStr };
-        }
-
-        effects.push(effect);
-        return effects;
-    }
-
     // BATCH 42: Restriction "can't quest"
     // "they can't quest during their next turn"
     // BATCH 42: Restriction "can't quest"
@@ -4300,7 +4272,7 @@ export function parseStaticEffects(text: string): any[] {
             type: 'restriction', // or rule_modification
             restriction: 'cant_exert_to_sing',
             target: { type: 'all_characters', other: text.includes('Other') },
-            ...(/ until /.test(text) && { includesLater: true }),
+            ...(/ until /.test(text) && { includesLater: 'all' }),
         });
         return effects;
     }

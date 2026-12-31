@@ -19,6 +19,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import type { EffectAST, TargetAST } from '../effect-ast';
 import { ZoneType } from '../../models';
+import { GameEvent } from '../events';
 import { moveCardToZone, peekDeckTop, putCardsOnTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { putCardUnder } from '../../effects/put-card-under';
@@ -131,6 +132,9 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
         this.turnManager.logger.action(player.name, `${card.name} Boost: Placed card facedown under character (${cardsUnder(card).length} total)`);
         // Recalculate static abilities so conditional buffs (e.g. Flynn Rider) pick up the change.
         this.turnManager.recalculateEffects();
+        await this.turnManager.abilitySystem.emitEvent(GameEvent.BOOST_USED, {
+            event: GameEvent.BOOST_USED, card, sourceCard: card, player, timestamp: Date.now(),
+        });
     }
 
     /** Put this card, all the cards from under it, or a chosen card from your discard under another card. */

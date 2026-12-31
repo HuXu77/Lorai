@@ -73,7 +73,7 @@ describe('Bug Fix Verification: Benja', () => {
         const effect = ability.effects[0];
 
         // CHECK 1: Optionality
-        expect(effect.optional).toBe(true);
+        expect(effect.target.upTo).toBe(true);
 
         // CHECK 2: Target Type
         expect(effect.type).toBe('banish');

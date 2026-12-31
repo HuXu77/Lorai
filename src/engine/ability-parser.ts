@@ -341,6 +341,8 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
 const CLAUSE_LAST: [RegExp, string][] = [
     // Basil - Great Mouse Detective
     [/^(If you used Shift to play this character), (.+) when s?he enters play\.?$/i, 'When you play this character, $1, $2.'],
+    // Omnidroid - Ultimate Iteration
+    [/^When you shift this character, (.+)$/i, 'When you play this character, if you used Shift to play this character, $1'],
     // LeFou - Opportunistic Flunky
     [/^.*?During your turn, (you may play this character for free) (if .+?)\.?$/i, '$2, $1.'],
 ];

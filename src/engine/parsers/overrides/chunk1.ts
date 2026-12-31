@@ -293,51 +293,6 @@ export const chunk1Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Graveyard of Christmas Future - Lonely Resting Place": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_MOVED_TO_LOCATION,
-      eventConditions: [
-        { type: "is_self" }
-      ],
-      effects: [
-        {
-          type: "put_card_under",
-          source: "top_of_deck",
-          facedown: true,
-          target: { type: "self" }
-        }
-      ],
-      rawText: "Whenever you move a character here, put the top card of your deck under this location facedown."
-    },
-    {
-      type: "triggered",
-      event: GameEvent.TURN_START,
-      condition: { type: "during_your_turn" },
-      optional: true,
-      effects: [
-        {
-          type: "optional_trigger",
-          effect: {
-            type: "sequence",
-            effects: [
-              // Custom effect: put all cards under self into hand
-              {
-                type: "return_to_hand",
-                target: { type: "card_put_under_this_turn" }
-              },
-              {
-                type: "banish",
-                target: { type: "self" }
-              }
-            ]
-          }
-        }
-      ],
-      rawText: "At the start of your turn, you may put all cards from under this location into your hand. If you do, banish this location."
-    }
-  ],
-
   "Beast's Castle - Winter Gardens": [
     {
       type: "triggered",

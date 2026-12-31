@@ -30,8 +30,7 @@ describe('Batch 36: Remaining Patterns', () => {
 
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
-            expect((abilities[0] as any).effects[0].type).toBe('restriction');
-            expect((abilities[0] as any).effects[0].restriction).toBe('cant_ready');
+            expect((abilities[0] as any).effects[0].type).toBe('cant_ready');
             expect((abilities[0] as any).effects[0].target.type).toBe('chosen_character');
             expect((abilities[0] as any).effects[0].target.filter.exerted).toBe(true);
         });

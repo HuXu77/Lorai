@@ -246,7 +246,6 @@ export type EffectAST =
     | { type: 'banish', target: TargetAST }
     | { type: 'return_to_hand', target: TargetAST, amount?: number }
     | { type: 'discard', amount: number, optional?: boolean, target?: TargetAST }
-    | { type: 'put_from_discard', filter?: { cardType?: string }, destination: string, optional?: boolean }
     | { type: 'shuffle_into_deck', target: TargetAST }
     | { type: 'shuffle_self_into_deck' }
 

@@ -1,6 +1,7 @@
 import { Bot } from '../ai/models';
 import { GameState, GameAction, CardInstance, CardType } from '../engine/models';
-import { ActionType } from '../engine/actions';
+import { ActionType, TurnManager } from '../engine/actions';
+import { inkLimitReached } from '../engine/game-actions/ink-action';
 import { payableInk } from '../engine/game-actions/pay-ink';
 import { ChoiceRequest, ChoiceResponse } from '../engine/models';
 import * as readlineSync from 'readline-sync';
@@ -14,7 +15,7 @@ export class HumanPlayer {
     name: string;
     private playerId: string = '';
 
-    constructor(name: string = 'Human Player') {
+    constructor(private turnManager: TurnManager, name: string = 'Human Player') {
         this.name = name;
     }
 
@@ -190,8 +191,7 @@ export class HumanPlayer {
         const player = state.players[this.playerId];
         const actions: GameAction[] = [];
 
-        // Ink action (if not inked this turn)
-        if (!player.inkedThisTurn && player.hand.length > 0) {
+        if (!inkLimitReached(this.turnManager, player) && player.hand.length > 0) {
             player.hand.forEach(card => {
                 if (card.inkwell) {
                     actions.push({

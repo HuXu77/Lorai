@@ -86,6 +86,7 @@ const YOU: [RegExp, GameEvent, Record<string, any>][] = [
     [/^a card leaves your discard$/, GameEvent.CARD_LEFT_DISCARD, { player: 'self' }],
     [/^you discard (.+) card$/, GameEvent.CARD_DISCARDED, { player: 'self' }],
     [/^you put a card under (.+)$/, GameEvent.CARD_PUT_UNDER, { player: 'self' }],
+    [/^you use the Boost ability of (.+)$/, GameEvent.BOOST_USED, { player: 'self' }],
     [/^you put 1 or more cards into your discard from your deck$/, GameEvent.CARDS_MILLED, { player: 'self', milled: 'mine' }],
     [/^this card is put into your discard from your deck$/, GameEvent.CARDS_MILLED, { milled: 'self' }],
     [/^you remove an ink drop$/, GameEvent.INK_DROPS_REMOVED, { player: 'self' }],
@@ -126,6 +127,16 @@ export function parseTrigger(clause: string): Trigger | null {
     if (sung) {
         const subject = parseSubject(sung[1]);
         return subject && { event: GameEvent.CARD_SINGS_SONG, triggerFilter: { ...subject, oncePerSong: true } };
+    }
+    const paid = clause.match(/^you pay (\d+) ⬡ or less to play an? (card|non-character|character|action|item|location)$/);
+    if (paid) {
+        const cardType = paid[2] === 'non-character' ? 'non_character' : paid[2];
+        return { event: GameEvent.CARD_PLAYED, triggerFilter: { player: 'self', maxCostPaid: Number(paid[1]), ...(cardType !== 'card' && { cardType }) } };
+    }
+    const theirs = clause.match(/^an opponent plays (.+)$/);
+    if (theirs) {
+        const subject = parseSubject(theirs[1]);
+        return subject && { event: GameEvent.CARD_PLAYED, triggerFilter: { ...subject, player: 'opponent' } };
     }
     for (const [pattern, event, filter] of YOU) {
         const m = clause.match(pattern);
@@ -221,6 +232,7 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
         type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), duration: 'next_turn_start',
         target: { type: { 'chosen character': 'chosen_character', 'each opposing character': 'all_opposing_characters' }[m[1].toLowerCase()] ?? 'chosen_opposing_character' },
     }]],
+    [/^return this character to your hand$/i, () => [{ type: 'return_to_hand', target: { type: 'self' } }]],
     [/^you may ready (?:him|her)$/i, () => [{ type: 'ready', target: { type: 'self' }, optional: true }]],
     [/^exert all opposing characters$/i, () => [{ type: 'exert', target: { type: 'all_opposing_characters' } }]],
     [/^you may return chosen character to their player's hand$/i, () => [
