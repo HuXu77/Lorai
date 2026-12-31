@@ -64,7 +64,7 @@ export const chunk1Overrides: Record<string, any[]> = {
           condition: {
             type: "check_revealed_card",
             filter: {
-              or: [
+              type: "or", filters: [
                 { cardType: "character", maxCost: 3 },
                 { name: "Pocahontas" }
               ]
@@ -190,7 +190,7 @@ export const chunk1Overrides: Record<string, any[]> = {
       eventConditions: [
         { type: "is_self" },
         // Custom condition: had an exerted character at this location prior to banishment
-        { type: "presence", filter: { characterAtLocation: true, exerted: true } }
+        { type: "presence", filter: { cardType: "character", at_location: "self", exerted: true } }
       ],
       effects: [
         {
@@ -271,7 +271,7 @@ export const chunk1Overrides: Record<string, any[]> = {
   "Game Preserve - Protected Land": [
     {
       type: "static",
-      condition: { type: "presence", filter: { characterAtLocation: true, keyword: "Evasive" } },
+      condition: { type: "presence", filter: { cardType: "character", at_location: "self", keyword: "Evasive" } },
       effects: [
         {
           type: "grant_keyword",

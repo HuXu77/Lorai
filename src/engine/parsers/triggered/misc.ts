@@ -1,6 +1,7 @@
 import { TriggerPattern } from './types';
 import { AbilityDefinition, Card, generateAbilityId, GameEvent } from '../parser-utils';
 import { parseStaticEffects } from '../static-effect-parser';
+import { parseTarget } from '../pattern-matchers';
 
 export const MISC_PATTERNS: TriggerPattern[] = [
     // Stitch - Rock Star: "Whenever you play a character with cost 2 or less, you may exert them to draw a card."
@@ -711,7 +712,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     {
         pattern: /^whenever one of your opponents' (characters|items|locations|characters, items, or locations) is returned to their hand from play, (.+)/i,
         handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const types = match[1].split(/, | or /).map(t => t.trim().replace(/s$/, '')); // "characters" -> "character"
+            const types = match[1].split(/, (?:or )?/).map(t => t.trim().replace(/s$/, '')); // "characters" -> "character"
             const effectText = match[2];
             const effects = parseStaticEffects(effectText);
 
@@ -785,7 +786,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 cardId: card.id.toString(),
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
-                triggerFilter: { cardType: 'action', count: 2 },
+                triggerFilter: { mine: true, cardType: 'action', nthThisTurn: 2 },
                 effects,
                 rawText: text
             } as any;
@@ -1138,27 +1139,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
             // 3. Parse Effect (Simple)
             const effects = parseStaticEffects(effectText);
 
-            // Special case for return to hand with filter (Pete)
-            // "return chosen character with 2 ¤ or less to their player's hand"
-            const returnMatch = effectText.match(/return chosen character with (\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡|※|⛨) or less to their player's hand/i);
-            if (returnMatch) {
-                let stat = 'strength';
-                const symbol = returnMatch[2].toLowerCase();
-                if (['willpower', '🛡️', '⛉', '⛨'].includes(symbol)) stat = 'willpower';
-                if (['lore', '◊', '⬡'].includes(symbol)) stat = 'lore';
-
-                effects.push({
-                    type: 'return_to_hand',
-                    target: {
-                        type: 'chosen_character',
-                        filter: {
-                            stat,
-                            maxValue: parseInt(returnMatch[1])
-                        }
-                    }
-                });
-            }
-
             if (Object.keys(condition).length > 0 && effects.length > 0) {
                 return {
                     id: generateAbilityId(),
@@ -1180,11 +1160,9 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     {
         pattern: /return chosen (character|item)(?: of yours)?(?: to (?:your|their player's) hand)?/i,
         handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const cardType = match[1].toLowerCase();
-            const isMine = text.match(/of yours/i);
-
-            const filter: any = {};
-            if (isMine) filter.mine = true;
+            // What is returned, without the cost in front of it (Madame Medusa - Deceiving Partner)
+            const target = parseTarget(text.slice(match.index));
+            if (/^return chosen \w+ of yours/i.test(match[0])) target.filter.mine = true;
 
             return {
                 id: generateAbilityId(),
@@ -1193,10 +1171,8 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 event: GameEvent.CARD_PLAYED,
                 effects: [{
                     type: 'return_to_hand',
-                    target: {
-                        type: `chosen_${cardType}`,
-                        filter
-                    }
+                    target,
+                    ...(/you may /i.test(text) && { optional: true })
                 }],
                 rawText: text
             } as any;
@@ -1356,7 +1332,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
                 triggerFilter: {
-                    another: true,
+                    other: true,
                     type: 'character'
                 },
                 effects: [{
@@ -1401,7 +1377,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                 event: GameEvent.CARD_BANISHED,
                 effects: [{
                     type: 'return_from_discard',
-                    filter: { type: 'character', classification, exclude: 'self' },
+                    filter: { type: 'character', classification, other: true },
                     destination: 'hand'
                 }],
                 optional: true,
@@ -1759,9 +1735,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     type: 'triggered',
                     event: GameEvent.CARD_HEALED,
                     triggerFilter: {
-                        mine: true,
-                        amount: 1,
-                        comparison: 'gte'
+                        by: 'self'
                     },
                     effects,
                     rawText: text
@@ -1915,8 +1889,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     type: 'triggered',
                     event: GameEvent.CARD_PLAYED,
                     triggerFilter: {
-                        mine: true,
-                        type: 'Card' // Implicitly any card
+                        mine: true
                     },
                     effects,
                     rawText: text

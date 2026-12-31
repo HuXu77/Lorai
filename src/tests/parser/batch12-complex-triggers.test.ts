@@ -142,7 +142,7 @@ describe('Batch 12: Complex Triggers & Conditions', () => {
             console.log(JSON.stringify(abilities[0], null, 2));
             expect((abilities[0] as any).effects[0].type).toBe('restriction');
             expect((abilities[0] as any).effects[0].restriction).toBe('cant_ready');
-            expect((abilities[0] as any).effects[0].target.filter.status).toBe('exerted');
+            expect((abilities[0] as any).effects[0].target.filter.exerted).toBe(true);
         });
     });
 
@@ -175,7 +175,7 @@ describe('Batch 12: Complex Triggers & Conditions', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).effects[0].type).toBe('play_for_free');
-            expect((abilities[0] as any).effects[0].target.filter.costLimit).toBe(5);
+            expect((abilities[0] as any).effects[0].target.filter.maxCost).toBe(5);
         });
     });
 });

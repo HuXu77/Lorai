@@ -1,4 +1,4 @@
-import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget } from './pattern-matchers';
+import { parseDuration, parseStat, parseStatModification, parseTargetFilter, parseCardType, parseTarget, describeCards, describeDiscount, describeQuality } from './pattern-matchers';
 import { StaticAbility } from './parser-utils';
 import * as ast from '../abilities/ast';
 import { parseClause } from '../conditions';
@@ -232,24 +232,22 @@ export function parseStaticEffects(text: string): any[] {
     const forEachDiscardCostReductionMatch = text.match(/^for each (.+?) card in your discard, you pay (\d+) [⬡\u2b21] less to play this (?:card|action|character)/i);
 
     if (forEachCostReductionMatch) {
-        const classification = forEachCostReductionMatch[1];
         const reduction = parseInt(forEachCostReductionMatch[2]);
         effects.push({
             type: 'cost_reduction_per_character',
             reductionPerCharacter: reduction,
-            filter: { classification },
+            filter: { cardType: 'character', ...describeCards(forEachCostReductionMatch[1]) },
             appliesTo: 'self'
         });
         return effects;
     }
 
     if (forEachDiscardCostReductionMatch) {
-        const classification = forEachDiscardCostReductionMatch[1];
         const reduction = parseInt(forEachDiscardCostReductionMatch[2]);
         effects.push({
             type: 'cost_reduction_per_card', // New type
             reductionPerCard: reduction,
-            filter: { classification },
+            filter: describeCards(forEachDiscardCostReductionMatch[1]),
             location: 'discard',
             appliesTo: 'self'
         });
@@ -427,26 +425,7 @@ export function parseStaticEffects(text: string): any[] {
         const filterText = yourCharactersGainMatch[1];
         const effectText = yourCharactersGainMatch[2];
 
-        let subtypes: string[] = [];
-        const filter: any = {};
-
-        if (filterText.includes(' and ')) {
-            subtypes = filterText.split(' and ').map(s => s.trim());
-        } else {
-            subtypes = [filterText.trim()];
-        }
-
-        // Handle "other" special keyword
-        const lowerSubtypes = subtypes.map(s => s.toLowerCase());
-        if (lowerSubtypes.includes('other')) {
-            filter.other = true;
-            // Remove 'other' from subtypes (case insensitive)
-            subtypes = subtypes.filter(s => s.toLowerCase() !== 'other');
-        }
-
-        if (subtypes.length > 0) {
-            filter.subtypes = subtypes;
-        }
+        const filter = describeCards(filterText);
 
         // Parse keyword/amount
         // "Resist +1" -> keyword: Resist, amount: 1
@@ -738,7 +717,7 @@ export function parseStaticEffects(text: string): any[] {
             type: 'banish',
             target: {
                 type: 'chosen_character',
-                filter: { costMax: maxCost }
+                filter: { maxCost }
             },
             optional: text.includes('you may')
         });
@@ -831,7 +810,7 @@ export function parseStaticEffects(text: string): any[] {
     if (/returns all opposing exerted characters/i.test(text)) {
         return [{
             type: 'return_to_hand',
-            target: { type: 'all_characters', filter: { opponent: true, status: 'exerted' } }
+            target: { type: 'all_characters', filter: { opponent: true, exerted: true } }
         }];
     }
     // "Jafar gains X lore"
@@ -974,34 +953,10 @@ export function parseStaticEffects(text: string): any[] {
     const costReductionMatch = text.match(/^(?:your (.+?) cost|(?:you )?pay) (\d+) ⬡ less (?:to play|for) (.+)/i);
     if (costReductionMatch) {
         const amount = parseInt(costReductionMatch[2]);
-        const targetText = costReductionMatch[3].toLowerCase();
-
-        const filter: any = {};
-        if (targetText.includes('next')) {
-            filter.target = 'next_card';
-        }
-
-        if (targetText.includes('character')) {
-            filter.cardType = 'character';
-            const subtypeMatch = targetText.match(/(.+?) character/i);
-            if (subtypeMatch) {
-                const subtype = subtypeMatch[1].trim();
-                if (subtype !== 'next' && subtype !== 'your') {
-                    filter.subtype = subtype;
-                }
-            }
-        } else if (targetText.includes('location')) {
-            filter.cardType = 'location';
-        } else if (targetText.includes('item')) {
-            filter.cardType = 'item';
-        } else if (targetText.includes('action')) {
-            filter.cardType = 'action';
-        }
-
         effects.push({
             type: 'cost_reduction',
             amount,
-            filter
+            ...describeDiscount(costReductionMatch[3])
         });
         return effects;
     }
@@ -1011,7 +966,8 @@ export function parseStaticEffects(text: string): any[] {
     // "Your other characters with Bodyguard get +1 ◊ this turn."
     const keywordSynergyMatch = text.match(/your (?:other )?characters with (.+?) (?:get|gain) ([+-]\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡)(?: this turn)?/i);
     if (keywordSynergyMatch) {
-        const keyword = keywordSynergyMatch[1];
+        // "… with Bodyguard gain Resist +1 and get +1 ◊" (Little John)
+        const [keyword, gained] = keywordSynergyMatch[1].split(/ gain | and$/i);
         const amount = parseInt(keywordSynergyMatch[2]);
         const symbol = keywordSynergyMatch[3].toLowerCase();
         let stat = 'strength';
@@ -1019,20 +975,14 @@ export function parseStaticEffects(text: string): any[] {
         if (['lore', '◊', '⬡'].includes(symbol)) stat = 'lore';
         if (['¤'].includes(symbol)) stat = 'strength';
 
-        effects.push({
-            type: 'modify_stats',
-            stat,
-            amount,
-            target: {
-                type: 'all_characters',
-                filter: {
-                    mine: true,
-                    other: true,
-                    ability: keyword.toLowerCase()
-                }
-            },
-            duration: text.includes('this turn') ? 'turn' : undefined
-        });
+        const target = {
+            type: 'all_characters',
+            filter: { mine: true, ...(/your other characters/i.test(text) && { other: true }), ...describeQuality(keyword) },
+        };
+        const duration = text.includes('this turn') ? 'turn' : undefined;
+        effects.push({ type: 'modify_stats', stat, amount, target, duration });
+        const m = gained?.match(/^(\w+)(?: \+(\d+))?$/);
+        if (m) effects.push({ type: 'grant_keyword', keyword: m[1], ...(m[2] && { amount: parseInt(m[2]) }), target, duration });
         return effects;
     }
 
@@ -1040,13 +990,12 @@ export function parseStaticEffects(text: string): any[] {
     // "you may return an item card with cost 2 or less from your discard to your hand."
     const returnCostMatch = text.match(/you may return (?:a|an) (.+?) card with cost (\d+) or less from your discard to your hand/i);
     if (returnCostMatch) {
-        const cardType = returnCostMatch[1].toLowerCase();
         const maxCost = parseInt(returnCostMatch[2]);
 
         effects.push({
             type: 'return_from_discard',
             // "you may": nothing asks about `optional` here, so allow choosing no card.
-            target: { type: 'chosen_card_in_discard', filter: { cardType, maxCost }, count: 1, upTo: true },
+            target: { type: 'chosen_card_in_discard', filter: { ...describeCards(returnCostMatch[1]), maxCost }, count: 1, upTo: true },
             destination: 'hand',
             optional: true
         });
@@ -1261,10 +1210,7 @@ export function parseStaticEffects(text: string): any[] {
                 // pattern split on any space, so multi-word subtypes were shredded:
                 // "Seven Dwarfs" became ["Seven","Dwarfs"], and since checkFilter
                 // requires exact subtype membership, those cards matched NOTHING.
-                const subtypes = subtypeText.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(s => s.trim()).filter(s => s);
-                if (subtypes.length > 0) {
-                    target.filter.subtypes = subtypes;
-                }
+                Object.assign(target.filter, describeCards(subtypeText));
             }
         }
 
@@ -1291,14 +1237,7 @@ export function parseStaticEffects(text: string): any[] {
             keyword,
             target: {
                 type: 'all_characters',
-                filter: subtype ? (() => {
-                    // Parse multi-subtype: "Prince and King" → ["Prince", "King"]
-                    if (subtype.includes(' and ')) {
-                        const subtypes = subtype.split(/ and /i).map(s => s.trim());
-                        return { subtypes, mine: true };
-                    }
-                    return { subtype: subtype.toLowerCase(), mine: true };
-                })() : { mine: true }
+                filter: { ...describeCards(subtype ?? ''), mine: true }
             },
             duration
         });
@@ -1324,7 +1263,7 @@ export function parseStaticEffects(text: string): any[] {
                     filter: {
                         subtype: subtype.toLowerCase(),
                         mine: true,
-                        has_card_under: true
+                        cardUnder: true
                     }
                 }
             });
@@ -1409,7 +1348,7 @@ export function parseStaticEffects(text: string): any[] {
                 keyword: keywordCap,
                 target: {
                     type: 'all_characters',
-                    filter: { name, mine: true, exclude_self: true }
+                    filter: { name, mine: true, other: true }
                 }
             });
         } else {
@@ -1420,7 +1359,7 @@ export function parseStaticEffects(text: string): any[] {
                     ...effect,
                     target: {
                         type: 'all_characters',
-                        filter: { name, mine: true, exclude_self: true }
+                        filter: { name, mine: true, other: true }
                     }
                 });
             });
@@ -2158,6 +2097,12 @@ export function parseStaticEffects(text: string): any[] {
     // AOE Damage (Tug-of-War, Tinker Bell - Giant Fairy)
     // "Deal 1 damage to each opposing character."
     // "Deal 1 damage to each opposing character without Evasive."
+    // Windstorm
+    const damageBoth = text.match(/deal (\d+) damage to each opposing character( with (\w+))? and (?:each opposing )?location(?: with \3)?\.?$/i);
+    if (damageBoth) {
+        const filter = { opposing: true, cardType: ['character', 'location'], ...(damageBoth[3] && describeQuality(damageBoth[3])) };
+        return [{ type: 'damage', amount: parseInt(damageBoth[1]), target: { type: 'all_opposing_cards', filter } }];
+    }
     const damageEachMatch = text.match(/(?:you may )?deal (\d+) damage to (?:each|all) (opposing )?character(?:s)?( with .+| without .+)?/i);
     if (damageEachMatch) {
         const amount = parseInt(damageEachMatch[1]);
@@ -2170,13 +2115,8 @@ export function parseStaticEffects(text: string): any[] {
         const filter: any = {};
 
         if (conditionText) {
-            const lowerCond = conditionText.trim().toLowerCase();
-            if (lowerCond.includes('without evasive')) {
-                filter.excludeKeyword = 'Evasive';
-            } else if (lowerCond.includes('with evasive')) {
-                filter.keyword = 'Evasive';
-            }
-            // Add other conditions as needed
+            const [, without, quality] = conditionText.trim().match(/^with(out)? (.+?)\.?$/i)!;
+            Object.assign(filter, without ? { not: describeQuality(quality) } : describeQuality(quality));
         }
 
         effects.push({
@@ -2826,7 +2766,7 @@ export function parseStaticEffects(text: string): any[] {
         } else if (text.match(/opposing (?:damaged )?characters/i)) {
             targetType = 'all_opposing_characters';
             if (text.match(/opposing damaged characters/i)) {
-                filter = { status: 'damaged' };
+                filter = { damaged: true };
             }
             if (opposingKeywordFilter) {
                 filter = filter || {};
@@ -2886,8 +2826,8 @@ export function parseStaticEffects(text: string): any[] {
     const banishMatch = text.match(/banish chosen (.+)/i);
     if (banishMatch) {
         const targetText = banishMatch[1];
-        const target = parseTargetFilter(targetText);
-        target.type = 'chosen_character'; // Default type, filter handles specifics
+        const { cardType: _kind, ...filter } = parseTargetFilter(targetText);
+        const target: any = { type: 'chosen_character', filter };
 
         // If it's just "chosen character", target type is enough
         // If it's "chosen item", we need to set cardType in filter
@@ -2897,9 +2837,9 @@ export function parseStaticEffects(text: string): any[] {
         }
 
         // Actually, let's use a more generic target parser if available, or manual mapping
-        if (targetText.match(/character or item|item or character/i)) {
-            target.type = 'chosen_permanent';
-            target.cardType = ['character', 'item'];
+        const several = parseTarget(text);
+        if (several.type === 'chosen_permanent') {
+            Object.assign(target, several);
         } else if (targetText.includes('item')) {
             target.type = 'chosen_item';
         } else if (targetText.includes('location')) {
@@ -3074,10 +3014,10 @@ export function parseStaticEffects(text: string): any[] {
         } else if (targetText.includes('chosen character')) {
             target = { type: 'chosen_character' };
         } else if (targetText.includes('each of your characters')) {
+            const quality = targetText.match(/each of your characters with (.+?)\.?$/i);
             target = {
                 type: 'all_characters',
-                owner: 'self',
-                filter: { mine: true }
+                filter: { mine: true, ...(quality && describeQuality(quality[1])) }
             };
         } else if (targetText.includes('one of your characters')) {
             target = {
@@ -3135,11 +3075,7 @@ export function parseStaticEffects(text: string): any[] {
             type: 'ready',
             target: {
                 type: 'all_characters',
-                filter: {
-                    mine: true,
-                    subtype,
-                    other: isOther
-                }
+                filter: { mine: true, ...describeCards(subtype), ...(isOther && { other: true }) }
             },
             optional: text.match(/you may/i) ? true : false
         });
@@ -3290,7 +3226,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'restriction',
             restriction: 'cant_challenge',
-            target: { type: 'all_characters', filter: { status: 'damaged' } }
+            target: { type: 'all_characters', filter: { damaged: true } }
         });
         return effects;
     }
@@ -3559,35 +3495,11 @@ export function parseStaticEffects(text: string): any[] {
     // "return a Pirate character card from your discard to your hand"
     const returnDiscardMatch = text.match(/return an? (.+?) card from (?:your )?discard(?: pile)? to (?:your )?hand/i);
     if (returnDiscardMatch) {
-        const fullType = returnDiscardMatch[1].toLowerCase();
-        let cardType = fullType;
-        let subtype: string | undefined = undefined;
-
-        if (fullType.includes('character')) {
-            cardType = 'character';
-            // Split on the bare word so a plain "character card" yields no subtype.
-            // Splitting on " character" (leading space) left fullType === 'character'
-            // unsplit, which set subtype='character' — a card TYPE, never a subtype —
-            // and that filter matched no cards, so the effect silently resolved 0
-            // targets. "Pirate character" still correctly yields subtype 'pirate'.
-            const parts = fullType.split('character');
-            if (parts[0].trim().length > 0) {
-                subtype = parts[0].trim();
-            }
-        } else if (fullType.includes('item')) {
-            cardType = 'item';
-        } else if (fullType.includes('action')) {
-            cardType = 'action';
-        }
-
         effects.push({
             type: 'return_from_discard',
             target: {
                 type: 'chosen_card_in_discard',
-                filter: {
-                    cardType,
-                    subtype
-                }
+                filter: describeCards(returnDiscardMatch[1])
             },
             destination: 'hand',
             optional: text.match(/you may/i) ? true : false
@@ -4069,14 +3981,13 @@ export function parseStaticEffects(text: string): any[] {
     // Ready chosen [Subtype] character (Mr. Smee)
     // "you may ready chosen Pirate character"
     // "ready chosen Pirate character"
-    const readySubtypeMatch2 = text.match(/^(?:you may )?ready chosen ([A-Za-z]+) character/i);
+    const readySubtypeMatch2 = text.match(/^(?:you may )?ready chosen ([A-Za-z]+) character( of yours)?/i);
     if (readySubtypeMatch2) {
-        const subtype = readySubtypeMatch2[1].toLowerCase();
         effects.push({
             type: 'ready',
             target: {
                 type: 'chosen_character',
-                filter: { subtype }
+                filter: { ...describeCards(readySubtypeMatch2[1]), ...(readySubtypeMatch2[2] && { mine: true }) }
             }
         });
         return effects;
@@ -4287,7 +4198,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'opponent_choice_action',
             action: 'exert',
-            target: { type: 'chosen_character', filter: { mine: true, status: 'ready' } }
+            target: { type: 'chosen_character', filter: { mine: true, ready: true } }
         });
         return effects;
     }
@@ -4682,7 +4593,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'cost_reduction',
             reduction: parseInt(mapMoveMatch[1]),
-            target: { type: 'move_to_location', target: { type: 'all_characters', mine: true } }
+            target: { type: 'move_to_location', target: { type: 'all_characters', filter: { mine: true } } }
         });
         return effects;
     }

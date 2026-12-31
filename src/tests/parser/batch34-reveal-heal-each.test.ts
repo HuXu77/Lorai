@@ -35,7 +35,7 @@ describe('Batch 34: Reveal & Heal Each', () => {
             expect((abilities[0] as any).effects[0].type).toBe('heal');
             expect((abilities[0] as any).effects[0].amount).toBe(2);
             expect((abilities[0] as any).effects[0].target.type).toBe('all_characters');
-            expect((abilities[0] as any).effects[0].target.owner).toBe('self');
+            expect((abilities[0] as any).effects[0].target.filter.mine).toBe(true);
         });
 
         it('should parse remove damage from each of your characters (First Aid)', () => {
@@ -51,7 +51,7 @@ describe('Batch 34: Reveal & Heal Each', () => {
             expect((abilities[0] as any).effects[0].type).toBe('heal');
             expect((abilities[0] as any).effects[0].amount).toBe(1);
             expect((abilities[0] as any).effects[0].target.type).toBe('all_characters');
-            expect((abilities[0] as any).effects[0].target.owner).toBe('self');
+            expect((abilities[0] as any).effects[0].target.filter.mine).toBe(true);
         });
     });
 

@@ -9,6 +9,7 @@
  */
 
 import { PatternHandler } from './types';
+import { describeCards, describeDiscount } from '../pattern-matchers';
 
 export const costPatterns: PatternHandler[] = [
     // Lilo - Causing an Uproar: "During your turn, if you've played 3 or more actions this turn, you may play this character for free."
@@ -48,7 +49,7 @@ export const costPatterns: PatternHandler[] = [
         handle: (text, match) => [{
             type: 'cost_reduction_per_character',
             reductionPerCharacter: parseInt(match[2]),
-            filter: { classification: match[1] },
+            filter: { cardType: 'character', ...describeCards(match[1]) },
             appliesTo: 'self'
         }],
         priority: 85
@@ -97,27 +98,11 @@ export const costPatterns: PatternHandler[] = [
         pattern: /^(?:your (.+?) cost|(?:you )?pay) (\d+) ⬡ less (?:to play|for) (.+)/i,
         handle: (text, match) => {
             const amount = parseInt(match[2]);
-            const targetText = match[3].toLowerCase();
-            const filter: any = {};
-
-            if (targetText.includes('next')) filter.target = 'next_card';
-            if (targetText.includes('character')) {
-                filter.cardType = 'character';
-                const subtypeMatch = targetText.match(/(.+?) character/i);
-                if (subtypeMatch) {
-                    const subtype = subtypeMatch[1].trim();
-                    if (subtype !== 'next' && subtype !== 'your') {
-                        filter.subtype = subtype;
-                    }
-                }
-            } else if (targetText.includes('location')) filter.cardType = 'location';
-            else if (targetText.includes('item')) filter.cardType = 'item';
-            else if (targetText.includes('action')) filter.cardType = 'action';
 
             return [{
                 type: 'cost_reduction',
                 amount,
-                filter
+                ...describeDiscount(match[3])
             }];
         },
         priority: 60

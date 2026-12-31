@@ -210,15 +210,8 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 let maxCount = 0;
 
                 if (countSource.type === 'cards_in_play') {
-                    const sourceFilter = countSource.filter || {};
-                    const matches = player.play.filter((c: any) => {
-                        if (sourceFilter.mine && c.ownerId !== player.id) return false;
-                        if (sourceFilter.other && c.instanceId === card.instanceId) return false;
-                        if (sourceFilter.cardTypes && !sourceFilter.cardTypes.includes(c.type?.toLowerCase())) return false;
-                        return true;
-                    });
-                    maxCount = matches.length;
-                    this.turnManager.logger.info(`[Specialized] draw_and_discard_by_count: Found ${maxCount} matches. Filter: ${JSON.stringify(sourceFilter)}`);
+                    maxCount = player.play.filter((c: any) => this.executor.checkFilter(c, countSource.filter, context)).length;
+                    this.turnManager.logger.info(`[Specialized] draw_and_discard_by_count: Found ${maxCount} matches. Filter: ${JSON.stringify(countSource.filter)}`);
                 }
 
                 if (maxCount === 0) {

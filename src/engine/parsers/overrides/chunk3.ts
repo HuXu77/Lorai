@@ -11,7 +11,7 @@ export const chunk3Overrides: Record<string, any[]> = {
       condition: {
         type: "count_check",
         amount: 2,
-        filter: { event: "cards_put_into_discard_this_turn" },
+        event: "cards_put_into_discard_this_turn",
         operator: "gte"
       },
       effects: [
@@ -47,7 +47,7 @@ export const chunk3Overrides: Record<string, any[]> = {
       condition: {
         type: "count_check",
         amount: 2,
-        filter: { event: "cards_put_into_discard_this_turn" },
+        event: "cards_put_into_discard_this_turn",
         operator: "gte"
       },
       effects: [

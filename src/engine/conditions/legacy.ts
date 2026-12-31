@@ -104,9 +104,7 @@ const handEmpty: Evaluate = (_c, ctx) => ctx.player?.hand?.length === 0;
 
 const presence: Evaluate = (condition, ctx) => {
     if (!condition.filter) return false;
-    const { characterAtLocation, exerted, ...filter } = condition.filter;
-    return (characterAtLocation ? charactersHere(ctx) : inPlay(ctx)).filter(c =>
-        (!exerted || isExerted(c)) && matches(c, filter, ctx)).length >= (condition.amount ?? 1);
+    return inPlay(ctx).filter(c => matches(c, condition.filter, ctx)).length >= (condition.amount ?? 1);
 };
 
 const characterHere: Evaluate = (condition, ctx) => {
@@ -231,9 +229,8 @@ const RULES: Record<string, Evaluate> = {
     has_character_with_stat: (condition, ctx) => inPlay(ctx).some(c =>
         isCharacter(c) && compare(c[condition.stat] ?? 0, condition.operator, condition.amount)),
     count_check: (condition, ctx) => {
-        const { event, atLocation: here, ...filter } = condition.filter ?? {};
-        const count = event ? cardsDiscardedThisTurn(ctx)
-            : (here ? charactersHere(ctx) : inPlay(ctx)).filter(c => matches(c, filter, ctx)).length;
+        const count = condition.event ? cardsDiscardedThisTurn(ctx)
+            : inPlay(ctx).filter(c => matches(c, condition.filter, ctx)).length;
         return compare(count, condition.operator, condition.amount);
     },
     // "3 or more items" / "2 or more other Toy characters" / subtype 'other' = any other character
@@ -267,17 +264,15 @@ const RULES: Record<string, Evaluate> = {
     }], ctx),
     // Genie - Towering Phantasm: "if each Illumineer has an exerted character in play"
     each_opponent_has: (condition, ctx) => {
-        const { status, zone: _zone, ...filter } = condition.filter ?? {};
         const all = opponents(ctx);
-        return all.length > 0 && all.every(p => p.play.some((c: any) =>
-            (status !== 'exerted' || isExerted(c)) && matches(c, filter, ctx)));
+        return all.length > 0 && all.every(p => p.play.some((c: any) => matches(c, condition.filter, ctx)));
     },
 };
 
 /** Conditions whose type is known but which carry a sub-form nothing evaluates. */
 const SUPPORTED_FORM: Record<string, (condition: any) => boolean> = {
     event_occurred: c => c.event in RESTATED_TRIGGERS || c.event in EVENTS_THIS_TURN,
-    count_check: c => !c.filter?.event || c.filter.event === 'cards_put_into_discard_this_turn',
+    count_check: c => !c.event || c.event === 'cards_put_into_discard_this_turn',
     and: c => c.conditions.every((inner: any) => knowsLegacyCondition(inner, false, true)),
     hand_size: c => typeof (c.min ?? c.amount) === 'number',
 };

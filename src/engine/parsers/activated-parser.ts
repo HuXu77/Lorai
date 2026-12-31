@@ -1,7 +1,7 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
 import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseOpponentChoiceAction, parseHighestCostDamageAction, parseMoveDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
-import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
+import { describeCards, describeQuality, parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
 import { log } from '../ability-parser';
@@ -478,7 +478,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                     amount: modification.amount,
                     target: {
                         type: 'chosen_character',
-                        filter: { status: condition }
+                        filter: { [condition]: true }
                     },
                     duration: 'turn'
                 }],
@@ -562,7 +562,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                     type: 'card_from_hand',
                     filter: {
                         cardType: 'character',
-                        costLimit: parseInt(match![1])
+                        maxCost: parseInt(match![1])
                     }
                 },
                 optional: true
@@ -991,8 +991,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     // "Ready your Titan characters"
     if (effectText.match(/^ready your (.+) characters/i)) {
         const match = effectText.match(/^ready your (.+) characters/i);
-        const subtype = match![1].toLowerCase();
-
+        
         abilities.push({
             id: generateAbilityId(),
             cardId: card.id.toString(),
@@ -1002,7 +1001,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 type: 'ready',
                 target: {
                     type: 'all_characters',
-                    filter: { mine: true, subtype }
+                    filter: { mine: true, ...describeCards(match![1]) }
                 }
             }],
             rawText: text
@@ -1273,8 +1272,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             type: 'return_from_discard',
             target: {
                 type: 'card_from_discard',
-                cardType: returnFilterMatch[1],
-                keyword: returnFilterMatch[2]
+                filter: { cardType: returnFilterMatch[1], ...describeQuality(returnFilterMatch[2]) }
             }
         });
     }
@@ -1419,7 +1417,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             const target: any = { type: 'chosen' };
             if (effectText.match(/from each of your characters/i)) {
                 target.type = 'all_characters';
-                target.owner = 'self';
+                target.filter = { mine: true };
             } else if (effectText.match(/from chosen character/i)) {
                 target.type = 'chosen_character';
             } else if (effectText.match(/from chosen location/i)) {
@@ -1542,15 +1540,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         const returnDiscardMatch = effectText.match(/return (?:an? )?(?:(.+) )?(character|item|action|song) card (?:named (.+?) )?from your discard to your hand/i);
         if (returnDiscardMatch && !effects.some(e => e.type === 'return_from_discard')) {
             const cardType = returnDiscardMatch[2].toLowerCase();
-            let subtype: string | undefined = undefined;
-
-            if (returnDiscardMatch[1]) {
-                subtype = returnDiscardMatch[1].trim().toLowerCase();
-            }
-
-            const filter: any = {};
-            if (cardType) filter.cardType = cardType;
-            if (subtype) filter.subtype = subtype;
+            const filter: any = { ...describeCards(returnDiscardMatch[1] ?? ''), cardType };
             if (returnDiscardMatch[3]) filter.name = returnDiscardMatch[3].trim();
 
             effects.push({

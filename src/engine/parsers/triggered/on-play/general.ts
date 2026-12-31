@@ -3,6 +3,7 @@ import { generateAbilityId, GameEvent } from '../../parser-utils';
 import { parseStaticEffects } from '../../static-effect-parser';
 import { parseConditionalEffect } from '../../triggered-helpers';
 import { parseCompoundEffect } from '../../parse-utils';
+import { describeQuality } from '../../pattern-matchers';
 
 export const GENERAL_PATTERNS: TriggerPattern[] = [
     // Dual Trigger: "When you play this character and when he leaves play, [Effect]" (Merlin - Squirrel)
@@ -132,8 +133,9 @@ export const GENERAL_PATTERNS: TriggerPattern[] = [
                     type: 'triggered',
                     event: GameEvent.CARD_PLAYED,
                     triggerFilter: {
+                        mine: true,
                         cardType: 'action',
-                        notSong: true
+                        not: { cardType: 'song' }
                     },
                     effects,
                     rawText: text
@@ -158,7 +160,7 @@ export const GENERAL_PATTERNS: TriggerPattern[] = [
                     event: GameEvent.CARD_PLAYED,
                     triggerFilter: {
                         type: 'character',
-                        keyword: keyword,
+                        ...describeQuality(keyword),
                         mine: true
                     },
                     effects,

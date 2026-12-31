@@ -1,49 +1,20 @@
 import { AbilityDefinition, Card, generateAbilityId } from './parser-utils';
 import { log } from '../ability-parser';
+import { parseTarget } from './pattern-matchers';
 
 // BATCH 44: Helper functions for simple action cards
 
 export function parseSimpleBanishAction(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
     const effects: any[] = [];
 
-    let targetType = 'chosen';
-    const filter: any = {};
-
-    // Determine card type and specific target type
-    if (text.includes('character')) {
-        targetType = 'chosen_character';
-        // filter.type = 'character'; // Implicit in chosen_character
-    } else if (text.includes('item')) {
-        targetType = 'chosen_item';
-    } else if (text.includes('location')) {
-        targetType = 'chosen_location';
-    }
-
-    // Handle "location or item"
-    if (text.match(/location or item/i)) {
-        targetType = 'chosen_item_or_location';
-    }
-
-    // Parse filters
-    // "with cost X or less"
-    const costMatch = text.match(/with cost (\d+) or less/i);
-    if (costMatch) {
-        filter.costMax = parseInt(costMatch[1]);
-    }
-
-    // "with X strength or more" (Ratigan)
-    const strengthMatch = text.match(/with (\d+)\s*(?:strength|cost|lore|willpower|attack|\u00A4)\s*or more/i);
-    if (strengthMatch) {
-        filter.stats = {
-            stat: 'strength',
-            operator: '>=',
-            value: parseInt(strengthMatch[1])
-        };
-    }
+    const parsed = parseTarget(text);
+    const { cardType, ...filter } = parsed.filter;
+    const targetType = parsed.type;
+    if (targetType === 'chosen_permanent') filter.cardType = cardType;
 
     const challengedMatch = text.match(/who was challenged this turn/i);
     if (challengedMatch) {
-        filter.wasChallenged = true;
+        filter.challengedThisTurn = true;
     }
 
     const target: any = {
@@ -200,8 +171,7 @@ export function parseSimpleHealAction(text: string, card: Card, abilities: Abili
 
         if (text.match(/from each of your characters/i)) {
             target.type = 'all_characters';
-            target.owner = 'self';
-            target.mine = true;
+            target.filter = { mine: true };
         } else if (text.match(/from chosen character/i)) {
             target.type = 'chosen_character';
         } else if (text.match(/from chosen location/i)) {
@@ -232,7 +202,7 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
     // Ready effect
     effects.push({
         type: 'ready',
-        target: { type: 'all', cardType: 'character', mine: true }
+        target: { type: 'all_characters', filter: { mine: true } }
     });
 
     // Damage effect
@@ -241,7 +211,7 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
         effects.push({
             type: 'damage',
             amount: parseInt(damageMatch[1]),
-            target: { type: 'all', cardType: 'character', mine: true }
+            target: { type: 'all_characters', filter: { mine: true } }
         });
     }
 
@@ -260,7 +230,7 @@ export function parseReadyAllAction(text: string, card: Card, abilities: Ability
         effects.push({
             type: 'restriction',
             restriction: 'cant_quest',
-            target: { type: 'all', cardType: 'character', mine: true },
+            target: { type: 'all_characters', filter: { mine: true } },
             duration: 'turn'
         });
     }
@@ -282,7 +252,7 @@ export function parseCantReadyAction(text: string, card: Card, abilities: Abilit
 
     // Check for "exerted" filter
     if (text.includes('exerted')) {
-        target.filter.status = 'exerted';
+        target.filter.exerted = true;
     }
 
     abilities.push({
@@ -426,7 +396,7 @@ export function parseHighestCostDamageAction(text: string, card: Card, abilities
         effects: [{
             type: 'damage',
             amount: parseInt(damageMatch[1]),
-            target: { type: 'highest_cost', scope: 'each_opponent', cardType: 'character' }
+            target: { type: 'highest_cost', scope: 'each_opponent' }
         }],
         rawText: text
     } as any);

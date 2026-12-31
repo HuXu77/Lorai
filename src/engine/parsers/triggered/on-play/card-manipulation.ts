@@ -10,7 +10,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
             const filterText = match[1].toLowerCase();
             const filter: any = { mine: true };
             if (filterText.includes('other')) filter.other = true;
-            if (filterText.includes('character')) filter.cardTypes = ['character'];
+            if (filterText.includes('character')) filter.cardType = 'character';
 
             return {
                 id: generateAbilityId(),
@@ -268,7 +268,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                     type: 'opponent_reveal_and_discard',
                     target: { type: 'chosen_opponent' },
                     filter: cardTypeFilter === 'non-character'
-                        ? { excludeCardType: 'character' }
+                        ? { not: { cardType: 'character' } }
                         : { cardType: cardTypeFilter },
                     chooser
                 }],
@@ -531,7 +531,7 @@ export const CARD_MANIPULATION_PATTERNS: TriggerPattern[] = [
                     type: 'shuffle_into_deck',
                     target: {
                         type: 'chosen_card_in_discard',
-                        filter: { owner: 'chosen_player' }
+                        filter: {}
                     },
                     optional: true
                 }],

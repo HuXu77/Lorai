@@ -246,7 +246,7 @@ export const DAMAGE_PATTERNS: TriggerPattern[] = [
                     amount,
                     target: {
                         type: 'all_characters',
-                        filter: { owned: true, subtype }
+                        filter: { mine: true, subtype }
                     },
                     optional: true
                 }],

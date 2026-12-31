@@ -9,6 +9,7 @@
  */
 
 import { PatternHandler } from './types';
+import { describeCards, describeQuality } from '../pattern-matchers';
 import { parseStat } from '../pattern-matchers';
 
 export const statModificationPatterns: PatternHandler[] = [
@@ -155,8 +156,8 @@ export const statModificationPatterns: PatternHandler[] = [
                     type: 'all_characters',
                     filter: {
                         mine: true,
-                        other: true,
-                        ability: keyword.toLowerCase()
+                        ...(/your other characters/i.test(text) && { other: true }),
+                        ...describeQuality(keyword)
                     }
                 },
                 duration: text.includes('this turn') ? 'turn' : undefined
@@ -216,10 +217,7 @@ export const statModificationPatterns: PatternHandler[] = [
                     // pattern split on any space, so multi-word subtypes were shredded:
                     // "Seven Dwarfs" became ["Seven","Dwarfs"], and since checkFilter
                     // requires exact subtype membership, those cards matched NOTHING.
-                    const subtypes = subtypeText.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(s => s.trim()).filter(s => s);
-                    if (subtypes.length > 0) {
-                        target.filter.subtypes = subtypes;
-                    }
+                    Object.assign(target.filter, describeCards(subtypeText));
                 }
             }
 

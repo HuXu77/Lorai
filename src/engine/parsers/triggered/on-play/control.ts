@@ -1,5 +1,6 @@
 import { TriggerPattern } from '../types';
 import { generateAbilityId, GameEvent } from '../../parser-utils';
+import { describeCards, describeQuality } from '../../pattern-matchers';
 
 export const CONTROL_PATTERNS: TriggerPattern[] = [
     // Pay to Return Opposing with Stats (Finnick - Tiny Terror)
@@ -389,7 +390,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                     restriction: 'cant_ready',
                     target: {
                         type: isOpposing ? 'chosen_opposing_character' : 'chosen_character',
-                        filter: text.match(/exerted/i) ? { status: 'exerted' } : undefined
+                        filter: text.match(/exerted/i) ? { exerted: true } : undefined
                     },
                     duration: 'next_turn'
                 }],
@@ -474,7 +475,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                 cost: { ink: cost },
                 effects: [{
                     type: 'ready',
-                    target: { type: 'chosen_character', filter: { another: true } },
+                    target: { type: 'chosen_character', filter: { other: true } },
                     optional: true
                 }],
                 rawText: text
@@ -513,9 +514,8 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
     },
     // Exert chosen [subtype] character
     {
-        pattern: /exert chosen (.+?) character/i,
+        pattern: /exert chosen (.+?) character(?: with ([^.]+))?/i,
         handler: (match, card, text) => {
-            const subtype = match[1];
             return {
                 id: generateAbilityId(),
                 cardId: card.id.toString(),
@@ -525,7 +525,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
                     type: 'exert',
                     target: {
                         type: 'chosen_character',
-                        filter: { subtype }
+                        filter: { ...describeCards(match[1]), ...(match[2] && describeQuality(match[2])) }
                     },
                     optional: text.includes('you may')
                 }],

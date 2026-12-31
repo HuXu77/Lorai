@@ -158,7 +158,7 @@ function preparePlay(
             shiftTarget,
             shiftEffect,
             effectiveCost: shiftEffect
-                ? abilitySystem.getModifiedShiftCost(card, player, baseShiftCost)
+                ? abilitySystem.getModifiedShiftCost(card, player, baseShiftCost, shiftTarget)
                 : baseShiftCost,
         };
     }
@@ -285,12 +285,18 @@ async function handleShift(
         type: 'shift'
     });
 
+    // "When you play a Floodborn character on this card": all the covered card still listens for
+    shiftTarget.parsedEffects?.filter((ability: any) => ability.triggerFilter?.playedOn)
+        .forEach((ability: any) => abilitySystem.registerAbility(shiftTarget, ability));
+
     // Emit CARD_PLAYED event (triggers abilities registered via event system)
     await abilitySystem.emitEvent(GameEvent.CARD_PLAYED, {
         card,
         player,
-        wasShifted: true
+        wasShifted: true,
+        shiftedOnto: shiftTarget
     });
+    abilitySystem.unregisterCard(shiftTarget);
 
     // A shifted character also enters play (self-gated in the bus).
     await abilitySystem.emitEvent(GameEvent.CARD_ENTERS_PLAY, {

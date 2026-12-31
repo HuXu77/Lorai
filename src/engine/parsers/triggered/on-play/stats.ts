@@ -236,7 +236,7 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                     value,
                     target: {
                         type: 'chosen_character',
-                        filter: { another: true }
+                        filter: { other: true }
                     },
                     duration,
                     optional: text.includes('you may')
@@ -361,7 +361,7 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                     amount,
                     target: {
                         type: 'chosen_character',
-                        filter: { hasCardUnder: true }
+                        filter: { cardUnder: true }
                     },
                     duration: 'turn'
                 }],
@@ -405,9 +405,9 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                 type: 'triggered',
                 event: GameEvent.CARD_PLAYED,
                 triggerFilter: {
-                    type: 'play_card',
-                    any: [
-                        { target: 'self' },
+                    type: 'character',
+                    or: [
+                        { source: true },
                         { subtype: subtype, mine: true, other: true }
                     ]
                 },
@@ -435,7 +435,7 @@ export const STATS_PATTERNS: TriggerPattern[] = [
                 event: GameEvent.CARD_PLAYED,
                 conditions: [{
                     type: 'each_opponent_has',
-                    filter: { type: 'character', status: 'exerted', zone: 'play' }
+                    filter: { type: 'character', exerted: true, zone: 'play' }
                 }],
                 effects: [{
                     type: 'gain_lore',

@@ -540,14 +540,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
             });
         }
 
-        const eligibleCards = opponent.hand.filter((card: any) => matchesCardFilter(card, effect.filter));
-        // Note: original had custom filter logic for excludeCardType, which matchesCardFilter might not cover yet.
-
-        let finalEligible = eligibleCards;
-        if (effect.filter && effect.filter.excludeCardType) {
-            const excludeType = effect.filter.excludeCardType.toLowerCase();
-            finalEligible = finalEligible.filter((card: any) => !card.type?.toLowerCase().includes(excludeType));
-        }
+        let finalEligible = opponent.hand.filter((card: any) => matchesCardFilter(card, effect.filter));
 
         // The hand is revealed all the same.
         if (!effectsCanDiscard(this.turnManager, opponent)) finalEligible = [];

@@ -37,7 +37,7 @@ describe('Batch 9: Static Abilities', () => {
             expect(abilities[0].type).toBe('static');
             expect((abilities[0] as any).effects[0].type).toBe('cost_reduction');
             expect((abilities[0] as any).effects[0].amount).toBe(1);
-            expect((abilities[0] as any).effects[0].filter.subtype).toBe('broom');
+            expect((abilities[0] as any).effects[0].filter.subtype).toBe('Broom');
         });
 
         it('should parse conditional cost reduction (LeFou)', () => {

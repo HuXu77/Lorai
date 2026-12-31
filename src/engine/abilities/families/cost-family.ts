@@ -1,4 +1,3 @@
-import { isNextCardFilter } from '../../cost-reductions';
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 
@@ -34,16 +33,14 @@ export class CostFamilyHandler extends BaseFamilyHandler {
             // APP-612 batch 13: "the next <type> you play this turn costs N less" (Lantern, Pluto,
             // Heart of Atlantis, …). The parser puts the affected card type on the marker target
             // (target.filter.cardType), NOT on effect.filter — and a next-card reduction is
-            // one-shot, not a standing modifier. The consumer (play-card-action / ability-system)
-            // matches `filter` as a lowercase type string and only removes `duration: 'one_use'`
-            // entries, so normalise into that shape or the reduction silently does nothing.
+            // one-shot, not a standing modifier: costReductionCovers reads `filter`, and playing a
+            // card removes only `duration: 'one_use'` entries.
             let effFilter = filter;
             let effDuration = duration;
             if (effect.target?.type === 'next_card_played') {
-                const cardType = effect.target?.filter?.cardType;
-                effFilter = cardType ? String(cardType).toLowerCase() : 'all';
+                effFilter = effect.target.filter ?? 'all';
                 effDuration = 'one_use';
-            } else if (isNextCardFilter(filter) || duration === 'next_play_this_turn') {
+            } else if (duration === 'next_play_this_turn') {
                 effDuration = 'one_use';
             }
 
@@ -53,7 +50,7 @@ export class CostFamilyHandler extends BaseFamilyHandler {
                 duration: effDuration,
                 source: context.abilityName || 'Effect'
             });
-            this.turnManager.logger.info(`[CostFamily] Added cost reduction for ${player.name}: -${amount} (filter: ${effFilter}, duration: ${effDuration})`);
+            this.turnManager.logger.info(`[CostFamily] Added cost reduction for ${player.name}: -${amount} (filter: ${JSON.stringify(effFilter)}, duration: ${effDuration})`);
             return;
         }
 

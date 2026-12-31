@@ -190,7 +190,7 @@ export const chunk2Overrides: Record<string, any[]> = {
       condition: {
         type: "count_check",
         amount: 1,
-        filter: { atLocation: "self" },
+        filter: { cardType: "character", at_location: "self" },
         operator: "eq"
       },
       effects: [
@@ -316,7 +316,7 @@ export const chunk2Overrides: Record<string, any[]> = {
         {
           type: "cost_reduction",
           amount: 1,
-          filter: { cardTypes: ["action", "item"] } as any,
+          filter: { cardType: ["action", "item"] } as any,
           duration: "next_play_this_turn"
         }
       ]

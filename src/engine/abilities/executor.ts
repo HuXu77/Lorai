@@ -71,7 +71,7 @@ import { StatFamilyHandler } from './families/stat-family';
 import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
 import { DamageCounterFamilyHandler } from './families/damage-counter-family';
-import { singersOf } from '../conditions';
+import { singersOf, turnEntries } from '../conditions';
 import { outcomeCards, recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
@@ -1942,14 +1942,37 @@ export class EffectExecutor {
             target = { ...target, filter: { ...filter, name: cards[0].name, excludeIds: cards.map((c: any) => c.instanceId) } } as any;
         }
 
+        // "Banish chosen character who was challenged this turn"
+        const { challengedThisTurn, ...rest } = (target as any).filter ?? {};
+        if (challengedThisTurn) {
+            const onlyIds = turnEntries(this.turnManager, GameEvent.CARD_CHALLENGED).map(e => e.card?.instanceId);
+            target = { ...target, filter: { ...rest, onlyIds } } as any;
+        }
+
         // Resolve new targets
-        const targets = await this._resolveTargetsInternal(target!, context);
+        const targets = (target as any).filter?.maxTotalStrength === undefined
+            ? await this._resolveTargetsInternal(target!, context)
+            : await this.chooseWithinStrength(target!, context);
 
         // Cache them
         (context as any).lastResolvedTargets = targets;
         if (target!.type.startsWith('chosen')) recordOutcome(context, 'chosen', targets);
 
         return targets;
+    }
+
+    /** "Any number of chosen opposing characters with total ¤ 10 or less": one at a time, while more would fit. */
+    private async chooseWithinStrength(target: TargetAST, context: GameContext): Promise<any[]> {
+        const { maxTotalStrength, ...filter } = (target as any).filter;
+        const chosen: any[] = [];
+        for (;;) {
+            const maxStrength = maxTotalStrength - chosen.reduce((sum, card) => sum + (card.strength ?? 0), 0);
+            const excludeIds = chosen.map(card => card.instanceId);
+            const [next] = await this._resolveTargetsInternal(
+                { ...target, upTo: true, filter: { ...filter, maxStrength, excludeIds } } as any, context);
+            if (!next || chosen.includes(next)) return chosen;
+            chosen.push(next);
+        }
     }
 
     private async _resolveTargetsInternal(target: TargetAST, context: GameContext): Promise<any[]> {
@@ -2749,10 +2772,6 @@ export class EffectExecutor {
         // sentinel against the source card so the name filter is a real name.
         if (filter.name === 'same_name_as_self') {
             filter.name = context.card?.name ?? context.card?.fullName;
-        }
-        // `costLimit` is a play-restriction alias for `maxCost` (matchesFilter understands maxCost).
-        if (filter.costLimit !== undefined && filter.maxCost === undefined) {
-            filter.maxCost = filter.costLimit;
         }
 
         // Log: { type: 'play_for_free', filter: { cardType: 'character', maxCost: 2 }, optional: true }

@@ -29,7 +29,7 @@ describe('Batches 16-17: More Common Patterns', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).effects[0].type).toBe('return_from_discard');
-            expect((abilities[0] as any).effects[0].target.keyword).toBe('support');
+            expect((abilities[0] as any).effects[0].target.filter.keyword).toBe('support');
         });
     });
 
