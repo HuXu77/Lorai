@@ -998,11 +998,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'name_and_reveal':
-                // Name a card and check if it's revealed
-                // This would typically require user input in a real game
-                // For now, use payload or stub
-                const namedCard = context.payload?.name || 'Unknown';
-                this.turnManager.logger.info(`[DeckManipulation] 🎯 Name and reveal: Named "${namedCard}" (Stub implementation)`);
+                await this.nameAndReveal(effect, context);
                 break;
 
             case 'look_at_top_and_choose_placement': {
@@ -1792,5 +1788,39 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             // If failed, put back.
             topCards.reverse().forEach((c: any) => putCardsOnTop(player, c));
         }
+    }
+
+    /**
+     * "Name a card, then reveal the top card of your deck. If it's the named card, …". A named card is
+     * named in full, like "Elsa - Snow Queen". The names on offer are those of every card the player
+     * owns, wherever it is, so the list gives nothing away about the deck.
+     */
+    private async nameAndReveal(effect: any, context: GameContext): Promise<void> {
+        const { player } = context;
+        const nameOf = (card: any): string => card.fullName || card.name;
+        let named: string | undefined = context.payload?.name;
+        if (!named && player.deck.length > 0) {
+            const owned = [player.deck, player.hand, player.discard, player.inkwell, player.play].flat();
+            const names = [...new Set(owned.map(nameOf))].sort();
+            const response = await this.turnManager.requestChoice({
+                id: `name_a_card_${Date.now()}`,
+                type: ChoiceType.MODAL_CHOICE,
+                playerId: player.id,
+                prompt: 'Name a card',
+                options: names.map(name => ({ id: name, display: name, label: name, valid: true })),
+                min: 1,
+                max: 1,
+                source: { card: context.card, player, abilityName: context.abilityName, abilityText: context.abilityText },
+                timestamp: Date.now(),
+            });
+            named = response.selectedIds[0];
+        }
+        this.turnManager.logger.info(`${player.name} Named "${named}"`);
+        if (player.deck.length === 0) return;
+
+        const top = peekDeckTop(player);
+        recordOutcome(context, 'revealed', [top]);
+        this.turnManager.logger.info(`${player.name} revealed ${nameOf(top)}`);
+        if (nameOf(top) === named && effect.effect) await this.executor.execute(effect.effect, context);
     }
 }

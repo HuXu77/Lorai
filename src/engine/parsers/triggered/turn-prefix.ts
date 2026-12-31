@@ -20,3 +20,8 @@ export function splitTurnPrefix(text: string): TurnPrefix {
     if (!other) return { rest: text, oncePerTurn: false };
     return { rest: other[3], ...(!other[2] && { condition: 'opponents_turn' }), oncePerTurn: !!(other[1] || other[2]) };
 }
+
+/** "When …", "Whenever …", "At the start of …", also behind "During your turn, …" or "While …, …". */
+export function startsWithTrigger(text: string): boolean {
+    return /^(?:(?:(?:once )?during [^,]+|once per turn|while [^,]+), )*(?:when|whenever|at the (?:start|end))\b/i.test(text);
+}

@@ -6,6 +6,7 @@
 import { Card } from './models';
 import { AbilityDefinition, TriggeredAbility, StaticAbility, ActivatedAbility } from './abilities/types';
 import { parseTriggered } from './parsers/triggered-parser';
+import { startsWithTrigger } from './parsers/triggered/turn-prefix';
 import { parseActivated } from './parsers/activated-parser';
 import { parseStatic } from './parsers/static-parser';
 import { parseOutcomeAction } from './parsers/outcome-parser';
@@ -375,9 +376,7 @@ function gateModes(node: any): void {
 function joinPartial(partial: PartialGate, text: string, card: Card): AbilityDefinition | null {
     const parseHalf = (half: string): AbilityDefinition | null => {
         const parsed: AbilityDefinition[] = [];
-        // parseActivated takes "When you play this character, choose one:" for a cost.
-        if (partial.modal && /^when/i.test(half)) parseTriggered(half, card, parsed);
-        else parseGatedAbility(half, card, parsed);
+        parseGatedAbility(half, card, parsed);
         return parsed.length === 1 && parsed[0].effects?.length > 0 ? parsed[0] : null;
     };
     const base = parseHalf(partial.otherwise);
@@ -495,7 +494,7 @@ export function parseAbilityStructured(text: string, card: Card, abilities: Abil
     // TRIGGER GUARD: If text looks like a trigger but parseTriggered failed, do NOT attempt parseStatic
     // This forces the fallback mechanism in parseAbilityPart to split the compound trigger.
     // The same goes for one behind "During your turn, …" or "While this character is exerted, …".
-    if (text.match(/^(?:(?:(?:once )?during [^,]+|once per turn|while [^,]+), )*(when|whenever|at the (start|end))\b/i)) {
+    if (startsWithTrigger(text)) {
         log(`    ⚠️ Text looks like a trigger but parseTriggered failed. Skipping parseStatic to force splitting.`);
         return false;
     }

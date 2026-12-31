@@ -1,5 +1,6 @@
 import { AbilityDefinition, Card, GameEvent, generateAbilityId } from '../parser-utils';
-import { parseStaticEffects } from '../static-effect-parser';
+import { parseStaticEffects, parseTemporaryKeywords } from '../static-effect-parser';
+import { parseNameAndReveal } from '../name-and-reveal';
 import { parseClause } from '../../conditions';
 
 /**
@@ -23,7 +24,7 @@ const SUBJECT = new RegExp(
     '^(?:(?<yours>(?:one|one or more) of your )(?<yourOther>other )?|(?<opposing>an opposing )|(?<another>another )|an? )'
     + '(?<subtype>[A-Z][\\w\'’-]*(?: [A-Z][\\w\'’-]*)* )?'
     + '(?<type>character|item|location)s?(?<ofYours> of yours)?'
-    + '(?: with (?:cost (?<maxCost>\\d+) or less|(?<minStrength>\\d+) ¤ or more))?$');
+    + '(?: with (?:cost (?<maxCost>\\d+) or less|(?<minStrength>\\d+) ¤ or more|(?<keyword>[A-Z]\\w+)))?$');
 
 /** A subject as a filter on the event's card. */
 function parseSubject(text: string): Record<string, any> | null {
@@ -39,18 +40,22 @@ function parseSubject(text: string): Record<string, any> | null {
         ...(kind && { [INKS.test(kind) ? 'color' : 'subtype']: kind }),
         ...(g.maxCost && { maxCost: Number(g.maxCost) }),
         ...(g.minStrength && { minStrength: Number(g.minStrength) }),
+        ...(g.keyword && { keyword: g.keyword }),
     };
 }
 
 const HERE = [{ type: 'while_here' }];
+const YOUR_TURN = [{ type: 'during_your_turn' }];
 
 /** What happens to the subject. */
 const HAPPENS: [RegExp, GameEvent, Record<string, any>?, any[]?][] = [
     [/ is banished$/, GameEvent.CARD_BANISHED],
     [/ is banished while here$/, GameEvent.CARD_BANISHED, {}, HERE],
+    [/ leaves play$/, GameEvent.CARD_LEAVES_PLAY],
     [/ is banished in a challenge$/, GameEvent.CHARACTER_BANISHED_IN_CHALLENGE],
     [/ is challenged and banished$/, GameEvent.CHARACTER_CHALLENGED_AND_BANISHED],
     [/ banishes (?:a|another) character in a challenge$/, GameEvent.CHALLENGE_BANISH],
+    [/ banishes another character in a challenge during your turn$/, GameEvent.CHALLENGE_BANISH, {}, YOUR_TURN],
     [/ (?:takes|is dealt) damage$| is damaged$/, GameEvent.CHARACTER_DAMAGED],
     [/ (?:exerts|becomes exerted|is exerted)$/, GameEvent.CARD_EXERTED],
     [/ enters play exerted$/, GameEvent.CARD_ENTERS_PLAY, { exerted: true }],
@@ -70,7 +75,13 @@ const YOU: [RegExp, GameEvent, Record<string, any>][] = [
     [/^you move (.+) here$/, GameEvent.CARD_MOVED_TO_LOCATION, { player: 'self', destination: 'self' }],
 ];
 
-function parseTrigger(clause: string): Trigger | null {
+export function parseTrigger(clause: string): Trigger | null {
+    if (/^at the start of your turn$/i.test(clause)) {
+        return { event: GameEvent.TURN_START, triggerFilter: {}, eventConditions: YOUR_TURN };
+    }
+    if (/^you play this (?:character|item)$/i.test(clause)) {
+        return { event: GameEvent.CARD_PLAYED, triggerFilter: { target: 'self' } };
+    }
     // One event per singer, but one trigger however many of them there are.
     const sung = clause.match(/^(one or more of your .+) sings? a song$/);
     if (sung) {
@@ -94,6 +105,40 @@ function parseTrigger(clause: string): Trigger | null {
 
 /** Effects whose text `parseStaticEffects` reads only in part. Whole texts only. */
 const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
+    [/^this character gains (\w+) until the start of your next turn$/i, m => [
+        { type: 'grant_keyword', keyword: m[1], target: { type: 'self' }, duration: 'next_turn_start' },
+    ]],
+    [/^chosen opposing character gains Reckless during their next turn$/i, () => [
+        // It lasts until your next turn starts, which is when their next turn is over.
+        { type: 'grant_keyword', keyword: 'Reckless', target: { type: 'chosen_opposing_character' }, duration: 'next_turn_start' },
+    ]],
+    [/^(exert|banish) chosen damaged character$/i, m => [
+        { type: m[1].toLowerCase(), target: { type: 'chosen_character', filter: { damaged: true } } },
+    ]],
+    [/^[Dd]eal (\d+) damage to chosen ([A-Z]\w+) character$/, m => [
+        { type: 'damage', amount: Number(m[1]), target: { type: 'chosen_character', filter: { subtype: m[2] } } },
+    ]],
+    [/^put (\d+) damage counters? on (?:all opposing characters|each opposing character)$/i, m => [
+        { type: 'put_damage_counter', amount: Number(m[1]), target: { type: 'all_opposing_characters' } },
+    ]],
+    [/^banish all opposing (item|location)s$/i, m => [
+        { type: 'banish', target: { type: `all_${m[1].toLowerCase()}s`, filter: { opposing: true } } },
+    ]],
+    [/^(you may )?draw (\d+) cards, then choose and discard (\d+) cards$/i, m => [
+        { type: 'draw', amount: Number(m[2]), ...(m[1] && { optional: true }) },
+        { type: 'choose_and_discard', amount: Number(m[3]) },
+    ]],
+    [/^each player chooses and discards a card$/i, () => [
+        { type: 'choose_and_discard', amount: 1 },
+        { type: 'opponent_does', effect: { type: 'choose_and_discard', amount: 1 } },
+    ]],
+    [/^you may return chosen character of yours to your hand$/i, () => [
+        { type: 'return_to_hand', target: { type: 'chosen_character', filter: { mine: true } }, optional: true },
+    ]],
+    [/^exert chosen opposing item\. It can't ready at the start of its next turn$/i, () => [
+        { type: 'exert', target: { type: 'chosen_opposing_item' } },
+        { type: 'cant_ready', target: { type: 'same_target' }, duration: 'next_turn_start' },
+    ]],
     [/^this character gains Resist \+(\d+) until the start of your next turn$/i, m => [
         { type: 'grant_keyword', keyword: 'Resist', amount: Number(m[1]), target: { type: 'self' }, duration: 'next_turn_start' },
     ]],
@@ -108,6 +153,10 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
         type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), duration: 'next_turn_start',
         target: { type: { 'chosen character': 'chosen_character', 'each opposing character': 'all_opposing_characters' }[m[1].toLowerCase()] ?? 'chosen_opposing_character' },
     }]],
+    [/^each opponent chooses one of their characters and deals (\d+) damage to them$/i, m => [
+        { type: 'opponent_choice_damage', amount: Number(m[1]) },
+    ]],
+    [/^exert all opposing characters$/i, () => [{ type: 'exert', target: { type: 'all_opposing_characters' } }]],
     [/^each opponent chooses and banishes one of their characters$/i, () => [{ type: 'opponent_choice_banish', amount: 1 }]],
     [/^you may return chosen character to their player's hand$/i, () => [
         { type: 'return_to_hand', target: { type: 'chosen_character' }, optional: true },
@@ -145,8 +194,24 @@ const EFFECTS: [RegExp, (m: RegExpMatchArray) => any[]][] = [
 /** `parseStaticEffects` reads the reward and drops the price: "… unless their player pays 1 ⬡". */
 const HAS_A_PRICE = /\bunless\b|\bbanish this \w+ to\b/i;
 
-/** The effects of a text in the table above, or null. */
-function knownEffects(text: string): any[] | null {
+/** "[You may] [pay 2 ⬡ to] choose one: • X. • Y. • Z." Null unless every mode is understood. */
+function parseModes(text: string): any[] | null {
+    const m = text.match(/^(you may )?(?:pay (\d+) ⬡ to )?choose one: •(.+)$/i);
+    if (!m) return null;
+    const options = m[3].split('•').map(mode => mode.trim())
+        .map(mode => ({ text: mode, effects: knownEffects(mode) ?? parseStaticEffects(mode) }));
+    if (options.length < 2 || options.some(option => option.effects.length === 0)) return null;
+    const optional = m[1] && { optional: true };
+    const modes = { type: 'choose_one', options };
+    return [m[2] ? { type: 'pay_to_resolve', cost: Number(m[2]), effect: modes, ...optional } : { ...modes, ...optional }];
+}
+
+/** The effects of a text that is understood as a whole, or null. */
+export function knownEffects(text: string): any[] | null {
+    const whole = parseModes(text) ?? parseNameAndReveal(text);
+    if (whole) return whole;
+    const keywords = parseTemporaryKeywords(text);
+    if (keywords.length > 0) return keywords;
     for (const [pattern, build] of EFFECTS) {
         const m = text.replace(/\.$/, '').match(pattern);
         if (m) return build(m);
@@ -159,7 +224,7 @@ function knownEffects(text: string): any[] | null {
  *   before the pattern table.
  */
 export function parseEventClause(text: string, card: Card, rawText: string, onlyKnown = false): AbilityDefinition | null {
-    const m = text.match(/^when(?:ever)? ([^,.]+), (.+)$/i);
+    const m = text.match(/^(?:when(?:ever)? |(?=at the start of))([^,.]+), (.+)$/i);
     const trigger = m && parseTrigger(m[1]);
     if (!trigger) return null;
     const effects = knownEffects(m[2]) ?? (onlyKnown || HAS_A_PRICE.test(m[2]) ? [] : parseStaticEffects(m[2]));

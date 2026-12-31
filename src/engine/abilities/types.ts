@@ -82,6 +82,8 @@ export interface TriggeredAbility extends AbilityDefinition {
     event: GameEvent; // Required for triggered abilities
     eventConditions?: ConditionAST[];
     condition?: any; // Root-level condition (e.g. "if you have 2 or more other characters")
+    /** Works although its card is not in play: "Whenever … this turn" from an action. */
+    anywhere?: boolean;
 }
 
 /**

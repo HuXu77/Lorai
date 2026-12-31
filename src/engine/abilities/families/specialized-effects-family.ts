@@ -407,6 +407,13 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
             case 'pay_to_resolve':
                 const cost = effect.cost || 0;
 
+                // 1. Check if player has enough ready ink
+                const readyInk = player.inkwell.filter((c: any) => c.ready);
+                if (readyInk.length < cost) {
+                    this.turnManager.logger.info(`[Specialized] 💰 Not enough ready ink to pay ${cost}.Available: ${readyInk.length} `);
+                    return;
+                }
+
                 // Optional Check
                 if (effect.optional) {
                     const prompt = `Pay ${cost} ⬡ to resolve effect?\n\n${context.abilityText || ''}`;
@@ -431,13 +438,6 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                         this.turnManager.logger.info(`[Specialized] ↩️ Declined optional payment of ${cost} `);
                         return;
                     }
-                }
-
-                // 1. Check if player has enough ready ink
-                const readyInk = player.inkwell.filter((c: any) => c.ready);
-                if (readyInk.length < cost) {
-                    this.turnManager.logger.info(`[Specialized] 💰 Not enough ready ink to pay ${cost}.Available: ${readyInk.length} `);
-                    return;
                 }
 
                 // 2. Exert ink

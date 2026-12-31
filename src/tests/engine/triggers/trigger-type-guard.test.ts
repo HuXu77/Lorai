@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseToAbilityDefinition } from '../../../engine/ability-parser';
 
 /**
- * "When/whenever …" is a triggered ability. Read as anything else it silently never triggers, or its
+ * "When/whenever …" and "At the start of your turn, …" are triggered abilities. Read as anything else it silently never triggers, or its
  * effect applies all the time. These lists may only shrink.
  */
 const KNOWN_STATIC = [
@@ -15,17 +15,17 @@ const KNOWN_STATIC = [
 ];
 
 const KNOWN_ACTIVATED = [
-    'Anna - Diplomatic Queen', 'Baloo - Carefree Bear', 'Cogsworth - Illuminary Watchman',
-    'David Xanatos - Charismatic Leader', 'HeiHei - Not-So-Tricky Chicken',
-    'Jasmine - Royal Seafarer', 'Little John - Sir Reginald', 'Look What You\'ve Done', 'Maui - Stubborn Trickster',
-    'Medallion Weights', 'Merlin - Clever Clairvoyant', 'Mickey Mouse - Inspirational Warrior',
-    'Mickey Mouse - Leader of the Band', 'Mushu\'s Rocket', 'Olaf - Helping Hand',
-    'Queen of Hearts - Impatient Traveler', 'Restoring the Crown', 'Simba - Fighting Prince',
-    'Tinker Bell - Most Helpful', 'Tod - Playful Kit', 'Who\'s With Me?',
+    // Triggers from the hand or the deck, and then plays itself from the discard for its cost.
+    'Look What You\'ve Done',
 ];
 
 const plain = (text = '') => text.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ');
-const isTrigger = (ability: any) => /\bwhen(?:ever)?\b/i.test(plain(ability.rawText));
+/** Further on, "At the end of your turn, banish them" is a delayed part of the effect. */
+const firstSentence = (ability: any) => plain(ability.rawText).split(/[.] /)[0];
+/** "Whenever … this turn, …" is part of the effect of an action or an item: it sets up the trigger. */
+const setsUpTrigger = (ability: any) => ability.effects?.some((e: any) => e.type === 'grant_triggered_ability');
+const isTrigger = (ability: any) => (/\bwhen(?:ever)?\b/i.test(plain(ability.rawText)) || /\bAt the (?:start|end) of [^,.]+,/.test(firstSentence(ability)))
+    && !setsUpTrigger(ability);
 
 /** Cards with a trigger read as `type`. An override may repeat a whole card's text on each of its abilities. */
 function misread(cards: any[], type: string, parse: (card: any) => any[]): Set<string> {
@@ -46,7 +46,7 @@ function lostTurn(cards: any[], parse: (card: any) => any[]): string[] {
     }).map(a => `${card.fullName}: ${plain(a.rawText)}`));
 }
 
-describe('Every "when/whenever" ability is triggered', () => {
+describe('Every "when/whenever/at the start of" ability is triggered', () => {
     const cards = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../allCards.json'), 'utf8')).cards;
     const parsed = new Map<any, any[]>(cards.map((card: any) => [card, parseToAbilityDefinition(card) as any[]]));
     const parse = (card: any) => parsed.get(card)!;
@@ -65,6 +65,11 @@ describe('Every "when/whenever" ability is triggered', () => {
         const text = 'During your turn, whenever a card is put into your inkwell, gain 1 lore.';
         const card = { fullName: 'Test' };
         expect(misread([card], 'static', () => [{ type: 'static', rawText: text }])).toEqual(new Set(['Test']));
+        const atStart = 'At the start of your turn, gain 1 lore.';
+        expect(misread([card], 'activated', () => [{ type: 'activated', rawText: atStart }])).toEqual(new Set(['Test']));
+        const thisTurn = { type: 'activated', rawText: 'Whenever a character quests this turn, gain 1 lore.' };
+        expect(misread([card], 'activated', () => [{ ...thisTurn, effects: [{ type: 'gain_lore' }] }])).toEqual(new Set(['Test']));
+        expect(misread([card], 'activated', () => [{ ...thisTurn, effects: [{ type: 'grant_triggered_ability' }] }])).toEqual(new Set());
         expect(lostTurn([card], () => [{ type: 'triggered', rawText: text }])).toHaveLength(1);
         expect(lostTurn([card], () => [{ type: 'triggered', rawText: text, eventConditions: [{ type: 'opponents_turn' }] }])).toHaveLength(1);
     });

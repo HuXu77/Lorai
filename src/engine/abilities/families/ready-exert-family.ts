@@ -297,25 +297,19 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
         }
     }
 
-    // Migrated verbatim from executor.ts (§5). Adds a cant_ready restriction to targets.
-    private async executeCantReady(effect: { type: 'cant_ready', target: any, duration?: string }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
-
-        targets.forEach((target: any) => {
-            if (!target.restrictions) {
-                target.restrictions = [];
-            }
-
-            target.restrictions.push({
-                type: 'cant_ready',
-                duration: effect.duration || 'next_turn_start',
-                sourceId: context.card?.instanceId
+    /** "They can't ready at the start of their next turn": over when that turn is. */
+    private async executeCantReady(effect: { type: 'cant_ready', target: any }, context: GameContext): Promise<void> {
+        for (const target of await this.resolveTargets(effect.target, context)) {
+            this.turnManager.addActiveEffect({
+                type: 'restriction',
+                restrictionType: 'cant_ready',
+                targetCardIds: [target.instanceId],
+                duration: 'next_turn',
+                sourceCardId: context.card?.instanceId,
+                sourcePlayerId: context.player?.id,
             });
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${target.name} cannot ready until ${effect.duration || 'next_turn_start'}`);
-            }
-        });
+            this.turnManager.logger.info(`${target.name} can't ready at the start of their next turn`);
+        }
     }
 
     /**

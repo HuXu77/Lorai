@@ -4,10 +4,12 @@ import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, pa
 import { parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
-import { GameEvent } from '../abilities/events';
 import { log } from '../ability-parser';
 import { parseOutcomeAbility } from './outcome-parser';
 import { parseTriggered } from './triggered-parser';
+import { parseNameAndReveal } from './name-and-reveal';
+import { parseThisTurnTrigger } from './this-turn-trigger';
+import { startsWithTrigger } from './triggered/turn-prefix';
 
 /**
  * Parse activated abilities from text
@@ -43,6 +45,11 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     if (parseOutcomeAbility(text, card, abilities, (t, c, found) => parseActivated(t, c, found) || parseTriggered(t, c, found))) {
         return true;
     }
+
+    if (parseThisTurnTrigger(text, card, abilities, parseActivated)) return true;
+
+    // The patterns below look for an effect anywhere in the text and would take the trigger for a cost.
+    if (startsWithTrigger(text)) return false;
 
     // PRIORITY: Hypnotic Deduction (Draw then put on deck)
     // Needs to be checked before partial matches
@@ -563,10 +570,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         abilities.push({
             id: generateAbilityId(),
             cardId: card.id.toString(),
-            // Dinky - Has the Brains says it "When you play this character"
-            ...(/^when you play this character/i.test(text)
-                ? { type: 'triggered', event: GameEvent.CARD_PLAYED, triggerFilter: { target: 'self' } }
-                : { type: 'activated' }),
+            type: 'activated',
             effects: [{
                 type: 'opponent_choice_damage',
                 amount: parseInt(oppChoiceDamageMatch[1])
@@ -704,6 +708,9 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             } else if (part.match(/(?:exert|⟳) one of your items/i)) {
                 costs.push({ type: 'exert_item', target: 'my_item' });
                 cost.exert_item = true;
+            } else if (/^(?:choose and )?discard an? (?:\w+ )?card$/i.test(part)) {
+                const cardType = part.match(/(character|item|action|location) card$/i)?.[1].toLowerCase();
+                costs.push({ type: 'discard', amount: 1, ...(cardType && { filter: { cardType } }) });
             }
         }
     }
@@ -760,11 +767,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     }
 
     // 1. Name a card (Sorcerer's Hat)
-    if (effectText.match(/name a card, then reveal/i) || effectText.match(/name a card and reveal/i)) {
-        effects.push({
-            type: 'name_and_reveal'
-        });
-    }
+    effects.push(...(parseNameAndReveal(effectText) ?? []));
 
     // 2. Play Character Free (Mickey Mouse - Trumpeter)
     if (effectText.match(/play a character for free/i)) {
@@ -1226,6 +1229,13 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         });
     }
 
+    // Monstro - Infamous Whale
+    if (effectText.match(/^ready this character\. (?:he|she|they) can't quest for the rest of this turn\.?$/i)) {
+        effects.push(
+            { type: 'ready', target: { type: 'self' } },
+            { type: 'restriction', restriction: 'cant_quest', target: { type: 'self' }, duration: 'turn' });
+    }
+
     // Can't challenge restriction
     // "banish this item — chosen character can't challenge during their next turn"
     if (effectText.match(/^chosen character can't challenge during their next turn/i)) {
@@ -1365,13 +1375,9 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         });
     }
 
-    // Choose and discard with effect
-    // "⟳, choose and discard a character card — gain lore equal to the discarded character's ◊"
-    if (effectText.match(/^choose and discard a character card — gain lore equal to/i)) {
-        effects.push({
-            type: 'discard_for_lore',
-            target: { type: 'character_from_hand' }
-        });
+    // The Queen - Disguised Peddler: the character discarded to pay the cost
+    if (effectText.match(/^gain lore equal to the discarded character's ◊\.?$/i)) {
+        effects.push({ type: 'gain_lore', amount: { type: 'outcome_stat', step: 'discarded', stat: 'lore' } });
     }
 
     // Remove damage from up to X characters
@@ -1495,7 +1501,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
                 ['cost_reduction', 'move_cost_reduction', 'grant_classification', 'grant_keyword', 'restrict_movement'].includes(e.type)
             );
 
-            if (staticEffects.length > 0 && isPurelyStatic) {
+            if (staticEffects.length > 0 && isPurelyStatic && !costs.some(c => c.type === 'discard')) {
                 // console.log(`[ACTIVATED] Rejected fallback - Purely static effects detected.`);
                 return false;
             }

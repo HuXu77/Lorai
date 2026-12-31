@@ -42,7 +42,11 @@ export class EventBus {
                     return false;
                 }
 
-                if (!isListening(this.card, context, triggeredAbility.rawText)) return false;
+                if (!triggeredAbility.anywhere && !isListening(this.card, context, triggeredAbility.rawText)) return false;
+
+                // "Whenever … challenges another CHARACTER": a location can be challenged too.
+                if (context.event === GameEvent.CARD_CHALLENGES && (context as any).target?.type === 'Location'
+                    && /\bchallenges? an?(?:other)? [^.,]*character/i.test(triggeredAbility.rawText ?? '')) return false;
 
                 // Check trigger filter
                 if (triggeredAbility.triggerFilter) {
