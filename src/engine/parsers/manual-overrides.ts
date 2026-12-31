@@ -14,13 +14,6 @@ export const ManualOverrides: Record<string, any[]> = {
     // -------------------------------------------------------------------------
     // BATCH 1: Standard Effects (Existing AST compatibility)
     // -------------------------------------------------------------------------
-    "Mulan - Created by the Vine": [{
-        type: "triggered",
-        abilityName: "DEMOLISH",
-        event: GameEvent.CARD_PLAYED,
-        condition: { type: "is_self_or_has_subtype", subtype: "Floodborn" },
-        effects: [{ type: "banish", target: { type: "chosen_item" } }]
-    }],
     "Raging Storm": [{
         type: "activated",
         effects: [{ type: "banish", target: { type: "all_characters" } }]
@@ -59,10 +52,6 @@ export const ManualOverrides: Record<string, any[]> = {
     "Power Surge": [{
         type: "activated",
         effects: [{ type: "mill_to_inkwell", amount: 2, facedown: true, exerted: true, target: { type: "all_players" } }]
-    }],
-    "Roz - Always Watching": [{
-        type: "static",
-        effects: [{ type: "reveal_top_deck_always", target: { type: "all_opponents" } }]
     }],
 
     ...chunk1Overrides,
