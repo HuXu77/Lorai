@@ -1,7 +1,7 @@
 import { parseClause } from '../conditions';
 import { GameEvent } from '../abilities/events';
 import { asChange, parseCharacterChanges } from './character-changes';
-import { parseDiscardedCards } from './discard-parser';
+import { parseDiscardedCards, parseDiscardText } from './discard-parser';
 import { parseForEach, splitForEach } from './for-each-parser';
 import { describeDiscount, describeExactly } from './pattern-matchers';
 import type { OutcomeStep } from '../conditions/outcome';
@@ -25,9 +25,11 @@ interface Told {
     started?: boolean;
     /** How to ask whether the step before happened. */
     happened?: any;
+    /** What "that location" is, once something was moved or played there. */
+    place?: any;
 }
 
-type Step = { effects: Effect[] } & Pick<Told, 'target' | 'them' | 'happened'>;
+type Step = { effects: Effect[]; /** No other parser reads it, even if it is the only step. */ ours?: boolean } & Pick<Told, 'target' | 'them' | 'happened' | 'place'>;
 
 const SAME = { type: 'same_target' };
 
@@ -39,6 +41,8 @@ const withFilter = (type: string, filter: any) => ({ type, ...(Object.keys(filte
 /** "Another chosen character of yours", "one of your items", "up to 2 chosen characters", "all opposing characters". */
 function parseTarget(text: string, may: boolean, told: Told): any | null {
     if (THIS.test(text)) return { type: 'self' };
+    if (/^that location$/i.test(text) && told.place) return told.place;
+    if (/^the other character$/i.test(text)) return told.target?.type === 'self_and_chosen_other' ? { ...MOVED, filter: { excludeSelf: true } } : null;
     if (PRONOUN.test(text)) {
         // "… quests while here, you may banish this location to give them Evasive": not the location
         const itself = /^them$/i.test(text) && told.target?.type === 'self' && told.subject?.type === 'trigger_card';
@@ -120,6 +124,35 @@ const PLAIN: [RegExp, (m: RegExpMatchArray) => Effect | null][] = [
         ({ type: 'choose', target: { type: /opposing/.test(m[1] ?? '') ? 'chosen_opposing_character' : 'chosen_character', ...(!m[1] && { filter: { mine: true } }) } })],
 ];
 
+const MOVED = { type: 'outcome', step: 'moved' };
+
+/** Who "that location" is before any step named one: where this character just moved to, or the location that was played. */
+const triggerPlace = ({ target, them, subject }: Told) => target ? them ?? SAME : subject?.type === 'self' ? { type: 'location_at_self' } : subject;
+
+/** "Move up to 2 of your characters to the same location for free." */
+function parseMove(sentence: string, may: boolean, told: Told): Step | null {
+    const m = sentence.match(/^move (.+) to (?:(that)|a|another|the same|one of your) (?:([A-Z]\w+(?: [A-Z]\w+)*) )?locations? for free$/);
+    if (!m) return null;
+    const [, who, that, subtype] = m;
+    const pair = who.match(/^(?:him|her|them|this character) and (?:(up to 1)|one) of your other characters$/);
+    const target = pair ? { type: 'self_and_chosen_other', filter: { mine: true }, ...(pair[1] && { upTo: true }) }
+        : who === 'any number of your characters' ? { type: 'chosen_character', filter: { mine: true }, count: 'any', upTo: true }
+        : who === 'chosen character from here' ? { type: 'chosen_character', filter: { mine: true, at_location: 'self' } }
+        : parseTarget(who.replace(/^a character of yours$/, 'chosen character of yours')
+            .replace(/^(up to \d+) (?:of your characters|characters of yours)$/, '$1 chosen character of yours'), may, told);
+    const place = that ? told.place ?? triggerPlace(told) : { type: 'chosen_location', filter: { mine: true, ...(subtype && { subtype }) } };
+    if (!target || !place) return null;
+    // Declined by choosing nobody, or else no location. If there is neither to choose, or it takes both, "you may" is a question.
+    const optional = may && !!(pair || (that && !target.upTo));
+    return {
+        effects: [{
+            type: 'move_to_location', free: true, target,
+            destination: may && !target.upTo && !optional ? { ...place, upTo: true } : place, ...(optional && { optional }),
+        }],
+        target, them: MOVED, happened: outcome('moved'), place: that ? place : SAME, ours: true,
+    };
+}
+
 /** "At the end of your turn, banish them": theirs from now on, but only for this turn. */
 const banishAtEndOfTurn = (target: any): Effect => ({
     type: 'grant_triggered_ability', target, duration: 'turn',
@@ -154,7 +187,7 @@ function parseChange(sentence: string, may: boolean, told: Told): Step | null {
     const played = target.type === 'outcome' && !/ this turn$/.test(worded) ? ' this turn' : '';
     const effects = parseCharacterChanges(`They ${worded.slice(m[1].length + 1)}${played}`);
     if (!effects || effects.some(effect => !effect.duration)) return null;
-    return { effects: effects.map((effect, i) => ({ ...effect, target: i === 0 ? target : SAME })), ...about(target) };
+    return { effects: effects.map((effect, i) => ({ ...effect, target: i === 0 ? target : SAME })), ...about(target), ours: !!target.count };
 }
 
 /** What a step on this target leaves for the next one. Only a choice can be asked about later. */
@@ -165,6 +198,11 @@ const about = (target: any, done?: OutcomeStep) => ({
 
 /** One step, without "you may". */
 function parseStep(sentence: string, may: boolean, told: Told): Step | null {
+    const move = parseMove(sentence, may, told);
+    if (move) return move;
+    if (told.place && /^draw cards equal to that location's ◊$/i.test(sentence)) {
+        return { effects: [{ type: 'draw', amount: { type: 'outcome_stat', step: 'moved', stat: 'lore', of: 'location' } }] };
+    }
     for (const [pattern, build] of PLAIN) {
         const m = sentence.match(pattern);
         const effect = m && build(m);
@@ -197,20 +235,25 @@ function parseStep(sentence: string, may: boolean, told: Told): Step | null {
     const discarded = sentence.match(/^(?:choose and )?discard (.+)$/i);
     const what = discarded && parseDiscardedCards(discarded[1]);
     if (what) return { effects: [{ type: 'choose_and_discard', ...what }], happened: outcome('discarded') };
+    const theirs = /^chosen opponent chooses and discards /i.test(sentence) && parseDiscardText(sentence);
+    if (theirs) return { effects: theirs };
     const body = parseCardBody(`${may ? 'you may ' : ''}${sentence}`);
     return putFromDiscard(sentence, may) ?? parseChange(sentence, may, told) ?? (body && whole(body));
 }
 
 /** "You may return a card from your discard. If you do, …": what a text read elsewhere leaves for the next step. */
 function whole(effects: Effect[]): Step {
-    const [{ type, target }] = effects;
+    const [{ type, target, filter }] = effects;
+    if (type === 'play_from_hand_or_discard') {
+        return { effects, target: filter, them: { type: 'outcome', step: 'played' }, happened: outcome('played') };
+    }
     const done: OutcomeStep | undefined = target?.type?.startsWith('chosen_card') ? 'chosen'
         : ({ mill: 'milled', discard_to_deck_bottom: 'moved' } as const)[type as 'mill'];
     return { effects, ...(done && { happened: outcome(done) }) };
 }
 
 const after = (told: Told, step: Step): Told =>
-    ({ ...told, ...(step.target && { target: step.target, them: step.them }), happened: step.happened });
+    ({ ...told, ...(step.target && { target: step.target, them: step.them }), happened: step.happened, place: step.place ?? told.place });
 
 /** "Gain 3 lore and draw 3 cards". */
 function parseJoined(sentence: string, may: boolean, told: Told): Step | null {
@@ -219,7 +262,7 @@ function parseJoined(sentence: string, may: boolean, told: Told): Step | null {
     for (const { index } of sentence.matchAll(/,? and |, then /g)) {
         const first = parseStep(sentence.slice(0, index), may, told);
         const rest = first && parseJoined(sentence.slice(index).replace(/^(?:,? and |, then )/, ''), false, after(told, first));
-        if (first && rest) return { effects: [...first.effects, ...rest.effects], target: rest.target ?? first.target, them: rest.target ? rest.them : first.them, happened: first.happened };
+        if (first && rest) return { effects: [...first.effects, ...rest.effects], target: rest.target ?? first.target, them: rest.target ? rest.them : first.them, happened: first.happened, place: rest.place ?? first.place };
     }
     return null;
 }
@@ -228,19 +271,27 @@ const asOne = (effects: Effect[], optional = false): Effect =>
     effects.length === 1 && !optional ? effects[0] : { type: 'sequence', effects, ...(optional && { optional: true }) };
 
 /** Is it declined by choosing nothing? Otherwise "you may" is a question. */
-const declinedByChoice = (step: Step) => !!step.effects[0].target?.upTo || step.effects[0].optional;
+const declinedByChoice = ({ effects: [first] }: Step) => !!first.target?.upTo || !!first.destination?.upTo || first.optional;
 
 function parseSentence(sentence: string, told: Told): (Step & { several: boolean }) | null {
-    const text = sentence.replace(/^then,? /i, '');
+    const text = sentence.replace(/^then,? /i, '').replace(/^(?:they|he|she) may move to /i, 'you may move them to ');
     const clause = text.match(/^if ([^,.]+), (.+)$/i);
     if (clause) {
         if (!told.started) return null; // it governs the whole text, so it is the ability's gate
         const gate = parseClause(clause[1]);
-        const then = gate && parseSentence(clause[2], told);
+        const singers = /^a character sang this song$/i.test(clause[1]) && { type: 'singing_characters' };
+        const then = gate && parseSentence(clause[2], singers ? { ...told, target: singers, them: singers, place: told.place ?? told.them } : told);
         return then && { ...then, effects: [when({ type: 'gate', gate }, ...then.effects)] };
     }
     const may = /^you may /i.test(text);
     const rest = text.replace(/^you may /i, '').replace(/^./, first => first.toLowerCase());
+
+    const paid = rest.match(/^pay (\d+) ⬡ to (.+)$/);
+    const bought = paid && parseJoined(paid[2], false, told);
+    if (paid && bought) {
+        const effect = { type: 'pay_to_resolve', cost: Number(paid[1]), effect: asOne(bought.effects), ...(may && { optional: true }) };
+        return { effects: [effect], target: bought.target, them: bought.them, several: true };
+    }
 
     // "<Price> to <reward>": the reward only if the price was paid
     for (const { index } of rest.matchAll(/ to (?=\w)/g)) {
@@ -262,10 +313,10 @@ function parseSentence(sentence: string, told: Told): (Step & { several: boolean
 
     const step = parseJoined(rest, may, told);
     if (!step) return null;
-    const several = step.effects.length > 1;
+    const several = step.effects.length > 1 || !!step.ours;
     if (!may || declinedByChoice(step)) return { ...step, several };
     const [only] = step.effects;
-    return { ...step, effects: several ? [asOne(step.effects, true)] : [{ ...only, optional: true }], several };
+    return { ...step, effects: step.effects.length > 1 ? [asOne(step.effects, true)] : [{ ...only, optional: true }], several };
 }
 
 /** "Look at the top 2 cards of your deck. Put one into your hand and …" is one step in several sentences. */

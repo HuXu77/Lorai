@@ -5,28 +5,6 @@ import { parseStaticEffects } from '../static-effect-parser';
 import { parseDiscardText } from '../discard-parser';
 
 export const TURN_BASED_PATTERNS: TriggerPattern[] = [
-    // Transport Pod: At the start of your turn, you may move a character of yours to a location for free
-    {
-        pattern: /^at the start of your turn, you may move a character of yours to a location for free/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.TURN_START,
-                effects: [{
-                    type: 'move_to_location',
-                    target: {
-                        type: 'chosen_character',
-                        filter: { mine: true }
-                    },
-                    free: true,
-                    optional: true
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Goliath - Clan Leader: "At the end of each player's turn, if they have more than 2 cards in their hand, they choose and discard cards until they have 2. If they have fewer than 2 cards in their hand, they draw until they have 2."
     {
         pattern: /^at the end of each player's turn, if they have more than (\d+) cards in their hand, they choose and discard cards until they have (\d+)\. if they have fewer than (\d+) cards in their hand, they draw until they have (\d+)/i,

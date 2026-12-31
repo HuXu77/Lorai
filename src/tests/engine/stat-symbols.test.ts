@@ -56,7 +56,7 @@ describe('"+N ¤ this turn" read as lore', () => {
 
     it('Tuk Tuk - Lively Partner gives the other character +2 ¤', async () => {
         const other = g.board(PLAIN);
-        g.board('Pride Lands - Pride Rock');
+        g.board('Never Land - Mermaid Lagoon'); // no abilities: they do move there
         const before = stats(other);
         await g.play('Tuk Tuk - Lively Partner', other);
         expect(stats(other)).toEqual(plus(before, [2, 0, 0]));

@@ -39,6 +39,7 @@ const WHAT_HAPPENED: [RegExp, OutcomeStep][] = [
     [/^damage counter moved this way$/i, 'damage_moved'],
     [/^1 lore lost this way$/i, 'lore_lost'],
     [/^(?:item )?card moved this way$/i, 'chosen'],
+    [/^character you moved$/i, 'moved'],
 ];
 
 /** The words after "for each". Null when they are not fully understood. */

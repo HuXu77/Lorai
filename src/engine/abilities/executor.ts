@@ -205,7 +205,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     opponent_reveal_top: 'opponent_interaction',
 
     // location
-    move_to_location: 'location', move_characters: 'location', free_move_to_location: 'location',
+    move_to_location: 'location',
 
     // challenge
     challenge_banish_both: 'challenge', challenge_banish_both_characters: 'challenge',
@@ -1646,10 +1646,8 @@ export class EffectExecutor {
             // reaches here.
             case 'character':
             case 'chosen_character':
-            // APP-612 batch 23: "N chosen characters" (Gumbo Pot heals 2, Voyage moves 2). Plural of
-            // chosen_character; the COUNT is carried on the effect (heal.count / move.amount), so the
-            // consuming handlers thread it onto target.count before resolving — see executeHeal /
-            // handleMoveToLocation. The interactive machinery below already honours target.count.
+            // APP-612 batch 23: "N chosen characters" (Gumbo Pot heals 2). Plural of chosen_character; the
+            // COUNT is carried on the effect (heal.count), so executeHeal threads it onto target.count.
             case 'chosen_characters':
             case 'chosen_own_character':      // "one of your characters" (Falling Down the Rabbit Hole) — owner self
             case 'chosen_other_character':    // "another chosen character" (Yzma, Tuk Tuk) — any board, excludes the source
@@ -1685,8 +1683,9 @@ export class EffectExecutor {
                 // First check if target already provided (from event or test mock)
                 // IMPORTANT: Only use pre-set targetCard if it's NOT the source card itself.
                 const named = context.eventContext.targetCard;
-                // Answers one choice, and only a player can answer "chosen opponent"
-                const presetTarget = context.eventContext.presetTargetUsed || named?.hand ? undefined : named;
+                // Answers one choice, only a player can answer "chosen opponent", and only a location "to a location"
+                const presetTarget = context.eventContext.presetTargetUsed || named?.hand
+                    || (target.type === 'chosen_location' && named?.type !== 'Location') ? undefined : named;
                 const isPresetTargetTheSourceCard = presetTarget && context.card &&
                     presetTarget.instanceId === context.card.instanceId;
 
@@ -1746,7 +1745,7 @@ export class EffectExecutor {
                 }
 
                 // Determine counts
-                const count = (target as any).count || 1;
+                const count = (target as any).count === 'any' ? validOptions.length : (target as any).count || 1;
                 const isUpTo = (target as any).upTo === true;
                 const min = isUpTo ? 0 : count;
                 const max = count;
@@ -2000,7 +1999,7 @@ export class EffectExecutor {
             case 'self_and_chosen_other': {
                 const self = context.card ? [context.card] : [];
                 const others = await this.resolveTargets(
-                    { type: 'chosen_other_character', filter: (target as any).filter } as any, context);
+                    { type: 'chosen_other_character', filter: (target as any).filter, upTo: (target as any).upTo } as any, context);
                 return [...self, ...others.filter((c: any) => !self.some((s: any) => s.instanceId === c.instanceId))];
             }
             // APP-612 batch 24 (2026-08-17): "all cards from under this location" (Graveyard of
@@ -2193,7 +2192,7 @@ export class EffectExecutor {
 
             // "Play a character for free. They gain Rush.": the cards of an earlier step
             case 'outcome':
-                return outcomeCards(context, (target as any).step);
+                return outcomeCards(context, (target as any).step).filter(card => this.checkFilter(card, (target as any).filter, context));
 
             case 'sung_song':
                 return [(context.eventContext as any)?.songCard].filter(Boolean);

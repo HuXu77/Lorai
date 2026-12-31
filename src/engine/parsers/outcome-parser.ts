@@ -5,6 +5,7 @@ import { GateCondition, parseClause } from '../conditions';
 import { parseChosenCards } from './chosen-cards';
 import { parseOpponentChoice } from './opponent-choice-parser';
 import { parseDiscardedCards, parseDiscardText } from './discard-parser';
+import { parseTarget } from './pattern-matchers';
 import { parseSteps } from './steps';
 import { OutcomeCondition, OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
 import { ABILITY_BODIES, ACTION_BODIES as WHOLE_ACTIONS, Body, CARD_BODIES, Condition, Effect, outcome, when } from './whole-bodies';
@@ -329,6 +330,26 @@ const ACTION_BODIES: Body[] = [
     ...WHOLE_ACTIONS,
     ...CARD_BODIES,
     {
+        // Air Drop: how much is decided before any damage is dealt
+        pattern: /^deal (\d+) damage to (chosen (?:opposing )?character)\. If that character has damage, deal (\d+) damage instead\.?$/i,
+        build: m => {
+            const damage = (amount: string) => ({ type: 'damage', amount: Number(amount), target: { type: 'same_target' } });
+            return [
+                { type: 'choose', target: parseTarget(m[2]) },
+                { ...when(outcome('chosen', { filter: { damaged: true } }), damage(m[3])), else: damage(m[1]) },
+            ];
+        },
+    },
+    {
+        // Flippant Taunt
+        pattern: /^until the start of your next turn, (chosen opposing character) gains Reckless and, if you have 2 or more opponents, can't challenge your characters or locations\.?$/i,
+        build: m => [
+            { type: 'grant_keyword', keyword: 'Reckless', target: parseTarget(m[1]), duration: 'until_next_turn_start' },
+            when({ type: 'gate', gate: parseClause('you have 2 or more opponents')! },
+                { type: 'restriction', restriction: 'cant_challenge_yours', target: { type: 'same_target' }, duration: 'until_next_turn_start' }),
+        ],
+    },
+    {
         // You Broke My Smolder
         pattern: /^discard your hand\. Draw (\d+) cards\.?$/i,
         build: m => [{ type: 'discard_hand_draw', amount: Number(m[1]), target: { type: 'self' } }],
@@ -421,7 +442,7 @@ export function parseOutcomeAbility(
         return true;
     }
     const m = text.match(
-        /^((?:(?:(?:Once |Twice )?during your|During an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
+        /^((?:(?:(?:Once |Twice )?during your|During an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may (?:pay \d+ ⬡ to )?|[^—.]+ — )(.+)$/i);
     if (!m) return false;
     const [, head, body] = m;
     // The shell would lose whose exertion this is (The Glass Slipper): its own parser knows the cost.
@@ -451,7 +472,7 @@ export function parseOutcomeAbility(
     if (!effects && !/ — $/.test(head)) effects = parseDiscardText(body);
     // What "them" is in "Whenever this character quests, you may banish them"
     const subject = /challenge|banishes/i.test(head) ? null
-        : { type: /\bthis |\b(?:he|she|they)\b|^At the|—/i.test(head) ? 'self' : 'trigger_card' };
+        : { type: /\bthis |\b(?:he|she|they)\b|^At the|^Once|—/i.test(head) ? 'self' : 'trigger_card' };
     effects ??= parseChosenCards(body) ?? parseSteps(body, subject);
     if (!effects) return false;
 
@@ -467,9 +488,11 @@ export function parseOutcomeAbility(
 
     // Every activated ability can be used once per turn, so "Once per turn, you may pay 2 ⬡ to" is a cost.
     const shellHead = head.replace(/^Once .+ you may pay (\d+ ⬡) to $/i, '$1 — ');
+    const costless = /^Once .+ you may $/i.test(head);
     const shell: AbilityDefinition[] = [];
     const trigger = TRIGGERS.find(([pattern]) => pattern.test(head))?.[1];
-    if (trigger) shell.push({ id: generateAbilityId(), cardId: card.id?.toString(), type: 'triggered', ...trigger } as any);
+    if (costless) shell.push({ id: generateAbilityId(), cardId: card.id?.toString(), type: 'activated', costs: [] } as any);
+    else if (trigger) shell.push({ id: generateAbilityId(), cardId: card.id?.toString(), type: 'triggered', ...trigger } as any);
     else if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
     const ability: any = shell[0];
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,

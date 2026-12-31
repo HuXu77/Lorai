@@ -33,6 +33,7 @@ export interface OutcomeFilter {
     name?: string;
     minCost?: number;
     maxCost?: number;
+    damaged?: boolean;
 }
 
 export interface OutcomeCondition {

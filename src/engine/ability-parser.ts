@@ -441,6 +441,8 @@ function parseGatedAbility(text: string, card: Card, abilities: AbilityDefinitio
         if (ability.type === 'static' && / this turn, /.test(text)) {
             for (const effect of ability.effects ?? []) if ((effect as any).duration === 'turn') delete (effect as any).duration;
         }
+        // "Once during your turn, if C, you may …": without C there is nothing to use
+        if (ability.type === 'activated' && /^Once /.test(text)) (ability as any).usableWhile = ability.gate;
         ability.rawText = text;
         abilities.push(ability);
     }

@@ -48,7 +48,7 @@ describe('Batch 29: Opponent Choice & Move to Location', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('activated'); // Action
             expect((abilities[0] as any).effects[0].type).toBe('move_to_location');
-            expect((abilities[0] as any).effects[0].amount).toBe(2);
+            expect((abilities[0] as any).effects[0].target).toMatchObject({ count: 2, upTo: true });
             expect((abilities[0] as any).effects[0].free).toBe(true);
         });
     });

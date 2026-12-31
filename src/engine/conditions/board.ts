@@ -278,6 +278,15 @@ export const BOARD_RULES: ConditionRule[] = [
             (who === 'you' ? [ctx.player] : opponentsOf(ctx)).some(p => p[zone].length >= min && p[zone].length <= max),
     },
     {
+        // Flippant Taunt
+        type: 'gate_opponents',
+        parse: clause => {
+            const m = clause.match(/^you have (\d+) or more opponents$/i);
+            return m && { type: 'gate_opponents', min: Number(m[1]) };
+        },
+        evaluate: ({ min }, ctx) => opponentsOf(ctx).length >= min,
+    },
+    {
         // "you have more items in play than each opponent", "an opponent has more characters in play than you"
         type: 'gate_compare_in_play',
         parse: clause => {

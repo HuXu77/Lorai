@@ -716,17 +716,6 @@ export const ABILITY_BODIES: Body[] = [
         ],
     },
     {
-        // Goofy - Set for Adventure
-        pattern: /^you may move one of your other characters to that location for free\. If you do, draw a card\.?$/i,
-        build: () => [
-            {
-                type: 'move_to_location', free: true, destination: { type: 'location_at_self' },
-                target: mineUpTo('chosen_character', { excludeSelf: true }),
-            },
-            when(outcome('chosen'), { type: 'draw', amount: 1 }),
-        ],
-    },
-    {
         // Alien - True Believer
         pattern: /^return another character card named ([A-Z]\w+) from your discard to your hand\.?$/,
         build: m => [{

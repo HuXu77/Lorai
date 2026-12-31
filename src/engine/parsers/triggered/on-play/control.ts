@@ -431,41 +431,6 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
             } as any;
         }
     },
-    // Move Self and Other to Location (Tuk Tuk)
-    {
-        pattern: /when you play this character, you may move (?:him|her|it) and one of your other characters to the same location for free\. (?:If you do, )?The other character (?:gets|gains) ([+-]\d+) ([◊¤⛉]) this turn/i,
-        handler: (match, card, text) => {
-            const amount = parseInt(match[1]);
-            const statSymbol = match[2];
-            const stat = statSymbol === '◊' ? 'lore' : (statSymbol === '⛉' ? 'willpower' : 'strength');
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [
-                    {
-                        type: 'move_to_location',
-                        target: {
-                            type: 'self_and_chosen_other',
-                            filter: { mine: true }
-                        },
-                        cost_adjustment: 'free',
-                        optional: true
-                    },
-                    {
-                        type: 'modify_stats',
-                        stat,
-                        amount,
-                        target: { type: 'chosen_other_character' },
-                        duration: 'this_turn'
-                    }
-                ],
-                rawText: text
-            } as any;
-        }
-    },
     // Friar Tuck: Player with most cards discards
     {
         pattern: /the player or players with the most cards in their hand chooses and discards a card/i,

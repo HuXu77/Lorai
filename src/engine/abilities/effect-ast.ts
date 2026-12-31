@@ -297,9 +297,7 @@ export type EffectAST =
     | { type: 'return_from_discard', filter?: { cardType?: string, name?: string }, optional?: boolean, target?: TargetAST, destination?: 'hand' | 'deck' | string }
 
     // Batch 8 Location types
-    | { type: 'move_to_location', target: TargetAST, destination?: TargetAST | 'self', free?: boolean }
-    | { type: 'move_characters', target: TargetAST, destination?: TargetAST | 'self' }
-    | { type: 'free_move_to_location', target: TargetAST, destination?: TargetAST }
+    | { type: 'move_to_location', target: TargetAST, destination?: TargetAST | 'self', free?: boolean, optional?: boolean }
     | { type: 'opponent_discard', amount: number }
     | { type: 'discard_to_hand_size', limit?: number } // Hand size enforcement
 
@@ -514,7 +512,7 @@ export type EffectAST =
     | { type: 'additional_ink' }
     | { type: 'ready', target: TargetAST }
     | { type: 'lore_loss', amount: number, target: TargetAST }
-    | { type: 'enters_with_damage', amount: number }
+    | { type: 'enters_with_damage', amount: number, target?: TargetAST }
     | { type: 'look_and_move', amount: number, filter?: any, destination: 'hand' | 'top' | 'bottom', restDestination?: 'top' | 'bottom' | 'deck', moveAmount?: number, optional?: boolean }
     | { type: 'look_and_play', amount: number, filter?: any, restDestination?: 'bottom' | 'discard' }
     | { type: 'look_at_top_deck', amount: number, destination?: string }

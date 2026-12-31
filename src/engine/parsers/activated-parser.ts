@@ -1,6 +1,6 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
 import { parseStaticEffects, parseTemporaryKeywords } from './static-effect-parser';
-import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parseMoveCharactersAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
+import { parseSimpleBanishAction, parseSimpleHealAction, parseReadyAllAction, parseCantReadyAction, parseMassBanishAction, parseHighestCostDamageAction, parsePutIntoInkwellAction, parseRevealTopCardAction, parsePlayFromDiscardAction, parseOpponentDiscardAction, parseRevealAndPutIntoHandAction, parseConditionalInkAction, parsePutDamageCounterAction, parseMassInkwellAction, parseDrawThenPutOnDeckAction } from './action-card-helpers';
 import { describeCards, describeQuality, parseStat, parseStatModification, PATTERNS } from './pattern-matchers';
 import { Card } from '../models';
 import { ActivatedAbility } from '../abilities/types';
@@ -373,11 +373,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return parseMassInkwellAction(text, card, abilities);
     }
 
-    // "Move characters" patterns (The Game's Afoot!)
-    if (text.match(/^move up to \d+ of your characters/i)) {
-        return parseMoveCharactersAction(text, card, abilities);
-    }
-
     // "Put 1 damage counter" patterns (Malicious, Mean, and Scary)
     if (text.match(/^put \d+ damage counter/i)) {
         return parsePutDamageCounterAction(text, card, abilities);
@@ -563,21 +558,15 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // Sugar Rush Speedway - Starting Line, Carl's House - Flying High
-    const moveAway = text.match(/^once (?:per|during your) turn, you may (?:(⟳ chosen character here and deal them \d+ damage) to move them|move chosen character from here) to another location for free(?:\. If you do, gain (\d+) lore)?\.?$/i);
+    // Sugar Rush Speedway - Starting Line
+    const moveAway = text.match(/^once per turn, you may (⟳ chosen character here and deal them \d+ damage) to move them to another location for free\.?$/i);
     if (moveAway) {
         abilities.push({
             id: generateAbilityId(),
             cardId: card.id.toString(),
             type: 'activated',
-            costs: moveAway[1] ? parseCosts(moveAway[1]) : [],
-            effects: [
-                {
-                    type: 'move_to_location', free: true,
-                    target: moveAway[1] ? { type: 'paid_with' } : { type: 'chosen_character', filter: { mine: true, at_location: 'self' } },
-                },
-                ...(moveAway[2] ? [when(outcome('moved'), { type: 'gain_lore', amount: Number(moveAway[2]) })] : []),
-            ],
+            costs: parseCosts(moveAway[1]),
+            effects: [{ type: 'move_to_location', free: true, target: { type: 'paid_with' } }],
             rawText: text
         } as any);
         return true;
@@ -624,19 +613,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         if (chooseOne.length > 0 && chooseOne[0].type === 'choose_one') {
             effects.push(chooseOne[0]);
         }
-    }
-
-    // Magic Carpet: Move a character of yours to a location for free
-    // "Move a character of yours to a location for free."
-    if (effectText.match(/^move a character of yours to a location for free/i)) {
-        effects.push({
-            type: 'move_to_location',
-            target: {
-                type: 'chosen_character',
-                filter: { mine: true }
-            },
-            free: true
-        });
     }
 
     // 1. Name a card (Sorcerer's Hat)

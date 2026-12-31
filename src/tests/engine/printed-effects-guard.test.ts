@@ -10,14 +10,8 @@ import { findLostEffects } from './printed-effects';
  *
  * KNOWN_LOST is a RATCHET: it may only shrink. PRINT_EFFECTS=1 prints what is found.
  */
-const MOVES = 'moving a character to a location as an effect is not built';
 const UNDER = 'needs the cards that are under a card';
 const KNOWN_LOST: Record<string, string> = {
-    'I Will Find My Way: free': MOVES,
-    'Moana - Kakamora Leader: free': MOVES,
-    "The Game's Afoot!: free": MOVES,
-    'Touch the Sky: draw': MOVES,
-    'Tuk Tuk - Lively Partner: free': MOVES,
     'Omnidroid - Ultimate Iteration: return': UNDER,
     'Sulley & Boo - Scare Buddies: free': UNDER,
     'Sulley & Boo - Scare Buddies: play': UNDER,

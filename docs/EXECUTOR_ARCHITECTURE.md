@@ -64,7 +64,7 @@ The Effect Executor is the core engine component responsible for executing all c
 
 #### 6. **LocationFamilyHandler**
 - **Responsibilities**: Location-based movement and effects
-- **Effects**: `move_to_location`, `move_characters`, `location_buff`
+- **Effects**: `move_to_location`, `location_buff`
 - **Location**: `src/engine/abilities/families/location-family.ts`
 - **Batch**: 8
 
