@@ -43,6 +43,8 @@ export interface AbilityDefinition {
     eventConditions?: ConditionAST[];
     /** "Once during your turn, whenever …": enforced by the event bus. */
     oncePerTurn?: boolean;
+    /** "Twice during your turn, whenever …" */
+    timesPerTurn?: number;
 
     /** "If …" clauses that must all hold for the ability to do anything. See engine/conditions. */
     gate?: GateCondition[];

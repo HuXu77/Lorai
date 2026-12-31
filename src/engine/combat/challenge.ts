@@ -66,6 +66,12 @@ function isChallengeForbidden(turnManager: TurnManager, attacker: CardInstance, 
         || isForbiddenByActiveEffect(game.state, 'be_challenged', target, effect => restrictsChallenger(effect, attacker));
 }
 
+/** "This character takes no damage from challenges", for good or for this turn. */
+function takesChallengeDamage({ abilitySystem, game }: TurnManager, card: CardInstance): boolean {
+    return !abilitySystem.isRestricted('be_dealt_challenge_damage', card)
+        && !isForbiddenByActiveEffect(game.state, 'be_dealt_challenge_damage', card);
+}
+
 /**
  * Execute a challenge between two characters
  * 
@@ -169,8 +175,11 @@ export async function executeChallenge(
     // Calculate Resist
     const targetResist = target.meta?.resist || 0;
     const attackerResist = attacker.meta?.resist || 0;
-    const damageToTarget = Math.max(0, attackerDmg - targetResist);
-    const damageToAttacker = Math.max(0, targetDmg - attackerResist);
+    const damageTo = (card: CardInstance, strength: number) => takesChallengeDamage(turnManager, card) ? strength : 0;
+    const strengthAgainstTarget = damageTo(target, attackerDmg);
+    const strengthAgainstAttacker = damageTo(attacker, targetDmg);
+    const damageToTarget = Math.max(0, strengthAgainstTarget - targetResist);
+    const damageToAttacker = Math.max(0, strengthAgainstAttacker - attackerResist);
 
     logger.action(player.name,
         `Combat: ${attacker.name} ⚔️ ${target.name}`,
@@ -188,8 +197,8 @@ export async function executeChallenge(
     );
 
     // Apply Damage
-    const dealtToAttacker = turnManager.applyDamage(player, attacker, targetDmg, target.instanceId);
-    const dealtToTarget = turnManager.applyDamage(opponent, target, attackerDmg, attacker.instanceId);
+    const dealtToAttacker = turnManager.applyDamage(player, attacker, strengthAgainstAttacker, target.instanceId);
+    const dealtToTarget = turnManager.applyDamage(opponent, target, strengthAgainstTarget, attacker.instanceId);
 
     // Emit CARD_DEALS_DAMAGE events (for triggers like Mulan), with what was left after Resist
     if (dealtToTarget > 0) {

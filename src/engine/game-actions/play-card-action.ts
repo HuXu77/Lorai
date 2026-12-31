@@ -537,7 +537,9 @@ async function handlePermanentCard(
     card.ready = !entersExerted && !bodyguardExerted;
     card.turnPlayed = game.state.turnCount;
     applyNextCardModifiers(turnManager, player, card);
-    card.damage = 0; // it may have left play damaged, by way of a deck or an inkwell
+    // It may have left play damaged, by way of a deck or an inkwell. "This character enters play with 1 damage."
+    card.damage = (card.parsedEffects ?? []).flatMap((ability: any) => ability.effects ?? [])
+        .find((effect: any) => effect.type === 'enters_with_damage')?.amount ?? 0;
 
     // Register abilities
     if (abilitySystem) {

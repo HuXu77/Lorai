@@ -5,6 +5,7 @@ import { matchesCardFilter } from '../filters';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom, putCardsOnTop, takeCardFromTop } from '../../state';
 import { returnCardToHand } from '../../combat';
 import { recordOutcome } from '../../conditions/outcome';
+import { isPerAmount, perAmount } from '../../conditions/for-each';
 import { chooseAndDiscard, discardCards, effectsCanDiscard, inTurnOrder, randomCards } from '../../effects/discard';
 
 /**
@@ -62,6 +63,15 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
 
             case 'shuffle_into_deck':
+                if (effect.target) { // "Shuffle chosen character into their player's deck"
+                    for (const card of await this.resolveTargets(effect.target, context)) {
+                        const owner = this.turnManager.game.getPlayer(card.ownerId);
+                        moveCardToZone(owner, card, ZoneType.Deck);
+                        this.shuffleArray(owner.deck);
+                        this.turnManager.logger.info(`🔀 Shuffled ${card.name} into ${owner.name}'s deck`);
+                    }
+                    break;
+                }
                 // Shuffle cards from hand/discard/play into deck
                 const source = effect.source || 'hand';
                 let cardsToShuffle: any[] = [];
@@ -691,13 +701,15 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 // "Look at the top 4 cards of chosen player's deck": you choose, their cards move.
                 const [deckOwner] = effect.deckOf ? await this.executor.resolvePlayerTargets(effect.deckOf, context) : [player];
                 recordOutcome(context, 'moved', []);
-                const amount = effect.amount;
+                // "… equal to the number of cards under him. Put all revealed character cards …" (Bambi)
+                const amount = isPerAmount(effect.amount) ? perAmount(effect.amount, { ...context, turnManager: this.turnManager } as any) : effect.amount;
                 const filter = effect.filter;
                 const destination = effect.destination;
+                const all = effect.moveAmount === 'all';
                 const moveAmount = effect.moveAmount || 1;
                 const restDestination = effect.restDestination || 'bottom';
 
-                if (!deckOwner || deckOwner.deck.length === 0) return;
+                if (!deckOwner || deckOwner.deck.length === 0 || amount === 0) return;
 
                 const lookAmount = Math.min(amount, deckOwner.deck.length);
                 const lookedCards: any[] = peekCardsFromTop(deckOwner, lookAmount).reverse(); // top first
@@ -709,7 +721,9 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 let cardsToMove: any[] = [];
                 let cardsRemaining = [...lookedCards];
 
-                if (filter || moveAmount < amount) {
+                if (all) {
+                    cardsToMove = lookedCards.filter(c => !filter || this.executor.checkFilter(c, filter, context));
+                } else if (filter || moveAmount < amount) {
                     // Choice required
                     // 1. Filtered choice
                     if (this.turnManager && this.turnManager.requestChoice) {

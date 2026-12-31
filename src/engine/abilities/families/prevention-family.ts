@@ -151,7 +151,9 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                             duration,
                             sourceCardId: context.card?.instanceId,
                             sourcePlayerId: context.player.id,
-                            params: effect.params
+                            params: effect.params,
+                            // "Characters can't challenge until …": those played meanwhile too
+                            ...(effect.includesLater && { includesLater: true }),
                         };
                         this.turnManager.addActiveEffect(activeEffect);
                     });
