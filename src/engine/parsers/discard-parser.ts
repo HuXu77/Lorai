@@ -76,15 +76,20 @@ function parseOther(text: string): Effect[] | null {
 
 /** Whole texts whose parts can't be read one after the other. */
 const WHOLE: [RegExp, (m: RegExpMatchArray) => Effect[] | null][] = [
-    // Megara - Captivating Cynic, Meeko, Containment Unit. With nothing to discard, only the banish is left.
-    [/^(choose and discard a card) or (banish (?:this (?:character|item)|him|her|it))$/i, m => {
+    // Megara - Captivating Cynic, Meeko, Containment Unit; Mamá Imelda. With too few cards, only the banish is left.
+    [/^(choose and discard a card|put (\d+) cards from your discard on the bottom of your deck in any order) or (banish (?:this (?:character|item)|him|her|it))$/i, m => {
+        const count = Number(m[2] ?? 1);
+        const price = m[2] ? { type: 'put_on_bottom', target: { type: 'chosen_card_in_discard', filter: { mine: true }, count } }
+            : { type: 'choose_and_discard', amount: 1 };
+        const enough = m[2] ? parseClause(`you have ${count} or more cards in your discard`)!
+            : [{ type: 'gate_zone_total', who: 'you', zone: 'hand', min: 1 }];
         const banish = { type: 'banish', target: { type: 'self' } };
         return [{
-            ...when({ type: 'gate', gate: [{ type: 'gate_zone_total', who: 'you', zone: 'hand', min: 1 }] }, [{
+            ...when({ type: 'gate', gate: enough }, [{
                 type: 'choose_one',
                 options: [
-                    { text: m[1], effects: [{ type: 'choose_and_discard', amount: 1 }] },
-                    { text: m[2], effects: [banish] },
+                    { text: m[1], effects: [price] },
+                    { text: m[3], effects: [banish] },
                 ],
             }]),
             else: banish,

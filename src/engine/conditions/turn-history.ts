@@ -145,9 +145,7 @@ const RULES: ConditionRule[] = [
         evaluate: (_condition, ctx) => entriesOf(ctx, PAID_TO_MOVE).some(e => e.card?.instanceId === ctx.card?.instanceId),
     },
     {
-        // From anywhere: discarded, milled, banished, or an action that was played. The rules put
-        // an action into the discard only after it resolves, but the engine moves it first, so an
-        // action asking the question must not count itself.
+        // From anywhere: discarded, milled, banished, or an action that was played and is over.
         type: 'gate_put_into_discard',
         parse: clause => {
             const m = clause.match(/^(?:a card was|(\d+) or more( other)? cards were) put into your discard this turn$/);
@@ -155,8 +153,7 @@ const RULES: ConditionRule[] = [
         },
         evaluate: ({ min, other }, ctx) => entriesOf(ctx, CARD_MOVED).filter(e =>
             e.to === ZoneType.Discard && e.playerId === ctx.player.id
-            && !(other && e.card?.instanceId === ctx.card?.instanceId)
-            && !(e.reason === 'played' && e.card?.instanceId === ctx.card?.instanceId)).length >= min,
+            && !(other && e.card?.instanceId === ctx.card?.instanceId)).length >= min,
     },
     {
         // Discarding is from hand only, whoever's effect caused it.
@@ -167,7 +164,7 @@ const RULES: ConditionRule[] = [
             return count && !count.other ? { type: 'gate_discarded', ...count } : null;
         },
         evaluate: ({ noun, min }, ctx) => entriesOf(ctx, CARD_MOVED).filter(e =>
-            e.from === ZoneType.Hand && e.to === ZoneType.Discard && e.reason !== 'played'
+            e.from === ZoneType.Hand && e.to === ZoneType.Discard
             && e.playerId === ctx.player.id && matchesNoun(e.card, noun)).length >= min,
     },
     {

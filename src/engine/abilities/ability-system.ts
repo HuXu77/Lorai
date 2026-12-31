@@ -337,6 +337,9 @@ export class AbilitySystemManager {
      * challenging, for "can't be challenged by …"; without one only blanket restrictions count.
      */
     isRestricted(action: RestrictedAction, subject: any, challenger?: any): boolean {
+        // "You can't play characters with the same name as characters you played this way this turn."
+        if (action === 'play' && this.discardPermissions(subject).some(({ filter, playedNames }) =>
+            this.cardMatchesFilter(subject, filter) && playedNames?.some((name: string) => this.cardMatchesFilter(subject, { name })))) return true;
         for (const [source, effect] of this.activeStaticEffects(e => forbiddenActions(e).includes(action), subject)) {
             if (this.restrictionCovers(action, effect, subject, source)
                 && (action !== 'be_challenged' || restrictsChallenger(effect, challenger))) {
@@ -399,7 +402,13 @@ export class AbilitySystemManager {
         for (const [source, effect] of this.activeStaticEffects(e => e.type === 'play_from_discard_permission')) {
             if (source.ownerId === card.ownerId && this.cardMatchesFilter(card, effect.filter, ctxOf(source))) return effect;
         }
-        return undefined;
+        return this.discardPermissions(card).find(permission => this.cardMatchesFilter(card, permission.filter));
+    }
+
+    /** "For the rest of this turn, you may play characters from your discard" (Remember Me), for this card's player. */
+    private discardPermissions(card: any): any[] {
+        return ((this.turnManager.game?.state?.activeEffects ?? []) as any[])
+            .filter(e => e.type === 'play_from_discard_permission' && e.sourcePlayerId === card.ownerId).map(e => e.params);
     }
 
     /** "During challenges, your characters deal damage with their ⛉ instead of their ¤." */
@@ -511,7 +520,8 @@ export class AbilitySystemManager {
         // "If this card is in your discard" (Stitch - Experiment 626) also counts if it never was in play.
         // So does "when you discard this card", and it never was in play.
         if (card.zone === ZoneType.Discard && card.parsedEffects?.some((ability: any) =>
-            ability.condition?.type === 'in_discard' || ability.event === GameEvent.CARD_DISCARDED && from === ZoneType.Hand)) this.registerCard(card);
+            ability.condition?.type === 'in_discard' || ability.event === GameEvent.CARD_DISCARDED && from === ZoneType.Hand
+            || ability.triggerFilter?.milled === 'self' && from === ZoneType.Deck)) this.registerCard(card);
         const context: any = { card, player, fromZone: from, toZone: card.zone, timestamp: Date.now() };
         // Moves are synchronous, so nobody can await these.
         const failed = (error: any) => this.turnManager.logger.error(`[AbilitySystem] Error after ${card.name} left ${from}`, error);

@@ -512,7 +512,7 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
         return possible.find((_mode, i) => response?.selectedIds?.[0] === `mode_${i}`) ?? possible[0];
     }
 
-    private async executeOpponentRevealAndDiscard(effect: { type: 'opponent_reveal_and_discard', filter?: any }, context: GameContext): Promise<void> {
+    private async executeOpponentRevealAndDiscard(effect: { type: 'opponent_reveal_and_discard', filter?: any, amount?: 'all' }, context: GameContext): Promise<void> {
         const opponent = Object.values(this.turnManager?.game?.state?.players || {}).find(
             (p: any) => p.id !== context.player.id
         ) as any;
@@ -545,7 +545,9 @@ export class ChoiceFamilyHandler extends BaseFamilyHandler {
         // The hand is revealed all the same.
         if (!effectsCanDiscard(this.turnManager, opponent)) finalEligible = [];
 
-        if (finalEligible.length > 0) {
+        if (effect.amount === 'all') {
+            await discardCards(this.turnManager, opponent, finalEligible, { context });
+        } else if (finalEligible.length > 0) {
             // Check if there is only 1 valid option? 
             // The card says "discards a non-character card of their choice". 
             // If only 1 valid card, usually it's forced? But let's stick to choice if possible.

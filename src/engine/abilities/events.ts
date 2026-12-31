@@ -41,6 +41,8 @@ export enum GameEvent {
     // Other events
     CARD_DRAWN = 'card_drawn',
     CARD_DISCARDED = 'card_discarded',
+    /** `player` put `milled` from the deck of `owner` into their discard */
+    CARDS_MILLED = 'cards_milled',
     CARD_LEFT_DISCARD = 'card_left_discard',
     LORE_GAINED = 'lore_gained',
     ABILITY_ACTIVATED = 'ability_activated',

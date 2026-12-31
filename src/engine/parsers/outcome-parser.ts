@@ -89,13 +89,13 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
         }],
     },
     {
-        pattern: /^you may draw a card, then choose and discard a card( to deal (\d+) damage to chosen character or location)?$/i,
+        pattern: /^you may draw (?:a card|(\d+) cards), then choose and discard a card( to deal (\d+) damage to chosen character or location)?$/i,
         last: 'discarded',
         build: m => [
-            { type: 'draw', amount: 1, optional: true },
-            { type: 'choose_and_discard', amount: 1, ...(m[1] && { asCost: true }) },
-            ...(m[1] ? [when(outcome('discarded'),
-                { type: 'damage', amount: Number(m[2]), target: { type: 'chosen_character_or_location' } })] : []),
+            { type: 'draw', amount: Number(m[1] ?? 1), optional: true },
+            { type: 'choose_and_discard', amount: 1, ...(m[2] && { asCost: true }) },
+            ...(m[2] ? [when(outcome('discarded'),
+                { type: 'damage', amount: Number(m[3]), target: { type: 'chosen_character_or_location' } })] : []),
         ],
     },
     {
@@ -150,7 +150,7 @@ const REWARDS: { pattern: RegExp; build: (m: RegExpMatchArray, step?: OutcomeSte
     { pattern: /^gain (\d+) lore$/i, build: m => ({ type: 'gain_lore', amount: Number(m[1]) }) },
     { pattern: /^you may draw a card$/i, build: () => ({ type: 'draw', amount: 1, optional: true }) },
     {
-        pattern: /^you may play (?:him|her|it|that (?:card|character)) for free$/i,
+        pattern: /^you may play (?:him|her|it|that (?:card|character))(?: from your discard)? for free$/i,
         build: (_m, step) => ({ type: 'play_that_card', step, optional: true }),
     },
     {
@@ -457,7 +457,7 @@ export function parseOutcomeAbility(
     if (!effects) return false;
 
     // "When you play this character and whenever she's challenged, …" is one ability for each trigger.
-    const both = head.match(/^(When .+) and (whenever .+), $/);
+    const both = head.match(/^(When(?:ever)? .+) and (whenever .+), $/);
     if (both) {
         const heads = [both[1], both[2].replace(/^w/, 'W').replace(/ (?:he|she|it)['’]s /, ' this character is ')];
         const parts: AbilityDefinition[] = [];

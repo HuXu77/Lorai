@@ -36,6 +36,9 @@ const opponentDoes = (...effects: Effect[]): Effect =>
 const topCardToInkwell = (exerted: boolean): Effect =>
     ({ type: 'put_into_inkwell', target: { type: 'top_card_of_deck' }, exerted });
 
+/** "You may" about several effects, or one that doesn't ask by itself. */
+const ifYouWant = (may: unknown, ...effects: Effect[]): Effect[] => may ? [{ type: 'sequence', optional: true, effects }] : effects;
+
 /** "any card", "a card named Wrong Lever!", "an item card or a Robot character card". */
 function searchFilter(text: string): any | null {
     if (/^any card$/i.test(text)) return {};
@@ -88,7 +91,7 @@ export const CARD_BODIES: Body[] = [
         build: () => [{ type: 'restriction', restriction: 'cant_ready', target: { type: 'chosen_opposing_character' }, duration: 'next_turn' }],
     },
     {
-        pattern: /^look at the top (\d+) cards of your deck\. You may reveal (an?|any number of|up to (\d+)) (.+?) and put (?:it|them) in(?:to)? your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
+        pattern: /^look at the top (\d+) cards of your deck\. (?:You may reveal (?=an? |any |up to )|Reveal (?=up to ))(an?|any number of|up to (\d+)) (.+?) and put (?:it|them) in(?:to)? your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
         build: m => {
             const filter = describeExactly(m[4]);
             const moveAmount = m[3] ? Number(m[3]) : /^any/i.test(m[2]) ? Number(m[1]) : 1;
@@ -130,7 +133,7 @@ export const CARD_BODIES: Body[] = [
         },
     },
     {
-        // The Cold Never Bothered Me
+        // The Cold Never Bothered Me, Héctor Rivera - Worldwide Sensation
         pattern: /^look at the top (\d+) cards of your deck\. You may reveal (an? .+?) and put it into your hand\. Put the rest into your discard\.?$/i,
         build: m => {
             const filter = describeExactly(m[2]);
@@ -147,9 +150,27 @@ export const CARD_BODIES: Body[] = [
         }],
     },
     {
-        // How Far I'll Go, What Else Can I Do?
-        pattern: /^look at the top 2 cards of your deck\. Put one into your hand and the other into your inkwell facedown and exerted\.?$/i,
-        build: () => [{ type: 'look_and_move', amount: 2, destination: 'hand', restDestination: 'inkwell' }],
+        // How Far I'll Go, What Else Can I Do?, Priscilla
+        pattern: /^(you may )?look at the top 2 cards of your deck\. Put one into your hand and the other into your inkwell facedown and exerted\.?$/i,
+        build: m => ifYouWant(m[1], { type: 'look_and_move', amount: 2, destination: 'hand', restDestination: 'inkwell' }),
+    },
+    {
+        // Cinderella - Unintentional Icon
+        pattern: /^(you may )?look at the top 2 cards of your deck\. Put one on either the top or the bottom of your deck and the other into your inkwell facedown and exerted\.?$/i,
+        build: m => ifYouWant(m[1],
+            { type: 'look_and_move', amount: 2, destination: 'inkwell', restDestination: 'top' },
+            { type: 'look_and_move_to_top_or_bottom', amount: 1, source: 'deck' }),
+    },
+    {
+        // Everything Else Is Obsolete
+        pattern: /^look at the top 3 cards of your deck\. Put one into your inkwell facedown and exerted, one on the top of your deck, and one on the bottom of your deck\.?$/i,
+        build: () => [{
+            type: 'look_and_move', amount: 3, picks: [{ amount: 1, destination: 'inkwell' }, { amount: 1, destination: 'top' }], restDestination: 'bottom',
+        }],
+    },
+    {
+        pattern: /^look at the top card of your deck\. Put that card on either the top or the bottom of your deck\.?$/i, // Duchess
+        build: () => [{ type: 'look_and_move_to_top_or_bottom', amount: 1, source: 'deck' }],
     },
     {
         // Kida - Creative Thinker
@@ -192,6 +213,14 @@ export const CARD_BODIES: Body[] = [
     {
         pattern: /^(you may )?exert all cards in your inkwell\.?$/i, // Sulley - Protective Monster
         build: m => [{ type: 'exert_inkwell', target: { type: 'all_inkwell_cards' }, ...(m[1] && { optional: true }) }],
+    },
+    {
+        pattern: /^(you may )?put (?:(?:a|any) card|(all) cards) from your hand into your inkwell facedown( and exerted)?\.?$/i, // Tipo, Fishbone Quill, HeiHei
+        build: m => [{
+            type: 'put_into_inkwell', exerted: !!m[3],
+            target: m[2] ? { type: 'all_cards', filter: { zone: 'hand', mine: true } }
+                : { type: 'chosen_card', filter: { zone: 'hand', mine: true }, ...(m[1] && { upTo: true }) },
+        }],
     },
     {
         // Jiminy Cricket - Ghost of Christmas Past
@@ -501,6 +530,51 @@ export const ABILITY_BODIES: Body[] = [
         build: () => [{ type: 'draw', amount: { type: 'per', each: 1, count: parseCount('opposing character with 0 ¤ or less') } }],
     },
     {
+        pattern: /^look at chosen opponent['’]s hand\.?$/i, // Madam Mim - Nosy Neighbor
+        build: () => [{ type: 'reveal_hand', target: { type: 'chosen_opponent' } }],
+    },
+    {
+        // Minnie Mouse - Urban Visionary
+        pattern: /^you may look at the cards in your inkwell and then you may return one to your hand\. If you do either, exert all cards in your inkwell\.?$/i,
+        build: () => ifYouWant(true, { type: 'return_from_inkwell', chosen: true }, { type: 'exert_inkwell', target: { type: 'all_inkwell_cards' } }),
+    },
+    {
+        // Rapunzel - Outgoing Artist
+        pattern: /^you may choose another character and reveal a character card in your hand\. If they have the same name, draw a card\.?$/i,
+        build: () => [
+            { type: 'choose', target: { type: 'chosen_character', filter: { excludeSelf: true }, upTo: true } },
+            when(outcome('chosen'),
+                { type: 'choose', as: 'revealed', target: mineUpTo('chosen_card', { zone: 'hand', cardType: 'character' }) },
+                when(outcome('revealed', { sameNameAs: 'chosen' }), { type: 'draw', amount: 1 })),
+        ],
+    },
+    {
+        // Merlin's Wand
+        pattern: /^you pay (\d+) ⬡ less for the next card you play with that name this turn\.?$/i,
+        build: m => [{ type: 'cost_reduction', amount: Number(m[1]), target: { type: 'next_card_played', filter: { sameNameAs: 'revealed' } } }],
+    },
+    {
+        // Aurora - Delightful Musician
+        pattern: /^return an? (\w+ card) you played this turn( with cost \d+ or less)? from your discard to your hand\.?$/i,
+        build: m => [{
+            type: 'return_from_discard', destination: 'hand',
+            target: { type: 'chosen_card_in_discard', filter: { ...describeExactly(m[1] + (m[2] ?? '')), mine: true, playedThisTurn: true } },
+        }],
+    },
+    {
+        pattern: /^you may play this card from your discard for free\.?$/i, // The Torn Corner
+        build: () => [{ type: 'play_from_discard', target: { type: 'self' }, free: true, optional: true }],
+    },
+    {
+        // Thomas O'Malley - Savvy Vagabond
+        pattern: /^each player reveals the top card of their deck\. Put the card with the highest cost revealed this way, or each card tied for highest cost, into its player['’]s hand\. Put the rest on the bottom of their players['’] decks\.?$/i,
+        build: () => [
+            { type: 'reveal_top_card', everyone: true },
+            { type: 'put_that_card', step: 'revealed', which: 'highest_cost', destination: 'hand' },
+            { type: 'put_that_card', step: 'revealed', which: 'rest', destination: 'bottom' },
+        ],
+    },
+    {
         // Fred - Giant-Sized
         pattern: /^reveal cards from the top of your deck until you reveal an? (.+?)\. Put that card into your hand and shuffle the rest into your deck\.?$/i,
         build: m => {
@@ -752,10 +826,10 @@ export const ABILITY_BODIES: Body[] = [
         build: () => [{ type: 'play_from_discard', target: { type: 'trigger_card' }, optional: true }],
     },
     {
-        // Bambi - Ethereal Fawn
-        pattern: /^reveal a number of cards from the top of your deck equal to the number of cards under (?:him|her)\. Put all revealed character cards into your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
-        build: () => [{
-            type: 'look_and_move', amount: { type: 'per', each: 1, count: { of: 'cards_under' } }, moveAmount: 'all', reveal: true,
+        // Bambi - Ethereal Fawn, Russell - Finding Adventure
+        pattern: /^reveal (?:a number of cards from the top of your deck equal to the number of cards under (?:him|her)|the top (\d+) cards of your deck)\. Put (?:all )?revealed character cards into your hand\. Put the rest on the bottom of your deck in any order\.?$/i,
+        build: m => [{
+            type: 'look_and_move', amount: m[1] ? Number(m[1]) : { type: 'per', each: 1, count: { of: 'cards_under' } }, moveAmount: 'all', reveal: true,
             filter: { cardType: 'character' }, destination: 'hand', restDestination: 'bottom',
         }],
     },
@@ -768,6 +842,24 @@ export const ABILITY_BODIES: Body[] = [
 
 /** Whole texts of actions. */
 export const ACTION_BODIES: Body[] = [
+    {
+        // Shed Your Weary Load
+        pattern: /^chosen opponent reveals their hand and discards each non-character card revealed this way\.?$/i,
+        build: () => [{ type: 'opponent_reveal_and_discard', filter: { cardType: 'non_character' }, amount: 'all' }],
+    },
+    {
+        // Un Poco Loco
+        pattern: /^choose (\d+) characters of yours\. If one of them is cost (\d+) or less, return both to your hand\.?$/i,
+        build: m => [
+            { type: 'choose', target: { type: 'chosen_character', filter: { mine: true }, count: Number(m[1]) } },
+            when(outcome('chosen', { filter: { maxCost: Number(m[2]) } }), { type: 'return_to_hand', target: { type: 'same_target' } }),
+        ],
+    },
+    {
+        // Remember Me
+        pattern: /^for the rest of this turn, you may play characters from your discard\. If you do, they enter play exerted and you can['’]t play characters with the same name as characters you played this way this turn\.?$/i,
+        build: () => [{ type: 'play_from_discard_permission', filter: { cardType: 'character' }, entersExerted: true, oncePerName: true }],
+    },
     {
         // Do You Want to Build A Snowman? "You" is whoever plays it: the opponent's opponent.
         pattern: /^chosen opponent chooses (YES!) or (NO!): • YES! You gain (\d+) lore\. • NO! They choose a character of theirs and put that card on the bottom of their deck\.?$/i,

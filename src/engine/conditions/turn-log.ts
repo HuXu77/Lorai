@@ -9,15 +9,13 @@
  * Entries hold plain snapshots, not live cards: a character banished this turn must still read as
  * it was when it was banished. The log resets itself when the turn changes.
  */
-import type { GameState, ZoneType } from '../models';
+import { GameState, ZoneType } from '../models';
 import { GameEvent } from '../abilities/events';
 
 /** Log-only entry: a card changed zone (`from` / `to`). Never emitted to listeners. */
 export const CARD_MOVED = 'card_moved';
 
-/**
- * Why a card moved, where the zones alone are ambiguous. 'played': an action goes Hand → Discard
- * just like a discard does, and a permanent put into play was not played. */
+/** Why a card moved, where the zones alone are ambiguous: a permanent put into play was not played. */
 export type MoveReason = 'played';
 
 export interface TurnLogCard {
@@ -110,7 +108,7 @@ export function recordTurnEvent(turnManager: any, event: string, context: any): 
 }
 
 export function recordMove(player: any, card: any, from: ZoneType, to: ZoneType, reason?: MoveReason): void {
-    if (from === to && !reason) return; // an action played from the discard ends up there again
+    if (from === to && !reason) return;
     currentLog(gameOfPlayer.get(player))?.entries.push({
         event: CARD_MOVED, playerId: player.id, card: snapshot(card), from, to, reason,
     });
@@ -164,11 +162,12 @@ export function recordDropsToPlay(turnManager: any, card: any, amount: number): 
 
 /**
  * "If you removed an ink drop to play her / this action": how many, the last time this card was played this
- * turn. 0 if it was free or sung, and once it has moved again: that was another card, by the rules.
+ * turn. 0 if it was free or sung, and once it has moved again: that was another card, by the rules. An action
+ * that is over and goes into the discard has not.
  */
 export function dropsRemovedToPlay(turnManager: any, card: any, eventContext?: object): number {
     const last = turnEntries(turnManager, undefined, eventContext).filter(e => e.card?.instanceId === card?.instanceId
-        && [DROPS_REMOVED_TO_PLAY, CARD_MOVED].includes(e.event)).pop();
+        && [DROPS_REMOVED_TO_PLAY, CARD_MOVED].includes(e.event) && e.from !== ZoneType.Resolving).pop();
     return last?.event === DROPS_REMOVED_TO_PLAY ? last.amount ?? 0 : 0;
 }
 

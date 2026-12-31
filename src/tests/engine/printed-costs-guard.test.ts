@@ -36,6 +36,7 @@ function expected(part: string): ActivationCost | null {
         const type = text.match(/(character|item|action|location) card/)?.[1];
         return { discard: number, ...(type && { discardType: type }) };
     }
+    if (/^reveal \d+ cards with the same name in your hand$/.test(text)) return { revealSameName: number };
     if (/^deal \d+ damage to this/.test(text)) return { damageSelf: number };
     return null;
 }

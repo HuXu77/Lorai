@@ -3341,18 +3341,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Ink from Hand (Winnie the Pooh) - "put a card from your hand into your inkwell"
-    const inkFromHandMatch = text.match(/put (?:a|an) card from your hand into your inkwell/i);
-    if (inkFromHandMatch) {
-        effects.push({
-            type: 'ink_from_hand',
-            amount: 1,
-            facedown: text.match(/facedown/i) ? true : false,
-            optional: text.match(/you may/i) ? true : false
-        });
-        return effects;
-    }
-
     // Put into Inkwell (Tinker Bell - Peter Pan's Ally, Heart of Te Fiti)
     // "put that card into your inkwell facedown and exerted"
     // "Put the top card of your deck into your inkwell facedown and exerted"
@@ -3765,16 +3753,6 @@ export function parseStaticEffects(text: string): any[] {
                     other: true
                 }
             }
-        });
-    }
-
-    // CAMPAIGN: HeiHei - "put all cards from your hand into your inkwell facedown and exerted"
-    if (text.match(/put all cards from your hand into your inkwell facedown and exerted/i)) {
-        effects.push({
-            type: 'ink_from_hand', // Special campaign handling, or generalize
-            target: { type: 'all_cards', filter: { zone: 'hand' } },
-            facedown: true,
-            exerted: true
         });
     }
 

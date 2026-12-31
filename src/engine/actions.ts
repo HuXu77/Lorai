@@ -403,7 +403,7 @@ export class TurnManager {
         for (const top of inPlay) moveEffect(effect, shiftedUnder(top), top);
         // Needed to know when it ends; most handlers leave them out
         effect.sourcePlayerId ??= Object.values(this.game.state.players).find(p =>
-            [p.play, p.play.flatMap(shiftedUnder), p.discard, p.hand, p.inkwell, p.deck].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
+            [p.play, p.play.flatMap(shiftedUnder), p.discard, p.hand, p.inkwell, p.deck, p.resolving ?? []].some(zone => zone.some(c => c.instanceId === effect.sourceCardId)))?.id;
         effect.addedOnTurn ??= this.game.state.turnCount;
         this.game.state.activeEffects.push(effect);
         this.recalculateEffects();

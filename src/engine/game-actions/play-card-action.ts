@@ -48,22 +48,6 @@ export interface PlayOptions {
     shift?: 'may' | 'must';
 }
 
-/**
- * Actions still resolving. The engine puts an action into the discard first, but by the rules it gets
- * there only when it is over: it can't choose itself (We Know the Way would play itself for ever).
- */
-const resolving = new WeakSet<object>();
-export const isResolving = (card: object) => resolving.has(card);
-
-async function resolveActionCard(turnManager: TurnManager, card: CardInstance, player: PlayerState, target?: any, payload?: any) {
-    resolving.add(card);
-    try {
-        await turnManager.abilitySystem.executeActionCard(card, player, target, payload);
-    } finally {
-        resolving.delete(card);
-    }
-}
-
 /** The card a player can play: from their hand, and by an effect from any of their zones or under one of their cards. */
 function findPlayable(player: PlayerState, cardId: string, byEffect?: boolean): CardInstance | undefined {
     const zones = byEffect
@@ -350,7 +334,7 @@ async function handleShift(
 
     spendCostReductions(player, card, true);
 
-    const entersExerted = options?.exerted || (!options?.byEffect && abilitySystem.playFromDiscard(card)?.entersExerted);
+    const entersExerted = playsExerted(turnManager, card, options);
     // Replace target in play
     const targetIndex = player.play.findIndex(c => c.instanceId === shiftTarget.instanceId);
     player.play[targetIndex] = card;
@@ -431,7 +415,7 @@ async function handleSing(
         s.ready = false;
     });
 
-    moveCardToZone(player, card, ZoneType.Discard, 'played');
+    moveCardToZone(player, card, ZoneType.Resolving, 'played');
 
     recordSingers(turnManager, card, singers);
 
@@ -498,8 +482,8 @@ async function handleNormalPlay(
     spendCostReductions(player, card);
 
     // Move card to its destination before resolving targets.
-    const entersExerted = options?.exerted || (!options?.byEffect && turnManager.abilitySystem.playFromDiscard(card)?.entersExerted);
-    const destination = card.type === CardType.Action ? ZoneType.Discard : ZoneType.Play;
+    const entersExerted = playsExerted(turnManager, card, options);
+    const destination = card.type === CardType.Action ? ZoneType.Resolving : ZoneType.Play;
     moveCardToZone(player, card, destination, 'played');
     recordDropsToPlay(turnManager, card, drops);
     // Paid now that the card has left the hand, and before its own abilities listen (a card that was in play before still does)
@@ -517,8 +501,24 @@ async function handleNormalPlay(
     }
 }
 
+/** Does it enter play exerted? What lets the player play it from the discard may say so, and remember its name. */
+function playsExerted(turnManager: TurnManager, card: CardInstance, options?: PlayOptions): boolean {
+    const permission = options?.byEffect ? undefined : turnManager.abilitySystem.playFromDiscard(card);
+    permission?.playedNames?.push(card.name);
+    return !!(options?.exerted || permission?.entersExerted);
+}
+
+/** The action's text happens, and only then does it go into the discard: it can't count or choose itself. */
+async function resolveActionCard(turnManager: TurnManager, card: CardInstance, player: PlayerState, target?: any, payload?: any) {
+    try {
+        await turnManager.abilitySystem.executeActionCard(card, player, target, payload);
+    } finally {
+        if (card.zone === ZoneType.Resolving) moveCardToZone(player, card, ZoneType.Discard);
+    }
+}
+
 /**
- * Handle Action card: Goes to discard, effects resolve
+ * Handle Action card: effects resolve, then it goes to the discard
  */
 async function handleActionCard(
     turnManager: TurnManager,

@@ -5,6 +5,7 @@ export type CostPart =
     /** `self`, or `character` / `item`, or `other_character` / `other_item`: not the card itself. */
     | { type: 'banish'; target: string; amount?: number }
     | { type: 'discard'; amount: number; cardType?: string }
+    | { type: 'reveal_same_name'; amount: number }
     | { type: 'damage_self'; amount: number };
 
 const PARTS: [RegExp, (m: RegExpMatchArray) => CostPart][] = [
@@ -21,6 +22,7 @@ const PARTS: [RegExp, (m: RegExpMatchArray) => CostPart][] = [
     [/^banish chosen (character|item) of yours$/i, m => ({ type: 'banish', target: m[1].toLowerCase() })],
     [/^(?:choose and )?discard (?:an? (?:(\w+) )?card|(\d+) cards)$/i, m =>
         ({ type: 'discard', amount: Number(m[2] ?? 1), ...(m[1] && { cardType: m[1].toLowerCase() }) })],
+    [/^reveal (\d+) cards with the same name in your hand$/i, m => ({ type: 'reveal_same_name', amount: Number(m[1]) })], // Merlin's Wand
     [/^deal (\d+) damage to this character$/i, m => ({ type: 'damage_self', amount: Number(m[1]) })],
 ];
 

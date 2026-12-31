@@ -16,9 +16,10 @@ import { gameOf, MoveReason, recordMove, trackPlayer } from './conditions/turn-l
 const generateId = () => Math.random().toString(36).substring(2, 15);
 
 /** The zone arrays a player holds, paired with the ZoneType each represents. */
-const ZONE_KEYS: [ZoneType, 'deck' | 'hand' | 'play' | 'discard' | 'inkwell'][] = [
+const ZONE_KEYS: [ZoneType, 'deck' | 'hand' | 'play' | 'discard' | 'inkwell' | 'resolving'][] = [
     [ZoneType.Deck, 'deck'], [ZoneType.Hand, 'hand'], [ZoneType.Play, 'play'],
     [ZoneType.Discard, 'discard'], [ZoneType.Inkwell, 'inkwell'],
+    [ZoneType.Resolving, 'resolving'],
 ];
 
 /**
@@ -163,7 +164,7 @@ function relocate(player: any, card: any, to: ZoneType, end: 'push' | 'unshift',
     const stack = takeStack(card, from, to);
     const owner = ownerOf(player, card);
     card.zone = to;
-    owner[key][end](card);
+    (owner[key] ??= [])[end](card);
     recordMove(owner, card, from, to, reason);
     for (const under of stack) relocate(player, under, to, end);
     return wasSomewhere;
@@ -218,6 +219,7 @@ export class PlayerState implements Player {
     play: CardInstance[] = [];
     discard: CardInstance[] = [];
     inkwell: CardInstance[] = [];
+    resolving: CardInstance[] = [];
     inkedThisTurn: boolean = false;
     additionalInks = 0; // granted for this turn
     additionalInksUsed = 0;
@@ -290,6 +292,7 @@ export class PlayerState implements Player {
             case ZoneType.Play: return this.play;
             case ZoneType.Discard: return this.discard;
             case ZoneType.Inkwell: return this.inkwell;
+            case ZoneType.Resolving: return this.resolving;
             default: throw new Error(`Unknown zone: ${zone}`);
         }
     }
