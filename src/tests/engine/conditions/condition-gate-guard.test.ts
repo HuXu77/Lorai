@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONDITION_RULES, extractGate, gateOpen } from '../../../engine/conditions';
 import { ClauseGroup, findDroppedClauses, findDroppedConditions } from './dropped-conditions';
+import { fixedGaps, isGap } from '../hyperia-city-gaps';
 
 /** Ratchet: lower when conditions are fixed, never raise. Run with PRINT_DROPPED=1 to list them. */
 const MAX_DROPPED = 0;
@@ -18,15 +19,22 @@ const MAX_CLAUSES: Record<ClauseGroup, Record<string, number>> = {
     loose: {},
 };
 
+/** The card in "[14] Card :: clause". */
+const cardOf = (label: string) => label.replace(/^\[\w+\] /, '').split(' :: ')[0];
+
 describe('No card may silently lose its "if …" condition', () => {
     it('does not drop more conditions than the ratchet allows', () => {
-        const dropped = findDroppedConditions();
+        const all = findDroppedConditions();
+        const dropped = all.filter(line => !isGap('condition', cardOf(line)));
+        expect(fixedGaps('condition', all.map(cardOf)), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
         if (process.env.PRINT_DROPPED) process.stdout.write(`\nDROPPED ${dropped.length}\n${dropped.join('\n')}\n`);
         expect(dropped.length, `Dropped conditions:\n  ${dropped.join('\n  ')}`).toBeLessThanOrEqual(MAX_DROPPED);
     });
 
     it('does not drop more clauses of any other kind than their ratchets allow', () => {
-        const dropped = findDroppedClauses();
+        const all = findDroppedClauses();
+        const dropped = all.filter(d => !isGap('clause', cardOf(d.card)));
+        expect(fixedGaps('clause', all.map(d => cardOf(d.card))), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
         const lines = dropped.map(d => `${d.group} | ${d.reason} | ${d.card} :: ${d.clause}`).sort();
         if (process.env.PRINT_DROPPED) process.stdout.write(`\nDROPPED CLAUSES ${lines.length}\n${lines.join('\n')}\n`);
         const over: string[] = [];

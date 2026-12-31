@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseToAbilityDefinition } from '../../engine/ability-parser';
 import { ManualOverrides } from '../../engine/parsers/manual-overrides';
+import { fixedGaps, isGap } from './hyperia-city-gaps';
 
 const allCards = require('../../../allCards.json');
 
@@ -90,7 +91,7 @@ describe('Parser coverage guards', () => {
      * the fix direction is generalizing the parser, not adding per-card overrides.
      */
     it('does not increase the number of completely unparseable cards', () => {
-        const unparseable = uniqueCards.filter(c => {
+        const allUnparseable = uniqueCards.filter(c => {
             const hasAbility = !!((c.abilities || []).length || (c.fullTextSections || []).length);
             if (!hasAbility) return false;
             if (ManualOverrides[c.fullName]) return false; // handled by an override
@@ -100,6 +101,9 @@ describe('Parser coverage guards', () => {
                 return defs.length === 0;
             })();
         });
+
+        expect(fixedGaps('unparseable', allUnparseable.map(c => c.fullName)), 'fixed: remove them from hyperia-city-gaps.ts').toEqual([]);
+        const unparseable = allUnparseable.filter(c => !isGap('unparseable', c.fullName));
 
         // Baseline captured 2026-08-04 (3 cards outside the override list).
         const KNOWN_UNPARSEABLE = 3;

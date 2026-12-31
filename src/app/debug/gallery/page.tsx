@@ -6,7 +6,9 @@ import Card from '../../../components/Card';
 
 export default function CardGalleryPage() {
     const [cards, setCards] = useState<any[]>([]);
+    const [sets, setSets] = useState<[code: string, name: string][]>([]);
     const [filter, setFilter] = useState<string>('all');
+    const [setCode, setSetCode] = useState<string>('all');
     const [search, setSearch] = useState<string>('');
     const [page, setPage] = useState(0);
     const pageSize = 50;
@@ -15,7 +17,12 @@ export default function CardGalleryPage() {
         // Client-side: fetch from API or use pre-loaded data
         fetch('/api/cards')
             .then(res => res.json())
-            .then(data => setCards(data))
+            .then(data => {
+                setCards(data.cards);
+                // The file also names sets that have no cards yet
+                const withCards = new Set(data.cards.map((card: any) => card.setCode));
+                setSets(Object.entries<any>(data.sets).filter(([code]) => withCards.has(code)).map(([code, set]) => [code, set.name]));
+            })
             .catch(() => {
                 console.log('Could not load cards from API');
             });
@@ -23,6 +30,7 @@ export default function CardGalleryPage() {
 
     const filteredCards = cards.filter(card => {
         if (filter !== 'all' && card.type !== filter) return false;
+        if (setCode !== 'all' && card.setCode !== setCode) return false;
         if (search && !card.fullName?.toLowerCase().includes(search.toLowerCase())) return false;
         return true;
     });
@@ -48,6 +56,16 @@ export default function CardGalleryPage() {
                     <option value="Action">Actions</option>
                     <option value="Item">Items</option>
                     <option value="Location">Locations</option>
+                </select>
+
+                <select
+                    aria-label="Set"
+                    value={setCode}
+                    onChange={(e) => { setSetCode(e.target.value); setPage(0); }}
+                    className="bg-slate-700 text-white px-4 py-2 rounded"
+                >
+                    <option value="all">All Sets</option>
+                    {sets.map(([code, name]) => <option key={code} value={code}>{code} · {name}</option>)}
                 </select>
 
                 <input

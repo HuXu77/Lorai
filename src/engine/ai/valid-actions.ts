@@ -115,7 +115,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
     // 5. Sing Song
     // Characters with cost >= 3 (or Singer N keyword) can exert to sing songs from hand
-    const songCards = player.hand.filter(card => card.subtypes?.includes('Song') && !isRestricted('play', card));
+    const songCards = restrictedSongs || restrictedActions ? []
+        : player.hand.filter(card => card.subtypes?.includes('Song') && !isRestricted('play', card));
     if (songCards.length > 0) {
         // Find eligible singers: ready, dry characters that can sing
         const eligibleSingers = player.play.filter(character => {
