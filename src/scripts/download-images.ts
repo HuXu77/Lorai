@@ -213,7 +213,8 @@ Options:
             const filename = `${card.number}_${variant}.jpg`;
             const outputPath = path.join(setDir, filename);
 
-            downloads.push({ url, path: outputPath });
+            // A promo can have the number of a normal card of its set, which comes first in the file
+            if (!downloads.some(download => download.path === outputPath)) downloads.push({ url, path: outputPath });
         }
     }
 
