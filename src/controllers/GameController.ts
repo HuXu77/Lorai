@@ -5,6 +5,7 @@ import { TurnManager, ActionType, Phase } from '../engine/actions';
 import { HeuristicBot } from '../ai/heuristic-bot';
 import { playBotTurn } from '../ai/bot-turn';
 import { GameState, CardInstance, ZoneType } from '../engine/models';
+import { payableInk } from '../engine/game-actions/pay-ink';
 import { LogCategory } from '../types/log';
 
 /**
@@ -433,11 +434,10 @@ export class GameController {
     }
 
     /**
-     * Get available ink count
+     * The most ⬡ the player can pay, with ink drops too
      */
     getAvailableInk(): number {
-        const player = this.stateManager.getPlayer(this.player1Id);
-        return player.inkwell.filter(c => c.ready).length;
+        return payableInk(this.stateManager.getPlayer(this.player1Id));
     }
 
     /**

@@ -9,10 +9,10 @@ export interface Payment { ink: number; drops: number }
 /** What the payment is for, shown with the question. */
 export interface PaidFor { card?: CardInstance; abilityName?: string; abilityText?: string }
 
-export const readyInk = (player: PlayerState): number => player.inkwell.filter(card => card.ready).length;
+export const readyInk = (player: Pick<PlayerState, 'inkwell'>): number => player.inkwell.filter(card => card.ready).length;
 
 /** The most ⬡ the player can pay now: with their ready ink, and 1 with each ink drop. */
-export const payableInk = (player: PlayerState): number => readyInk(player) + inkDrops(player);
+export const payableInk = (player: Pick<PlayerState, 'inkwell' | 'inkDrops'>): number => readyInk(player) + inkDrops(player);
 
 /** Every number of ink drops the player can use to pay `amount`, fewest first. Empty if they can't pay it. */
 export function waysToPay(player: PlayerState, amount: number): number[] {
@@ -21,7 +21,10 @@ export function waysToPay(player: PlayerState, amount: number): number[] {
     return Array.from({ length: Math.max(0, most - fewest + 1) }, (_, i) => fewest + i);
 }
 
-/** Pay `amount` ⬡, `drops` of it with ink drops. Whoever calls has it from `waysToPay`. */
+/**
+ * Pay `amount` ⬡, `drops` of it with ink drops. Whoever calls has it from `askDrops` or `waysToPay`.
+ * All is paid before this returns its promise, which is for what removing ink drops triggers.
+ */
 export async function payWith(
     turnManager: TurnManager, player: PlayerState, amount: number, drops: number, source?: CardInstance,
 ): Promise<Payment> {
@@ -32,27 +35,31 @@ export async function payWith(
 }
 
 /**
- * Pay `amount` ⬡. The player is asked how, if there is more than one way. Whoever calls has checked
- * `payableInk`. No answer uses as few ink drops as possible.
+ * How many ink drops the player wants to use to pay `amount` ⬡. They are asked if there is more than one
+ * way, and nothing is paid yet. No answer uses as few as possible.
  */
-export async function payInk(turnManager: TurnManager, player: PlayerState, amount: number, { card, abilityName, abilityText }: PaidFor = {}): Promise<Payment> {
+export async function askDrops(turnManager: TurnManager, player: PlayerState, amount: number, { card, abilityName, abilityText }: PaidFor = {}): Promise<number> {
     const ways = waysToPay(player, amount);
-    let drops = ways[0] ?? 0;
-    if (ways.length > 1) {
-        const response = await turnManager.requestChoice({
-            id: `pay_${Date.now()}`,
-            type: ChoiceType.MODAL_CHOICE,
-            playerId: player.id,
-            prompt: `How do you want to pay ${amount} ⬡?`,
-            options: ways.map(way => ({ id: `drops_${way}`, display: describe({ ink: amount - way, drops: way }), valid: true })),
-            min: 1,
-            max: 1,
-            source: { card, abilityName, abilityText, player },
-            timestamp: Date.now(),
-        });
-        drops = ways.find(way => `drops_${way}` === response?.selectedIds?.[0]) ?? drops;
-    }
-    return payWith(turnManager, player, amount, drops, card);
+    const fewest = ways[0] ?? 0;
+    if (ways.length <= 1) return fewest;
+    const response = await turnManager.requestChoice({
+        id: `pay_${Date.now()}`,
+        type: ChoiceType.MODAL_CHOICE,
+        playerId: player.id,
+        prompt: `How do you want to pay ${amount} ⬡?`,
+        options: ways.map(way => ({ id: `drops_${way}`, display: describe({ ink: amount - way, drops: way }), valid: true })),
+        min: 1,
+        max: 1,
+        source: { card, abilityName, abilityText, player },
+        timestamp: Date.now(),
+    });
+    return ways.find(way => `drops_${way}` === response?.selectedIds?.[0]) ?? fewest;
+}
+
+/** Ask the player how to pay `amount` ⬡, and pay it. Whoever calls has checked `payableInk`. */
+export async function payInk(turnManager: TurnManager, player: PlayerState, amount: number, paidFor: PaidFor = {}): Promise<Payment> {
+    const drops = await askDrops(turnManager, player, amount, paidFor);
+    return payWith(turnManager, player, amount, drops, paidFor.card);
 }
 
 const describe = ({ ink, drops }: Payment): string =>

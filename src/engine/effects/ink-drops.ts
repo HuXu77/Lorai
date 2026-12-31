@@ -7,7 +7,7 @@ import { GameEvent } from '../abilities/events';
  * Ink drops: counters a player has. "You may remove an ink drop to pay 1 ⬡."
  * They don't expire and have no limit. What they pay for is in game-actions/pay-ink.ts.
  */
-export const inkDrops = (player: PlayerState): number => player.inkDrops ?? 0;
+export const inkDrops = (player: Pick<PlayerState, 'inkDrops'>): number => player.inkDrops ?? 0;
 
 /** "Get 2 ink drops." `source` is the card that says so. */
 export async function getInkDrops(turnManager: TurnManager, player: PlayerState, amount: number, source?: CardInstance): Promise<void> {

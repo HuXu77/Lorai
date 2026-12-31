@@ -3,6 +3,7 @@ import { CardLoader } from './engine/card-loader';
 import { GameStateManager } from './engine/state';
 import { TurnManager, ActionType } from './engine/actions';
 import { ZoneType, CardInstance } from './engine/models';
+import { payableInk, readyInk } from './engine/game-actions/pay-ink';
 import { GameLogger } from './engine/logger';
 
 const rl = readline.createInterface({
@@ -112,7 +113,7 @@ async function main() {
                 if (ai.hand.length > 0 && ai.hand[0].inkwell) {
                     await turnManager.resolveAction({ type: ActionType.InkCard, playerId: p2Id, cardId: ai.hand[0].instanceId });
                 }
-                const playable = ai.hand.find(c => c.cost <= ai.inkwell.filter(i => i.ready).length);
+                const playable = ai.hand.find(c => c.cost <= payableInk(ai));
                 if (playable) {
                     await turnManager.resolveAction({ type: ActionType.PlayCard, playerId: p2Id, cardId: playable.instanceId });
                 }
@@ -149,7 +150,7 @@ function renderState(game: GameStateManager, playerId: string) {
 
     console.log('-'.repeat(40));
 
-    console.log(`YOU (${p.name}) | Lore: ${p.lore} | Ink: ${p.inkwell.length} (${p.inkwell.filter(c => c.ready).length} ready)`);
+    console.log(`YOU (${p.name}) | Lore: ${p.lore} | Ink: ${p.inkwell.length} (${readyInk(p)} ready)`);
     console.log(`Play Zone:`);
     p.play.forEach((c, i) => {
         const status = c.ready ? 'READY' : 'EXERTED';

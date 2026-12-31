@@ -10,6 +10,7 @@ import type { CardInstance } from '../models';
 import { matchesFilter } from '../abilities/card-filter';
 import { gateOpen } from '../conditions';
 import { alternativeCost } from '../game-actions/alternative-cost';
+import { payableInk } from '../game-actions/pay-ink';
 
 export interface PlayValidation {
     valid: boolean;
@@ -81,7 +82,7 @@ export function canPlayCard(
     }
 
     if (options.mode === 'normal') {
-        return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
+        return canAffordCard(options.effectiveCost, payableInk(player));
     }
 
     if (options.mode === 'shift') {
@@ -101,7 +102,7 @@ export function canPlayCard(
             return { valid: false, reason: `Not enough cards to discard (need ${discard.amount}, have ${discard.payable.length})` };
         }
 
-        return canAffordCard(options.effectiveCost, readyInkCount(player.inkwell));
+        return canAffordCard(options.effectiveCost, payableInk(player));
     }
 
     if (!card.subtypes?.includes('Song')) {
@@ -133,10 +134,6 @@ export function canPlayCard(
     }
 
     return { valid: true };
-}
-
-function readyInkCount(inkwell: any[] = []): number {
-    return inkwell.filter(ink => ink.ready).length;
 }
 
 function isActionPlayRestricted(player: any, card: any, activeEffects: any[]): boolean {
@@ -393,13 +390,6 @@ export function canSingSong(
     }
 
     return { valid: true };
-}
-
-/**
- * Calculate available ink for a player
- */
-export function getAvailableInk(inkwell: any[]): number {
-    return inkwell.filter(ink => !ink.exerted).length;
 }
 
 /**

@@ -252,7 +252,8 @@ describe('with a condition or a price that was already understood', () => {
         expect(drops()).toEqual([2, 0]);
         g.answer = yes;
         await g.play(khan);
-        expect(g.asked.every(choice => choice.playerId === g.opp.id)).toBe(true);
+        const offers = g.asked.filter(choice => !/How do you want to pay/.test(choice.prompt));
+        expect(offers.every(choice => choice.playerId === g.opp.id)).toBe(true);
         expect([theirs.zone, mine.zone]).toEqual([ZoneType.Discard, ZoneType.Hand]);
         expect(drops()).toEqual([2, 0]);
     });
