@@ -149,6 +149,7 @@ export function hasShift(card: CardInstance): boolean {
 export function hasAbilityKeyword(card: CardInstance, keyword: string): boolean {
     const keywordLower = keyword.toLowerCase();
     const cardAny = card as any;
+    if (card.lostKeywords?.includes(keywordLower)) return false;
 
     // Check direct keywords array (if populated)
     if (cardAny.keywords && Array.isArray(cardAny.keywords)) {

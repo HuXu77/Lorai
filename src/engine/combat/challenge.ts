@@ -51,6 +51,7 @@ function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstanc
 }
 
 function hasKeyword(turnManager: TurnManager, card: CardInstance, wanted: 'rush' | 'evasive' | 'alert' | 'bodyguard'): boolean {
+    if (turnManager.abilitySystem.getLostKeywords(card).includes(wanted)) return false;
     const keywords = turnManager.abilitySystem.getModifiedKeywords(card, turnManager.game.getPlayer(card.ownerId));
     return [...(card.keywords ?? []), ...keywords].some(k => k.toLowerCase() === wanted) // grants are written in either case
         // Written into an ability's effects, which getModifiedKeywords does not read

@@ -1290,7 +1290,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
     // Temporary Stat Buff
     // "⟳ — chosen character gets +1 ◊ this turn."
-    const tempStatMatch = text.match(/⟳(?:,\s*(\d+)\s*⬡)?\s*—\s*chosen character gets ([+-])(\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) this turn/i);
+    const tempStatMatch = text.match(/⟳(?:,\s*(\d+)\s*⬡)?\s*—\s*chosen character gets ([+-])(\d+) (strength|willpower|lore|¤|🛡️|⛉|◊|⬡) this turn(?! for each)/i);
     if (tempStatMatch) {
         const inkCost = tempStatMatch[1] ? parseInt(tempStatMatch[1]) : undefined;
         const sign = tempStatMatch[2];
@@ -1358,7 +1358,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
 
     // Remove all damage
     // "whenever you play a floodborn character, you may remove all damage from chosen character"
-    if (effectText.match(/^(?:you may )?remove all damage from chosen character/i)) {
+    if (effectText.match(/^(?:you may )?remove all damage from chosen character(?!.*for each)/i)) {
         effects.push({
             type: 'heal',
             amount: 99, // All damage

@@ -30,7 +30,7 @@ interface CardTerm {
     qualifiers: Qualifier[];
 }
 
-interface CardPhrase {
+export interface CardPhrase {
     terms: CardTerm[];
     min?: number;
     max?: number;
@@ -168,6 +168,7 @@ function hasKeyword(card: any, keyword: string, turnManager: any): boolean {
             && (e.targetCardId === card.instanceId || e.targetCardIds?.includes(card.instanceId)))
         .map((e: any) => e.keyword ?? e.params?.keyword);
     const wanted = keyword.toLowerCase();
+    if (card.lostKeywords?.includes(wanted)) return false;
     return [...(card.keywords ?? []), ...(card.baseKeywords ?? []), ...(card.keywordAbilities ?? []), ...granted]
         // Numeric keywords carry their value: "Challenger +2", "Singer 5".
         .some(k => String(k ?? '').toLowerCase().replace(/ \+?\d+$/, '') === wanted);
@@ -213,8 +214,13 @@ const opponentsOf = ({ turnManager, player }: GateContext): any[] =>
 /** Do these cards contain what the phrase asks for? */
 export function phraseHolds(cards: any[], { terms, eachTerm, min = 0, max = Infinity }: CardPhrase, ctx: GateContext): boolean {
     if (eachTerm) return terms.every(t => cards.some(c => matchesTerm(c, t, ctx)));
-    const count = cards.filter(c => terms.some(t => matchesTerm(c, t, ctx))).length;
+    const count = countPhrase(cards, { terms }, ctx);
     return count >= min && count <= max;
+}
+
+/** How many of these cards the phrase describes. */
+export function countPhrase(cards: any[], { terms }: CardPhrase, ctx: GateContext): number {
+    return cards.filter(c => terms.some(t => matchesTerm(c, t, ctx))).length;
 }
 
 export const BOARD_RULES: ConditionRule[] = [

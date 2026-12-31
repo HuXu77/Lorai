@@ -632,7 +632,7 @@ export const CONTROL_PATTERNS: TriggerPattern[] = [
         handler: (match, card, text) => {
             const amount = parseInt(match[1]);
             const statSymbol = match[2];
-            const stat = (statSymbol === '◊' || statSymbol === '¤') ? 'lore' : (statSymbol === '⛉' ? 'willpower' : 'strength');
+            const stat = statSymbol === '◊' ? 'lore' : (statSymbol === '⛉' ? 'willpower' : 'strength');
 
             return {
                 id: generateAbilityId(),

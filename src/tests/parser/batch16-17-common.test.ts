@@ -60,7 +60,7 @@ describe('Batches 16-17: More Common Patterns', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).effects[0].type).toBe('gain_lore');
-            expect((abilities[0] as any).effects[0].per).toBe('damaged_opponent_character');
+            expect((abilities[0] as any).effects[0].amount).toMatchObject({ type: 'per', each: 1, count: { who: 'opponent' } });
         });
     });
 });

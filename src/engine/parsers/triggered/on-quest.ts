@@ -292,7 +292,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                 const statSymbol = match[3];
                 const gainedText = match[4];
 
-                const stat = (statSymbol === '◊' || statSymbol === '⛉') ? 'lore'
+                const stat = statSymbol === '◊' ? 'lore'
                     : (statSymbol === '¤' || statSymbol === 'strength') ? 'strength'
                         : 'willpower';
 
@@ -593,8 +593,8 @@ export function getOnQuestPatterns(): TriggerPattern[] {
 
                 const statMap: Record<string, string> = {
                     'strength': 'strength', '¤': 'strength',
-                    'willpower': 'willpower', '◊': 'willpower',
-                    'lore': 'lore', '⛉': 'lore'
+                    'willpower': 'willpower', '⛉': 'willpower',
+                    'lore': 'lore', '◊': 'lore'
                 };
 
                 const stat1 = statMap[statRaw1] || statRaw1;
@@ -772,8 +772,8 @@ export function getOnQuestPatterns(): TriggerPattern[] {
 
                 const statMap: Record<string, string> = {
                     'strength': 'strength', '¤': 'strength',
-                    'willpower': 'willpower', '◊': 'willpower',
-                    'lore': 'lore', '⛉': 'lore'
+                    'willpower': 'willpower', '⛉': 'willpower',
+                    'lore': 'lore', '◊': 'lore'
                 };
 
                 const stat1 = statMap[statRaw1] || statRaw1;
@@ -816,8 +816,8 @@ export function getOnQuestPatterns(): TriggerPattern[] {
 
                 const statMap: Record<string, string> = {
                     'strength': 'strength', '¤': 'strength',
-                    'willpower': 'willpower', '◊': 'willpower',
-                    'lore': 'lore', '⛉': 'lore'
+                    'willpower': 'willpower', '⛉': 'willpower',
+                    'lore': 'lore', '◊': 'lore'
                 };
 
                 const stat = statMap[statRaw] || statRaw;
@@ -990,7 +990,7 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                 const subtype = match[1];
                 const amount = parseInt(match[2]);
                 const statSymbol = match[3];
-                const stat = (statSymbol === '◊' || statSymbol === '¤') ? 'lore' : 'strength';
+                const stat = statSymbol === '◊' ? 'lore' : (statSymbol === '¤' ? 'strength' : 'willpower');
 
                 return {
                     id: generateAbilityId(),

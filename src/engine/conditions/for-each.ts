@@ -1,0 +1,98 @@
+import { matchesFilter } from '../abilities/card-filter';
+import { CardPhrase, countPhrase, parseCardPhrase } from './board';
+import type { GateContext } from './types';
+import type { Outcomes, OutcomeStep } from './outcome';
+
+/**
+ * "… for each other Villain character you have in play": an amount that is counted. The one place that
+ * reads the words after "for each" and the one place that counts them, for lasting effects and
+ * one-time effects alike.
+ */
+export interface PerAmount {
+    type: 'per';
+    /** How much for each one. */
+    each: number;
+    count: Count;
+}
+
+type Count =
+    | { of: 'cards', who: 'you' | 'opponent' | 'anyone', here?: boolean, phrase: CardPhrase }
+    | { of: 'zone', who: 'you' | 'opponent', zone: 'hand' | 'discard' }
+    /** 'self' is this card, 'target' the card the effect is applied to. */
+    | { of: 'damage', on: 'self' | 'target' }
+    | { of: 'cards_under' }
+    | { of: 'ink_types' }
+    | { of: 'outcome', step: OutcomeStep }
+    /** The cards an earlier step was about: "each item card put into your discard this way". */
+    | { of: 'outcome_cards', step: OutcomeStep, cardType: string };
+
+const WHAT_HAPPENED: [RegExp, OutcomeStep][] = [
+    [/^(?:1 )?damage removed this way$/i, 'healed'],
+    [/^damage counter moved this way$/i, 'damage_moved'],
+    [/^1 lore lost this way$/i, 'lore_lost'],
+];
+
+/** The words after "for each". Null when they are not fully understood. */
+export function parseCount(text: string): Count | null {
+    let m: RegExpMatchArray | null;
+    for (const [pattern, step] of WHAT_HAPPENED) if (pattern.test(text)) return { of: 'outcome', step };
+
+    if ((m = text.match(/^(item|character|action|location) card put into your discard this way$/i))) {
+        return { of: 'outcome_cards', step: 'milled', cardType: m[1].toLowerCase() };
+    }
+    if ((m = text.match(/^1 damage on (him|her|this character|them)$/i))) {
+        return { of: 'damage', on: /them/i.test(m[1]) ? 'target' : 'self' };
+    }
+    if (/^cards? under (?:him|her|it|them|this character)$/i.test(text)) return { of: 'cards_under' };
+    if ((m = text.match(/^card in your (hand|discard)$/i))) return { of: 'zone', who: 'you', zone: m[1].toLowerCase() as 'hand' };
+    if (/^card in (?:your )?opponents['’] hands$/i.test(text)) return { of: 'zone', who: 'opponent', zone: 'hand' };
+    if (/^different ink type of characters you have in play$/i.test(text)) return { of: 'ink_types' };
+
+    m = text.match(/^(other |opposing )?(.+?)(?: (you have in play|opponents have in play|in play|you have here|here))?$/i)!;
+    const [, prefix, cards, where] = m;
+    const opposing = /opposing/i.test(prefix ?? '');
+    if (!where && !opposing) return null;
+    const phrase = parseCardPhrase(`${/other/i.test(prefix ?? '') ? 'another' : 'a'} ${cards}`, 'play');
+    if (!phrase) return null;
+    return {
+        of: 'cards', phrase,
+        who: opposing || /^opponents/i.test(where) ? 'opponent' : /^you/i.test(where) ? 'you' : 'anyone',
+        ...(/here$/i.test(where ?? '') && { here: true }),
+    };
+}
+
+export interface CountContext extends GateContext {
+    /** The card the effect is applied to. */
+    target?: any;
+    outcomes?: Outcomes;
+}
+
+function countOf(count: Count, ctx: CountContext): number {
+    const { player, card } = ctx;
+    const players = Object.values(ctx.turnManager.game.state.players) as any[];
+    const of = (who: 'you' | 'opponent' | 'anyone') =>
+        players.filter(p => who === 'anyone' || (p.id === player.id) === (who === 'you'));
+
+    switch (count.of) {
+        case 'cards': {
+            const inPlay = of(count.who).flatMap(p => p.play);
+            return countPhrase(count.here ? inPlay.filter(c => c.locationId === card?.instanceId) : inPlay, count.phrase, ctx);
+        }
+        case 'zone': return of(count.who).reduce((sum, p) => sum + p[count.zone].length, 0);
+        case 'damage': return (count.on === 'self' ? card : ctx.target)?.damage ?? 0;
+        case 'cards_under': return (card?.meta?.cardsUnder ?? card?.cardsUnder ?? []).length;
+        case 'ink_types': {
+            const inks = player.play.filter((c: any) => c.type === 'Character').flatMap((c: any) => String(c.color ?? '').split('-'));
+            return new Set(inks.filter(Boolean)).size;
+        }
+        case 'outcome': return ctx.outcomes?.[count.step]?.amount ?? 0;
+        case 'outcome_cards':
+            return (ctx.outcomes?.[count.step]?.cards ?? []).filter(c => matchesFilter(c, { cardType: count.cardType })).length;
+    }
+}
+
+export const isPerAmount = (amount: any): amount is PerAmount => amount?.type === 'per';
+
+export function perAmount({ each, count }: PerAmount, ctx: CountContext): number {
+    return each * countOf(count, ctx);
+}

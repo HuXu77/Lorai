@@ -17,7 +17,7 @@ export const statModificationPatterns: PatternHandler[] = [
         name: 'location_stat_buff',
         pattern: /^your locations get ([+\-]\d+) (⛉|willpower)/i,
         handle: (text, match) => [{
-            type: 'stat_modification',
+            type: 'modify_stats',
             stat: 'willpower',
             amount: parseInt(match[1]),
             target: { type: 'your_locations' }
@@ -36,15 +36,12 @@ export const statModificationPatterns: PatternHandler[] = [
             const buffStat = match[4];
 
             return [{
-                type: 'stat_modification',
+                type: 'modify_stats',
                 stat: buffStat === '◊' ? 'lore' : buffStat === '¤' ? 'strength' : 'willpower',
                 amount: buffAmount,
                 target: {
                     type: 'your_characters',
-                    filter: {
-                        minStat,
-                        stat: conditionStat === '¤' ? 'strength' : conditionStat === '◊' ? 'lore' : 'willpower'
-                    }
+                    filter: { [conditionStat === '¤' ? 'minStrength' : conditionStat === '◊' ? 'minLore' : 'minWillpower']: minStat }
                 }
             }];
         },
@@ -63,7 +60,7 @@ export const statModificationPatterns: PatternHandler[] = [
                 : (statSymbol === '◊') ? 'lore' : 'willpower';
 
             return [{
-                type: 'stat_modification',
+                type: 'modify_stats',
                 stat,
                 amount,
                 target: {
@@ -73,34 +70,6 @@ export const statModificationPatterns: PatternHandler[] = [
             }];
         },
         priority: 90
-    },
-
-    // "This character gets +1 ◊ for each other Villain character you have in play."
-    {
-        name: 'per_character_scaling',
-        pattern: /^this character gets \+(\d+) ([◊¤]) for each other (.+?) character(?:s)? you have in play/i,
-        handle: (text, match) => [{
-            type: 'modify_stats',
-            stat: match[2] === '◊' ? 'lore' : 'strength',
-            amount: { type: 'per_character', subtype: match[3].toLowerCase(), yours: true, other: true },
-            multiplier: parseInt(match[1]),
-            target: { type: 'self' }
-        }],
-        priority: 85
-    },
-
-    // "This location gets +1 ◊ for each character here."
-    {
-        name: 'location_per_character_scaling',
-        pattern: /^this location gets \+(\d+) ([◊¤]) for each character here/i,
-        handle: (text, match) => [{
-            type: 'modify_stats',
-            stat: match[2] === '◊' ? 'lore' : 'strength',
-            amount: { type: 'per_character_at_location', target: 'self' },
-            multiplier: parseInt(match[1]),
-            target: { type: 'self' }
-        }],
-        priority: 80
     },
 
     // Pronoun gets: "it gets +2 strength this turn"
@@ -275,8 +244,8 @@ export const statModificationPatterns: PatternHandler[] = [
 
             const statMap: Record<string, string> = {
                 'strength': 'strength', '¤': 'strength',
-                'willpower': 'willpower', '◊': 'willpower',
-                'lore': 'lore', '⛉': 'lore'
+                'willpower': 'willpower', '⛉': 'willpower',
+                'lore': 'lore', '◊': 'lore'
             };
 
             return [{

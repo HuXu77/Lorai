@@ -1,5 +1,8 @@
 import { TestHarness } from '../engine-test-utils';
+import { parseCount } from '../../engine/conditions/for-each';
 import { ZoneType } from '../../engine/models';
+
+const OTHER_VILLAINS = { type: 'per', each: 1, count: parseCount('other Villain character you have in play') };
 
 /**
  * Tests for Hades - King of Olympus bug fix:
@@ -36,8 +39,7 @@ describe('Hades - King of Olympus Lore Boost', () => {
                 effects: [{
                     type: 'modify_stats',
                     stat: 'lore',
-                    amount: { type: 'per_character', subtype: 'villain', yours: true, other: true },
-                    multiplier: 1,
+                    amount: OTHER_VILLAINS,
                     target: { type: 'self' }
                 }]
             }]
@@ -116,8 +118,7 @@ describe('Hades - King of Olympus Lore Boost', () => {
                 effects: [{
                     type: 'modify_stats',
                     stat: 'lore',
-                    amount: { type: 'per_character', subtype: 'villain', yours: true, other: true },
-                    multiplier: 1,
+                    amount: OTHER_VILLAINS,
                     target: { type: 'self' }
                 }]
             }]
@@ -185,8 +186,7 @@ describe('Hades - King of Olympus Lore Boost', () => {
                 effects: [{
                     type: 'modify_stats',
                     stat: 'lore',
-                    amount: { type: 'per_character', subtype: 'villain', yours: true, other: true },
-                    multiplier: 1,
+                    amount: OTHER_VILLAINS,
                     target: { type: 'self' }
                 }]
             }]
@@ -211,8 +211,7 @@ describe('Hades - King of Olympus Lore Boost', () => {
                 effects: [{
                     type: 'modify_stats',
                     stat: 'lore',
-                    amount: { type: 'per_character', subtype: 'villain', yours: true, other: true },
-                    multiplier: 1,
+                    amount: OTHER_VILLAINS,
                     target: { type: 'self' }
                 }]
             }]
@@ -256,8 +255,7 @@ describe('Hades - King of Olympus Lore Boost', () => {
                 effects: [{
                     type: 'modify_stats',
                     stat: 'lore',
-                    amount: { type: 'per_character', subtype: 'villain', yours: true, other: true },
-                    multiplier: 1,
+                    amount: OTHER_VILLAINS,
                     target: { type: 'self' }
                 }]
             }]

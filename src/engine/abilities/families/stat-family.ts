@@ -28,7 +28,7 @@ import type { EffectAST, TargetAST } from '../effect-ast';
  */
 function expiry(duration: string | undefined): string {
     const d = duration?.trim() || 'until_end_of_turn';
-    return ['next_turn', 'until_start_of_next_turn', 'next_start_turn'].includes(d) ? 'until_next_turn_start' : d;
+    return ['until_start_of_next_turn', 'next_start_turn'].includes(d) ? 'until_next_turn_start' : d;
 }
 
 export class StatFamilyHandler extends BaseFamilyHandler {
@@ -75,7 +75,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                     sourceCardId: context.card?.instanceId || 'unknown',
                     targetCardIds: losing.map((card: any) => card.instanceId),
                     type: 'modification',
-                    modificationType: 'lose_keyword', // read by EffectExecutor.opponentCannotChoose
+                    modificationType: 'lose_keyword', // read by AbilitySystemManager.getLostKeywords
                     params: { keyword: effect.keyword },
                     duration: expiry(effect.duration),
                     sourcePlayerId: context.player.id,
@@ -230,11 +230,16 @@ export class StatFamilyHandler extends BaseFamilyHandler {
      * Modify stats (strength, willpower, lore, damage)
      */
     private async executeModifyStats(effect: any, context: GameContext): Promise<void> {
-        const value = this.executor?.conditionEvaluator?.evaluateExpression(effect.amount ?? 0, context) ?? effect.amount ?? 0;
-        const amount = effect.negative ? -value : value; // "loses ¤ equal to …"
         const targets = await this.resolveTargets(effect.target, context);
+        const amounts = targets.map(target => {
+            const value: number = effect.amount?.type === 'stat_of_target'
+                ? target[effect.amount.stat] ?? 0 // "+¤ equal to their ⛉"
+                : this.executor?.conditionEvaluator?.evaluateExpression(effect.amount ?? 0, { ...context, target } as any) ?? effect.amount ?? 0;
+            return effect.negative ? -value : value; // "loses ¤ equal to …"
+        });
 
-        targets.forEach(target => {
+        targets.forEach((target, index) => {
+            const amount = amounts[index];
             if (!this.turnManager?.game?.state?.activeEffects) {
                 if (!this.turnManager?.game?.state) return;
                 this.turnManager.game.state.activeEffects = [];
@@ -273,7 +278,7 @@ export class StatFamilyHandler extends BaseFamilyHandler {
 
         if (this.turnManager) {
             const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${amount} for ${targets.length} target(s)${source}`);
+            this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${amounts.join(', ')} for ${targets.length} target(s)${source}`);
         }
     }
 

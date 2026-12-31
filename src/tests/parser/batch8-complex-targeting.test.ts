@@ -34,7 +34,7 @@ describe('Batch 8: Complex Targeting & Edge Cases', () => {
         // Effect 2: Gains Support
         expect(effects[1].type).toBe('grant_keyword'); // Updated from gain_ability
         expect(effects[1].keyword).toBe('Support'); // Updated from ability
-        expect(effects[1].target.type).toBe('chosen_character');
+        expect(effects[1].target.type).toBe('same_target'); // chosen once
     });
 
     // "Exert chosen opposing character. They can't ready at the start of their next turn."

@@ -179,7 +179,7 @@ export const chunk2Overrides: Record<string, any[]> = {
           type: "modify_stats",
           target: { type: "chosen_character" },
           stat: "strength",
-          amount: { type: "attribute_of_target", attribute: "willpower", target: { type: "same_target" } },
+          amount: { type: "stat_of_target", stat: "willpower" },
           duration: "until_end_of_turn"
         } as any
       ]

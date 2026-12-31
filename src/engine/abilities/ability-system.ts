@@ -7,6 +7,7 @@
 
 import { gateOpen, onCardMoved, recordTurnEvent } from '../conditions';
 import { allowsChallengingReady, forbiddenActions, RestrictedAction, restrictsChallenger } from './static-restrictions';
+import { isPerAmount, perAmount } from '../conditions/for-each';
 import { evaluateLegacyCondition, knowsLegacyCondition, legacyConditionsHold } from '../conditions/legacy';
 import { whileResolving } from '../combat/lethal-damage';
 import { costReductionCovers } from '../cost-reductions';
@@ -250,11 +251,34 @@ export class AbilitySystemManager {
         }
         for (const [card, abilities] of sources) {
             for (const ability of abilities) {
+                if (this.hasLostAbility(card, ability)) continue;
                 for (const effect of ability.effects ?? []) {
                     if (wanted(effect) && this.staticApplies(ability, effect, card, subject)) yield [card, effect];
                 }
             }
         }
+    }
+
+    /** "Your Gargoyle characters lose the Stone by Day ability." (Angela - Night Warrior) */
+    private hasLostAbility(card: any, ability: any): boolean {
+        const name = ability.abilityName?.toLowerCase();
+        return !!name && [...this.staticAbilities].some(([source, abilities]) => source.zone === ZoneType.Play
+            && abilities.some(a => a.effects?.some((e: any) => e.type === 'lose_ability'
+                && e.abilityName?.toLowerCase() === name && this.staticEffectTargets(card, e.target, source))));
+    }
+
+    /**
+     * Keywords this card has lost, in lower case: "loses Reckless this turn", "lose Evasive and can't
+     * gain Evasive". Everything that asks whether a card has a keyword goes by it.
+     */
+    getLostKeywords(card: any): string[] {
+        const lost = ((this.turnManager.game?.state?.activeEffects ?? []) as any[])
+            .filter(e => e.modificationType === 'lose_keyword' && e.targetCardIds?.includes(card.instanceId))
+            .map(e => e.params.keyword);
+        for (const [source, effect] of this.activeStaticEffects(e => e.type === 'ability_loss')) {
+            if (this.staticEffectTargets(card, effect.target, source)) lost.push(effect.ability);
+        }
+        return lost.map(keyword => keyword.toLowerCase());
     }
 
     /**
@@ -1126,7 +1150,7 @@ export class AbilitySystemManager {
                     // Check if ability grants Resist
                     let amount = 0;
                     if (effect.type === 'grant_keyword' && effect.keyword?.toLowerCase() === 'resist') {
-                        amount = effect.amount || 0;
+                        amount = this.staticAmount(effect.amount ?? 0, sourceCard);
                     } else if (effect.type === 'keyword' && effect.keyword?.toLowerCase() === 'resist') {
                         amount = effect.keywordValueNumber || 0;
                     }
@@ -1241,6 +1265,9 @@ export class AbilitySystemManager {
                     continue; // Skip to next ability
                 }
 
+                // "When you play this character, chosen character gains Rush" is not a keyword this card has
+                if (ability.type && ability.type !== 'static') continue;
+
                 // BACKWARDS COMPATIBILITY: Handle ability-level keyword field
                 if (ability.keyword && ability.type === 'static') {
                     if (sourceCard.instanceId === card.instanceId) {
@@ -1319,7 +1346,8 @@ export class AbilitySystemManager {
             }
         }
 
-        return Array.from(keywords);
+        const lost = this.getLostKeywords(card);
+        return Array.from(keywords).filter(k => !lost.includes(k.toLowerCase()));
     }
 
     /**
@@ -1435,16 +1463,6 @@ export class AbilitySystemManager {
         if (filter.mine === true && !sameOwner) return false;
         if ((filter.opponent === true || filter.opposing === true) && sameOwner) return false;
 
-        // Subtype list ("Prince, Princess, King, and Queen"). cardMatchesFilter only
-        // understands the singular `subtype`, so the array form is handled here.
-        if (Array.isArray(filter.subtypes) && filter.subtypes.length > 0) {
-            const cardSubtypes = (card.subtypes || []).map((s: string) => s.toLowerCase());
-            const matches = filter.subtypes.some(
-                (s: string) => cardSubtypes.includes(String(s).toLowerCase())
-            );
-            if (!matches) return false;
-        }
-
         return this.cardMatchesFilter(card, filter, ctxOf(sourceCard));
     }
 
@@ -1496,6 +1514,13 @@ export class AbilitySystemManager {
         return false;
     }
 
+    /** The amount of a continuous effect, which may be counted: "+1 ◊ for each item you have in play". */
+    staticAmount(amount: any, sourceCard: any): number {
+        if (typeof amount === 'number') return amount;
+        const player = this.turnManager?.game?.state?.players?.[sourceCard?.ownerId];
+        return isPerAmount(amount) && player ? perAmount(amount, { turnManager: this.turnManager, player, card: sourceCard }) : 0;
+    }
+
     /**
      * Get stat modification amount from effect
      * @param effect The effect to evaluate
@@ -1508,59 +1533,7 @@ export class AbilitySystemManager {
             return effect.modifiers[stat];
         }
 
-        // Check if effect specifies this stat
-        if (effect.stat === stat && effect.amount !== undefined) {
-            // Handle dynamic per_character amount (e.g., Hades - King of Olympus)
-            // "This character gets +1 ◊ for each other Villain character you have in play."
-            if (typeof effect.amount === 'object') {
-                if (effect.amount.type === 'cards_in_opponents_hands') {
-                    if (!sourceCard || !this.turnManager?.game?.state) return 0;
-
-                    const multiplier = effect.multiplier || 1;
-                    const opponents = Object.values(this.turnManager.game.state.players).filter((p: any) => p.id !== sourceCard.ownerId);
-
-                    let totalCards = 0;
-                    opponents.forEach((opponent: any) => {
-                        totalCards += opponent.hand.length;
-                    });
-
-                    return totalCards * multiplier;
-                }
-
-                if (effect.amount.type === 'per_character') {
-                    const multiplier = effect.multiplier || 1;
-                    const subtype = effect.amount.subtype;
-                    const yours = effect.amount.yours !== false; // default true
-                    const other = effect.amount.other !== false; // default true - exclude self
-
-                    // Count matching characters in play
-                    if (!sourceCard || !this.turnManager?.game?.state) return 0;
-
-                    const ownerId = sourceCard.ownerId;
-                    let count = 0;
-
-                    for (const [playerId, player] of Object.entries(this.turnManager.game.state.players)) {
-                        if (yours && playerId === ownerId) {
-                            const playerState = player as any;
-                            for (const card of playerState.play || []) {
-                                if (card.type !== 'Character') continue;
-                                // Skip self if 'other' is true
-                                if (other && card.instanceId === sourceCard.instanceId) continue;
-                                // Check subtype match (classifications include subtype)
-                                const classifications = (card.classifications || []).map((c: string) => c.toLowerCase());
-                                if (subtype && !classifications.includes(subtype.toLowerCase())) continue;
-                                count++;
-                            }
-                        }
-                    }
-
-                    return count * multiplier;
-                }
-            }
-
-            // Static numeric amount
-            return effect.amount;
-        }
+        if (effect.stat === stat && effect.amount !== undefined) return this.staticAmount(effect.amount, sourceCard);
 
         // No modification for this stat
         return 0;

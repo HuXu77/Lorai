@@ -36,7 +36,7 @@ describe('Batch 24: Quest Triggers & Item Costs', () => {
             expect((abilities[0] as any).type).toBe('triggered');
             expect((abilities[0] as any).event).toBe('card_quested');
             expect((abilities[0] as any).effects[0].type).toBe('grant_keyword');
-            expect((abilities[0] as any).effects[0].keyword).toBe('evasive');
+            expect((abilities[0] as any).effects[0].keyword).toBe('Evasive');
             expect((abilities[0] as any).effects[0].target.type).toBe('all_characters');
             expect((abilities[0] as any).effects[0].target.filter.mine).toBe(true);
         });

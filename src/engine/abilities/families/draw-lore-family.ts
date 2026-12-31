@@ -1,5 +1,6 @@
 import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
+import { recordOutcome } from '../../conditions/outcome';
 import { drawCard } from '../../state';
 
 /**
@@ -216,12 +217,16 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 const lore = this.loreAmount(effect, context);
                 const amount = typeof lore === 'number' ? lore : await lore;
                 const targets = await this.resolveTargets(effect.target, context);
+                let lost = 0;
                 targets.forEach((target: any) => {
                     if (target.lore !== undefined && !this.turnManager.abilitySystem?.isRestricted?.('lose_lore', target)) {
+                        const before = target.lore;
                         target.lore = Math.max(0, target.lore - amount);
+                        lost += before - target.lore;
                         this.turnManager.logger.info(`[DrawLore] ${target.name} lost ${amount} lore (Total: ${target.lore})`);
                     }
                 });
+                recordOutcome(context, 'lore_lost', [], lost); // "for each 1 lore lost this way"
                 break;
             }
 

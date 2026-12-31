@@ -44,7 +44,7 @@ describe('Phase 1: Chosen Character Pattern', () => {
                 target: expect.objectContaining({ type: 'chosen_character' }),
                 stat: 'strength',
                 amount: -2,
-                duration: 'this_turn'
+                duration: 'turn'
             });
         });
 

@@ -11,11 +11,12 @@ import { describeUnknownKeys, matchesFilter } from '../abilities/card-filter';
  * ran recorded nothing, so the condition is unmet.
  */
 export type OutcomeStep =
-    'chosen' | 'healed' | 'banished' | 'discarded' | 'returned' | 'revealed' | 'moved' | 'milled' | 'played';
+    'chosen' | 'healed' | 'banished' | 'discarded' | 'returned' | 'revealed' | 'moved' | 'milled' | 'played'
+    | 'lore_lost' | 'damage_moved';
 
 export interface Outcome {
     cards: any[];
-    /** How much it did: damage removed for 'healed', otherwise the number of cards. */
+    /** How much it did: the damage or lore where the step is about that, otherwise the number of cards. */
     amount: number;
     /** Which of the cards had a card under them at that moment: a banish scatters them. */
     hadCardUnder: Set<string>;

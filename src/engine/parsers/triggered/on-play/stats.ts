@@ -89,7 +89,7 @@ export const STATS_PATTERNS: TriggerPattern[] = [
         handler: (match, card, text) => {
             const amount = parseInt(match[1]);
             const statSymbol = match[2];
-            const stat = (statSymbol === '◊' || statSymbol === '¤') ? 'lore' : (statSymbol === '⛉' ? 'willpower' : 'strength');
+            const stat = statSymbol === '◊' ? 'lore' : (statSymbol === '⛉' ? 'willpower' : 'strength');
 
             return {
                 id: generateAbilityId(),
@@ -298,8 +298,8 @@ export const STATS_PATTERNS: TriggerPattern[] = [
             const statRaw = match[2].toLowerCase();
             const statMap: Record<string, string> = {
                 'strength': 'strength', '¤': 'strength',
-                'willpower': 'willpower', '◊': 'willpower',
-                'lore': 'lore', '⛉': 'lore'
+                'willpower': 'willpower', '⛉': 'willpower',
+                'lore': 'lore', '◊': 'lore'
             };
             const stat = statMap[statRaw] || statRaw;
             const duration = text.includes('until the start of your next turn') ? 'until_start_of_next_turn' : 'this_turn';
@@ -393,8 +393,8 @@ export const STATS_PATTERNS: TriggerPattern[] = [
             const statRaw = match[3].toLowerCase();
             const statMap: Record<string, string> = {
                 'strength': 'strength', '¤': 'strength',
-                'willpower': 'willpower', '◊': 'willpower',
-                'lore': 'lore', '⛉': 'lore'
+                'willpower': 'willpower', '⛉': 'willpower',
+                'lore': 'lore', '◊': 'lore'
             };
             const stat = statMap[statRaw] || 'strength';
             const duration = text.includes('until the start of your next turn') ? 'until_start_of_next_turn' : 'this_turn';

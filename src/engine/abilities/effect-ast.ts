@@ -6,12 +6,14 @@
  */
 
 import { GameEvent } from './events';
+import type { PerAmount } from '../conditions/for-each';
 import type { OutcomeCondition, OutcomeFilter, OutcomeStep } from '../conditions/outcome';
 
 /**
  * Expression - dynamic values
  */
 export type Expression =
+    | PerAmount // "1 lore for each …"
     // "2 damage for each action card discarded this way"
     | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore' }
     | { type: 'outcome_count', step: OutcomeStep, filter: OutcomeFilter, multiplier?: number }

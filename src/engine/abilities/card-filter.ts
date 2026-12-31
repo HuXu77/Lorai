@@ -62,9 +62,13 @@ function lower(v: unknown): string {
     return String(v ?? '').toLowerCase();
 }
 
-/** A card's subtypes, from either field. Engine paths populate one or the other. */
+/**
+ * A card's subtypes, from either field. Engine paths populate one or the other. Its ink types count
+ * too: the parsers read "your other Ruby characters" like "your other Villain characters", and no
+ * classification has the name of an ink.
+ */
 function subtypesOf(card: any): string[] {
-    return [...(card?.subtypes ?? []), ...(card?.classifications ?? [])].map(lower);
+    return [...(card?.subtypes ?? []), ...(card?.classifications ?? []), ...String(card?.color ?? '').split('-')].map(lower);
 }
 
 /**
@@ -165,7 +169,7 @@ export function matchesFilter(
             ...(card.baseKeywords ?? []),
             ...(card.keywordAbilities ?? []),
         ].map(lower);
-        if (!have.includes(lower(wantedKeyword))) return false;
+        if (!have.includes(lower(wantedKeyword)) || card.lostKeywords?.includes(lower(wantedKeyword))) return false;
     }
 
     // ---- subtypes (array form: card must have at least one) --------------------
