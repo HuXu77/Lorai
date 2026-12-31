@@ -4,7 +4,7 @@ import { LOCATION_RULES } from './location';
 import { TURN_HISTORY_RULES } from './turn-history';
 
 export type { ConditionRule, GateCondition, GateContext } from './types';
-export { recordDamage, recordSingers, recordTurnEvent, singersOf, turnEntries } from './turn-log';
+export { onCardMoved, recordDamage, recordSingers, recordTurnEvent, singersOf, turnEntries } from './turn-log';
 
 /** "unless you have a character named Chip in play": holds while the clause inside does not. */
 const UNLESS_RULE: ConditionRule = {

@@ -1626,7 +1626,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     // Diablo - Devoted Herald
     // "During each opponent's turn, whenever they draw a card while this character is exerted, you may draw a card."
     {
-        pattern: /^during each opponent's turn, whenever they draw a card while this character is exerted, you may draw a card/i,
+        pattern: /^whenever they draw a card while this character is exerted, you may draw a card/i,
         handler: (match: RegExpMatchArray, card: any, text: string) => {
             return {
                 id: generateAbilityId(),
@@ -2109,56 +2109,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                         subtype,
                         fromZone: 'discard',
                         mine: true
-                    },
-                    effects,
-                    rawText: text
-                } as any;
-            }
-            return null;
-        }
-    },
-
-    // Mittens: "Once during your turn, whenever a card is put into your inkwell..."
-    {
-        pattern: /^once during your turn, whenever a card is put into your inkwell, (.+)/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const effectText = match[1];
-            const effects = parseStaticEffects(effectText);
-
-            if (effects.length > 0) {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_INKED,
-                    frequency: 'once_per_turn',
-                    triggerFilter: {
-                        mine: true
-                    },
-                    effects,
-                    rawText: text
-                } as any;
-            }
-            return null;
-        }
-    },
-
-    // Pepa Madrigal / Isabela Madrigal: "Whenever (one of/one or more) your character(s) sings a song..."
-    {
-        pattern: /^whenever (?:one (?:of |or more (?:of )?)|(?:your ))?your characters? sings? a song, (.+)/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            const effectText = match[1];
-            const effects = parseStaticEffects(effectText);
-
-            if (effects.length > 0) {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_PLAYED,  // Using generic event; executor can filter for song cards
-                    triggerFilter: {
-                        mine: true,
-                        isSong: true
                     },
                     effects,
                     rawText: text

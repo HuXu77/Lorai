@@ -63,34 +63,20 @@ export function getOnQuestPatterns(): TriggerPattern[] {
         // Aladdin - Vigilant Guard: "Whenever one of your Ally characters quests, you may remove up to 2 damage from this character."
         // Daisy Duck - Sapphire Champion: "Whenever one of your other Sapphire characters quests, ..."
         {
-            pattern: /^whenever one of your (?:other )?(.+?) characters quests, (.+)/i,
+            pattern: /^whenever one of your (other )?(.+?) characters quests, (.+)/i,
             handler: (match, card, text) => {
-                const filterText = match[1];
-                const effectText = match[2];
+                const effectText = match[3];
                 const effects = parseStaticEffects(effectText);
 
-                let filter: any = { mine: true };
-
-                // Parse filter text (e.g. "Ally", "Sapphire", "other Sapphire")
-                if (text.toLowerCase().includes('other')) {
-                    filter.other = true;
-                }
-
-                const subtypeMatch = filterText.match(/(Ally|Sapphire|Emerald|Ruby|Steel|Amethyst|Amber)/i);
-                if (subtypeMatch) {
-                    // If it's a color, we might need to handle it differently if the system distinguishes
-                    // but 'subtype' often covers classifications. 
-                    // Actually, colors are usually top-level properties.
-                    const val = subtypeMatch[1];
-                    if (['Sapphire', 'Emerald', 'Ruby', 'Steel', 'Amethyst', 'Amber'].includes(val)) {
-                        filter.color = val;
-                    } else {
-                        filter.subtype = val; // e.g. "Ally"
-                    }
-                }
+                const filter: any = { mine: true };
+                const kind = match[2];
+                if (match[1] || kind === 'other') filter.other = true;
+                // A colour is not a subtype; the event bus compares it with the card's ink.
+                if (/^(?:Sapphire|Emerald|Ruby|Steel|Amethyst|Amber)$/i.test(kind)) filter.color = kind;
+                else if (kind !== 'other') filter.subtype = kind;
 
                 if (effects.length > 0) {
-                    if (match[2].match(/^you may/i)) {
+                    if (effectText.match(/^you may/i)) {
                         effects.forEach(e => e.optional = true);
                     }
 

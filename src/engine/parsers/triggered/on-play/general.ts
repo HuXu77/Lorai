@@ -97,10 +97,11 @@ export const GENERAL_PATTERNS: TriggerPattern[] = [
     },
     // Whenever you play X, do Y (Generic Trigger)
     {
-        pattern: /Whenever you play (?:an?|another) (character|action|item|song), (.+)$/i,
+        pattern: /Whenever you play (an?|another) (character|action|item|song), (.+)$/i,
         handler: (match, card, text) => {
-            const triggerType = match[1].toLowerCase();
-            const effectText = match[2];
+            const isAnother = match[1].toLowerCase() === 'another';
+            const triggerType = match[2].toLowerCase();
+            const effectText = match[3];
             const effects = parseStaticEffects(effectText);
 
             if (effects.length > 0) {
@@ -109,7 +110,7 @@ export const GENERAL_PATTERNS: TriggerPattern[] = [
                     cardId: card.id.toString(),
                     type: 'triggered',
                     event: GameEvent.CARD_PLAYED,
-                    triggerFilter: { type: triggerType, mine: true },
+                    triggerFilter: { type: triggerType, mine: true, ...(isAnother && { excludeSelf: true }) },
                     effects,
                     rawText: text
                 } as any;

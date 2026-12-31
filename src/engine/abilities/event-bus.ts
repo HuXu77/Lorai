@@ -9,7 +9,8 @@
 import { GameEvent, EventContext, AbilityListener } from './events';
 import { AbilityDefinition, TriggeredAbility } from './types';
 import { matchesFilter } from './card-filter';
-import { evaluateLegacyCondition, LegacyContext } from '../conditions/legacy';
+import { evaluateLegacyCondition, LegacyContext, legacyConditionsHold } from '../conditions/legacy';
+import { gateOpen, singersOf, turnEntries } from '../conditions';
 
 export class EventBus {
     private listeners: Map<GameEvent, Set<AbilityListener>> = new Map();
@@ -40,6 +41,8 @@ export class EventBus {
                 if (context.event !== triggeredAbility.event) {
                     return false;
                 }
+
+                if (!isListening(this.card, context, triggeredAbility.rawText)) return false;
 
                 // Check trigger filter
                 if (triggeredAbility.triggerFilter) {
@@ -96,6 +99,19 @@ export class EventBus {
                         const isMine = context.player.id === this.card.ownerId;
                         if (filter.player === 'opponent' && isMine) return false;
                         if (filter.player === 'self' && !isMine) return false;
+                    }
+
+                    // "Whenever YOU remove damage": whose effect it was, where the event says.
+                    if (filter.by === 'self' && context.byPlayerId && context.byPlayerId !== this.card.ownerId) return false;
+
+                    if (!sourceMatches(filter.source, context, this.card)) return false;
+                    if (!targetMatches(filter, context, this.card)) return false;
+
+                    if (filter.exerted && (context.card?.ready ?? true)) return false;
+
+                    if (filter.oncePerSong) {
+                        const [first] = singersOf({ game: context.gameState }, context.songCard);
+                        if (first && first !== context.card?.instanceId) return false;
                     }
 
                     // "Whenever an opponent draws a card DURING THEIR TURN" (Ink Amplifier).
@@ -164,8 +180,20 @@ export class EventBus {
                         destination: _destination,
                         sourceType: _sourceType,
                         destinationType: _destinationType,
+                        or: _or,
+                        by: _by,
+                        exerted: _exerted,
+                        oncePerSong: _oncePerSong,
+                        targetDamaged: _targetDamaged,
+                        color,
                         ...cardFilter
                     } = filter;
+                    // "Your other Emerald characters": some patterns call the ink a subtype.
+                    const ink = color ?? (INKS.has(cardFilter.subtype) ? cardFilter.subtype : undefined);
+                    if (ink) {
+                        if (!String(context.card?.color ?? '').split('-').includes(ink)) return false;
+                        if (cardFilter.subtype === ink) delete cardFilter.subtype;
+                    }
                     if (Object.keys(cardFilter).length > 0 && !matchesFilter(
                         context.card,
                         cardFilter,
@@ -246,91 +274,34 @@ export class EventBus {
                         return false;
                     }
 
-                    // "Whenever this character sings a song" belongs only to the singer,
-                    // not every card with a singing trigger already on the board.
-                    if (triggeredAbility.event === GameEvent.CARD_SINGS_SONG &&
-                        rawText.match(/whenever this character sings a song/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
+                    // "Whenever this character …", "When he …": the event's card has to be this one.
+                    if (SELF_TRIGGER.test(rawText) && !NOT_ABOUT_A_CARD.has(triggeredAbility.event)
+                        && eventSourceCard !== this.card) {
+                        return false;
                     }
 
-                    // "Whenever this character quests" - only trigger when THIS card quests
-                    if (triggeredAbility.event === GameEvent.CARD_QUESTED &&
-                        rawText.match(/whenever (this character|he|she|they) quests?/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
+                    // "Whenever you put a card under THIS character" (Simba, Mulan): the event's card
+                    // is the host. "Whenever you ready this character" (Pinocchio).
+                    if ((triggeredAbility.event === GameEvent.CARD_PUT_UNDER || triggeredAbility.event === GameEvent.CARD_READIED)
+                        && /(?:put a card under|you ready) this character/.test(rawText)
+                        && eventSourceCard !== this.card) {
+                        return false;
                     }
 
-                    // "When this character is banished" - only trigger when THIS card is banished
-                    if (triggeredAbility.event === GameEvent.CARD_BANISHED &&
-                        rawText.match(/when this (character|card|item) is banished/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
+                    // CARD_ENTERS_PLAY without a filter is "when THIS character enters play" (Lord
+                    // Macintosh, Lord Dingwall). It fires as each permanent enters.
+                    if (triggeredAbility.event === GameEvent.CARD_ENTERS_PLAY && !triggeredAbility.triggerFilter
+                        && eventSourceCard !== this.card) {
+                        return false;
                     }
+                }
 
-                    // "When this character is challenged" - only trigger when THIS card is challenged
-                    if (triggeredAbility.event === GameEvent.CARD_CHALLENGED &&
-                        rawText.match(/when this (character|card) is challenged/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
-
-                    // "When this character leaves play" - only trigger when THIS card leaves
-                    if (triggeredAbility.event === GameEvent.CARD_LEAVES_PLAY &&
-                        rawText.match(/when (this character|he|she|they|it) leaves play/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
-
-                    // "When this character moves to a location" - only the character that moved
-                    // (Peter Pan, Cubby). NOTE: a location's "when you move a character HERE"
-                    // (Sugar Rush) does not match this and is gated by destination:'self' above.
-                    if (triggeredAbility.event === GameEvent.CARD_MOVED_TO_LOCATION &&
-                        rawText.match(/(whenever|when) (this character|he|she|they) moves? to a location/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
-
-                    // "Whenever you put a card under THIS character" (Simba, Mulan) - only the
-                    // host. The event's subject (card/sourceCard) is the host card.
-                    if (triggeredAbility.event === GameEvent.CARD_PUT_UNDER &&
-                        rawText.match(/put a card under this character/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
-
-                    // CARD_ENTERS_PLAY is inherently a "when THIS character enters play" self
-                    // trigger (Lord Macintosh, Lord Dingwall). It fires as each permanent enters,
-                    // so only the entering card's own listener may respond.
-                    if (triggeredAbility.event === GameEvent.CARD_ENTERS_PLAY) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
-
-                    // "When this character deals damage" - only trigger when THIS card deals damage
-                    if (triggeredAbility.event === GameEvent.CARD_DEALS_DAMAGE &&
-                        rawText.match(/whenever (this character|he|she|they) deals damage/)) {
-                        // sourceCard is the dealer
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
-
-                    // "When this character is dealt damage" - only trigger when THIS card takes damage
-                    if ((triggeredAbility.event === GameEvent.CARD_DAMAGED || triggeredAbility.event === GameEvent.CHARACTER_DAMAGED) &&
-                        rawText.match(/whenever (this character|he|she|they) is dealt damage/)) {
-                        if (eventSourceCard !== this.card) {
-                            return false;
-                        }
-                    }
+                // One event covers a character banished in a challenge from either side of it. Only the
+                // active player's characters challenge, so on its owner's turn it was the challenger.
+                if (triggeredAbility.event === GameEvent.CHARACTER_CHALLENGED_AND_BANISHED) {
+                    const wasChallenger = context.card?.ownerId === context.gameState?.state?.turnPlayerId;
+                    const wording = (triggeredAbility.rawText || '').match(/\bis challenged and banished|\bchallenges and is banished/i)?.[0];
+                    if (wording && wasChallenger !== /^challenges/i.test(wording)) return false;
                 }
 
                 // Check conditions
@@ -382,7 +353,7 @@ export class EventBus {
         const triggered: AbilityListener[] = [];
 
         for (const listener of listeners) {
-            const should = listener.shouldTrigger(fullContext);
+            const should = listener.shouldTrigger(fullContext) && this.mayTriggerAgain(listener, fullContext);
             console.log(`[DEBUG-EVENTBUS] Listener card=${listener.card?.name}, ability=${listener.ability?.rawText?.substring(0, 30)}..., shouldTrigger=${should}`);
             if (should) {
                 triggered.push(listener);
@@ -390,6 +361,29 @@ export class EventBus {
         }
         console.log(`[DEBUG-EVENTBUS] Returning ${triggered.length} triggered abilities`);
         return triggered;
+    }
+
+    /** The turn, and the song if there was one, in which each "Once during your turn" ability last triggered. */
+    private lastTriggered = new WeakMap<AbilityListener, { turn: number; song?: any }>();
+
+    /**
+     * "Once during your turn, whenever …": the first time counts, whether or not an optional effect is
+     * then declined. A time its "if …" clause was not met does not.
+     */
+    private mayTriggerAgain(listener: AbilityListener, context: EventContext): boolean {
+        const turn = context.gameState?.state?.turnCount;
+        if (!listener.ability.oncePerTurn || turn === undefined) return true;
+        const ctx = conditionContext(context, listener.card);
+        if (!gateOpen(listener.ability.gate, ctx) || !legacyConditionsHold(listener.ability, ctx)) return false;
+
+        const last = this.lastTriggered.get(listener);
+        if (last && last.turn === turn) {
+            // Alma Madrigal - Accepting Grandmother readies everyone who sang the one song, and the
+            // event comes once for each of them.
+            return !!last.song && last.song === context.songCard && /one or more of your/i.test(listener.ability.rawText);
+        }
+        this.lastTriggered.set(listener, { turn, song: context.songCard });
+        return true;
     }
 
     /**
@@ -406,6 +400,56 @@ export class EventBus {
         });
         return all;
     }
+}
+
+const INKS = new Set(['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel']);
+
+/** Triggers about the ability's own card, wherever they stand in the text. */
+const SELF_TRIGGER = /\bwhen(?:ever)? (?:this (?:character|item|location|card)|he|she|they|it) (?!or\b)/;
+
+/** Events whose card is not the one the trigger names. */
+const NOT_ABOUT_A_CARD = new Set<string>([GameEvent.CARD_PLAYED, GameEvent.CARD_DRAWN, GameEvent.CARD_DISCARDED]);
+
+/**
+ * Abilities work only while their card is in play, except for what happens to the card itself: "When
+ * this character is banished" is noticed once it is already in the discard. An ability that names
+ * another place, "if this card is in your discard" (Lilo - Escape Artist), checks that itself.
+ */
+function isListening(card: any, context: EventContext, rawText = ''): boolean {
+    if (/\bthis card is in your\b/i.test(rawText)) return true;
+    const inPlay = !card.zone || String(card.zone).toLowerCase() === 'play';
+    return inPlay || (context.sourceCard ?? context.card) === card || context.card === card;
+}
+
+/** The damage a character had when the challenge began. The event for it comes after the damage is dealt. */
+function damageBefore(card: any, context: EventContext): number {
+    if (context.event !== GameEvent.CARD_CHALLENGES) return card?.damage ?? 0;
+    const start = turnEntries({ game: context.gameState }, GameEvent.CARD_CHALLENGED).pop();
+    return [start?.card, start?.challenger].find(c => c?.instanceId === card?.instanceId)?.damage ?? card?.damage ?? 0;
+}
+
+function describes(filter: any, card: any, context: EventContext, listener: any): boolean {
+    const { damaged, stat, value, operator, source, ...rest } = filter;
+    if (source === true) return card === listener;
+    if (damaged !== undefined && (damageBefore(card, context) > 0) !== damaged) return false;
+    if (stat && operator === 'lte' && !((card?.[stat] ?? 0) <= value)) return false;
+    return matchesFilter(card, rest, { player: { id: listener.ownerId }, card: listener });
+}
+
+/** "Whenever THIS CHARACTER challenges", "whenever ONE OF YOUR CHARACTERS banishes …". */
+function sourceMatches(source: any, context: EventContext, listener: any): boolean {
+    if (!source || source === 'any') return true;
+    if (source === 'self') return context.card === listener;
+    if (typeof source === 'object') return describes(source, context.card, context, listener);
+    return !/^your_/.test(source) || context.card?.ownerId === listener.ownerId; // 'your_characters', …
+}
+
+/** "… challenges A DAMAGED CHARACTER", "whenever AN OPPOSING CHARACTER takes damage". */
+function targetMatches(filter: any, context: EventContext, listener: any): boolean {
+    const target = context.target ?? context.targetCard ?? context.card;
+    if (filter.targetDamaged && !describes({ damaged: true }, target, context, listener)) return false;
+    if (Array.isArray(filter.or) && !filter.or.some((f: any) => describes(f, context.card, context, listener))) return false;
+    return typeof filter.target !== 'object' || describes(filter.target, target, context, listener);
 }
 
 /** The game as the ability's controller sees it when this event happens. */

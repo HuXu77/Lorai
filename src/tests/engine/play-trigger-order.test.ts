@@ -142,15 +142,17 @@ describe('play trigger event dispatch', () => {
 
         expect(turnManager.abilitySystem.emitEvent.mock.calls.map((call: any[]) => call[0])).toEqual([
             GameEvent.CARD_PLAYED,
+            GameEvent.CARD_EXERTED,
             GameEvent.CARD_SINGS_SONG,
+            GameEvent.CARD_EXERTED,
             GameEvent.CARD_SINGS_SONG,
         ]);
-        expect(turnManager.abilitySystem.emitEvent.mock.calls[1][1]).toEqual(expect.objectContaining({
+        expect(turnManager.abilitySystem.emitEvent.mock.calls[2][1]).toEqual(expect.objectContaining({
             card: singerOne,
             sourceCard: singerOne,
             songCard: song,
         }));
-        expect(turnManager.abilitySystem.emitEvent.mock.calls[2][1]).toEqual(expect.objectContaining({
+        expect(turnManager.abilitySystem.emitEvent.mock.calls[4][1]).toEqual(expect.objectContaining({
             card: singerTwo,
             sourceCard: singerTwo,
             songCard: song,
@@ -179,6 +181,7 @@ describe('play trigger event dispatch', () => {
         );
         expect(turnManager.abilitySystem.emitEvent.mock.calls.map((call: any[]) => call[0])).toEqual([
             GameEvent.CARD_PLAYED,
+            GameEvent.CARD_EXERTED,
             GameEvent.CARD_SINGS_SONG,
         ]);
     });

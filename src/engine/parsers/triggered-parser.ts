@@ -1,22 +1,16 @@
-import { AbilityDefinition, Card } from './parser-utils';
+import { AbilityDefinition, Card, GameEvent } from './parser-utils';
 import { getTriggerPatterns } from './triggered/index';
+import { parseEventClause } from './triggered/event-clause';
+import { splitTurnPrefix } from './triggered/turn-prefix';
 
 export function parseTriggered(text: string, card: Card, abilities: AbilityDefinition[]): boolean {
-    console.log(`[DEBUG-PARSER] Entering parseTriggered: "${text.substring(0, 30)}..."`);
     // Normalize text to handle newlines
     let cleanText = text.replace(/\\n/g, ' ').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 
-    let turnCondition: any = undefined;
-
-    // Text cleaners (for simplification)
-    // Handle "During your turn" prefix
-    if (text.match(/^(?:once )?during your turn, (.+)/i)) {
-        const remaining = text.match(/^(?:once )?during your turn, (.+)/i)![1];
-        // Re-normalize the remaining text
-        cleanText = remaining.replace(/\\n/g, ' ').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-        turnCondition = 'during_your_turn';
-    }
+    // "Once during your turn, …", "During an opponent's turn, whenever …"
+    const prefix = splitTurnPrefix(cleanText);
+    cleanText = prefix.rest;
 
     // Handle Shift condition
     let shiftCondition = false;
@@ -33,52 +27,42 @@ export function parseTriggered(text: string, card: Card, abilities: AbilityDefin
     }
 
 
-    // 0. Check Pattern Table (Refactoring Phase 4)
-    const patterns = getTriggerPatterns();
-    console.log(`[DEBUG-PARSER] Processing Text: "${cleanText.substring(0, 50)}..."`);
+    const add = (result: AbilityDefinition | AbilityDefinition[]): true => {
+        const conditions: any[] = [];
+        if (prefix.condition) conditions.push({ type: prefix.condition });
+        if (shiftCondition) conditions.push({ type: 'played_via_shift' });
+        for (const ability of [result].flat()) {
+            if (conditions.length > 0) ability.eventConditions = [...(ability.eventConditions ?? []), ...conditions];
+            if (prefix.oncePerTurn) ability.oncePerTurn = true;
+            abilities.push(ability);
+        }
+        return true;
+    };
 
-    for (let i = 0; i < patterns.length; i++) {
-        const { pattern, handler } = patterns[i];
+    const wellKnown = parseEventClause(cleanText, card, text, true);
+    if (wellKnown) return add(wellKnown);
 
+    for (const [i, { pattern, handler }] of getTriggerPatterns().entries()) {
         const match = cleanText.match(pattern);
-        if (match) {
-            try {
-                const result = handler(match, card, text); // Pass original text for rawText
-                if (result) {
-                    console.log(`[DEBUG-PARSER] Match Pattern ${i}: `, Array.isArray(result) ? result.length : 1, 'abilities');
-                    if (turnCondition || shiftCondition) {
-                        const conditionsObj: any[] = [];
-                        if (turnCondition) conditionsObj.push({ type: turnCondition });
-                        if (shiftCondition) conditionsObj.push({ type: 'played_via_shift' });
-
-                        if (Array.isArray(result)) {
-                            result.forEach(ability => {
-                                if (!ability.eventConditions) ability.eventConditions = [];
-                                ability.eventConditions.push(...conditionsObj);
-                            });
-                        } else {
-                            if (!result.eventConditions) result.eventConditions = [];
-                            result.eventConditions.push(...conditionsObj);
-                        }
-                    }
-
-                    // Handle both single ability and array of abilities (compound patterns)
-                    if (Array.isArray(result)) {
-                        abilities.push(...result);
-                    } else {
-                        abilities.push(result);
-                    }
-                    return true;
-                } else {
-                    console.log(`[DEBUG-PARSER] Handler returned NULL for pattern ${i}`);
-                }
-            } catch (e) {
-                console.log(`[DEBUG-PARSER] CAUGHT ERROR pattern ${i}:`, e);
-                console.error(`[TRIGGER-ERROR] Handler ${i} failed for text "${text}":`, e);
-            }
+        if (!match) continue;
+        try {
+            const result = handler(match, card, text); // Pass original text for rawText
+            if (result && !isMisreadAsPlay(cleanText, result)) return add(result);
+        } catch (e) {
+            console.error(`[TRIGGER-ERROR] Handler ${i} failed for text "${text}":`, e);
         }
     }
 
-    console.log(`[DEBUG-PARSER] No match found for: "${cleanText}"`);
-    return false;
+    const result = parseEventClause(cleanText, card, text);
+    return result ? add(result) : false;
+}
+
+/**
+ * Many patterns match only the effect ("exert chosen … character") and assume it happens when the
+ * card is played. That is wrong for "Whenever this character quests, …": leave it to a later pattern.
+ */
+function isMisreadAsPlay(text: string, result: AbilityDefinition | AbilityDefinition[]): boolean {
+    const clause = text.match(/^when(?:ever)? ([^,]+),/i)?.[1];
+    return !!clause && !/\b(?:play(?:s|ed)?|shift)\b/i.test(clause)
+        && [result].flat().some(ability => ability.event === GameEvent.CARD_PLAYED);
 }

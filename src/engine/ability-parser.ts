@@ -494,7 +494,8 @@ export function parseAbilityStructured(text: string, card: Card, abilities: Abil
 
     // TRIGGER GUARD: If text looks like a trigger but parseTriggered failed, do NOT attempt parseStatic
     // This forces the fallback mechanism in parseAbilityPart to split the compound trigger.
-    if (text.match(/^(when|whenever|at the (start|end))/i)) {
+    // The same goes for one behind "During your turn, …" or "While this character is exerted, …".
+    if (text.match(/^(?:(?:(?:once )?during [^,]+|once per turn|while [^,]+), )*(when|whenever|at the (start|end))\b/i)) {
         log(`    ⚠️ Text looks like a trigger but parseTriggered failed. Skipping parseStatic to force splitting.`);
         return false;
     }

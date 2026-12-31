@@ -369,9 +369,9 @@ export function parseOutcomeAbility(
     parseShell: (text: string, card: Card, abilities: AbilityDefinition[]) => boolean
 ): boolean {
     const m = text.match(
-        /^(During an opponent['’]s turn, )?((?:During your turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
+        /^((?:During (?:your|an opponent['’]s) turn, )?(?:when|whenever|at the) [^,.]+, |Once (?:per|during your) turn, you may pay \d+ ⬡ to |[^—.]+ — )(.+)$/i);
     if (!m) return false;
-    const [, opponentsTurn, head, body] = m;
+    const [, head, body] = m;
 
     let effects = parseStepThenClause(body);
     for (const { pattern, build } of WHOLE_BODIES) {
@@ -385,8 +385,6 @@ export function parseOutcomeAbility(
     const shell: AbilityDefinition[] = [];
     if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
     const ability: any = shell[0];
-    // The trigger parsers have no such prefix: most drop it, or take the ability for a static one.
-    if (opponentsTurn) ability.eventConditions = [...(ability.eventConditions ?? []), { type: 'opponents_turn' }];
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,
     // which is what the outcome belongs to.
     ability.effects = ability.type === 'activated' && effects.length > 1 ? [{ type: 'sequence', effects }] : effects;

@@ -875,30 +875,6 @@ export function getCombatPatterns(): TriggerPattern[] {
             }
         },
 
-        // 35. Triggered Return on Banish (Emerald Chromicon)
-        // "During opponents' turns, whenever one of your characters is banished, you may return chosen character to their player's hand."
-        {
-            pattern: /during opponents' turns, whenever one of your characters is banished, you may return chosen character to their player's hand/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_BANISHED,
-                    condition: { type: 'opponent_turn' },
-                    triggerFilter: {
-                        targetOwner: 'self',
-                        type: 'character'
-                    },
-                    effects: [{
-                        type: 'return_to_hand',
-                        target: { type: 'chosen_character' }
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // 38. Opposing Banish Trigger (Queen of Hearts)
         // "Whenever an opposing character is banished, you may ready this character."
         {

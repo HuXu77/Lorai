@@ -23,8 +23,8 @@ describe('Queen\'s Sensor Core Ability', () => {
 
         console.log('Sensor Core Parsed Effects:', JSON.stringify(sensorCore.parsedEffects, null, 2));
 
-        p1.addCardToZone(sensorCore, ZoneType.Play);
-        harness.turnManager.abilitySystem.registerCard(sensorCore);
+        // addCardToZone may copy the card: register the one that is in play.
+        harness.turnManager.abilitySystem.registerCard(p1.addCardToZone(sensorCore, ZoneType.Play));
         p1.lore = 0;
 
         // 2. Start Turn (Condition Failed)

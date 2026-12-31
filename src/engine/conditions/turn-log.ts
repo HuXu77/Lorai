@@ -117,6 +117,15 @@ export function recordMove(player: any, card: any, from: ZoneType, to: ZoneType,
     currentLog(gameOfPlayer.get(player))?.entries.push({
         event: CARD_MOVED, playerId: player.id, card: snapshot(card), from, to, reason,
     });
+    moveListeners.get(gameOfPlayer.get(player)!)?.(player, card, from);
+}
+
+type MoveListener = (player: any, card: any, from: ZoneType) => void;
+const moveListeners = new WeakMap<object, MoveListener>();
+
+/** Tell the game's ability system about each card that changes zone. */
+export function onCardMoved(state: GameState | undefined, listener: MoveListener): void {
+    if (state) moveListeners.set(state, listener);
 }
 
 /** Log-only entry: a song is about to resolve, sung by `singerIds`. */
