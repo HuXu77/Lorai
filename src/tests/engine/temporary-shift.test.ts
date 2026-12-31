@@ -52,9 +52,10 @@ describe('the character that stays', () => {
             await g.pass();
         }
         const target = g.board(KRONK, g.opp, { exerted: true });
+        expect(g.me.lore).toBe(2); // 1 for each shift onto her
         await g.challenge(below, target);
         expect(target.damage).toBe(3);
-        expect(g.me.lore).toBe(0); // Fierce Red Panda would gain 2
+        expect(g.me.lore).toBe(2); // Fierce Red Panda would gain 2 more
     });
 
     it('keeps the cards that were under it', async () => {
