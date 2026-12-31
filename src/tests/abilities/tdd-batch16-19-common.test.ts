@@ -269,8 +269,8 @@ describe('TDD Batches 16-19: Common & Final Patterns', () => {
                 await executor.execute(effect as any, context);
 
                 // Should add keyword to each target's meta
-                expect(player.play[0].meta?.grantedKeywords).toContain('evasive');
-                expect(player.play[1].meta?.grantedKeywords).toContain('evasive');
+                expect(player.play[0].meta?.grantedKeywords).toContain('Evasive');
+                expect(player.play[1].meta?.grantedKeywords).toContain('Evasive');
             });
         });
     });
