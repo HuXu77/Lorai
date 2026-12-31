@@ -881,7 +881,11 @@ export class TurnManager {
      * @returns The singing value (max of cost or Singer value).
      */
     public getSingingValue(character: CardInstance): number {
-        return getSingingValueHelper(character);
+        // "Chosen character counts as having +3 cost to sing songs this turn"
+        const extra = (this.game.state.activeEffects as any[])
+            .filter(e => e.modificationType === 'modify_sing_cost' && e.targetCardIds?.includes(character.instanceId))
+            .reduce((sum, e) => sum + (e.params?.amount ?? 0), 0);
+        return getSingingValueHelper(character) + extra;
     }
     /*
         // 1. Check parsedEffects for Singer ability

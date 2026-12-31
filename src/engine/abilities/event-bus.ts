@@ -59,6 +59,9 @@ export class EventBus {
                         }
                     }
 
+                    // "Whenever this character challenges", asked of the event before the damage
+                    if (filter.target === 'challenger' && (context as any).challenger !== this.card) return false;
+
                     // Check self filter (e.g., "whenever this character quests")
                     // This checks if the SOURCE card of the event is this ability's card
                     if (filter.self === true) {

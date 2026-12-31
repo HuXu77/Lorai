@@ -962,32 +962,6 @@ export const MISC_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Rapunzel - Ready for Adventure: Support trigger -> Prevent damage
-    // "Whenever one of your characters is chosen for Support, until the start of your next turn, the next time they would be dealt damage they take no damage instead."
-    {
-        pattern: /whenever one of your characters is chosen for support, until the start of your next turn, the next time they would be dealt damage they take no damage instead/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CHARACTER_CHOSEN_FOR_SUPPORT,
-                triggerFilter: { mine: true },
-                effects: [{
-                    type: 'apply_effect',
-                    effect: {
-                        type: 'prevent_damage',
-                        amount: -1 // All damage
-                    },
-                    target: 'trigger_target', // The character chosen (receiver)
-                    duration: 'next_turn_start',
-                    count: 1 // Next time only
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
     // Prince Phillip - Gallant Defender: Support trigger -> Gain Resist
     // "Whenever one of your characters is chosen for Support, they gain Resist +1 this turn."
     {

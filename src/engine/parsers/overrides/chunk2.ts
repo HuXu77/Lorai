@@ -310,21 +310,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 15. The Family Scattered
-  "The Family Scattered": [
-    {
-      type: "resolution" as any,
-      effects: [
-        {
-          type: "opponent_distribute_characters",
-          target: { type: "chosen_opponent" },
-          amount: 3,
-          destinations: ["hand", "bottom_deck", "top_deck"]
-        } as any
-      ]
-    }
-  ],
-
   // 16. Buzz's Arm
   "Buzz's Arm": [
     {

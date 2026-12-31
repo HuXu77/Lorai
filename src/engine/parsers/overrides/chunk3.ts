@@ -187,27 +187,6 @@ export const chunk3Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Mike Wazowski - Heroic Climber": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED, // Just one of the events for now
-      abilityName: "FIND A FRIEND",
-      effects: [
-        {
-          type: "each_player_chooses_action",
-          action: {
-            type: "reveal_and_conditional",
-            filter: { cardType: "character" },
-            destination: "hand",
-            elseDestination: "bottom",
-            optional: true,
-            target: { type: "top_card_of_deck" }
-          }
-        } as any
-      ]
-    }
-  ],
-
   "The Horned King - Merciless Master": [
     {
       type: "static",
@@ -245,11 +224,12 @@ export const chunk3Overrides: Record<string, any[]> = {
       abilityName: "STEP FORWARD",
       effects: [
         {
-          type: "next_character_modifier" as any,
-          entersExerted: true,
-          grantKeyword: "Bodyguard",
+          type: "modify_next_card",
+          filter: { cardType: "character" },
+          exerted: true,
+          keyword: "Bodyguard",
           duration: "next_turn_start"
-        }
+        } as any
       ]
     }
   ],

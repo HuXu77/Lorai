@@ -174,22 +174,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Ursula's Plan: "Each opponent chooses and exerts one of their characters. Those characters can't ready at the start of their next turn."
-    if (text.match(/^each opponent chooses and exerts one of their characters\. those characters can't ready at the start of their next turn/i)) {
-        effects.push(
-            {
-                type: 'opponent_chooses_and_exerts',
-                target: { type: 'each_opponent' }
-            },
-            {
-                type: 'cant_ready',
-                target: { type: 'exerted_characters' },
-                duration: 'next_turn_start'
-            }
-        );
-        return effects;
-    }
-
     // Ursula's Contract: "Opposing players can't use battleground abilities."
     if (text.match(/^opposing players can't use battleground abilities/i)) {
         effects.push({
@@ -2099,42 +2083,6 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'steal_card',
             cardName
-        });
-        return effects;
-    }
-
-    // "each Illumineer chooses and discards a card"
-    const massDiscardMatch = text.match(/each illumineer chooses and discards (?:a )?(.+?)(?:\.|$)/i);
-    if (massDiscardMatch) {
-        const targetText = massDiscardMatch[1];
-        const amount = targetText.match(/(\d+)/) ? parseInt(targetText.match(/(\d+)/)![1]) : 1;
-
-        effects.push({
-            type: 'mass_discard',
-            amount,
-            target: {
-                type: 'all_players',
-                chooses: true
-            }
-        });
-        return effects;
-    }
-
-    // "each Illumineer chooses and banishes one of their characters/items/locations"
-    const massBanishMatch = text.match(/each illumineer chooses and banishes one of their (.+?)(?:,|\.|\band\b)/i);
-    if (massBanishMatch) {
-        const targetText = massBanishMatch[1].toLowerCase();
-        const targets = [];
-
-        if (targetText.includes('character')) targets.push('character');
-        if (targetText.includes('item')) targets.push('item');
-        if (targetText.includes('location')) targets.push('location');
-
-        effects.push({
-            type: 'mass_banish_choice',
-            targets,
-            amount: 1,
-            eachPlayer: true
         });
         return effects;
     }

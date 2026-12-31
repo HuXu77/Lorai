@@ -33,6 +33,17 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
                 if (opponent) await this.executor.execute(effect.effect, this.asPlayer(context, opponent));
                 break;
             }
+            case 'choose': {
+                // "Choose a character.": later steps ask who. It is not whoever the event is about.
+                context.outcomes ??= {};
+                const own = this.asPlayer(context, context.player);
+                await this.resolveTargets(effect.target, own);
+                (context as any).lastResolvedTargets = (own as any).lastResolvedTargets;
+                break;
+            }
+            case 'unless':
+                await this.unless(effect, context);
+                break;
             case 'repeat_while':
                 await this.repeatWhile(effect, context);
                 break;
@@ -53,6 +64,26 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         card.ready = false;
         this.turnManager.logger.info(`Exerted ${card.fullName || card.name}`);
         await this.executor.execute(effect, context);
+    }
+
+    /**
+     * "… unless their player pays 3 ⬡", "… unless that character's player puts that card on the
+     * bottom of their deck": the owner of the card may do that instead.
+     */
+    private async unless(effect: any, context: GameContext): Promise<void> {
+        const [card] = await this.resolveTargets(effect.ownerOf, context);
+        const player = card && this.turnManager.game.getPlayer(card.ownerId);
+        const ink = player?.inkwell.filter((c: any) => c.ready) ?? [];
+        if (player && (!effect.ink || ink.length >= effect.ink)) {
+            const theirs = this.asPlayer(context, player);
+            const question = effect.question ?? `Pay ${effect.ink} ⬡? If you don't: ${context.abilityText ?? 'the effect happens'}`;
+            if (await this.mayI({ optional: true }, theirs, question)) {
+                ink.slice(0, effect.ink ?? 0).forEach((c: any) => { c.ready = false; });
+                if (effect.avoidBy) await this.executor.execute(effect.avoidBy, theirs);
+                return;
+            }
+        }
+        await this.executor.execute(effect.effect, context);
     }
 
     private mayI(effect: any, context: GameContext, question: string): Promise<boolean> {

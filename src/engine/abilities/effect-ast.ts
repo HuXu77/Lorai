@@ -597,4 +597,5 @@ export type EffectAST =
     // Metadata effects (not executable, just informational)
     | { type: 'alternate_sing_cost', cost?: any }
     | { type: 'sing_cost', minCost?: number }
+    | { type: 'cost_reduction_per_character', reductionPerCharacter: number, filter?: any, appliesTo?: string }
     | { type: 'keyword', keyword: string, keywordValue?: string, keywordValueNumber?: number };

@@ -461,38 +461,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Madame Medusa - Diamond Lover: quest with damage cost to mill
-        {
-            pattern: /^whenever this character quests, you may deal (\d+) damage to another chosen character of yours to put the top (\d+) cards of chosen player's deck into their discard/i,
-            handler: (match, card, text) => {
-                const damageAmount = parseInt(match[1]);
-                const cardCount = parseInt(match[2]);
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    triggerFilter: { self: true },
-                    effects: [{
-                        type: 'damage_to_mill',
-                        cost: {
-                            type: 'damage',
-                            amount: damageAmount,
-                            target: { type: 'chosen_character', filter: { mine: true, other: true } }
-                        },
-                        effect: {
-                            type: 'mill',
-                            amount: cardCount,
-                            target: { type: 'chosen_player' }
-                        },
-                        optional: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Genie - Supportive Friend
         {
             pattern: /whenever this character quests, you may shuffle this card into your deck to draw (\d+) cards/i,
@@ -1211,34 +1179,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
                     } as any;
                 }
                 return null;
-            }
-        },
-        // Yokai - Enigmatic Inventor
-        // "Whenever this character quests, you may return one of your items to your hand to pay 2 ⬡ less for the next item you play this turn."
-        {
-            pattern: /whenever this character quests, you may return one of your items to your hand to pay (\d+) (?:⬡|ink) less for the next item you play this turn/i,
-            handler: (match, card, text) => {
-                const amount = parseInt(match[1]);
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'return_to_hand_to_reduce_cost',
-                        target: {
-                            type: 'chosen_item',
-                            filter: { mine: true }
-                        },
-                        reduction: {
-                            amount,
-                            targetType: 'item',
-                            duration: 'next_play'
-                        },
-                        optional: true
-                    }],
-                    rawText: text
-                } as any;
             }
         },
         // Goldie O'Gilt - Cunning Prospector: Quest to move card and gain lore

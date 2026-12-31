@@ -662,20 +662,16 @@ export function parseMoveCharactersAction(text: string, card: Card, abilities: A
         const amount = parseInt(moveMatch[1]);
         const effects: any[] = [{
             type: 'move_characters',
-            amount,
-            destination: 'same_location',
-            cost: 'free',
-            target: { type: 'your_characters', count: amount }
+            destination: { type: 'chosen_location', filter: { mine: true } },
+            target: { type: 'chosen_own_character', count: amount, upTo: true }
         }];
 
-        // Handle secondary effect: "That location gains..."
-        if (text.match(/that location gains (.+) until the start of your next turn/i)) {
-            const buffMatch = text.match(/that location gains (.+) until the start of your next turn/i)!;
-            // e.g. "Resist +2"
+        // "That location" is the last thing chosen: the destination.
+        const resist = text.match(/that location gains Resist \+(\d+) until the start of your next turn/i);
+        if (resist) {
             effects.push({
-                type: 'grant_ability_to_location',
-                abilityText: buffMatch[1],
-                duration: 'next_turn'
+                type: 'grant_keyword', keyword: 'Resist', amount: parseInt(resist[1]),
+                target: { type: 'same_target' }, duration: 'next_turn_start'
             });
         }
 

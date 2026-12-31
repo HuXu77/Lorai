@@ -180,11 +180,12 @@ export const TURN_BASED_PATTERNS: TriggerPattern[] = [
                     type: 'triggered',
                     event: GameEvent.TURN_START,
                     trigger: { type: 'start_of_turn_jafar' },
+                    eventConditions: [{ type: 'during_your_turn' }],
                     effects: [
                         { type: 'banish', target: { type: 'self' } },
                         {
-                            type: 'each_opponent_chooses_character_to_damage',
-                            amount
+                            type: 'opponent_does',
+                            effect: { type: 'damage', amount, target: { type: 'chosen_own_character' } }
                         }
                     ],
                     rawText: text

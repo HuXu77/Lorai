@@ -186,6 +186,11 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
             if (isSong && sections.length > card.abilities.length) {
                 log(`Found ${sections.length} fullTextSections vs ${card.abilities.length} abilities - merging additional sections (Song)`);
                 abilityTexts = [...abilityTexts, ...sections];
+            } else if (card.type === 'Action' && !isSong) {
+                // "You pay 1 ⬡ less to play this action." is its ability; what it does is only a section.
+                const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+                const known = card.abilities.map((a: any) => plain(a.fullText ?? ''));
+                abilityTexts = [...abilityTexts, ...sections.filter((s: string) => !known.includes(plain(s)))];
             }
         }
     } else if ((card as any).fullTextSections && (card as any).fullTextSections.length > 0) {
@@ -296,7 +301,11 @@ export function parseToAbilityDefinition(card: Card): AbilityDefinition[] {
 
     // POST-PROCESSING: Add duration to all abilities based on text patterns
     // Apply to ALL ability types (triggered, activated, static) since effects can be temporary
-    for (const ability of abilities) {
+    for (const ability of abilities as any[]) {
+        // What a card costs is not something it does, on an action either (Seeking the Half Crown).
+        if (ability.effects?.length && ability.effects.every((e: any) => e.type === 'cost_reduction_per_character')) {
+            ability.type = 'static';
+        }
         if (!ability.duration) {
             ability.duration = detectAbilityDuration(ability.rawText);
         }

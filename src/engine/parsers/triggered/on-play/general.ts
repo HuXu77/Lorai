@@ -194,30 +194,6 @@ export const GENERAL_PATTERNS: TriggerPattern[] = [
             return null;
         }
     },
-    // Choose Then While (Complex)
-    {
-        pattern: /^when you play this item, choose (.+?)\. while (.+?), (.+)/i,
-        handler: (match, card, text) => {
-            const chooseTarget = match[1].trim();
-            const whileCondition = match[2].trim();
-            const whileEffect = match[3].trim();
-            const effects = parseStaticEffects(whileEffect);
-
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'choose_then_grant',
-                    chooseTarget,
-                    whileCondition,
-                    grants: effects
-                }],
-                rawText: text
-            } as any;
-        }
-    },
     // Choose one (Modal) Trigger
     {
         pattern: /^when you play this (?:character|item|action),?\s+(choose one[\s:].+)/i,

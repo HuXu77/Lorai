@@ -318,7 +318,7 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
     }
 
     // Migrated verbatim from executor.ts (§5). Grants a one-shot "next time" damage shield.
-    private async executePreventNextDamage(effect: { type: 'prevent_next_damage', target: any, amount: number | 'all' }, context: GameContext): Promise<void> {
+    private async executePreventNextDamage(effect: { type: 'prevent_next_damage', target: any, amount: number | 'all', duration?: string }, context: GameContext): Promise<void> {
         const targets = await this.resolveTargets(effect.target, context);
 
         targets.forEach((target: any) => {
@@ -328,7 +328,8 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
 
             target.damageShields.push({
                 amount: effect.amount,
-                duration: 'until_end_of_turn',
+                // "until the start of your next turn"
+                duration: effect.duration === 'next_turn_start' ? 'until_source_next_start' : 'until_end_of_turn',
                 usage: 'next_time',
                 sourceId: context.card?.instanceId || 'unknown',
                 sourcePlayerId: context.player?.id || 'unknown'

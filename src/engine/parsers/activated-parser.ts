@@ -94,22 +94,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         return true;
     }
 
-    // Performance Review: "⟳ chosen ready character of yours to draw cards equal to that character's ◊."
-    if (text.match(/^⟳ chosen ready character of yours to draw cards equal to that character's [◊]/i)) {
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'exert_character_to_draw_lore',
-                target: { type: 'chosen_character', filter: { mine: true, ready: true } }
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-
     // Magic Feather: "3 ⬡ — Return this item to your hand."
     const returnItemMatch = text.match(/^(\d+)\s*[⬡ink]+\s*[—\-–]\s*return this item to your hand\.?$/i);
     if (returnItemMatch) {
@@ -158,7 +142,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             id: generateAbilityId(),
             cardId: card.id.toString(),
             type: 'activated',
-            cost: { ink: inkCost, banishSelf: true },
+            cost: { ink: inkCost, banish: true },
             effects: [{
                 type: 'modify_sing_cost',
                 amount: costMod,
@@ -222,7 +206,7 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
             cardId: card.id.toString(),
             type: 'activated',
             cost: {
-                banishSelf: true,
+                banish: true,
                 exertCharacter: { classification: exertClassification, mine: true }
             },
             effects: [{
@@ -705,24 +689,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         if (chooseOne.length > 0 && chooseOne[0].type === 'choose_one') {
             effects.push(chooseOne[0]);
         }
-    }
-
-    // Stratos: Gain lore equal to the number of X characters you have in play
-    // "Gain lore equal to the number of Titan characters you have in play."
-    const stratosMatch = effectText.match(/^gain lore equal to the number of (.+) characters you have in play/i);
-    if (stratosMatch) {
-        const subtype = stratosMatch[1];
-        effects.push({
-            type: 'gain_lore_for_each',
-            target: { type: 'self' },
-            source: {
-                type: 'count_characters',
-                filter: {
-                    subtype: subtype,
-                    mine: true
-                }
-            }
-        });
     }
 
     // Magic Carpet: Move a character of yours to a location for free

@@ -22,9 +22,11 @@ import type { TurnManager } from '../actions';
  */
 export function executeRecalculateEffects(turnManager: TurnManager) {
     // Keep temporary effects (duration != 'while_active')
-    turnManager.game.state.activeEffects = turnManager.game.state.activeEffects.filter(e => e.duration !== 'while_active');
-
     const players = Object.values(turnManager.game.state.players);
+    const inPlay = (id: string | undefined) => players.some(p => p.play.some(c => c.instanceId === id));
+    turnManager.game.state.activeEffects = turnManager.game.state.activeEffects.filter(e => e.duration !== 'while_active'
+        // "While this item is in play, that character …": over when either of them leaves play
+        && ((e.duration as string) !== 'while_source_in_play' || (inPlay(e.sourceCardId) && !!e.targetCardIds?.some(inPlay))));
 
     // PASS 1: Reset stats and keywords for ALL cards
     players.forEach(player => {
@@ -39,6 +41,8 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
             }
             if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
             if (card.baseLore !== undefined) card.lore = card.baseLore;
+
+            if (card.baseSubtypes) card.subtypes = card.baseSubtypes;
 
             // Initialize keywords from base keywords
             if (!card.baseKeywords) card.baseKeywords = [];
@@ -86,6 +90,11 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
                 }
                 // Apply keyword grants (LEGACY: ContinuousEffect format)
                 else if (effect.type === 'modification') {
+                    if (effectAny.modificationType === 'add_subtype' && effect.targetCardIds?.includes(card.instanceId)
+                        && !card.subtypes?.includes(effectAny.params.subtype)) {
+                        card.baseSubtypes ??= card.subtypes ?? [];
+                        card.subtypes = [...(card.subtypes ?? []), effectAny.params.subtype];
+                    }
                     if (effectAny.modificationType === 'grant_keyword') {
                         const keyword = effectAny.params?.keyword;
 

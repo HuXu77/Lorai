@@ -72,7 +72,7 @@ import { ZoneFamilyHandler } from './families/zone-family';
 import { OutcomeFamilyHandler } from './families/outcome-family';
 import { DamageCounterFamilyHandler } from './families/damage-counter-family';
 import { singersOf } from '../conditions';
-import { recordOutcome, type Outcomes } from '../conditions/outcome';
+import { outcomeCards, recordOutcome, type Outcomes } from '../conditions/outcome';
 import { drawCard, moveCardToZone, peekCardsFromTop, peekDeckTop, putCardsOnBottom } from '../state';
 import { healCharacter, returnCardToHand } from '../combat';
 import { putCardUnder } from '../effects/put-card-under';
@@ -278,7 +278,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     // outcome
     look_at_top_card: 'outcome', play_that_card: 'outcome', put_that_card: 'outcome',
     for_owner_of: 'outcome', opponent_does: 'outcome', remove_keyword: 'stat',
-    cost_to_effect: 'outcome', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', repeat_while: 'outcome',
+    cost_to_effect: 'outcome', modify_sing_cost: 'stat', modify_next_card: 'stat', add_subtype: 'stat', grant_triggered_ability: 'stat', put_damage_counter: 'damage_counter', opponent_discard_to_deck_bottom: 'outcome', discard_to_deck_bottom: 'outcome', choose: 'outcome', unless: 'outcome', repeat_while: 'outcome',
 
     // cost
     cost_reduction: 'cost', ability_cost_reduction: 'cost', singing_cost_modifier: 'cost',
@@ -1926,12 +1926,20 @@ export class EffectExecutor {
             return lastTargets;
         }
 
+        // "All other characters with the same name as that character"
+        const { sameNameAs, ...filter } = (target as any).filter ?? {};
+        if (sameNameAs) {
+            const cards = outcomeCards(context, sameNameAs);
+            if (cards.length === 0) return [];
+            target = { ...target, filter: { ...filter, name: cards[0].name, excludeIds: cards.map((c: any) => c.instanceId) } } as any;
+        }
+
         // Resolve new targets
-        const targets = await this._resolveTargetsInternal(target, context);
+        const targets = await this._resolveTargetsInternal(target!, context);
 
         // Cache them
         (context as any).lastResolvedTargets = targets;
-        if (target.type.startsWith('chosen')) recordOutcome(context, 'chosen', targets);
+        if (target!.type.startsWith('chosen')) recordOutcome(context, 'chosen', targets);
 
         return targets;
     }

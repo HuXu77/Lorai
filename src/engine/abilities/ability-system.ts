@@ -1643,6 +1643,9 @@ export class AbilitySystemManager {
                             this.turnManager.logger.debug(`[AbilitySystem] Skipping metadata effect: sing_cost (minCost: ${effect.minCost})`);
                             continue;
                         }
+                        // What this action itself costs, not what later cards do (Next Stop, Olympus).
+                        if (effect.type === 'cost_reduction_per_character'
+                            || (ability.type === 'static' && effect.type === 'cost_reduction' && !effect.filter)) continue;
                         if (!this.effectConditionHolds(effect, player, card)) continue;
 
                         try {

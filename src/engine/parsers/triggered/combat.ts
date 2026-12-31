@@ -565,28 +565,6 @@ export function getCombatPatterns(): TriggerPattern[] {
             }
         },
 
-        // Zeus - Mr. Lightning Bolts: "Whenever this character challenges another character, he gets +¤ equal to the ¤ of chosen character this turn."
-        {
-            pattern: /whenever this character challenges another character, (?:he|she|they) gets? \+([¤🛡️⛉◊]) equal to the ([¤🛡️⛉◊]) of chosen character this turn/i,
-            handler: (match, card, text) => {
-                const stat = match[1] === '¤' ? 'strength' : match[1] === '◊' ? 'lore' : 'willpower';
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_CHALLENGES,
-                    effects: [{
-                        type: 'gain_stat_equal_to_chosen',
-                        stat,
-                        source: { type: 'chosen_character' },
-                        target: { type: 'self' },
-                        duration: 'turn'
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Prince Phillip - Swordsman: "Whenever he challenges a damaged character, ready this character after the challenge."
         {
             pattern: /whenever (?:he|she|they) challenges? a damaged character, ready this character after the challenge/i,
@@ -620,17 +598,13 @@ export function getCombatPatterns(): TriggerPattern[] {
                     cardId: card.id.toString(),
                     type: 'triggered',
                     event: GameEvent.CARD_CHALLENGED,
-                    triggerFilter: {
-                        targetIsMine: true,
-                        selfExerted: true
-                    },
+                    triggerFilter: { type: 'character', mine: true },
+                    gate: [{ type: 'gate_self_exerted' }],
                     effects: [{
-                        type: 'stat_modification_unless_pay',
-                        stat,
-                        amount: statMod,
-                        target: { type: 'challenging_character' },
-                        duration: 'turn',
-                        unlessPay: payCost
+                        type: 'unless',
+                        ownerOf: { type: 'challenging_character' },
+                        ink: payCost,
+                        effect: { type: 'modify_stats', stat, amount: statMod, target: { type: 'challenging_character' }, duration: 'turn' }
                     }],
                     rawText: text
                 } as any;

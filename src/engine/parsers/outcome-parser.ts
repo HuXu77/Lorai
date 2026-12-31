@@ -1,4 +1,5 @@
 import { AbilityDefinition, generateAbilityId } from './parser-utils';
+import { GameEvent } from '../abilities/events';
 import { Card } from '../models';
 import { parseClause } from '../conditions';
 import { OutcomeStep, parseOutcomeClause } from '../conditions/outcome';
@@ -108,6 +109,13 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
             when(outcome('moved', { min: Number(m[1]) }), { type: 'gain_lore', amount: Number(m[2]) }),
         ],
     },
+];
+
+/** Triggers the ordinary parsers only know together with one effect. */
+const TRIGGERS: [RegExp, { event: GameEvent; triggerFilter?: any }][] = [
+    [/^when you play this location, $/i, { event: GameEvent.CARD_PLAYED }],
+    [/^whenever one of your characters is chosen for Support, $/i,
+        { event: GameEvent.CHARACTER_CHOSEN_FOR_SUPPORT, triggerFilter: { mine: true } }],
 ];
 
 /** What a met clause adds. */
@@ -406,9 +414,10 @@ export function parseOutcomeAbility(
     if (/⟳ one of your /.test(head)) return false;
 
     let effects = parseStepThenClause(body);
-    for (const { pattern, build } of WHOLE_BODIES) {
+    let started: Body['trigger'];
+    for (const { pattern, build, trigger } of WHOLE_BODIES) {
         const whole = !effects && body.match(pattern);
-        if (whole) effects = build(whole);
+        if (whole) [effects, started] = [build(whole), trigger];
     }
     // "You may choose and discard a card to <effect>": the ordinary parsers read the effect.
     const toEffect = !effects && body.match(/^you may choose and discard a card to ([^.]+\.)$/i);
@@ -427,11 +436,14 @@ export function parseOutcomeAbility(
     // Every activated ability can be used once per turn, so "Once per turn, you may pay 2 ⬡ to" is a cost.
     const shellHead = head.replace(/^Once .+ you may pay (\d+ ⬡) to $/i, '$1 — ');
     const shell: AbilityDefinition[] = [];
-    if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
+    const trigger = TRIGGERS.find(([pattern]) => pattern.test(head))?.[1];
+    if (trigger) shell.push({ id: generateAbilityId(), cardId: card.id?.toString(), type: 'triggered', ...trigger } as any);
+    else if (!parseShell(`${shellHead}draw a card.`, card, shell) || shell.length !== 1) return false;
     const ability: any = shell[0];
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,
     // which is what the outcome belongs to.
     ability.effects = ability.type === 'activated' && effects.length > 1 ? [{ type: 'sequence', effects }] : effects;
+    Object.assign(ability, started);
     ability.rawText = text;
     abilities.push(ability);
     return true;

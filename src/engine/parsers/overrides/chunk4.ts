@@ -2,18 +2,6 @@ import { GameEvent } from '../../abilities/events';
 import { AbilityDefinition } from '../../abilities/types';
 
 export const chunk4Overrides: Record<string, any[]> = {
-  "One and Only": [
-    {
-      type: "resolution" as any,
-      effects: [
-        {
-          type: "banish_same_name_as_chosen",
-          target: { type: "chosen_character" },
-          excludeChosen: true
-        } as any
-      ]
-    }
-  ],
   "Narrow Escape": [
     {
       type: "resolution" as any,

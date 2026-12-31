@@ -61,27 +61,6 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Double Trouble: "Deal 1 damage each to up to 2 chosen characters."
-    {
-        pattern: /^deal (\d+) damage each to up to (\d+) chosen characters/i,
-        handler: (match, card, text) => {
-            const damagePerTarget = parseInt(match[1]);
-            const maxTargets = parseInt(match[2]);
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'deal_damage_multi',
-                    amount: damagePerTarget,
-                    targets: { type: 'chosen_characters', max: maxTargets }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
     // Most Everyone's Mad Here: "Gain lore equal to the damage on chosen character, then banish them."
     {
         pattern: /^gain lore equal to the damage on chosen character, then banish them/i,

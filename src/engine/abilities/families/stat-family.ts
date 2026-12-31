@@ -68,6 +68,18 @@ export class StatFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
             }
+            case 'modify_sing_cost': // "counts as having +3 cost to sing songs": read by TurnManager.getSingingValue
+            case 'add_subtype': // "give chosen character the Hunny classification": applied by recalculateEffects
+                for (const card of await this.resolveTargets(effect.target, context)) {
+                    this.addModification(effect.type, { amount: effect.amount, subtype: effect.subtype }, effect.duration, context,
+                        { targetCardIds: [card.instanceId] });
+                }
+                break;
+            case 'modify_next_card': // "the next character you play this turn enters play exerted and gains Bodyguard until …"
+                this.addModification(effect.type, {
+                    filter: effect.filter, exerted: effect.exerted, keyword: effect.keyword, duration: effect.duration,
+                }, 'until_end_of_turn', context, { targetPlayerIds: [context.player.id] });
+                break;
             case 'remove_keyword': {
                 const losing = await this.resolveTargets(effect.target, context);
                 this.turnManager.addActiveEffect({
@@ -280,6 +292,20 @@ export class StatFamilyHandler extends BaseFamilyHandler {
             const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
             this.turnManager.logger.info(`[StatFamily] Modified ${effect.stat} by ${amounts.join(', ')} for ${targets.length} target(s)${source}`);
         }
+    }
+
+    private addModification(modificationType: string, params: any, duration: string | undefined, context: GameContext, targets: any): void {
+        this.turnManager.addActiveEffect({
+            id: `effect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            sourceCardId: context.card?.instanceId || 'unknown',
+            type: 'modification',
+            modificationType,
+            params,
+            duration: expiry(duration),
+            sourcePlayerId: context.player.id,
+            timestamp: Date.now(),
+            ...targets,
+        });
     }
 
     /**
