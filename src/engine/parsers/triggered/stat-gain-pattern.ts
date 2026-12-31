@@ -17,9 +17,9 @@ export const STAT_GAIN_PATTERN: TriggerPattern = {
             'strength': 'strength',
             '¤': 'strength',
             'willpower': 'willpower',
-            '◊': 'willpower',
+            '⛉': 'willpower',
             'lore': 'lore',
-            '⛉': 'lore'
+            '◊': 'lore'
         };
 
         const stat = statMap[statRaw] || statRaw;

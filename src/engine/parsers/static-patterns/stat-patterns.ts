@@ -275,8 +275,8 @@ export const statModificationPatterns: PatternHandler[] = [
 
             const statMap: Record<string, string> = {
                 'strength': 'strength', '¤': 'strength',
-                'willpower': 'willpower', '◊': 'willpower',
-                'lore': 'lore', '⛉': 'lore'
+                'willpower': 'willpower', '⛉': 'willpower',
+                'lore': 'lore', '◊': 'lore'
             };
 
             return [{

@@ -774,8 +774,8 @@ export function parseStaticEffects(text: string): any[] {
 
             const statMap: Record<string, string> = {
                 'strength': 'strength', '¤': 'strength',
-                'willpower': 'willpower', '◊': 'willpower',
-                'lore': 'lore', '⛉': 'lore'
+                'willpower': 'willpower', '⛉': 'willpower',
+                'lore': 'lore', '◊': 'lore'
             };
 
             const stat = statMap[statRaw] || statRaw;
@@ -4050,7 +4050,7 @@ export function parseStaticEffects(text: string): any[] {
         const statSymbol = buffPerSourceMatch[3];
         const sourceText = buffPerSourceMatch[4].toLowerCase();
 
-        const stat = (statSymbol === '◊' || statSymbol === '⛉') ? 'lore'
+        const stat = statSymbol === '◊' ? 'lore'
             : (statSymbol === '¤' || statSymbol === 'strength') ? 'strength'
                 : 'willpower';
 
