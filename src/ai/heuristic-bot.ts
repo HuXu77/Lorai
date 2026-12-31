@@ -4,6 +4,7 @@ import { GameAction } from '../engine/models';
 import { TurnManager, ActionType } from '../engine/actions';
 import { ActionGenerator } from './action-generator';
 import { chooseHowToPay } from './how-to-pay';
+import { inkLimitReached } from '../engine/game-actions/ink-action';
 import { payableInk } from '../engine/game-actions/pay-ink';
 import { worthOfBeingAt } from './location-worth';
 import { GameLogger } from '../engine/logger';
@@ -211,7 +212,7 @@ export class HeuristicBot implements Bot {
 
         // 1. Ink Phase Logic
         const player = gameState.players[this.playerId] as any;
-        if (!player.inkedThisTurn) {
+        if (!inkLimitReached(this.turnManager, player)) {
             const inkAction = this.getBestInkAction(validActions, player);
             if (inkAction) {
                 return inkAction;

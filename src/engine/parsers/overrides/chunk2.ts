@@ -38,21 +38,20 @@ export const chunk2Overrides: Record<string, any[]> = {
       type: "triggered",
       abilityName: "SHADOW POWER",
       event: GameEvent.CARD_PLAYED,
-      optional: true,
       effects: [
         {
           type: "grant_keyword",
           keyword: "Challenger",
           amount: 2,
           duration: "next_turn_start",
-          target: { type: "chosen_character" }
+          target: { type: "chosen_character", upTo: true }
         },
         {
           type: "grant_keyword",
           keyword: "Resist",
           amount: 2,
           duration: "next_turn_start",
-          target: { type: "chosen_character" }
+          target: { type: "same_target" }
         }
       ]
     },
@@ -65,30 +64,6 @@ export const chunk2Overrides: Record<string, any[]> = {
           abilityName: "Stone by Day",
           target: { type: "all_friendly_characters", filter: { subtype: "Gargoyle" } }
         } as any
-      ]
-    }
-  ],
-
-  // 5. Monterey Jack - Watchful Ranger
-  "Monterey Jack - Watchful Ranger": [
-    {
-      type: "triggered",
-      abilityName: "BIRD'S-EYE VIEW",
-      event: GameEvent.CARD_PLAYED,
-      optional: true,
-      effects: [
-        {
-          type: "reveal_top_card",
-          amount: 1
-        },
-        {
-          type: "look_and_move",
-          amount: 1,
-          filter: { cardType: "character" },
-          destination: "hand",
-          restDestination: "bottom",
-          optional: true
-        }
       ]
     }
   ],
@@ -196,83 +171,7 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 13. Buzz Lightyear - On the Way
-  "Buzz Lightyear - On the Way": [
-    {
-      type: "triggered",
-      abilityName: "SECRET MISSION",
-      event: GameEvent.CARD_PLAYED,
-      triggerFilter: { cardType: "non_character", maxCostPaid: 2 },
-      effects: [
-        {
-          type: "draw",
-          amount: 1
-        },
-        {
-          type: "choose_and_discard",
-          amount: 1
-        } as any
-      ]
-    },
-    {
-      type: "triggered",
-      abilityName: "WORLD'S GREATEST TOY",
-      event: GameEvent.CARD_PLAYED,
-      triggerFilter: { cardType: "character", maxCostPaid: 2 },
-      effects: [
-        {
-          type: "damage",
-          amount: 1,
-          target: { type: "chosen_opposing_character", filter: { damaged: true } } as any
-        }
-      ]
-    }
-  ],
-
   // 16. Buzz's Arm
-
-  // 17. Preston Whitmore - Expedition Financier
-  "Preston Whitmore - Expedition Financier": [
-    {
-      type: "triggered",
-      abilityName: "PRICE OF PROGRESS",
-      event: GameEvent.CARD_PLAYED,
-      optional: true,
-      effects: [
-        {
-          type: "mill",
-          amount: 2,
-          target: { type: "player" }
-        } as any
-      ]
-    }
-  ],
-
-  // 18. Roller Bob - Sid's Toy
-  "Roller Bob - Sid's Toy": [
-    {
-      type: "triggered",
-      abilityName: "TIME TO MOVE",
-      event: GameEvent.CARD_PLAYED,
-      optional: true,
-      effects: [
-        {
-          type: "pay_to_resolve",
-          cost: {
-            type: "cards_from_discard_to_bottom_deck",
-            amount: 2,
-            filter: { cardType: "character" }
-          },
-          effect: {
-            type: "grant_keyword",
-            keyword: "Rush",
-            target: { type: "self" },
-            duration: "until_end_of_turn"
-          }
-        } as any
-      ]
-    }
-  ],
 
   // 19. Hercules - Young Rescuer
   "Hercules - Young Rescuer": [

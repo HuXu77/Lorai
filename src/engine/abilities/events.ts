@@ -49,6 +49,7 @@ export enum GameEvent {
     CARD_INKED = 'card_inked',
     CARD_RETURNED_TO_HAND = 'card_returned_to_hand',
     CARD_PUT_UNDER = 'card_put_under',
+    BOOST_USED = 'boost_used',
     /** `player` got or removed `amount` ink drops */
     INK_DROPS_GOT = 'ink_drops_got',
     INK_DROPS_REMOVED = 'ink_drops_removed',

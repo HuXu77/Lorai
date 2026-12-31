@@ -71,6 +71,7 @@ const STEPS: { pattern: RegExp; last?: OutcomeStep; build: (m: RegExpMatchArray)
         ],
     },
     { pattern: /^draw a card$/i, build: () => [{ type: 'draw', amount: 1 }] },
+    { pattern: /^deal (\d+) damage to (chosen (?:opposing )?character)$/i, build: m => [{ type: 'damage', amount: Number(m[1]), target: parseTarget(m[2]) }] },
     {
         pattern: /^(you may )?remove up to (\d+) damage from chosen character( of yours)?$/i,
         build: m => [{

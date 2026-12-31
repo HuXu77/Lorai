@@ -99,32 +99,6 @@ describe('Executor: Recursion & Zone Transitions', () => {
         });
     });
 
-    describe('put_from_discard', () => {
-        it('should put chosen card from discard into play exerted', async () => {
-            const card = createCard('c1', 'Reanimated', 'character', 5);
-            p1.discard = [card];
-
-            const effect = {
-                type: 'put_from_discard',
-                target: { type: 'chosen_card_in_discard' },
-                exerted: true
-            } as any;
-
-            (executor as any).resolveTargets = vi.fn().mockReturnValue([card]);
-
-            await executor.execute(effect, {
-                player: p1,
-                card: {} as any,
-                gameState: game,
-                eventContext: { event: GameEvent.ABILITY_ACTIVATED, timestamp: Date.now() }
-            });
-
-            expect(p1.play).toHaveLength(1);
-            expect(p1.play[0].ready).toBe(false);
-            expect(p1.play[0].name).toBe('Reanimated');
-        });
-    });
-
     describe('play_from_discard', () => {
         it('should allowing playing a card from discard for free', async () => {
             const card = createCard('c1', 'Free Play', 'character', 3);

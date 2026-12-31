@@ -13,6 +13,7 @@ import { GameEvent } from '../abilities/events';
 import { isForbiddenByActiveEffect, isUnharmedNow, KEYWORD_RULES, keywordRules, restrictsChallenger } from '../abilities/static-restrictions';
 import type { TurnManager } from '../actions';
 import { checkBanishment } from './banishment';
+import { turnEntries } from '../conditions/turn-log';
 import { payableInk, payInk } from '../game-actions/pay-ink';
 
 /**
@@ -45,6 +46,11 @@ function problemWithoutBodyguard(turnManager: TurnManager, attacker: CardInstanc
         && !abilitySystem.canChallengeReady(attacker, target)) return `${target.name} is ready and cannot be challenged.`;
     const keyword = keywordRules(abilitySystem, attacker).find(k => KEYWORD_RULES[k].cant === 'challenge');
     if (keyword) return `${attacker.name} has ${keyword} and can't challenge.`;
+    // "Each turn, only one character can challenge."
+    if (abilitySystem.isRestricted('challenge_after_another', attacker)
+        && turnEntries(turnManager, GameEvent.CARD_CHALLENGED).some(({ challenger }) => challenger?.instanceId !== attacker.instanceId)) {
+        return `Only one character can challenge each turn, and another one has.`;
+    }
     if (isChallengeForbidden(turnManager, attacker, target)) return `${attacker.name} can't challenge ${target.name}.`;
     const price = abilitySystem.priceOf('challenge', attacker);
     if (price > payableInk(game.getPlayer(attacker.ownerId))) return `${attacker.name} can't challenge unless you pay ${price} ⬡.`;

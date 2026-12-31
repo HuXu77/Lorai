@@ -40,6 +40,7 @@ const WHAT_HAPPENED: [RegExp, OutcomeStep][] = [
     [/^damage counter moved this way$/i, 'damage_moved'],
     [/^1 lore lost this way$/i, 'lore_lost'],
     [/^(?:item )?card moved this way$/i, 'chosen'],
+    [/^(?:item|character) banished this way$/i, 'banished'],
     [/^character you moved$/i, 'moved'],
 ];
 

@@ -51,7 +51,7 @@ describe('Batch 10: Triggered Abilities', () => {
             expect((abilities[0] as any).event).toBe('card_quested');
             expect((abilities[0] as any).effects[0].type).toBe('damage');
             expect((abilities[0] as any).effects[0].amount).toBe(1);
-            expect((abilities[0] as any).effects[0].optional).toBe(true);
+            expect((abilities[0] as any).effects[0].target.upTo).toBe(true);
         });
 
         it('should parse cant quest effect (Jasper)', () => {

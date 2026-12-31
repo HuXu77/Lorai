@@ -164,7 +164,6 @@ export const chunk4Overrides: Record<string, any[]> = {
       abilityName: "MOVING PARTNER",
       event: GameEvent.CARD_PLAYED,
       triggerFilter: { cardType: "location", owner: "self" },
-      optional: true,
       effects: [
         {
           type: "move_to_location",
@@ -174,7 +173,8 @@ export const chunk4Overrides: Record<string, any[]> = {
             filter: { owner: "self", cardType: "character" }
           },
           destination: { type: "trigger_card" } as any,
-          free: true
+          free: true,
+          optional: true
         } as any
       ]
     },

@@ -82,11 +82,13 @@ describe('"can\'t be challenged until the start of your next turn" (Restoring At
         expect(await canChallenge(second, mine)).toBe(true);
     });
 
-    it('does not cover a character played afterwards', async () => {
+    it('covers your characters played afterwards, but not theirs', async () => {
         await g.play('Restoring Atlantis');
         const later = g.board(PLAIN, g.me, { exerted: true });
+        const theirs = g.board(PLAIN, g.opp, { exerted: true });
+        expect(await canChallenge(g.board(PLAIN), theirs)).toBe(true);
         await g.pass();
-        expect(await canChallenge(g.board(PLAIN, g.opp), later)).toBe(true);
+        expect(await canChallenge(g.board(PLAIN, g.opp), later)).toBe(false);
     });
 });
 
@@ -121,4 +123,17 @@ it('a bonus "until the start of your next turn" ends then', async () => {
     expect(chosen.strength).toBe(chosen.baseStrength! + 2);
     await g.pass();
     expect(chosen.strength).toBe(chosen.baseStrength!);
+});
+
+describe('"each turn, only one character can challenge" (Prince Charming)', () => {
+    it('stops a second one, of either player, until the next turn', async () => {
+        g.board('Prince Charming - Protector of the Realm');
+        const [first, second] = [g.board(PLAIN, g.me), g.board(PLAIN, g.me)];
+        const target = g.board('Li Shang - Imperial Captain', g.opp, { exerted: true });
+        await g.challenge(first, target);
+        expect(await canChallenge(second, target)).toBe(false);
+        await g.pass(); await g.pass();
+        target.ready = false;
+        expect(await canChallenge(second, target)).toBe(true);
+    });
 });

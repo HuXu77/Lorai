@@ -60,10 +60,11 @@ function parseTarget(text: string, may: boolean, told: Told): any | null {
         return cardType !== 'character' ? null : opposing ? withFilter('all_opposing_characters', rest) : withFilter('all_characters', filter);
     }
 
-    const m = text.match(/^(?:up to (\d+) |(\d+) )?(another )?(?:chosen (.+?)|one of (your .+?))( of yours)?( at a location)?( with .+)?$/i);
+    const m = text.match(/^(?:up to (\d+) |(\d+) )?(another )?(?:chosen (.+?)|(one|any number) of (your .+?))( of yours)?( at a location| here)?( with .+)?$/i);
     if (!m) return null;
-    const [, upTo, count, another, chosen, own, mine, atLocation, quality] = m;
-    const described = describeExactly((chosen ?? own) + (quality ?? ''));
+    const [, upTo, count, another, chosen, howMany, own, mine, place, quality] = m;
+    const weaker = /^ with less ¤ than that character$/i.test(quality ?? '');
+    const described = describeExactly((chosen ?? own) + (weaker ? '' : quality ?? ''));
     if (!described || described.type) return null;
     const { cardType, ...filter } = described;
     const kinds = [cardType].flat();
@@ -71,13 +72,15 @@ function parseTarget(text: string, may: boolean, told: Told): any | null {
     if (another) filter.excludeSelf = true;
     if (another && told.target?.type?.startsWith('chosen')) filter.notChosenBefore = true;
     if (mine) filter.mine = true;
-    if (atLocation) filter.at_location = true;
+    if (place) filter.at_location = place === ' here' ? 'self' : true;
+    if (weaker) filter.lessStrengthThan = 'chosen';
+    const any = /^any/i.test(howMany ?? '');
     const { opposing, ...rest } = filter;
     return {
         ...(kinds.length > 1 ? withFilter('chosen_permanent', { ...filter, cardType })
             : opposing ? withFilter(`chosen_opposing_${cardType}`, rest) : withFilter(`chosen_${cardType}`, filter)),
-        ...((upTo || count) && { count: Number(upTo ?? count) }),
-        ...((may || upTo) && { upTo: true }), // choosing nothing declines
+        ...((upTo || count || any) && { count: any ? 'any' : Number(upTo ?? count) }),
+        ...((may || upTo || any) && { upTo: true }), // choosing nothing declines
     };
 }
 
@@ -89,6 +92,7 @@ const TARGETED: [RegExp, (target: any, m: RegExpMatchArray) => Effect, OutcomeSt
     [/^deal (\d+) damage to (.+)$/i, (target, m) => ({ type: 'damage', amount: Number(m[1]), target })],
     [/^put (\d+) damage counters? on (.+)$/i, (target, m) => ({ type: 'put_damage_counter', amount: Number(m[1]), target })],
     [/^remove up to (\d+) damage from (.+)$/i, (target, m) => ({ type: 'heal', amount: Number(m[1]), target })],
+    [/^remove all damage from (.+)$/i, target => ({ type: 'heal', amount: 99, target })],
     [/^shuffle (.+?)(?: card)? into their player's deck$/i, target => ({ type: 'shuffle_into_deck', target })],
     [/^put (.+) on the bottom of (?:their|its) player's deck$/i, target => ({ type: 'put_on_bottom', target })],
     [/^(?<target>.+) can't quest( or challenge)? for the rest of this turn$/i, (target, m) =>
@@ -117,6 +121,11 @@ const PLAIN: [RegExp, (m: RegExpMatchArray) => Effect | null][] = [
     [/^put (?:the top card of your deck|(this card)) into your inkwell facedown( and exerted)?$/i, m =>
         ({ type: 'put_into_inkwell', target: { type: m[1] ? 'self' : 'top_card_of_deck' }, exerted: !!m[2] })],
     [/^this turn, you may ink an additional card$/i, () => ({ type: 'additional_ink' })],
+    [/^(?:put|return) all cards (?:from )?under (?:her|him|it|this \w+) (?:in)?to your hand$/i, () =>
+        ({ type: 'return_to_hand', target: { type: 'card_put_under_this_turn' } })],
+    [/^put the top card of your deck (?:facedown )?under (?:this \w+|(them))(?: facedown)?$/i, m =>
+        ({ type: 'put_card_under', source: 'top_of_deck', facedown: true, target: { type: m[1] ? 'trigger_card' : 'self' } })],
+    [/^shuffle this card into your deck$/i, () => ({ type: 'shuffle_self_into_deck' })],
     [/^exert all cards in your inkwell$/i, () => ({ type: 'exert_inkwell', target: { type: 'all_inkwell_cards' } })],
     [/^put (an?|\d+) cards? from your hand on the (top|bottom) of your deck$/i, m =>
         ({ type: 'put_from_hand_to_deck', amount: amountOf(m[1]), destination: m[2] })],
@@ -155,6 +164,14 @@ function parseMove(sentence: string, may: boolean, told: Told): Step | null {
     };
 }
 
+/** "Move up to 2 damage counters from chosen character to chosen opposing character." */
+function parseMovedDamage(sentence: string, may: boolean, told: Told): Step | null {
+    const m = sentence.match(/^move (?:up to )?(\d+|all) damage(?: counters?)? from (.+) to (.+)$/i);
+    const from = m && parseTarget(m[2], may, told);
+    const to = m && parseTarget(m[3], may && from?.type === 'self', told);
+    return from && to && { effects: [{ type: 'move_damage', amount: m[1] === 'all' ? 'all' : Number(m[1]), from, to }], ours: true };
+}
+
 /** "At the end of your turn, banish them": theirs from now on, but only for this turn. */
 const banishAtEndOfTurn = (target: any): Effect => ({
     type: 'grant_triggered_ability', target, duration: 'turn',
@@ -175,7 +192,7 @@ function putFromDiscard(sentence: string, may: boolean): Step | null {
             type: `put_on_${m[4].toLowerCase()}`,
             target: { type: 'chosen_card_in_discard', filter: { ...filter, mine: true }, count, ...((m[1] || (may && count === 1)) && { upTo: true }) },
         }],
-        happened: outcome('chosen', { min: m[1] ? 1 : count }),
+        happened: outcome('chosen', { min: m[1] ? 1 : count }), ours: true,
     };
 }
 
@@ -200,7 +217,7 @@ const about = (target: any, done?: OutcomeStep) => ({
 
 /** One step, without "you may". */
 function parseStep(sentence: string, may: boolean, told: Told): Step | null {
-    const move = parseMove(sentence, may, told);
+    const move = parseMove(sentence, may, told) ?? parseMovedDamage(sentence, may, told);
     if (move) return move;
     if (told.place && /^draw cards equal to that location's ◊$/i.test(sentence)) {
         return { effects: [{ type: 'draw', amount: { type: 'outcome_stat', step: 'moved', stat: 'lore', of: 'location' } }] };
@@ -208,20 +225,25 @@ function parseStep(sentence: string, may: boolean, told: Told): Step | null {
     for (const [pattern, build] of PLAIN) {
         const m = sentence.match(pattern);
         const effect = m && build(m);
-        if (effect) return { effects: [effect], ...(effect.type === 'choose' && about(effect.target)) };
+        if (effect?.target?.type === 'card_put_under_this_turn') return { effects: [effect], happened: outcome('returned'), ours: true };
+        if (effect) return { effects: [effect], ours: effect.type === 'put_card_under', ...(effect.type === 'choose' && about(effect.target)) };
     }
     for (const [pattern, build, done] of TARGETED) {
         const m = sentence.match(pattern);
         const words = m && (m.groups?.target ?? m[m.length - 1]);
         const target = words && parseTarget(words, may, told);
-        if (target) return { effects: [build(target, m!)], ...about(target, done) };
+        if (target) {
+            // The ordinary parsers ask yes or no besides the choice, and heal whoever is chosen
+            const ours = !!target.upTo || !!target.filter || (/^remove/i.test(sentence) && target.type !== 'chosen_character');
+            return { effects: [build(target, m!)], ...about(target, done), ours };
+        }
     }
     const played = sentence.match(/^play (an? .+?) for free$/i);
     const playable = played && !/ from | same /.test(played[1]) && describeExactly(played[1]);
     if (playable) {
         return {
             effects: [{ type: 'play_for_free', target: { type: 'card_from_hand', filter: playable } }],
-            target: playable, them: { type: 'outcome', step: 'played' }, happened: outcome('played'),
+            target: playable, them: { type: 'outcome', step: 'played' }, happened: outcome('played'), ours: true,
         };
     }
     const ending = sentence.match(/^at the end of (?:your|the) turn, banish (.+)$/i);
@@ -273,7 +295,8 @@ const asOne = (effects: Effect[], optional = false): Effect =>
     effects.length === 1 && !optional ? effects[0] : { type: 'sequence', effects, ...(optional && { optional: true }) };
 
 /** Is it declined by choosing nothing? Otherwise "you may" is a question. */
-const declinedByChoice = ({ effects: [first] }: Step) => !!first.target?.upTo || !!first.destination?.upTo || first.optional;
+const declinedByChoice = ({ effects: [first] }: Step) =>
+    [first.target, first.destination, first.from, first.to].some(target => target?.upTo) || first.optional;
 
 function parseSentence(sentence: string, told: Told): (Step & { several: boolean }) | null {
     const text = sentence.replace(/^then,? /i, '').replace(/^(?:they|he|she) may move to /i, 'you may move them to ');

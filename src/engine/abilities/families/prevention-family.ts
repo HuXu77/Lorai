@@ -139,7 +139,8 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
             // ====== RESTRICTIONS ======
             case 'restriction':
                 {
-                    const targets = await this.resolveTargets(effect.target, context);
+                    // "Characters can't challenge until …" is about those played meanwhile too: one effect for all
+                    const targets = effect.includesLater ? [{ instanceId: undefined }] : await this.resolveTargets(effect.target, context);
                     const duration = effect.duration || 'turn';
 
                     targets.forEach((target: any) => {
@@ -147,13 +148,12 @@ export class PreventionFamilyHandler extends BaseFamilyHandler {
                             type: 'restriction',
                             restrictionType: effect.restriction,
                             targetCardIds: target.instanceId ? [target.instanceId] : undefined,
-                            targetPlayerIds: target.instanceId ? undefined : [target.id],
+                            targetPlayerIds: target.instanceId || effect.includesLater ? undefined : [target.id],
                             duration,
                             sourceCardId: context.card?.instanceId,
                             sourcePlayerId: context.player.id,
                             params: effect.params,
-                            // "Characters can't challenge until …": those played meanwhile too
-                            ...(effect.includesLater && { includesLater: true }),
+                            ...(effect.includesLater && { includesLater: effect.includesLater }),
                         };
                         this.turnManager.addActiveEffect(activeEffect);
                     });

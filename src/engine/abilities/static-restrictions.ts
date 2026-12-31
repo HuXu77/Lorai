@@ -11,7 +11,7 @@ import type { AbilitySystemManager } from './ability-system';
 import { matchesFilter } from './card-filter';
 
 export type RestrictedAction =
-    | 'quest' | 'challenge' | 'be_challenged' | 'sing' | 'sing_alone' | 'play' | 'be_dealt_damage'
+    | 'quest' | 'challenge' | 'challenge_after_another' | 'be_challenged' | 'sing' | 'sing_alone' | 'play' | 'be_dealt_damage'
     /** Asked only for the damage of a challenge; effects still damage it. */
     | 'be_dealt_challenge_damage'
     /** By anything, during a challenge it started. */
@@ -29,6 +29,7 @@ const FORBIDS: Record<string, RestrictedAction[]> = {
     cant_quest: ['quest'],
     cant_challenge: ['challenge'],
     cant_challenge_or_quest: ['challenge', 'quest'],
+    one_challenger_per_turn: ['challenge_after_another'],
     cant_be_challenged: ['be_challenged'],
     cant_be_challenged_by: ['be_challenged'],
     cant_be_challenged_by_subtype: ['be_challenged'],
@@ -110,7 +111,8 @@ export function isInForce(state: GameState, effect: any, card: any): boolean {
 
 /** Does an effect with a duration, kept on the game by card, forbid this character to do something? */
 export function isForbiddenByActiveEffect(state: GameState, action: RestrictedAction, card: any, applies = (_effect: any) => true): boolean {
-    return (state.activeEffects as any[]).some(effect => (effect.includesLater || effect.targetCardIds?.includes(card.instanceId))
+    const isAmong = ({ includesLater, sourcePlayerId }: any) => includesLater === 'all' || (includesLater === 'mine' && card.ownerId === sourcePlayerId);
+    return (state.activeEffects as any[]).some(effect => (isAmong(effect) || effect.targetCardIds?.includes(card.instanceId))
         && forbiddenActions({ ...effect, duration: undefined }).includes(action) && isInForce(state, effect, card) && applies(effect));
 }
 

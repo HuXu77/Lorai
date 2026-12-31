@@ -10,14 +10,7 @@ import { findLostEffects } from './printed-effects';
  *
  * KNOWN_LOST is a RATCHET: it may only shrink. PRINT_EFFECTS=1 prints what is found.
  */
-const UNDER = 'needs the cards that are under a card';
-const KNOWN_LOST: Record<string, string> = {
-    'Omnidroid - Ultimate Iteration: return': UNDER,
-    'Sulley & Boo - Scare Buddies: free': UNDER,
-    'Sulley & Boo - Scare Buddies: play': UNDER,
-    'Alice - Well-Read Whisper: return': UNDER,
-    'Donald Duck - Fred Honeywell: under': UNDER,
-};
+const KNOWN_LOST: Record<string, string> = {};
 
 const cards: any[] = require('../../../allCards.json').cards;
 

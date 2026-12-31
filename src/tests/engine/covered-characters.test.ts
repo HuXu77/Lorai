@@ -56,7 +56,9 @@ describe('a covered character is a card under the new one', () => {
     it('a stack of three comes out whole, as fresh cards', async () => {
         const v8 = g.board(ROBOT, g.me, { damage: 1 });
         const v10 = await shift(V10, v8);
+        g.answer = () => ['no']; // it may return them to your hand
         const ultimate = await shift('Omnidroid - Ultimate Iteration', v10);
+        g.answer = undefined;
         await g.play('Come Out and Fight!', ultimate);
         expect(g.me.deck).toEqual(expect.arrayContaining([v8, v10]));
         expect([v8.damage, v10.damage, ultimate.damage]).toEqual([0, 0, 1]);

@@ -123,8 +123,8 @@ describe('Batch 10: Combat Triggers & Play for Free', () => {
         const effects = (abilities[0] as any).effects;
         expect(effects.length).toBe(1);
         expect(effects[0].type).toBe('play_for_free');
-        expect(effects[0].filter.cardType).toBe('action');
-        expect(effects[0].filter.maxCost).toBe(5);
+        expect(effects[0].target.filter.cardType).toBe('action');
+        expect(effects[0].target.filter.maxCost).toBe(5);
         expect(effects[0].optional).toBe(true);
     });
 

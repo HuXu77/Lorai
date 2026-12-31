@@ -426,23 +426,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'put_from_discard':
-                // Put target from discard into play
-                const putTargets = await this.executor.resolveTargets(effect.target, context);
-
-                putTargets.forEach((card: any) => {
-                    card.ready = !effect.exerted; // Exerted if specified
-                    card.damage = 0; // Reset damage? Yes usually.
-                    moveCardToZone(player, card, ZoneType.Play);
-
-                    // Trigger 'on_play' effects?
-                    // Usually "put into play" triggers "enters play" abilities but NOT "play" triggers (cost payment etc).
-                    // We should probably rely on game state manager to handle triggers if possible, but minimal for now.
-
-                    this.turnManager.logger.info(`[DeckManipulation] Put ${card.name} from discard into play`);
-                });
-                break;
-
             // APP-612 b25: play a specific card FROM HAND (Hades - Double Dealer plays a character
             // with the same name as the one banished for the cost). Delegates to the executor, which
             // owns the hand self-selection + same_as_banished sentinel resolution.

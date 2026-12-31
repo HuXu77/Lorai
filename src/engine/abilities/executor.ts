@@ -177,7 +177,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     move_hand_to_bottom_deck: 'deck_manipulation', balance_hand: 'deck_manipulation',
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
     look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation', look_and_play: 'deck_manipulation',
-    look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
+    look_at_top_and_choose_placement: 'deck_manipulation',
     play_from_discard: 'deck_manipulation',
     play_card: 'deck_manipulation', // APP-612 b25: play a specific hand card (Hades) — delegates to executor.executePlayCard
     look_and_distribute: 'deck_manipulation', look_and_rearrange: 'deck_manipulation',
@@ -1586,6 +1586,14 @@ export class EffectExecutor {
             target = { ...target, filter: { ...filter, name: cards[0].name, excludeIds: cards.map((c: any) => c.instanceId) } } as any;
         }
 
+        // "Chosen character with less ¤ than that character", who may have left play since
+        const { lessStrengthThan, ...compared } = (target as any).filter ?? {};
+        if (lessStrengthThan) {
+            const strength = (context as any).outcomes?.[lessStrengthThan]?.strength ?? 0;
+            if (strength === 0) return [];
+            target = { ...target, filter: { ...compared, maxStrength: strength - 1 } } as any;
+        }
+
         // "Return a song card you played this turn"
         const { playedThisTurn, ...described } = (target as any).filter ?? {};
         if (playedThisTurn) {
@@ -2018,9 +2026,9 @@ export class EffectExecutor {
             // under the source host; returning them detaches them from cardsUnder via the mover.
             case 'card_put_under_this_turn': {
                 // `of: 'chosen'`: under the card an earlier step chose (Come Out and Fight!)
-                const { of, shuffled } = target as any;
+                const { of, shuffled, filter } = target as any;
                 const host: any = of === 'chosen' ? (context as any).lastResolvedTargets?.[0] : context.card;
-                const under = cardsUnder(host);
+                const under = cardsUnder(host).filter((card: any) => this.checkFilter(card, filter, context));
                 return shuffled ? under.sort(() => Math.random() - 0.5) : under;
             }
             // Cards from under this one (`of: 'self'`) or under any of your cards in play: one, or any number.

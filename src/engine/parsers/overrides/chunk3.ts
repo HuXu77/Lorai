@@ -7,7 +7,6 @@ export const chunk3Overrides: Record<string, any[]> = {
       type: "triggered",
       event: GameEvent.CARD_PLAYED,
       abilityName: "IT'S A MACHINE!",
-      optional: true,
       condition: {
         type: "count_check",
         amount: 2,
@@ -22,21 +21,6 @@ export const chunk3Overrides: Record<string, any[]> = {
             filter: { maxTotalStrength: 10 }
           } as any
         }
-      ]
-    }
-  ],
-
-  "Bruno Madrigal - Seeing the Future": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED,
-      abilityName: "CHANGE THE OUTCOME",
-      optional: true,
-      effects: [
-        {
-          type: "look_at_top_and_choose_placement",
-          target: { type: "player" }
-        } as any
       ]
     }
   ],
@@ -90,21 +74,6 @@ export const chunk3Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Pocahontas - Guiding the Tribe": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED,
-      abilityName: "STAY CLOSE",
-      optional: true,
-      effects: [
-        {
-          type: "play_for_free",
-          filter: { cardType: "character", maxCost: 1 }
-        } as any
-      ]
-    }
-  ],
-
   "Woody - Town Sheriff": [
     {
       type: "triggered",
@@ -136,21 +105,6 @@ export const chunk3Overrides: Record<string, any[]> = {
           filter: { cardType: "character" },
           entersExerted: true
         }
-      ]
-    }
-  ],
-
-  "Mirabel Madrigal - Family Guardian": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_HEALED, // Note: CARD_HEALED doesn't exist natively, will need custom engine support
-      abilityName: "MIRACULOUS PROTECTION",
-      optional: true,
-      triggerFilter: { targetOwner: "self" },
-      effects: [
-        { type: "ready", target: { type: "event_target" } } as any,
-        { type: "cant_quest", target: { type: "event_target" }, duration: "until_end_of_turn" } as any,
-        { type: "cant_challenge", target: { type: "event_target" }, duration: "until_end_of_turn" } as any
       ]
     }
   ],

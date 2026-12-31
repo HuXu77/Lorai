@@ -25,7 +25,7 @@ describe('Batch 27: Cant Ready & Locations', () => {
 
             expect(effect.effect.type).toBe('restriction');
             expect(effect.effect.restriction).toBe('cant_ready');
-            expect(effect.effect.duration).toBe('next_turn_start');
+            expect(effect.effect.duration).toBe('next_turn');
         });
 
         it('should parse cant ready effect (Ursula)', () => {
