@@ -214,9 +214,6 @@ describe('TDD Batches 20-22: Static Complex & Conditional', () => {
 
         describe('Effect: Additional Ink', () => {
             it('should execute additional_ink effect', async () => {
-                // Track additional ink uses
-                player.additionalInkUsed = false;
-
                 const effect = {
                     type: 'additional_ink'
                 };
@@ -231,7 +228,7 @@ describe('TDD Batches 20-22: Static Complex & Conditional', () => {
                 await executor.execute(effect as any, context);
 
                 // Should grant ability to ink additional card
-                expect(player.canInkAdditional).toBe(true);
+                expect(player.additionalInks).toBe(1);
             });
         });
 

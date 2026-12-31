@@ -74,7 +74,7 @@ export function canPlayCard(
         return { valid: false, reason: 'Card not found in hand' };
     }
 
-    if (isActionPlayRestricted(player, card, options.activeEffects || [])) {
+    if (isPlayRestricted(player, card, options.activeEffects || [])) {
         return { valid: false, reason: 'Cannot play actions due to restriction' };
     }
 
@@ -137,12 +137,15 @@ function readyInkCount(inkwell: any[] = []): number {
     return inkwell.filter(ink => ink.ready).length;
 }
 
-function isActionPlayRestricted(player: any, card: any, activeEffects: any[]): boolean {
-    if (String(card.type).toLowerCase() !== 'action') return false;
+const CANT_PLAY: Record<string, string> = { action: 'cant_play_actions', item: 'cant_play_items' };
+
+function isPlayRestricted(player: any, card: any, activeEffects: any[]): boolean {
+    const restriction = CANT_PLAY[String(card.type).toLowerCase()];
+    if (!restriction) return false;
 
     const restrictions = [...activeEffects, ...(player.restrictions || [])];
     return restrictions.some(effect => {
-        if (effect.restrictionType !== 'cant_play_actions') return false;
+        if (effect.restrictionType !== restriction) return false;
         if (effect.targetPlayerIds?.includes(player.id)) return true;
         if (effect.target === 'opponent' && effect.sourcePlayerId) {
             return effect.sourcePlayerId !== player.id;

@@ -15,7 +15,7 @@ import type { OutcomeCondition, OutcomeFilter, OutcomeStep } from '../conditions
 export type Expression =
     | PerAmount // "1 lore for each …"
     // "2 damage for each action card discarded this way"
-    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore' }
+    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore', of?: 'location' }
     | { type: 'outcome_count', step: OutcomeStep, filter: OutcomeFilter, multiplier?: number }
     | { type: 'constant', value: number }
     | { type: 'variable', name: string } // e.g., "damage_removed"
@@ -166,7 +166,9 @@ export type TargetAST =
     | { type: 'each_player' }
     | { type: 'all_opposing_cards', filter?: any }
     | { type: 'owner_of_chosen' }
-    | { type: 'same_target' };
+    | { type: 'same_target' }
+    | { type: 'outcome', step: string }
+    | { type: 'sung_song' };
 
 /**
  * Condition AST
@@ -388,6 +390,9 @@ export type EffectAST =
     | { type: 'inkwell_enters_exerted', target?: string }
     | { type: 'reveal_and_put_multiple', amount: number, filter?: any, destination?: string }
     | { type: 'name_and_reveal', effect?: EffectAST }
+    | { type: 'name_and_return' }
+    | { type: 'draw_from_bottom', optional?: boolean }
+    | { type: 'heal_total', amount: number, filter?: any }
     | { type: 'move_cost_reduction', amount: number | 'free', target: TargetAST }
     | { type: 'challenge_banish_both' }
     | { type: 'challenge_banish_both_characters' }

@@ -352,6 +352,8 @@ export class TurnManager {
 
         // Reset turn flags
         player.inkedThisTurn = false;
+        player.additionalInks = 0;
+        player.additionalInksUsed = 0;
 
         // Cleanup expired effects (until_source_next_start AND aliases)
         this.game.state.activeEffects = this.game.state.activeEffects.filter(e => {

@@ -199,8 +199,9 @@ export class DrawLoreFamilyHandler extends BaseFamilyHandler {
                 const lore = this.loreAmount(effect, context);
                 const amount = typeof lore === 'number' ? lore : await lore;
                 const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
-                const gaining: any[] = effect.target?.type === 'all_players'
-                    ? Object.values(this.turnManager.game.state.players) : [player];
+                const players: any[] = Object.values(this.turnManager.game.state.players);
+                const gaining = effect.target?.type === 'all_players' ? players
+                    : effect.target?.type === 'all_opponents' ? players.filter(other => other.id !== player.id) : [player];
                 for (const gainer of gaining) {
                     if (this.turnManager.abilitySystem?.isRestricted?.('gain_lore', gainer)) continue;
                     gainer.lore += amount;

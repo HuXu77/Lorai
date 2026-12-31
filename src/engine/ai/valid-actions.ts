@@ -3,6 +3,7 @@ import { PlayerState } from '../state';
 import { CardInstance, GameAction, ActionType, CardType } from '../models';
 import { abilityProblem, isActivated, usedThisTurn } from '../game-actions/use-ability';
 import { alternativeCost } from '../game-actions/alternative-cost';
+import { inkLimitReached } from '../game-actions/ink-action';
 import { shiftOptions } from '../turn-manager/card-play-helpers';
 
 export function getValidActions(manager: TurnManager, playerId: string): GameAction[] {
@@ -25,7 +26,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
     actions.push({ type: ActionType.Concede, playerId });
 
     // 1. Ink Card
-    if (!player.inkedThisTurn) {
+    if (!inkLimitReached(manager, player)) {
         player.hand.forEach(card => {
             if (card.inkwell) {
                 actions.push({ type: ActionType.InkCard, playerId, cardId: card.instanceId });
@@ -55,8 +56,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         return false;
     });
 
-    const restrictedActions = manager.game.state.activeEffects.some(e => {
-        if (e.restrictionType !== 'cant_play_actions') return false;
+    const cantPlay = (restriction: string) => manager.game.state.activeEffects.some(e => {
+        if (e.restrictionType !== restriction) return false;
 
         // Check explicit player targets
         if (e.targetPlayerIds && e.targetPlayerIds.includes(playerId)) return true;
@@ -70,6 +71,9 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         return false;
     });
 
+    const restrictedActions = cantPlay('cant_play_actions');
+    const restrictedItems = cantPlay('cant_play_items');
+
     const isRestricted: typeof manager.abilitySystem.isRestricted = (action, subject, challenger) =>
         !!manager.abilitySystem?.isRestricted(action, subject, challenger);
 
@@ -82,7 +86,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
             if (restrictedSongs && card.subtypes.includes('Song')) {
                 return; // Skip
             }
-            if (restrictedActions && card.type === CardType.Action) {
+            if ((restrictedActions && card.type === CardType.Action) || (restrictedItems && card.type === CardType.Item)) {
                 return; // Skip
             }
             actions.push({ type: ActionType.PlayCard, playerId, cardId: card.instanceId });
@@ -121,7 +125,7 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
         const eligibleSingers = player.play.filter(character => {
             if (!character.ready) return false;
             if (character.turnPlayed >= manager.game.state.turnCount) return false; // Not dry
-            if (isRestricted('sing', character)) return false;
+            if (isRestricted('sing', character) || isRestricted('sing_alone', character)) return false;
             return true;
         });
 

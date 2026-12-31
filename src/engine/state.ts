@@ -213,6 +213,8 @@ export class PlayerState implements Player {
     discard: CardInstance[] = [];
     inkwell: CardInstance[] = [];
     inkedThisTurn: boolean = false;
+    additionalInks = 0; // granted for this turn
+    additionalInksUsed = 0;
     costReductions: CostReduction[] = [];
     restrictions: ContinuousEffect[] = [];
     handRevealed: boolean = false;

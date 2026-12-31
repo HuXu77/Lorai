@@ -13,6 +13,7 @@ import PlayerChoiceHandler from '../../components/PlayerChoiceHandler'
 import { alternativeCost } from '../../engine/game-actions/alternative-cost';
 import { shiftOptions } from '../../engine/turn-manager/card-play-helpers';
 import { abilityProblem } from '../../engine/game-actions/use-ability';
+import { inkLimitReached } from '../../engine/game-actions/ink-action';
     import GameLog from '../../components/GameLog'
 import TurnFlow from '../../components/TurnFlow'
 import DeckImportModal from '../../components/DeckImportModal'
@@ -1439,7 +1440,7 @@ function GamePageInner() {
             {actionMenuCard && yourPlayer && (
                 <CardActionMenu
                     card={actionMenuCard}
-                    hasInkedThisTurn={yourPlayer.inkedThisTurn || false}
+                    hasInkedThisTurn={!!gameEngine && inkLimitReached(gameEngine.turnManager, yourPlayer)}
                     availableInk={yourPlayer.inkwell?.filter(c => c.ready).length || 0}
                     isYourTurn={isYourTurn}
                     modifiedCost={!gameEngine ? actionMenuCard.cost

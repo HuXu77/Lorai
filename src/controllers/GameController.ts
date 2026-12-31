@@ -2,6 +2,7 @@
 
 import { GameStateManager } from '../engine/state';
 import { TurnManager, ActionType, Phase } from '../engine/actions';
+import { inkLimitReached } from '../engine/game-actions/ink-action';
 import { HeuristicBot } from '../ai/heuristic-bot';
 import { playBotTurn } from '../ai/bot-turn';
 import { GameState, CardInstance, ZoneType } from '../engine/models';
@@ -468,7 +469,7 @@ export class GameController {
      */
     hasInkedThisTurn(): boolean {
         const player = this.stateManager.getPlayer(this.player1Id);
-        return player.inkedThisTurn || false;
+        return inkLimitReached(this.turnManager, player);
     }
 
     /**

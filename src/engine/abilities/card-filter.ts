@@ -213,6 +213,8 @@ export function matchesFilter(
     // "one of your Knight characters is at a location" (any location)
     if (filter.at_location === 'self') { // "chosen character here": at the location that asks
         if (!card.locationId || card.locationId !== context?.card?.instanceId) return false;
+    } else if (filter.at_location === 'same') { // "all other characters here", said by a character
+        if (!card.locationId || card.locationId !== (context?.card as any)?.locationId) return false;
     } else if (filter.at_location !== undefined && Boolean(card.locationId) !== Boolean(filter.at_location)) return false;
 
     // ---- numeric bounds --------------------------------------------------------

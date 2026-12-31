@@ -71,7 +71,10 @@ export class ConditionEvaluator {
 
             case 'outcome_stat':
                 // "Gain lore equal to the discarded character's ◊"
-                return outcomeCards(context, expr.step).reduce((sum, card) => sum + (card[expr.stat] ?? 0), 0);
+                // "… equal to that location's ◊": where the chosen character is
+                return outcomeCards(context, expr.step)
+                    .map(card => expr.of === 'location' ? this.locationCard(card) : card)
+                    .reduce((sum, card) => sum + (card?.[expr.stat] ?? 0), 0);
 
             case 'attribute_of_self':
                 if (context.card) {
@@ -496,6 +499,11 @@ export class ConditionEvaluator {
             card: context.card,
             eventContext: context.eventContext,
         });
+    }
+
+    private locationCard(card: any): any {
+        return (Object.values(this.turnManager.game.state.players) as any[]).flatMap(player => player.play)
+            .find((other: any) => other.instanceId === this.locationOf(card));
     }
 
     /** `atLocation` exists only on older unit-test mocks; the game sets `locationId`. */

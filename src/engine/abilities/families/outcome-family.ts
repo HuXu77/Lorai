@@ -21,9 +21,10 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             case 'play_up_to_cost_of': {
                 // "Play a character with cost up to 2 more than the banished character for free."
                 const [card] = outcomeCards(context, effect.step);
+                const limit = effect.sameName ? { name: card?.name } : { maxCost: (card?.cost ?? 0) + (effect.more ?? 0) };
                 if (card) await this.executor.execute({
                     type: 'play_for_free', optional: effect.may,
-                    target: { type: 'card_from_hand', filter: { ...effect.filter, maxCost: (card.cost ?? 0) + (effect.more ?? 0) } },
+                    target: { type: 'card_from_hand', filter: { ...effect.filter, ...limit } },
                 }, context);
                 return; // it asks by itself
             }
@@ -126,9 +127,10 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         const card = outcomeCards(context, effect.step)[0];
         recordOutcome(context, 'played', []);
         if (!card || card.ownerId !== player.id || card.zone === ZoneType.Play) return;
-        if (!await this.mayI(effect, context, `Play ${card.fullName || card.name} for free?`)) return;
+        const free = !effect.pay;
+        if (!await this.mayI(effect, context, `Play ${card.fullName || card.name}${free ? ' for free' : ''}?`)) return;
 
-        await this.executor.playCard(card, context, { free: true, exerted: effect.exerted });
+        await this.executor.playCard(card, context, { free, exerted: effect.exerted });
     }
 
     /**
@@ -152,14 +154,14 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
     /** "Put it into your hand", "put it on the bottom of your deck". Records 'moved' if it was. */
     private async putThatCard(effect: any, context: GameContext): Promise<void> {
         const { player } = context;
-        const card = outcomeCards(context, effect.step)[0];
+        const card = effect.step === 'self' ? context.card : outcomeCards(context, effect.step)[0];
         recordOutcome(context, 'moved', []);
         if (!card || (effect.from && String(card.zone).toLowerCase() !== effect.from)) return;
-        const hand = effect.destination === 'hand';
-        const place = hand ? 'into your hand' : 'on the bottom of your deck';
+        const zone = ({ hand: ZoneType.Hand, discard: ZoneType.Discard } as Record<string, ZoneType>)[effect.destination];
+        const place = zone ? `into your ${effect.destination}` : 'on the bottom of your deck';
         if (!await this.mayI(effect, context, `Put ${card.fullName || card.name} ${place}?`)) return;
 
-        if (hand) moveCardToZone(player, card, ZoneType.Hand);
+        if (zone) moveCardToZone(player, card, zone);
         else putCardsOnBottom(player, card);
         recordOutcome(context, 'moved', [card]);
     }
@@ -190,8 +192,8 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
             .flatMap(player => player.discard)
             .filter(card => this.executor.checkFilter(card, effect.filter, context));
         recordOutcome(context, 'moved', []);
-        const moved: any[] = [];
-        while (moved.length < (effect.amount ?? 1)) {
+        const moved: any[] = effect.amount === 'all' ? cards : [];
+        while (effect.amount !== 'all' && moved.length < (effect.amount ?? 1)) {
             const left = cards.filter(card => !moved.includes(card) && (!moved.length || card.ownerId === moved[0].ownerId));
             if (left.length === 0) break;
             const [chosen] = await this.executor.requestTargetChoice({
@@ -209,7 +211,7 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
         recordOutcome(context, 'moved', moved);
     }
 
-    /** "Choose 3 cards from chosen opponent's discard and put them on the bottom of their deck." */
+    /** "Choose [up to] 3 cards from chosen opponent's discard and put them on the bottom of [or shuffle them into] their deck." */
     private async opponentDiscardToDeckBottom(effect: any, context: GameContext): Promise<void> {
         const opponent = this.getOpponent(context.player.id);
         const count = Math.min(effect.amount, opponent?.discard.length ?? 0);
@@ -218,15 +220,16 @@ export class OutcomeFamilyHandler extends BaseFamilyHandler {
 
         const cards = await this.executor.requestTargetChoice({
             type: 'card_in_discard',
-            prompt: `Choose ${count} card(s) to put on the bottom of ${opponent.name}'s deck`,
+            prompt: `Choose ${effect.upTo ? 'up to ' : ''}${count} card(s) to ${effect.shuffle ? 'shuffle into' : 'put on the bottom of'} ${opponent.name}'s deck`,
             options: opponent.discard.map((card: any) => ({
                 id: card.instanceId, display: card.fullName || card.name, card, valid: true,
             })),
-            min: count,
+            min: effect.upTo ? 0 : count,
             max: count,
         }, context).then((options: any[]) => options.map(option => option.card));
 
         putCardsOnBottom(opponent, ...cards);
+        if (effect.shuffle) await this.executor.execute({ type: 'shuffle_own_deck' }, this.asPlayer(context, opponent));
         recordOutcome(context, 'moved', cards);
     }
 }
