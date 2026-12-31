@@ -25,22 +25,20 @@ const read = (file: string) => fs.readFileSync(path.join(ENGINE, file), 'utf8');
 /** ⚠️ Reach the executor, which logs a warning and does nothing. */
 const UNHANDLED: string[] = [
     'add_damage_counter', 'add_keyword', 'add_subtype', 'all_players_discard_random', 'all_players_draw',
-    'apply_effect', 'banish_same_name_as_chosen', 'cant_be_challenged', 'choose_and_lock',
-    'choose_destination', 'choose_then_grant', 'cost_reduction_per_character', 'cost_to_effect',
-    'damage_to_mill', 'deal_damage', 'deal_damage_multi', 'discard_hand', 'discard_random', 'draw_card',
-    'draw_for_each', 'each_opponent_chooses_character_to_damage', 'each_player_exert_inkwell_with_return',
+    'apply_effect', 'banish_same_name_as_chosen', 'cant_be_challenged', 'choose_and_lock', 'choose_destination',
+    'choose_then_grant', 'cost_reduction_per_character', 'cost_to_effect', 'damage_to_mill',
+    'deal_damage_multi', 'discard_hand', 'discard_random', 'draw_card', 'draw_for_each',
+    'each_opponent_chooses_character_to_damage', 'each_player_exert_inkwell_with_return',
     'each_player_puts_into_inkwell', 'each_player_reveal_and_play', 'exert_character_to_draw_lore',
     'gain_lore_for_each', 'gain_stat_equal_to_chosen', 'grant_ability_to_location', 'invulnerable',
-    'look_and_play', 'look_at_top_and_arrange', 'look_at_top_of_deck', 'look_reveal_hand_bottom',
-    'look_reveal_put_hand_or_play', 'lore_gain', 'mass_banish_choice', 'mass_discard', 'modify_sing_cost',
-    'move_card_to_inkwell', 'move_card_to_zone', 'move_cards_under', 'move_to_inkwell',
-    'next_character_modifier', 'opponent_chooses_and_exerts', 'opponent_deck_to_inkwell',
-    'opponent_discard_random', 'opponent_distribute_characters', 'play_action_from_discard_then_bottom_deck',
-    'play_from_under_card', 'prevent_quest', 'put_cards_under_to_inkwell', 'put_damage_counter',
-    'put_under_card', 'ramp', 'ready_character', 'remove_keyword', 'return_from_inkwell',
-    'return_to_hand_to_reduce_cost', 'reveal_and_put_filtered', 'reveal_until', 'rule_modification',
-    'shuffle_from_discard_to_deck', 'stat_modification_unless_pay', 'steal_card', 'tutor_card',
-    'tutor_reveal_shuffle_on_top',
+    'look_at_top_and_arrange', 'look_at_top_of_deck', 'look_reveal_hand_bottom', 'look_reveal_put_hand_or_play',
+    'mass_banish_choice', 'mass_discard', 'modify_sing_cost', 'move_cards_under', 'next_character_modifier',
+    'opponent_chooses_and_exerts', 'opponent_deck_to_inkwell', 'opponent_discard_random',
+    'opponent_distribute_characters', 'play_action_from_discard_then_bottom_deck', 'play_from_under_card',
+    'prevent_quest', 'put_cards_under_to_inkwell', 'put_damage_counter', 'put_under_card', 'ramp',
+    'ready_character', 'remove_keyword', 'return_from_inkwell', 'return_to_hand_to_reduce_cost',
+    'reveal_and_put_filtered', 'reveal_until', 'rule_modification', 'shuffle_from_discard_to_deck',
+    'stat_modification_unless_pay', 'steal_card', 'tutor_card', 'tutor_reveal_shuffle_on_top',
 ];
 
 /** ⚠️ Have a branch, but it only logs "(stub)". */
@@ -56,8 +54,8 @@ const UNREAD_STATIC: string[] = [
     'deal_damage_with_willpower_instead_of_strength', 'deck_building_ignore_ink_restriction',
     'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'duo_shift', 'enter_play_exerted',
     'grant_classification', 'grant_inkwell', 'granted_ability_to_opponent', 'invulnerable', 'lose_ability',
-    'madrigal_shift', 'move_to_inkwell', 'play_from_discard_permission', 'potato_shift', 'protection',
-    'rule_modification', 'wildcard_shift_target',
+    'madrigal_shift', 'play_from_discard_permission', 'potato_shift', 'protection', 'rule_modification',
+    'wildcard_shift_target',
 ];
 
 /** Not things to do: who can sing the song. valid-actions.ts and actions.ts read them. */

@@ -836,18 +836,8 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
     }
 
     // Great Stone Dragon: "Put a character card from your discard into your inkwell facedown and exerted."
-    if (effectText.match(/put a character card from your discard into your inkwell facedown and exerted/i)) {
-        effects.push({
-            type: 'move_card_to_zone',
-            source: 'discard',
-            destination: 'inkwell',
-            target: {
-                type: 'chosen_card_in_discard',
-                filter: { cardType: 'character', mine: true }
-            },
-            facedown: true,
-            exerted: true
-        });
+    if (effectText.match(/^put a character card from your discard into your inkwell facedown and exerted/i)) {
+        effects.push(...parseStaticEffects(effectText));
     }
 
     // 16. Location Buff (Training Grounds)

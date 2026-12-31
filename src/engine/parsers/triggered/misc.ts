@@ -535,10 +535,9 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     subtype: subtype
                 },
                 effects: [{
-                    type: 'move_card_to_inkwell',
-                    target: 'trigger_source',
+                    type: 'put_into_inkwell',
+                    target: { type: 'trigger_card' }, // The banished character
                     exerted: true,
-                    facedown: true,
                     optional: true
                 }],
                 rawText: text
@@ -2005,9 +2004,8 @@ export const MISC_PATTERNS: TriggerPattern[] = [
                     type: 'Location'
                 },
                 effects: [{
-                    type: 'move_to_inkwell',
-                    target: { type: 'event_target' }, // The banished location
-                    facedown: true,
+                    type: 'put_into_inkwell',
+                    target: { type: 'trigger_card' }, // The banished location
                     exerted: true,
                     optional: true
                 }],

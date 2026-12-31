@@ -724,6 +724,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 break;
             }
 
+            case 'look_and_play':
+                await this.lookAndPlay(effect, context);
+                break;
+
             case 'look_and_move': {
                 // Ported logic from executeLookAndMove
                 const amount = effect.amount;
@@ -1031,6 +1035,42 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
     }
 
     // Migrated verbatim from executor.ts (§5). Search deck for a specific card and put it in hand.
+    /** "Look at the top N cards. You may reveal a <card> and play it for free. Put the rest on the bottom in any order." */
+    private async lookAndPlay(effect: any, context: GameContext): Promise<void> {
+        const { player } = context;
+        const looked = peekCardsFromTop(player, Math.min(effect.amount, player.deck.length)).reverse(); // top first
+        if (looked.length === 0) return;
+        const asOption = (card: any, valid: boolean) =>
+            ({ id: card.instanceId, display: card.fullName || card.name, card, valid });
+        const canPlay = (card: any) => this.executor.checkFilter(card, effect.filter, context)
+            && (!effect.cardTypes || effect.cardTypes.includes(String(card.type).toLowerCase()));
+
+        const [chosen] = await this.executor.requestTargetChoice({
+            type: 'card', prompt: 'You may choose a card to reveal and play for free',
+            options: looked.map((card: any) => asOption(card, canPlay(card))), min: 0, max: 1,
+        }, context);
+        const card = chosen && canPlay(chosen.card) ? chosen.card : undefined;
+
+        let rest = looked.filter((c: any) => c !== card);
+        if (rest.length > 1) {
+            const answer = await this.turnManager.requestChoice({
+                id: `order-rest-${Date.now()}`, playerId: player.id, type: ChoiceType.ORDER_CARDS,
+                prompt: `Order ${rest.length} cards to put on the bottom of your deck.`,
+                options: rest.map((c: any) => asOption(c, true)), min: rest.length, max: rest.length, timestamp: Date.now(),
+            });
+            const ids: string[] = answer?.selectedIds ?? [];
+            rest = [...rest].sort((a: any, b: any) => ids.indexOf(a.instanceId) - ids.indexOf(b.instanceId));
+        }
+        // Before the card is played, so that a card it draws is not one of these.
+        putCardsOnBottom(player, ...rest.reverse()); // the first one chosen ends up highest
+
+        if (!card) return;
+        recordOutcome(context, 'revealed', [card]);
+        this.turnManager.logger.info(`[DeckManipulation] ${player.name} reveals ${card.fullName || card.name}`);
+        await this.executor.execute({ type: 'play_that_card', step: 'revealed' }, context);
+        if (card.zone === ZoneType.Deck) putCardsOnBottom(player, card); // it could not be played
+    }
+
     private async executeTutorSpecific(effect: { type: 'tutor_specific', filter: any }, context: GameContext): Promise<void> {
         const player = context.player;
 

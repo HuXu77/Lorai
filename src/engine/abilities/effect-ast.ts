@@ -518,6 +518,7 @@ export type EffectAST =
     | { type: 'lore_loss', amount: number, target: TargetAST }
     | { type: 'enters_with_damage', amount: number }
     | { type: 'look_and_move', amount: number, filter?: any, destination: 'hand' | 'top' | 'bottom', restDestination?: 'top' | 'bottom' | 'deck', moveAmount?: number, optional?: boolean }
+    | { type: 'look_and_play', amount: number, cardTypes?: string[], filter?: any }
     | { type: 'opponent_choice', target: TargetAST, action: EffectAST }
     | { type: 'look_at_top_deck', amount: number, destination?: string }
     | { type: 'reveal_and_draw', amount: number, filter: any, destination: 'hand' | 'top' | 'bottom' }

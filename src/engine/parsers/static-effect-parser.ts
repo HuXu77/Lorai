@@ -28,6 +28,19 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
+    // "Look at the top 3 cards of your deck. You may reveal a character, item, or location card with
+    // cost 6 or less and play it for free. Put the rest on the bottom of your deck in any order."
+    // Here because what follows would split it into sentences.
+    const lookAndPlay = text.match(/^look at the top (\d+) cards of your deck\. you may reveal an? ((?:character|item|location|action|,? or |, )+) card with cost (\d+) or less and play it for free\. put the rest on the bottom of your deck in any order(?:\. (.+)|\.?$)/i);
+    if (lookAndPlay) {
+        return [{
+            type: 'look_and_play',
+            amount: parseInt(lookAndPlay[1]),
+            cardTypes: lookAndPlay[2].toLowerCase().split(/,? or |, /),
+            filter: { maxCost: parseInt(lookAndPlay[3]) },
+        }, ...(lookAndPlay[4] ? parseStaticEffects(lookAndPlay[4]) : [])];
+    }
+
     const whileHere = parseWhileHere(text);
     if (whileHere) return whileHere;
 
@@ -786,9 +799,9 @@ export function parseStaticEffects(text: string): any[] {
     const jafarLoreMatch = text.match(/Jafar gains (\d+) lore/i);
     if (jafarLoreMatch) {
         effects.push({
-            type: 'lore_gain',
+            type: 'gain_lore',
             amount: parseInt(jafarLoreMatch[1]),
-            target: { type: 'self' }
+            target: { type: 'self' } // whoever plays the card is Jafar
         });
     }
 
@@ -2763,36 +2776,36 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // CAMPAIGN: Sandblast/Cobra Pit/Endless Staircase - "Jafar/he deals X damage to Y."
-    const jafarDamageMatch = text.match(/(?:Jafar|he) deals (\d+) damage to (.+?)(?:$|\.|\s\(| and)/i);
+    // CAMPAIGN: "Jafar deals 1 damage to each opposing character" (Sandblast, Giant Hourglass)
+    const jafarDamageMatch = text.match(/^Jafar deals (\d+) damage to each opposing character/i);
     if (jafarDamageMatch) {
-        const amount = parseInt(jafarDamageMatch[1]);
-        const targetText = jafarDamageMatch[2].toLowerCase();
-        let target: any = { type: 'all_opponents_characters' }; // Default
-
-        if (targetText.includes('character with the highest cost')) {
-            target = { type: 'highest_cost_character', owner: 'opponent' };
-        } else if (targetText.includes('each opposing exerted character')) {
-            target = { type: 'all_characters', filter: { exerted: true, owner: 'opponent' } };
-        }
-
         effects.push({
-            type: 'deal_damage',
-            amount,
-            target
+            type: 'damage',
+            amount: parseInt(jafarDamageMatch[1]),
+            target: { type: 'all_opposing_characters' }
         });
     }
 
-    // CAMPAIGN: Sandblast - "put this card into his inkwell facedown"
+    // "put a character card from your discard into your inkwell facedown and exerted" (Rolly)
+    if (/^(?:you may )?put a character card from your discard into your inkwell facedown and exerted/i.test(text)) {
+        effects.push({
+            type: 'put_into_inkwell',
+            target: { type: 'chosen_card_in_discard', filter: { cardType: 'character', mine: true } },
+            exerted: true,
+            ...(/^you may/i.test(text) && { optional: true }),
+        } as any);
+        return effects;
+    }
+
+    // "Then, put this card into your inkwell facedown" (Sandblast: "his inkwell")
     // Also: "you may put this card into your inkwell facedown and exerted"
     if (text.match(/put this card into (?:his|your) inkwell facedown/i)) {
         effects.push({
-            type: 'move_to_inkwell',
+            type: 'put_into_inkwell',
             target: { type: 'self' },
-            facedown: true,
-            exerted: text.match(/and exerted/i) ? true : undefined,
-            optional: text.match(/you may/i) ? true : undefined
-        });
+            ...(/and exerted/i.test(text) && { exerted: true }),
+            ...(/you may put this card/i.test(text) && { optional: true }),
+        } as any);
         return effects;
     }
 
@@ -4248,16 +4261,6 @@ export function parseStaticEffects(text: string): any[] {
             }
         });
         return effects;
-    }
-
-    // CAMPAIGN: Stabbington Brother - "deal 2 damage to each character in play" (Generalized)
-    const globalDamageMatch = text.match(/deal (\d+) damage to each character in play/i);
-    if (globalDamageMatch) {
-        effects.push({
-            type: 'deal_damage',
-            amount: parseInt(globalDamageMatch[1]),
-            target: { type: 'all_characters' }
-        });
     }
 
     // CAMPAIGN: Moana - "ready other chosen Princess characters"

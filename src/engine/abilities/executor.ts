@@ -169,7 +169,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     play_from_inkwell: 'deck_manipulation', shuffle_from_discard: 'deck_manipulation',
     move_hand_to_bottom_deck: 'deck_manipulation', balance_hand: 'deck_manipulation',
     move_to_top_or_bottom: 'deck_manipulation', headless_horseman_combo: 'deck_manipulation',
-    look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation',
+    look_and_move_to_top_or_bottom: 'deck_manipulation', look_and_move: 'deck_manipulation', look_and_play: 'deck_manipulation',
     look_at_top_and_choose_placement: 'deck_manipulation', put_from_discard: 'deck_manipulation',
     play_from_discard: 'deck_manipulation', play_action_from_discard_then_bottom_deck: 'deck_manipulation',
     play_card: 'deck_manipulation', // APP-612 b25: play a specific hand card (Hades) — delegates to executor.executePlayCard
