@@ -3,6 +3,7 @@ import { GameState } from '../engine/models';
 import { GameAction } from '../engine/models';
 import { TurnManager, ActionType } from '../engine/actions';
 import { ActionGenerator } from './action-generator';
+import { chooseCards } from './choose-cards';
 import { chooseHowToPay } from './how-to-pay';
 import { inkLimitReached } from '../engine/game-actions/ink-action';
 import { payableInk } from '../engine/game-actions/pay-ink';
@@ -470,9 +471,9 @@ export class HeuristicBot implements Bot {
             return { requestId: request.id, playerId: request.playerId, selectedIds: [], declined: false, timestamp: Date.now() };
         }
 
-        const several = this.chooseAnyNumber(validOptions, request);
-        if (several) {
-            return { requestId: request.id, playerId: request.playerId, selectedIds: several, declined: false, timestamp: Date.now() };
+        const judged = chooseCards(request, this.turnManager?.game?.state?.players);
+        if (judged) {
+            return { requestId: request.id, playerId: request.playerId, selectedIds: judged, declined: false, timestamp: Date.now() };
         }
 
         // Determine choice strategy based on request type
@@ -531,17 +532,6 @@ export class HeuristicBot implements Bot {
             declined: false,
             timestamp: Date.now()
         };
-    }
-
-    /** "Any number of": every card that goes to the hand, every damaged character of its own. Undefined for any other choice. */
-    private chooseAnyNumber(options: any[], request: any): string[] | undefined {
-        const text = (request.source?.abilityText ?? '').replace(/\s+/g, ' ');
-        if (request.min || !(request.max > 1) || !/\bany number of\b/i.test(text)) return undefined;
-        const wanted = /\bput them in(?:to)? your hand\b/i.test(text) ? options
-            : /\bremove up to \d+ damage from any number\b/i.test(text)
-                ? options.filter(option => option.card?.ownerId === request.playerId && option.card.damage > 0)
-                : undefined;
-        return wanted?.slice(0, request.max).map(option => option.id);
     }
 
     /**

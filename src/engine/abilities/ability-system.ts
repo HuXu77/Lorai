@@ -89,9 +89,6 @@ export class AbilitySystemManager {
             this.turnManager.logger.debug(`[AbilitySystem] Ability ${idx}: type=${ability.type}, keyword=${(ability as any).keyword}`);
             if (ability.type === 'triggered') {
                 this.eventBus.register(ability, card);
-            } else if ((ability.type as string) === 'replacement') {
-                // "Whenever … would …, … instead" changes an event before it happens: asked for like a static ability
-                staticAbilities.push(ability as StaticAbility);
             } else if (ability.type === 'static') {
                 // Static abilities are tracked separately for continuous evaluation
                 staticAbilities.push(ability as StaticAbility);
@@ -281,8 +278,9 @@ export class AbilitySystemManager {
 
     /** The card that gets this character's damage counters instead of it (Beast - Selfless Protector). */
     takesDamageOf(card: any): any | undefined {
-        return card.type !== 'Character' ? undefined : [...this.activeStaticEffects(e => e.type === 'takes_damage_of_others')]
-            .find(([source]) => source.ownerId === card.ownerId && source.instanceId !== card.instanceId)?.[0];
+        if (card.type !== 'Character') return undefined;
+        return this.turnManager.game?.getPlayer?.(card.ownerId)?.play?.find((source: any) => source.instanceId !== card.instanceId
+            && source.parsedEffects?.some((ability: any) => ability.effects?.some((e: any) => e.type === 'redirect_damage') && !this.hasLostAbility(source, ability)));
     }
 
     /** "Skip your turn's Draw step." (Arthur - Determined Squire) */

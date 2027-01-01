@@ -12,6 +12,7 @@ import { recordOutcome } from '../../conditions/outcome';
  * - damage_equal_to_count
  * - remove_all_damage
  * - damage_reflection
+ * - redirect_damage
  * - prevent_damage
  * - prevent_damage_removal
  * - prevent_damage_high_strength
@@ -268,6 +269,7 @@ export class DamageFamilyHandler extends BaseFamilyHandler {
                 });
                 break;
 
+            case 'redirect_damage':
             case 'prevent_damage':
             case 'prevent_damage_removal':
             case 'prevent_damage_high_strength':

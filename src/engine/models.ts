@@ -407,6 +407,9 @@ export interface ChoiceRequest {
 
         /** Player who owns the triggering card */
         player: Player;
+
+        /** The effect the choice is for, so a bot can tell what it does to what it chooses */
+        effect?: any;
     };
 
     /** Additional filter criteria (for validation) */

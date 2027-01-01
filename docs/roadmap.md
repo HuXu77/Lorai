@@ -99,7 +99,7 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
 **2.10 list** (rechecked 2026-12-31; what was fixed or never a bug is gone from it):
-1. The bot takes one card for most "any number" choices (Geppetto, Royal Tantrum, Moana - Kakamora Leader); more needs a judgement of worth.
+1. The bot (`src/ai/choose-cards.ts`) judges harm, help, prices and "any number" from the effect a question carries. Still simple: which character to play, "choose one", and "may" questions (it always says yes).
 2. Older cards never played in a test: see 4.8.
 3. Cleanup: merge `choose` and `choose_target`, and `look_and_move_to_top_or_bottom` into `look_at_top_and_choose_placement`; `meta.singer` is never read; nothing produces
    `challenge_banish_both`; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
@@ -276,3 +276,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — 4.2 done: pushing `main` first builds and tests the commit in a clean copy (`.githooks/pre-push`, `scripts/push-check.sh`). Tried with an env file, a key, a type error and a failing test: all blocked.
 - **2026-12-31** — 4.8 batch 1: 55 cards played, one was wrong (Dr. Facilier - Remarkable Gentleman: looking at the top 2 cards could not be declined).
 - **2027-01-01** — 4.8 batch 2: 53 cards played, two were wrong. The Most Diabolical Scheme banished its target without banishing a Villain; Beast - Selfless Protector never took the damage of the others (official rulings are tests now).
+- **2027-01-01** — The bot no longer helps the opponent or harms itself when it chooses a character: a question now carries its effect (`source.effect`). It also handles "any number", "up to" and discards. Against the old bot it won 515 of 950 games (54% ± 3) with the same random deck on both sides.

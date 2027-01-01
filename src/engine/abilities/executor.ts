@@ -155,7 +155,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // damage
     heal_total: 'damage', damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
-    prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
+    redirect_damage: 'damage', prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
     multi_target_damage: 'damage', damage_on_any_play: 'damage', damage_on_character_play: 'damage',
     deal_damage_each_exerted: 'damage', play_trigger_damage_self: 'damage',
     location_damage_all_characters: 'damage', damage_from_trigger: 'damage', move_damage: 'damage',
@@ -388,6 +388,7 @@ export class EffectExecutor {
      * @returns false if effect was optional and declined (abort remaining effects), true/undefined otherwise
      */
     async execute(effect: EffectAST, context: GameContext): Promise<boolean | void> {
+        if (context) (context as any).effect = effect; // what a choice made now is for (see requestTargetChoice)
         // Check optional
         // Skip check for effect types that handle optionality internally with specific prompts
         const typesWithInternalCheck = ['draw', 'damage', 'banish', 'exert', 'ready', 'ready_card', 'look_and_move', 'play_for_free', 'discard_chosen', 'return_from_discard', 'draw_until_equal_hand_size', 'play_that_card', 'put_that_card'];
@@ -396,6 +397,7 @@ export class EffectExecutor {
         }
 
         if ((effect as any).instead) effect = await this.applyInstead(effect, context);
+        if (context) (context as any).effect = effect;
 
         // Table-driven family routing (§5). Effects whose only job is "hand off to family X"
         // are routed here instead of via 185 identical case labels. Genuine inline logic and
@@ -1190,7 +1192,8 @@ export class EffectExecutor {
                 card: context.card,
                 abilityName: context.abilityName,
                 abilityText: context.abilityText,
-                player: context.player
+                player: context.player,
+                effect: (context as any).effect
             },
             timestamp: Date.now()
         };
