@@ -172,6 +172,11 @@ export const CARD_BODIES: Body[] = [
         build: m => ifYouWant(m[1], { type: 'look_and_move', amount: 2, destination: 'hand', restDestination: 'inkwell' }),
     },
     {
+        // Dr. Facilier - Remarkable Gentleman
+        pattern: /^you may look at the top 2 cards of your deck\. Put one on the top of your deck and the other on the bottom\.?$/i,
+        build: () => ifYouWant('you may ', { type: 'scry', amount: 2, mode: 'one_top_rest_bottom' }),
+    },
+    {
         // Cinderella - Unintentional Icon
         pattern: /^(you may )?look at the top 2 cards of your deck\. Put one on either the top or the bottom of your deck and the other into your inkwell facedown and exerted\.?$/i,
         build: m => ifYouWant(m[1],

@@ -100,7 +100,7 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 
 **2.10 list** (rechecked 2026-12-31; what was fixed or never a bug is gone from it):
 1. The bot takes one card for most "any number" choices (Geppetto, Royal Tantrum, Moana - Kakamora Leader); more needs a judgement of worth.
-2. Read but not played one by one: most cards of 2.31 (218), 2.35 (85), 2.8 (45), and about 120 more whose "may" is now declined by choosing nobody. The Fates - Only One Eye too.
+2. Older cards never played in a test: see 4.8.
 3. Cleanup: merge `choose` and `choose_target`, and `look_and_move_to_top_or_bottom` into `look_at_top_and_choose_placement`; `meta.singer` is never read; nothing produces
    `challenge_banish_both`; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
 4. Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype.
@@ -167,6 +167,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
 | 4.7 | Unique instance ids across both boards in `TestHarness.setPlay` | ☐ |
+| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Batch 1 done: set 1 and 16 cards of set 2; 599 → 517. Next: the rest of set 2 | ◐ |
 
 ## Phase 5 — Decide
 
@@ -273,3 +274,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — Deployed `07c0f45`; 18 browser tests passed on the live site. 2.23c done: Vision Slab, Gantu - Experienced Enforcer's higher costs and Arthur - Determined Squire did nothing.
 - **2026-12-31** — Deployed `db8277d` with `scripts/deploy.sh`: 7,658 unit tests, 300 random games, a clean build, 545 browser tests, 18 on the live site.
 - **2026-12-31** — 4.2 done: pushing `main` first builds and tests the commit in a clean copy (`.githooks/pre-push`, `scripts/push-check.sh`). Tried with an env file, a key, a type error and a failing test: all blocked.
+- **2026-12-31** — 4.8 batch 1: 55 cards played, one was wrong (Dr. Facilier - Remarkable Gentleman: looking at the top 2 cards could not be declined).
