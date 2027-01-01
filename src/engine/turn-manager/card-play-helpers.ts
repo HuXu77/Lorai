@@ -196,7 +196,7 @@ export const shiftDrops = (card: any): number =>
     card.parsedEffects?.find((effect: any) => effect.inkDrops && /shift$/.test(effect.keyword ?? ''))?.inkDrops ?? 0;
 
 /** "Flotsam & Jetsam" counts as being named both Flotsam and Jetsam. */
-const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0].split(' & ');
+const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0].split(/ (?:&|'n') /);
 
 /** Morph - Space Goo: "… as if this character had any name". Morph - Little Imitator: also for every Shift variant. */
 const hasEffect = (card: any, type: string) =>
@@ -329,6 +329,13 @@ export function canShift(
     if (hasKeyword('floodborn shift')) {
         if (!targetCard.subtypes?.includes('Floodborn')) {
             return { valid: false, reason: 'Target must be a Floodborn character' };
+        }
+        return { valid: true };
+    }
+
+    if (hasKeyword('puppy shift')) {
+        if (!targetCard.subtypes?.includes('Puppy')) {
+            return { valid: false, reason: 'Target must be a Puppy character' };
         }
         return { valid: true };
     }

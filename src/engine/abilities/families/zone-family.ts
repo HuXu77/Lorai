@@ -203,8 +203,6 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
     // Migrated verbatim from executor.ts (§5). Character with Vanish banishes itself.
     private async executeVanish(effect: Extract<EffectAST, { type: 'vanish' }>, context: GameContext): Promise<void> {
-        // Vanish only triggers when opponent targets this character
-        // The context.card is the card with Vanish
         const card = context.card;
 
         if (!this.turnManager || !card) {
@@ -213,8 +211,8 @@ export class ZoneFamilyHandler extends BaseFamilyHandler {
 
         const owner = this.turnManager.game.getPlayer(card.ownerId);
 
-        // Banish this character (move to discard)
-        this.turnManager.banishCard(owner, card);
+        if (!owner.play.includes(card)) return; // the action itself has moved it
+        await this.turnManager.banishCard(owner, card);
 
         const source = context.abilityName ? ` (Source: ${context.abilityName})` : '';
         this.turnManager.logger.info(`[EffectExecutor] ${card.name} vanished (banished itself)${source}`);
