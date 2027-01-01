@@ -1,4 +1,5 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { HeuristicBot } from '../../ai/heuristic-bot';
 import { getValidActions } from '../../engine/ai/valid-actions';
 import { ActionType, CardInstance, ZoneType } from '../../engine/models';
 import { Game, VANILLA } from './conditions/turn-history-game';
@@ -410,3 +411,27 @@ const unchecked: [string, () => Promise<unknown>, unknown][] = [
     }, ['Hand', 3]],
 ];
 it.each(unchecked)('%s', async (_, play, expected) => { expect(await play()).toEqual(expected); });
+
+describe('the bot, for "any number"', () => {
+    beforeEach(() => {
+        const bot = new HeuristicBot(tm());
+        tm().registerChoiceHandler(g.me.id, (request: any) => { g.asked.push(request); return bot.respondToChoiceRequest(request); });
+    });
+    const top = (...names: string[]) => names.map(name => g.add(g.me, name, ZoneType.Deck));
+
+    it.each([
+        ['Jim Hawkins - Honorable Pirate', 'Captain Hook - Forceful Duelist', 'play'],
+        ['The Queen - Crown of the Council', 'The Queen - Regal Monarch', 'play'],
+        ['Lucky - Runt of the Litter', 'Patch - Playful Pup', 'quest'],
+    ])('%s: takes every card', async (name, wanted, how) => {
+        const cards = top(wanted, wanted);
+        if (how === 'play') await g.play(name); else await g.quest(g.board(name));
+        expect(cards.map(c => c.zone)).toEqual(['Hand', 'Hand']);
+    });
+
+    it('Ever as Before: heals each of its own damaged characters, and nobody else', async () => {
+        const mine = [1, 2].map(damage => g.board(VANILLA, g.me, { damage })), theirs = g.board(VANILLA, g.opp, { damage: 2 });
+        await g.play('Ever as Before');
+        expect([...mine, theirs].map(c => c.damage)).toEqual([0, 0, 2]);
+    });
+});
