@@ -1,3 +1,4 @@
+import { isNamed } from '../card-filter';
 import type { PlayOptions } from '../../game-actions/play-card-action';
 import { waysToPlay } from '../../game-actions/ways-to-play';
 import { millCards } from '../../effects/mill';
@@ -1093,7 +1094,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
         const player = context.player;
 
         const card = player.deck.find((c: any) => {
-            if (effect.filter.name && c.name !== effect.filter.name) return false;
+            if (effect.filter.name && !isNamed(c, effect.filter.name)) return false;
             if (effect.filter.type && c.type !== effect.filter.type) return false;
             if (effect.filter.subtype && !c.subtypes?.includes(effect.filter.subtype)) return false;
             return true;

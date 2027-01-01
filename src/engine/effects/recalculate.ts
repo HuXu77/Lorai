@@ -9,6 +9,7 @@
  * - Calculates dynamic stats (e.g. "Get +1 lore for each X")
  */
 
+import { isNamed } from '../abilities/card-filter';
 import { hasCardUnder } from '../cards-under';
 import { gateOpen } from '../conditions';
 import { evaluateLegacyCondition } from '../conditions/legacy';
@@ -582,7 +583,7 @@ export function evaluateCondition(player: PlayerState, condition: any, sourceCar
             if (condition.filter) {
                 const filter = condition.filter;
                 return player.play.some(c => {
-                    if (filter.name && c.name !== filter.name) return false;
+                    if (filter.name && !isNamed(c, filter.name)) return false;
                     if (filter.subtype && (!c.subtypes || !c.subtypes.includes(filter.subtype))) return false;
                     if (filter.classifications && Array.isArray(filter.classifications)) {
                         // Check if card has ANY of the classifications

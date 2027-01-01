@@ -15,22 +15,16 @@ describe('Batch 33: Look & Move, Play from Discard', () => {
             expect(abilities.length).toBe(1);
             expect((abilities[0] as any).type).toBe('triggered');
             expect((abilities[0] as any).event).toBe('card_quested');
-            expect((abilities[0] as any).effects[0].type).toBe('look_at_top_deck');
-            expect((abilities[0] as any).effects[0].amount).toBe(1);
+            expect((abilities[0] as any).effects[0].type).toBe('look_at_top_and_choose_placement');
+            expect((abilities[0] as any).effects[0].destinations).toEqual(['top', 'bottom']);
         });
 
         it('should parse whenever play named character look at top and move (Diablo)', () => {
-            const card = {
-                id: 'test-diablo',
-                name: 'Diablo',
-                type: 'Character' as CardType,
-                abilities: [{ fullText: "Looking for Aurora Whenever you play a character named Maleficent, you may look at the top card of your deck. Put it on either the top or the bottom of your deck." }]
-            } as any;
+            const card = require('../../../allCards.json').cards.find((c: any) => c.fullName === 'Diablo - Faithful Pet');
 
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
-            // Parser may return different types for complex "whenever play named" patterns
-            expect(['triggered', 'static']).toContain((abilities[0] as any).type);
+            expect(abilities[0]).toMatchObject({ type: 'triggered', event: 'card_played', triggerFilter: { name: 'Maleficent' } });
         });
     });
 

@@ -3531,17 +3531,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Look at top card and put on top or bottom (Yzma - Alchemist)
-    // "look at the top card of your deck. Put it on either the top or the bottom of your deck."
-    if (text.match(/look at the top (?:card )?of your deck(?:.| and) put it on either the top or the bottom of your deck/i)) {
-        effects.push({
-            type: 'look_at_top_deck',
-            amount: 1,
-            destination: 'top_or_bottom'
-        });
-        return effects;
-    }
-
     // Look at top X, put one on top, rest on bottom (Dr. Facilier - Remarkable Gentleman)
     // "look at the top 2 cards of your deck and put one on the top of your deck and the rest on the bottom"
     // "look at the top 2 cards of your deck and put one on the top of your deck and the other on the bottom"

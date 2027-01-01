@@ -435,3 +435,48 @@ describe('the bot, for "any number"', () => {
         expect([...mine, theirs].map(c => c.damage)).toEqual([0, 0, 2]);
     });
 });
+
+/** Does this put the top card of the deck on the bottom, for a player who wants that? */
+const toBottom = async (act: () => Promise<unknown>) => {
+    const top = g.add(g.me, VANILLA, ZoneType.Deck);
+    g.answer = c => (c.options ?? []).map((o: any) => o.id).filter((id: string) => /^yes$|bottom/i.test(id));
+    await act();
+    return g.me.deck.indexOf(top) === 0;
+};
+it.each([['Aurelian Gyrosensor'], ['Daisy Duck - Sapphire Champion']])('%s: the top card may go to the bottom', async name => {
+    g.board(name);
+    const quester = g.board('Aurora - Dreaming Guardian'); // Sapphire
+    expect(await toBottom(() => g.quest(quester))).toBe(true);
+});
+
+describe('a character with two names is named each of them', () => {
+    const DARKWING = "Darkwing Duck & Launchpad - St. Canard's Finest";
+
+    it.each<[string, string, () => Promise<unknown>, unknown]>([
+        ['gains a keyword', DARKWING, async () => {
+            const both = g.board(DARKWING); g.board('Honker Muddlefoot - Timid Genius'); tm().recalculateEffects();
+            return tm().abilitySystem.getModifiedKeywords(both, g.me);
+        }, ['Shift', 'Ward', 'Resist +1']],
+        ['gets ¤', 'Flotsam & Jetsam - Entangling Eels', async () => {
+            const both = g.board('Flotsam & Jetsam - Entangling Eels'); g.board('Flotsam - Riffraff'); tm().recalculateEffects();
+            return both.strength - both.baseStrength;
+        }, 3],
+        ['counts for "while you have"', 'Peter Pan & Tinker Bell - Fast Friends', async () => {
+            g.board('Peter Pan & Tinker Bell - Fast Friends'); const peter = g.board('Peter Pan - Never Land Hero'); tm().recalculateEffects();
+            return peter.strength - peter.baseStrength;
+        }, 2],
+        ['lowers a cost', DARKWING, async () => { g.board(DARKWING); return g.cost(g.add(g.me, 'Blue Smoke', ZoneType.Hand)); }, 0],
+        ['lets a partner enter ready', "Chip 'n' Dale - Recovery Rangers", async () => {
+            g.board("Chip 'n' Dale - Recovery Rangers"); return (await g.play('Dale - Friend in Need')).ready;
+        }, true],
+        ['is "a character named …" that is played', 'Maleficent & Diablo - Evil Incarnate', async () => {
+            g.board('Diablo - Faithful Pet');
+            return toBottom(() => g.play('Maleficent & Diablo - Evil Incarnate'));
+        }, true],
+        ['was banished this turn', 'Woody & Buzz Lightyear - Best Buddies', async () => {
+            const arm = g.add(g.me, "Buzz's Arm", ZoneType.Hand), before = g.cost(arm), both = g.board('Woody & Buzz Lightyear - Best Buddies');
+            await tm().banishCard(g.me, both);
+            return [before, g.cost(arm)];
+        }, [2, 0]],
+    ])('%s (%s)', async (_, __, play, expected) => { expect(await play()).toEqual(expected); });
+});

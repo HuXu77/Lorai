@@ -624,6 +624,11 @@ export const ABILITY_BODIES: Body[] = [
         }],
     },
     {
+        // Diablo - Faithful Pet, Aurelian Gyrosensor, Daisy Duck - Sapphire Champion
+        pattern: /^(you may )?look at the top card of your deck\. Put it on either the top or the bottom of your deck\.?$/i,
+        build: m => [{ type: 'look_at_top_and_choose_placement', destinations: ['top', 'bottom'], ...(m[1] && { optional: true }) }],
+    },
+    {
         // Yokai - Scientific Supervillain. Strength below 0 counts as 0.
         pattern: /^draw a card for each opposing character with 0 ¤\.?$/i,
         build: () => [{ type: 'draw', amount: { type: 'per', each: 1, count: parseCount('opposing character with 0 ¤ or less') } }],

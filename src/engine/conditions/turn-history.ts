@@ -1,6 +1,7 @@
 import { cardsUnder, hasCardUnder } from '../cards-under';
 import { ConditionRule, GateCondition, GateContext } from './types';
 import { CARD_MOVED, PAID_TO_MOVE, singersOf, turnEntries, TurnLogCard, TurnLogEntry } from './turn-log';
+import { isNamed } from '../abilities/card-filter';
 import { GameEvent } from '../abilities/events';
 import { ZoneType } from '../models';
 
@@ -45,7 +46,7 @@ function matchesNoun(card: TurnLogCard | undefined, noun: CardNoun): boolean {
     return !!card
         && (!noun.type || card.type === noun.type)
         && (!noun.subtype || card.subtypes.includes(noun.subtype))
-        && (!noun.name || card.name === noun.name)
+        && (!noun.name || isNamed(card, noun.name))
         && (noun.minCost === undefined || card.cost >= noun.minCost)
         && (noun.maxCost === undefined || card.cost <= noun.maxCost);
 }

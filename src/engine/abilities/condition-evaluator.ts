@@ -20,7 +20,7 @@ import { perAmount } from '../conditions/for-each';
 import { evaluateOutcome, outcomeCards } from '../conditions/outcome';
 import { turnEntries } from '../conditions/turn-log';
 import { GameEvent } from './events';
-import { matchesFilter } from './card-filter';
+import { isNamed, matchesFilter } from './card-filter';
 
 export class ConditionEvaluator {
     private turnManager: any = null;
@@ -152,7 +152,7 @@ export class ConditionEvaluator {
 
                         // Filter by name
                         if (expr.filter.name) {
-                            if (card.name !== expr.filter.name) return false;
+                            if (!isNamed(card, expr.filter.name)) return false;
                         }
 
                         // Filter by subtype

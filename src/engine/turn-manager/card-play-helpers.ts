@@ -7,7 +7,7 @@
 
 import type { TurnManager } from '../actions';
 import type { CardInstance } from '../models';
-import { matchesFilter } from '../abilities/card-filter';
+import { matchesFilter, characterNames } from '../abilities/card-filter';
 import { gateOpen } from '../conditions';
 import { alternativeCost } from '../game-actions/alternative-cost';
 import { inkDrops } from '../effects/ink-drops';
@@ -194,9 +194,6 @@ export function shiftDiscard(player: any, card: any): { amount: number; payable:
 /** "Shift Remove 2 ink drops": how many it takes, whatever is paid in ⬡. 0 for any other Shift. */
 export const shiftDrops = (card: any): number =>
     card.parsedEffects?.find((effect: any) => effect.inkDrops && /shift$/.test(effect.keyword ?? ''))?.inkDrops ?? 0;
-
-/** "Flotsam & Jetsam" counts as being named both Flotsam and Jetsam. */
-const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0].split(/ (?:&|'n') /);
 
 /** Morph - Space Goo: "… as if this character had any name". Morph - Little Imitator: also for every Shift variant. */
 const hasEffect = (card: any, type: string) =>

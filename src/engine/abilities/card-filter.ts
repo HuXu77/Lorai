@@ -62,6 +62,16 @@ function lower(v: unknown): string {
     return String(v ?? '').toLowerCase();
 }
 
+/** "Flotsam & Jetsam" and "Chip 'n' Dale" count as being named each of them. Only characters do: a song's title is one name. */
+export const characterNames = (card: any): string[] => {
+    const name = (card?.name ?? '').split(' - ')[0];
+    return card?.type === 'Character' ? name.split(/, | (?:&|'n') /) : [name];
+};
+
+/** Is this card named X? A two-name card also is by its whole name. */
+export const isNamed = (card: any, name: string): boolean =>
+    [card?.name, ...characterNames(card), String(card?.fullName ?? '').split(' - ')[0]].map(lower).includes(lower(name));
+
 /**
  * A card's subtypes, from either field. Engine paths populate one or the other. Its ink types count
  * too: the parsers read "your other Ruby characters" like "your other Villain characters", and no
@@ -117,12 +127,7 @@ export function matchesFilter(
 
     // ---- name ("named X" matches "X" and "X - Subtitle") -----------------------
     if (filter.name) {
-        const wanted = lower(filter.name);
-        const name = lower(card.name);
-        const fullName = lower(card.fullName);
-        if (name !== wanted && !name.startsWith(`${wanted} -`) && !fullName.startsWith(`${wanted} -`)) {
-            return false;
-        }
+        if (!isNamed(card, filter.name) && lower(card.fullName) !== lower(filter.name)) return false;
     }
 
     // "Your characters not named Mor'du"
