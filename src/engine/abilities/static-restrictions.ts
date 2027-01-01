@@ -18,6 +18,8 @@ export type RestrictedAction =
     | 'be_dealt_damage_while_challenging'
     /** Ready during its player's ready phase. */
     | 'ready'
+    /** Be readied by an effect. */
+    | 'be_readied'
     /** Enter play ready: when forbidden, it enters exerted. */
     | 'enter_play_ready'
     // The rest are asked about a player, not a card.
@@ -40,6 +42,7 @@ const FORBIDS: Record<string, RestrictedAction[]> = {
     cant_sing_alone: ['sing_alone'],
     cant_exert_to_sing: ['sing'],
     cant_ready: ['ready'],
+    cant_ready_at_all: ['ready', 'be_readied'], // "can't ready", not only "at the start of …"
     conditional_cant_ready: ['ready'],
     cant_be_dealt_damage: ['be_dealt_damage'],
     no_damage_from_challenges: ['be_dealt_challenge_damage'],

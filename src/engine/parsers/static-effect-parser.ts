@@ -1534,7 +1534,7 @@ export function parseStaticEffects(text: string): any[] {
     if (cardsInHandRestrictionMatch) {
         effects.push({
             type: 'restriction',
-            restriction: 'cant_ready',
+            restriction: 'cant_ready_at_all',
             target: { type: 'self' },
             condition: {
                 type: 'hand_size',

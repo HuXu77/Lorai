@@ -29,10 +29,8 @@ export function getValidActions(manager: TurnManager, playerId: string): GameAct
 
     // 1. Ink Card
     if (!inkLimitReached(manager, player)) {
-        player.hand.forEach(card => {
-            if (manager.abilitySystem.isInkable(card)) {
-                actions.push({ type: ActionType.InkCard, playerId, cardId: card.instanceId });
-            }
+        manager.abilitySystem.inkableCards(player).forEach(card => {
+            actions.push({ type: ActionType.InkCard, playerId, cardId: card.instanceId });
         });
     }
 

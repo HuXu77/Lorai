@@ -1395,6 +1395,18 @@ export class EffectExecutor {
         return kinds.includes((card.type || '').toLowerCase());
     }
 
+    /** "Opponents must choose this character for actions and abilities if able.": those among these options. */
+    private requiredOptions(options: any[], context: GameContext): any[] {
+        const cards = this.turnManager?.abilitySystem?.mustChoose?.(context.player, options.map(option => option.card).filter(Boolean)) ?? [];
+        return options.filter(option => cards.includes(option.card));
+    }
+
+    private mustChooseAnother(named: any, target: any, context: GameContext): boolean {
+        if (!named) return false;
+        const required = this.requiredOptions(this.getValidTargets(target.type, target.filter, context), context);
+        return required.length > 0 && !required.some(option => option.card === named);
+    }
+
     /** An opponent cannot *choose* a character with Ward. (Ward never blocks group effects.) */
     private opponentCannotChoose(card: any, context: GameContext): boolean {
         return context.player.id !== card.ownerId && hasAbilityKeyword(card, 'ward');
@@ -1594,6 +1606,12 @@ export class EffectExecutor {
             target = { ...target, filter: { ...compared, maxStrength: strength - 1 } } as any;
         }
 
+        // "… with ¤ equal to or less than the ¤ he had in play", once he has left it
+        const { upToStrengthInPlay, ...bounded } = (target as any).filter ?? {};
+        if (upToStrengthInPlay) {
+            target = { ...target, filter: { ...bounded, maxStrength: (context as any).eventContext?.strengthInPlay ?? 0 } } as any;
+        }
+
         // "Return a song card you played this turn"
         const { playedThisTurn, ...described } = (target as any).filter ?? {};
         if (playedThisTurn) {
@@ -1701,7 +1719,8 @@ export class EffectExecutor {
                 const named = context.eventContext.targetCard;
                 // Answers one choice, only a player can answer "chosen opponent", and only a location "to a location"
                 const presetTarget = context.eventContext.presetTargetUsed || named?.hand
-                    || (target.type === 'chosen_location' && named?.type !== 'Location') ? undefined : named;
+                    || (target.type === 'chosen_location' && named?.type !== 'Location')
+                    || this.mustChooseAnother(named, target, context) ? undefined : named;
                 const isPresetTargetTheSourceCard = presetTarget && context.card &&
                     presetTarget.instanceId === context.card.instanceId;
 
@@ -1786,14 +1805,21 @@ export class EffectExecutor {
                 if (target.type === 'chosen_location') choiceType = 'target_location';
                 if (target.type === 'chosen_player') choiceType = 'target_player';
 
-                const chosenOptions = await this.requestTargetChoice({
-                    type: choiceType as any,
-                    prompt,
-                    options: validOptions,
-                    filter: (target as any).filter,
-                    min,
-                    max
+                const ask = (options: any[], min: number, max: number) => this.requestTargetChoice({
+                    type: choiceType as any, prompt, options, filter: (target as any).filter, min, max,
                 }, context);
+                const required = this.requiredOptions(validOptions, context);
+                let chosenOptions: any[];
+                if (required.length > 0) {
+                    // Those that must be chosen first; the others only for what is left of "up to 2"
+                    const first = Math.min(count, required.length);
+                    const others = validOptions.filter((option: any) => !required.includes(option));
+                    const more = Math.min(count - first, others.length);
+                    chosenOptions = await ask(required, isUpTo ? 0 : first, first);
+                    if (more > 0 && chosenOptions.length === first) chosenOptions = [...chosenOptions, ...await ask(others, isUpTo ? 0 : more, more)];
+                } else {
+                    chosenOptions = await ask(validOptions, min, max);
+                }
 
                 // Return chosen cards
                 return chosenOptions.map((opt: any) => opt.card).filter((c: any) => c);
@@ -2644,6 +2670,7 @@ export class EffectExecutor {
         if (!shouldExecute) return false;
 
         targets.forEach((target: any) => {
+            if (this.turnManager?.abilitySystem?.isRestricted?.('be_readied', target)) return;
             target.ready = true;
 
             if (this.turnManager) {

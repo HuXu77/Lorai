@@ -59,21 +59,6 @@ export const chunk3Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Fat Cat - Criminal Businessman": [
-    {
-      type: "static",
-      abilityName: "WORTHY INVESTMENT",
-      effects: [
-        {
-          type: "grant_keyword",
-          keyword: "Resist",
-          amount: 1,
-          target: { type: "all_friendly_locations" } as any
-        }
-      ]
-    }
-  ],
-
   "Woody - Town Sheriff": [
     {
       type: "triggered",

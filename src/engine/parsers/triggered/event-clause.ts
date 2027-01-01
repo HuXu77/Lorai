@@ -134,6 +134,7 @@ export function parseTrigger(clause: string): Trigger | null {
         const cardType = paid[2] === 'non-character' ? 'non_character' : paid[2];
         return { event: GameEvent.CARD_PLAYED, triggerFilter: { player: 'self', maxCostPaid: Number(paid[1]), ...(cardType !== 'card' && { cardType }) } };
     }
+    if (/^you play a location$/i.test(clause)) return { event: GameEvent.CARD_PLAYED, triggerFilter: { cardType: 'location', owner: 'self' } };
     const theirs = clause.match(/^an opponent plays (.+)$/);
     if (theirs) {
         const subject = parseSubject(theirs[1]);

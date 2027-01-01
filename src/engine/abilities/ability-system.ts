@@ -277,6 +277,18 @@ export class AbilitySystemManager {
             || [...this.activeStaticEffects(e => e.type === 'grant_inkwell')].some(([source]) => source.ownerId === card.ownerId);
     }
 
+    /** The cards this player could put into their inkwell: those in hand, and "you can ink cards from your discard" (Moana). */
+    inkableCards(player: any): any[] {
+        const fromDiscard = [...this.activeStaticEffects(e => e.type === 'ink_from_discard')].some(([source]) => source.ownerId === player.id);
+        return [...player.hand, ...(fromDiscard ? player.discard : [])].filter(card => this.isInkable(card));
+    }
+
+    /** "Opponents must choose this character for actions and abilities if able." Which of these `player` must choose. */
+    mustChoose(player: any, cards: any[]): any[] {
+        const sources = [...this.activeStaticEffects(e => e.type === 'must_be_chosen')].map(([source]) => source.instanceId);
+        return cards.filter(card => card.ownerId !== player.id && sources.includes(card.instanceId));
+    }
+
     /** The top card of this player's deck, if they play with it faceup (Roz - Always Watching, Merlin's Cottage). */
     faceupTopCard(player: any): any | undefined {
         const faceup = [...this.activeStaticEffects(e => e.type === 'reveal_top_deck_always')]
@@ -1199,7 +1211,13 @@ export class AbilitySystemManager {
             val += conditionalModification;
         }
 
-        return Math.max(0, val);
+        return Math.max(stat === 'strength' ? this.strengthFloor(card) : 0, val);
+    }
+
+    /** "Your characters' ¤ can't be reduced below their printed value." Otherwise 0. */
+    strengthFloor(card: any): number {
+        return [...this.activeStaticEffects(e => e.type === 'strength_floor')]
+            .some(([source, effect]) => this.staticEffectTargets(card, effect.target, source)) ? card.baseStrength ?? 0 : 0;
     }
 
     /**

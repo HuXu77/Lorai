@@ -1,7 +1,7 @@
 /**
  * Ink Action Handler
  * 
- * Moves a card from hand to inkwell, providing resources for playing cards.
+ * Moves a card from hand (or discard, if an effect allows it) to inkwell, providing resources for playing cards.
  * Players may ink one card per turn; what effects put there does not count (rule 4.2.3.2).
  * The ability system announces every card that enters an inkwell (`cardMoved`).
  */
@@ -32,10 +32,9 @@ export function executeInkCard(turnManager: TurnManager, player: PlayerState, ca
         return false;
     }
 
-    const cardIndex = player.hand.findIndex(c => c.instanceId === cardId);
-    if (cardIndex === -1) return false;
-
-    const card = player.hand[cardIndex];
+    const isIt = (c: { instanceId: string }) => c.instanceId === cardId;
+    const card = player.hand.find(isIt) ?? turnManager.abilitySystem.inkableCards(player).find(isIt);
+    if (!card) return false;
     if (!turnManager.abilitySystem.isInkable(card)) {
         logger.debug('Card is not inkable');
         return false;

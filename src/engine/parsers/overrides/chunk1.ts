@@ -124,24 +124,6 @@ export const chunk1Overrides: Record<string, any[]> = {
     }
   ],
 
-  "Marshmallow - Cranky Climber": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_QUESTED,
-      effects: [
-        // Custom restriction: limit opponent's readied characters at start of next turn to 1
-        {
-          type: "restriction",
-          restriction: "cant_ready_more_than_count",
-          target: { type: "all_opponents" },
-          duration: "opponents_next_turn",
-          params: { maxReadyCount: 1, appliesAt: "turn_start" }
-        }
-      ],
-      rawText: "Whenever this character quests, each opponent can't ready more than 1 of their characters at the start of their next turn."
-    }
-  ],
-
   "The Frozen Vine - Monstrous Plant": [
     {
       type: "triggered",
@@ -158,26 +140,6 @@ export const chunk1Overrides: Record<string, any[]> = {
         }
       ],
       rawText: "When this location is banished, if there was an exerted character here, return this card from your discard to your hand."
-    }
-  ],
-
-  "Mulan - Resourceful Recruit": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_QUESTED,
-      effects: [
-        // Custom expression handling: max cap of 6 on strength gain
-        {
-          type: "gain_lore",
-          amount: {
-            type: "attribute_of_self",
-            attribute: "strength"
-          },
-          // Custom parameter: maximum limit on lore gained
-          maxAmount: 6
-        } as any
-      ],
-      rawText: "Whenever this character quests, gain lore equal to her ¤, to a maximum of 6 lore."
     }
   ],
 
@@ -201,20 +163,6 @@ export const chunk1Overrides: Record<string, any[]> = {
         } as any
       ],
       rawText: "When you play this character, you may shuffle chosen opposing character into their player's deck. If you do, that player may play a character from their discard for free."
-    }
-  ],
-
-  "Copper - Hound Pup": [
-    {
-      type: "triggered",
-      event: GameEvent.CARD_PLAYED,
-      effects: [
-        {
-          type: "reveal_hand",
-          target: { type: "chosen_opponent" }
-        }
-      ],
-      rawText: "When you play this character, chosen player reveals their hand."
     }
   ],
 
@@ -290,20 +238,6 @@ export const chunk1Overrides: Record<string, any[]> = {
         }
       ],
       rawText: "⟳ — Put this character facedown under one of your characters or locations with Boost."
-    }
-  ],
-
-  "Moana - Curious Explorer": [
-    {
-      type: "static",
-      effects: [
-        // Custom effect: allow inking from discard
-        {
-          type: "allow_ink_from_discard",
-          target: { type: "player" }
-        } as any
-      ],
-      rawText: "You can ink cards from your discard."
     }
   ],
 

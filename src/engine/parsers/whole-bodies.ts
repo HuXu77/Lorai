@@ -80,6 +80,22 @@ export const CARD_BODIES: Body[] = [
         },
     },
     {
+        pattern: /^gain lore equal to (?:his|her|their) ¤, to a maximum of (\d+) lore\.?$/i, // Mulan - Resourceful Recruit
+        build: m => [{ type: 'gain_lore', amount: { type: 'stat_of_target', stat: 'strength', of: { type: 'self' }, max: Number(m[1]) } }],
+    },
+    {
+        pattern: /^each opponent can['’]t ready more than (\d+) of their characters at the start of their next turn\.?$/i, // Marshmallow - Cranky Climber
+        build: m => [{ type: 'restriction', restriction: 'ready_at_most', target: { type: 'all_opponents' }, duration: 'next_turn', params: { count: Number(m[1]) } }],
+    },
+    {
+        pattern: /^banish all characters with ¤ equal to or less than the ¤ (?:he|she|they) had in play\.?$/i, // Wreck-It Ralph - Raging Wrecker
+        build: () => [{ type: 'banish', target: { type: 'all_characters', filter: { upToStrengthInPlay: true } } }],
+    },
+    {
+        pattern: /^chosen player reveals their hand\.?$/i, // Copper - Hound Pup
+        build: () => [{ type: 'reveal_hand', target: { type: 'chosen_player' } }],
+    },
+    {
         pattern: /^count the number of characters you have in play\. You pay that amount of ⬡ less for the next character you play this turn\.?$/i, // Zero to Hero
         build: () => [{
             type: 'cost_reduction', amount: { type: 'per', each: 1, count: parseCount('character you have in play') },

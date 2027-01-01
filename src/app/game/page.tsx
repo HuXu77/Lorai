@@ -269,21 +269,21 @@ function GamePageInner() {
         gameEngine!.turnManager.resolveAction({ ...action, playerId: gameEngine!.humanController.id });
 
     // Handle inking a card from the action menu
-    const handleInkCardAction = async () => {
-        if (!gameEngine || !actionMenuCard || !engineState) return;
+    const handleInkCardAction = async (card = actionMenuCard) => {
+        if (!gameEngine || !card || !engineState) return;
         setActionMenuCard(null); // Dismiss menu first
 
         const player = gameEngine.stateManager.state.players[gameEngine.humanController.id];
         if (!player) return;
 
-        const success = await takeAction({ type: ActionType.InkCard, cardId: actionMenuCard.instanceId });
+        const success = await takeAction({ type: ActionType.InkCard, cardId: card.instanceId });
         if (success) {
             // Note: Logging is handled by engine
             gameEngine.humanController.updateState(gameEngine.stateManager.state);
         } else {
             addLogEntry({
                 category: LogCategory.SYSTEM,
-                message: `Failed to ink ${actionMenuCard.name}`,
+                message: `Failed to ink ${card.name}`,
                 details: {}
             });
         }
@@ -1443,7 +1443,7 @@ function GamePageInner() {
                             : isSingTogether(actionMenuCard) ? singersInPlay(gameEngine.turnManager, yourPlayer)
                                 : soloSingers(gameEngine.turnManager, yourPlayer, actionMenuCard)
                     }
-                    onInk={handleInkCardAction}
+                    onInk={() => handleInkCardAction()}
                     onPlay={handlePlayCardAction}
                     isBlocked={(() => {
                         const restriction = checkCardRestrictions(actionMenuCard);
@@ -1720,6 +1720,9 @@ function GamePageInner() {
                     return isYourTurn && !!abilities?.playFromDiscard(card) && !abilities.isRestricted('play', card);
                 }}
                 onPlay={card => { setPlayerDiscardModalOpen(false); setActionMenuCard(card); }}
+                canInk={card => !!gameEngine && !!yourPlayer && isYourTurn && !inkLimitReached(gameEngine.turnManager, yourPlayer)
+                    && gameEngine.turnManager.abilitySystem.inkableCards(yourPlayer).some(c => c.instanceId === card.instanceId)}
+                onInk={card => { setPlayerDiscardModalOpen(false); handleInkCardAction(card); }}
             />
             <DiscardPileModal
                 cards={opponent?.discard || []}

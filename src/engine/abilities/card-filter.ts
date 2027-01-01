@@ -55,7 +55,7 @@ export const FILTER_KEYS: ReadonlySet<string> = new Set([
     'maxStrength', 'minStrength', 'maxWillpower', 'minWillpower', 'maxLore', 'minLore',
     'stats', 'stat_min',
     // consumed by target resolution (executor.ts), not by this predicate
-    'zone', 'notChosenBefore', 'sameNameAs', 'challengedThisTurn', 'playedThisTurn', 'maxTotalStrength', 'lessStrengthThan',
+    'zone', 'notChosenBefore', 'sameNameAs', 'challengedThisTurn', 'playedThisTurn', 'maxTotalStrength', 'lessStrengthThan', 'upToStrengthInPlay',
 ]);
 
 function lower(v: unknown): string {

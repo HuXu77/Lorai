@@ -10,6 +10,11 @@ const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
     [/^opposing items can't ready at the start of their players' turns$/i, () => [ // Vincenzo Santorini - On the Run
         { type: 'restriction', restriction: 'cant_ready', target: { type: 'all_opposing_items' } },
     ]],
+    [/^you can ink cards from your discard$/i, () => [{ type: 'ink_from_discard' }]], // Moana - Curious Explorer
+    [/^your characters' ¤ can't be reduced below their printed value$/i, () => [ // Elisa Maza - Transformed Gargoyle
+        { type: 'strength_floor', target: { type: 'all_characters', filter: { mine: true } } },
+    ]],
+    [/^opponents must choose this character for actions and abilities if able$/i, () => [{ type: 'must_be_chosen' }]], // John Smith
     [/^this location gets [+-]\d+ [¤⛉◊]$/i, m => parseCharacterChanges(m[0])], // Marigold Bridge
     [/^this character can't sing songs without Sing Together$/i, () => [ // Meilin Lee - Lead Vocalist
         { type: 'restriction', restriction: 'cant_sing_alone', target: { type: 'self' } },

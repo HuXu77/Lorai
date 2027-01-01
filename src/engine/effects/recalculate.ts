@@ -536,6 +536,12 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
             }
         }
     });
+
+    // "Your characters' ¤ can't be reduced below their printed value."
+    for (const card of players.flatMap(player => player.play)) {
+        const floor = turnManager.abilitySystem?.strengthFloor?.(card) ?? 0;
+        if (floor > 0 && (card.strength ?? 0) < floor) card.strength = floor;
+    }
 }
 
 /**

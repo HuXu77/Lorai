@@ -625,9 +625,11 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
 
     // Migrated verbatim from executor.ts (§5). Reveal target player's hand + emit HAND_REVEALED.
     private async executeRevealHand(effect: { type: 'reveal_hand', target: any }, context: GameContext): Promise<void> {
-        const targets = await this.resolveTargets(effect.target, context);
+        const targets = effect.target?.type === 'chosen_player'
+            ? await this.executor.resolvePlayerTargets(effect.target, context)
+            : await this.resolveTargets(effect.target, context);
 
-        targets.forEach(target => {
+        targets.forEach((target: any) => {
             // Emitting event so UI can react (show hand)
             if (this.turnManager && this.turnManager.abilitySystem) {
                 const handNames = target.hand.map((c: any) => c.name).join(', ');

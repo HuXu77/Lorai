@@ -476,15 +476,16 @@ export function parseOutcomeAbility(
     const subject = /challenge|banishes/i.test(head) ? null
         : { type: /\bthis |\b(?:he|she|they)\b|^At the|^Once|—/i.test(head) ? 'self' : 'trigger_card' };
     effects ??= parseChosenCards(body) ?? parseSteps(body, subject);
-    if (!effects) return false;
-
     // "When you play this character and whenever she's challenged, …" is one ability for each trigger.
     const both = head.match(/^(When(?:ever)? .+) and (whenever .+), $/);
+    const aboutPlays = /^whenever you play /.test(both?.[2] ?? ''); // Elsa - Ice Artisan
+    if (!effects && !aboutPlays) return false;
     if (both) {
         const heads = [both[1], both[2].replace(/^w/, 'W').replace(/ (?:he|she|it)['’]s /, ' this character is ')];
         const parts: AbilityDefinition[] = [];
-        if (!heads.every(one => parseOutcomeAbility(`${one}, ${body}`, card, parts, parseShell))) return false;
-        abilities.push(...parts.map(part => ({ ...part, rawText: text })));
+        if (!heads.every(one => [parseOutcomeAbility, parseShell].some(parse => parse(`${one}, ${body}`, card, parts, parseShell)))) return false;
+        // The event bus takes "when you play this character" in the text to mean only that play
+        abilities.push(...parts.map(part => ({ ...part, rawText: aboutPlays ? part.rawText : text })));
         return true;
     }
 
@@ -499,7 +500,7 @@ export function parseOutcomeAbility(
     const ability: any = shell[0];
     // Activated abilities resolve each effect separately; a sequence keeps them in one resolution,
     // which is what the outcome belongs to.
-    ability.effects = ability.type === 'activated' && effects.length > 1 ? [{ type: 'sequence', effects }] : effects;
+    ability.effects = ability.type === 'activated' && effects!.length > 1 ? [{ type: 'sequence', effects }] : effects;
     Object.assign(ability, typeof started === 'function' ? started(ability) : started);
     ability.rawText = text;
     abilities.push(ability);

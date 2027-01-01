@@ -11,9 +11,12 @@ interface DiscardPileModalProps {
     /** "You may play characters from your discard": which cards, and what to do with the one picked. */
     canPlay?: (card: CardInstance) => boolean;
     onPlay?: (card: CardInstance) => void;
+    /** "You can ink cards from your discard": which cards, and what to do with the one picked. */
+    canInk?: (card: CardInstance) => boolean;
+    onInk?: (card: CardInstance) => void;
 }
 
-export default function DiscardPileModal({ cards, label, isOpen, onClose, canPlay, onPlay }: DiscardPileModalProps) {
+export default function DiscardPileModal({ cards, label, isOpen, onClose, canPlay, onPlay, canInk, onInk }: DiscardPileModalProps) {
     if (!isOpen) return null;
 
     // Reverse to show most recent first
@@ -80,6 +83,14 @@ export default function DiscardPileModal({ cards, label, isOpen, onClose, canPla
                                                 className="mt-2 w-full py-1 bg-green-600 hover:bg-green-700 text-white text-sm rounded font-semibold"
                                             >
                                                 Play
+                                            </button>
+                                        )}
+                                        {onInk && canInk?.(card) && (
+                                            <button
+                                                onClick={() => onInk(card)}
+                                                className="mt-2 w-full py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded font-semibold"
+                                            >
+                                                Ink
                                             </button>
                                         )}
                                     </div>

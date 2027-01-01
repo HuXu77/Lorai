@@ -35,7 +35,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
                 // Ready target characters (set ready = true)
                 const readyTargets = await this.resolveTargets(effect.target, context);
                 readyTargets.forEach((target: any) => {
-                    if (target.ready === false) {
+                    if (target.ready === false && !this.turnManager.abilitySystem?.isRestricted?.('be_readied', target)) {
                         target.ready = true;
                     }
                 });
@@ -262,7 +262,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
 
             case 'ready_self':
                 // Migrated verbatim from executor.ts (§5).
-                if (context.card && !context.card.ready) {
+                if (context.card && !context.card.ready && !this.turnManager?.abilitySystem?.isRestricted?.('be_readied', context.card)) {
                     context.card.ready = true;
                     context.card.exerted = false;
                     if (this.turnManager) {

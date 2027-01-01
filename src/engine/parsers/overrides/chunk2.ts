@@ -16,22 +16,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 2. Launchpad - Hideout Defender
-  "Launchpad - Hideout Defender": [
-    {
-      type: "static",
-      abilityName: "STAND GUARD",
-      effects: [
-        {
-          type: "grant_keyword",
-          keyword: "Resist",
-          amount: 1,
-          target: { type: "all_friendly_locations" } as any
-        }
-      ]
-    }
-  ],
-
   // 3. Angela - Night Warrior
   "Angela - Night Warrior": [
     {

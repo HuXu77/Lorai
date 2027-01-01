@@ -125,6 +125,9 @@ export async function banishCard(
 const goesToInkwell = (card: CardInstance): boolean =>
     !!card.parsedEffects?.some((ability: any) => ability.effects?.some((effect: any) => effect.type === 'inkwell_instead_of_banish'));
 
+/** The ¤ a banished card had in play: "the ¤ he had in play" (Wreck-It Ralph - Raging Wrecker). */
+const strengthInPlay = new WeakMap<CardInstance, number>();
+
 /** The first half of a banish: the card leaves play. Nothing has triggered yet. */
 export function putBanishedCard(turnManager: TurnManager, player: PlayerState, card: CardInstance): void {
     const logger = turnManager.logger;
@@ -164,6 +167,7 @@ export function putBanishedCard(turnManager: TurnManager, player: PlayerState, c
         card.turnPlayed = 0;
 
         // Reset stats
+        strengthInPlay.set(card, card.strength ?? 0);
         if (card.baseStrength !== undefined) card.strength = card.baseStrength;
         if (card.baseWillpower !== undefined) card.willpower = card.baseWillpower;
         if (card.baseLore !== undefined) card.lore = card.baseLore;
@@ -220,6 +224,7 @@ export async function triggerBanishEffects(
         sourceCard: card, // The banished card is both the card and source for "when THIS is banished"
         player: turnManager.game.getPlayer(card.ownerId),
         banisher: banisher,
+        strengthInPlay: strengthInPlay.get(card),
         timestamp: Date.now()
     });
 

@@ -9,7 +9,7 @@
  */
 
 import { PlayerState } from '../state';
-import type { CardInstance } from '../models';
+import { CardType, type CardInstance } from '../models';
 import { GameEvent } from '../abilities/events';
 import { forbiddenActions } from '../abilities/static-restrictions';
 import { gateOpen } from '../conditions';
@@ -25,6 +25,22 @@ function endEffectsUntilTurnOf(turnManager: TurnManager, player: PlayerState): v
         card.damageShields = card.damageShields?.filter(shield => !isOver(shield));
     }
     turnManager.recalculateEffects();
+}
+
+/** "Each opponent can't ready more than 1 of their characters": their player chooses which, and these stay exerted. */
+async function charactersStayingExerted(turnManager: TurnManager, player: PlayerState, able: CardInstance[]): Promise<CardInstance[]> {
+    const limits = (turnManager.game.state.activeEffects as any[])
+        .filter(e => e.restrictionType === 'ready_at_most' && e.targetPlayerIds?.includes(player.id)).map(e => e.params.count);
+    const exerted = able.filter(card => card.type === CardType.Character && !card.ready);
+    const count = Math.min(...limits);
+    if (exerted.length <= count) return [];
+    const { selectedIds } = await turnManager.requestChoice({
+        id: `ready_${player.id}_${Date.now()}`, type: 'target_character' as any, playerId: player.id,
+        prompt: `Choose ${count} of your characters to ready`, min: count, max: count,
+        options: exerted.map(card => ({ id: card.instanceId, display: card.fullName || card.name, card, valid: true })),
+        timestamp: Date.now(),
+    } as any);
+    return exerted.filter(card => !selectedIds.includes(card.instanceId));
 }
 
 /**
@@ -46,7 +62,7 @@ export async function executeReadyPhase(turnManager: TurnManager, player: Player
 
     // Ready all cards in Play and Inkwell, together: what that triggers comes after
     const readied: CardInstance[] = [];
-    [...player.play, ...player.inkwell].forEach(card => {
+    const able = [...player.play, ...player.inkwell].filter(card => {
         // Check for "can't ready" effects
         let canReady = true;
 
@@ -81,11 +97,14 @@ export async function executeReadyPhase(turnManager: TurnManager, player: Player
             logger.debug(`[${player.name}] ${card.name} cannot ready (Static Ability).`);
         }
 
-        if (canReady) {
-            card.ready = true;
-            readied.push(card);
-        }
+        return canReady;
     });
+    const staying = await charactersStayingExerted(turnManager, player, able);
+    for (const card of able) {
+        if (staying.includes(card)) continue;
+        card.ready = true;
+        readied.push(card);
+    }
     logger.debug(`[${player.name}] Ready Phase: Cards readied.`);
     endEffectsUntilTurnOf(turnManager, player);
 

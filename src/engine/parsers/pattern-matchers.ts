@@ -298,6 +298,8 @@ export function parseTarget(text: string): any {
     if (text.match(/(?:all|each|every) characters?/i)) {
         return { type: 'all_characters', filter };
     }
+    const every = text.match(/^all (items|locations)$/i); // Freeze the Vine
+    if (every) return { type: `all_${every[1].toLowerCase()}` } as any;
     if (text.match(/all opposing characters/i)) {
         return { type: 'all_opposing_characters', filter };
     }
