@@ -954,7 +954,7 @@ export const MISC_PATTERNS: TriggerPattern[] = [
     {
         pattern: /whenever one of your other characters would be dealt damage, put that many damage counters on this character instead/i,
         handler: (_match: RegExpMatchArray, card: any, text: string) => ({
-            id: generateAbilityId(), cardId: card.id.toString(), type: 'static', effects: [{ type: 'takes_damage_of_others' }], rawText: text,
+            id: generateAbilityId(), cardId: card.id.toString(), type: 'replacement', effects: [{ type: 'takes_damage_of_others' }], rawText: text,
         }) as any,
     },
 

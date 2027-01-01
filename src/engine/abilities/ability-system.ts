@@ -89,6 +89,9 @@ export class AbilitySystemManager {
             this.turnManager.logger.debug(`[AbilitySystem] Ability ${idx}: type=${ability.type}, keyword=${(ability as any).keyword}`);
             if (ability.type === 'triggered') {
                 this.eventBus.register(ability, card);
+            } else if ((ability.type as string) === 'replacement') {
+                // "Whenever … would …, … instead" changes an event before it happens: asked for like a static ability
+                staticAbilities.push(ability as StaticAbility);
             } else if (ability.type === 'static') {
                 // Static abilities are tracked separately for continuous evaluation
                 staticAbilities.push(ability as StaticAbility);
