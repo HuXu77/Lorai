@@ -15,7 +15,7 @@ import type { OutcomeCondition, OutcomeFilter, OutcomeStep } from '../conditions
 export type Expression =
     | PerAmount // "1 lore for each …"
     // "2 damage for each action card discarded this way"
-    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore' | 'damage', of?: 'location' }
+    | { type: 'outcome_stat', step: OutcomeStep, stat: 'strength' | 'willpower' | 'lore' | 'damage' | 'cost', of?: 'location' }
     | { type: 'outcome_count', step: OutcomeStep, filter: OutcomeFilter, multiplier?: number }
     | { type: 'constant', value: number }
     | { type: 'variable', name: string } // e.g., "damage_removed"

@@ -1615,6 +1615,10 @@ export class EffectExecutor {
             target = { ...target, filter: { ...bounded, maxStrength: (context as any).eventContext?.strengthInPlay ?? 0 } } as any;
         }
 
+        // "Chosen item with cost equal to or less than this character's ¤"
+        const { upToOwnStrength, ...affordable } = (target as any).filter ?? {};
+        if (upToOwnStrength) target = { ...target, filter: { ...affordable, maxCost: (context.card as any)?.strength ?? 0 } } as any;
+
         // "Return a song card you played this turn"
         const { playedThisTurn, ...described } = (target as any).filter ?? {};
         if (playedThisTurn) {

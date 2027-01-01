@@ -167,7 +167,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
 | 4.7 | Unique instance ids across both boards in `TestHarness.setPlay` | ☐ |
-| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Sets 1 and 2 done; 599 → 454. Next: set 3 | ◐ |
+| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Sets 1 to 3 done; 599 → 397. Next: set 4 | ◐ |
 
 ## Phase 5 — Decide
 
@@ -277,3 +277,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — 4.8 batch 1: 55 cards played, one was wrong (Dr. Facilier - Remarkable Gentleman: looking at the top 2 cards could not be declined).
 - **2027-01-01** — 4.8 batch 2: 53 cards played, two were wrong. The Most Diabolical Scheme banished its target without banishing a Villain; Beast - Selfless Protector never took the damage of the others (official rulings are tests now).
 - **2027-01-01** — The bot no longer helps the opponent or harms itself when it chooses a character: a question now carries its effect (`source.effect`). It also handles "any number", "up to" and discards. Against the old bot it won 515 of 950 games (54% ± 3) with the same random deck on both sides.
+- **2027-01-01** — 4.8 batch 3: 56 cards of set 3 played, five were wrong. Kuzco's Palace banished nobody, Stitch - Covert Agent had no Ward at a location, Magica De Spell - The Midas Touch gave no lore, Magica De Spell - Thieving Sorceress returned items of any cost, Alice - Tea Alchemist exerted only the chosen character.

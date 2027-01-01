@@ -277,29 +277,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
         },
 
         // Magica De Spell - The Midas Touch
-        // "Whenever this character quests, gain lore equal to the cost of one of your items in play."
-        {
-            pattern: /whenever this character quests, gain lore equal to the cost of one of your items in play/i,
-            handler: (match, card, text) => {
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'gain_lore',
-                        amount: 'variable',
-                        source: {
-                            type: 'chosen_item',
-                            stat: 'cost',
-                            filter: { mine: true, zone: 'play' }
-                        }
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Abu - Illusory Pachyderm: "Whenever this character quests, gain lore equal to the ◊ of chosen opposing character."
         {
             pattern: /whenever this character quests, gain lore equal to the ([◊¤]) of chosen opposing character/i,

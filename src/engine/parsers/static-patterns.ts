@@ -216,9 +216,9 @@ export const STATIC_PATTERNS: StaticAbilityPattern[] = [
         pattern: /^while (?:this character is )?at a location, (.+)/i,
         createAbility: (match, card, text) => {
             let effectText = match[1];
-            // Prepend subject if missing
-            if (effectText.match(/^(gets|gains|has|is)/i)) {
-                effectText = `this character ${effectText}`;
+            // Name the subject: a pronoun would be read as the card that caused something
+            if (/^(?:(?:he|she|it) )?(?:gets|gains|has|is)\b/i.test(effectText)) {
+                effectText = `this character ${effectText.replace(/^(?:he|she|it) /i, '')}`;
             }
 
             const effects = parseStaticEffects(effectText);

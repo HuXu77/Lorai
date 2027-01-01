@@ -303,6 +303,27 @@ export const CARD_BODIES: Body[] = [
         ],
     },
     {
+        // Magica De Spell - The Midas Touch
+        pattern: /^gain lore equal to the cost of one of your items in play\.?$/i,
+        build: () => [
+            { type: 'choose', target: { type: 'chosen_item', filter: { mine: true } } },
+            { type: 'gain_lore', amount: { type: 'outcome_stat', step: 'chosen', stat: 'cost' } },
+        ],
+    },
+    {
+        // Alice - Tea Alchemist
+        pattern: /^exert chosen opposing character and all other opposing characters with the same name\.?$/i,
+        build: () => [
+            { type: 'exert', target: { type: 'chosen_opposing_character' } },
+            { type: 'exert', target: { type: 'all_opposing_characters', filter: { sameNameAs: 'chosen' } } },
+        ],
+    },
+    {
+        // Magica De Spell - Thieving Sorceress
+        pattern: /^return chosen item with cost equal to or less than this character's ¤ to its player's hand\.?$/i,
+        build: () => [{ type: 'return_to_hand', target: { type: 'chosen_item', filter: { upToOwnStrength: true } } }],
+    },
+    {
         // Pocahontas - Following the Wind
         pattern: /^gain lore equal to another chosen exerted character's ◊\.?$/i,
         build: () => [

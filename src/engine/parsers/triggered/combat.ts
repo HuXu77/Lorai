@@ -556,12 +556,9 @@ export function getCombatPatterns(): TriggerPattern[] {
                     id: generateAbilityId(),
                     cardId: card.id.toString(),
                     type: 'triggered',
-                    event: GameEvent.CHARACTER_BANISHED_IN_CHALLENGE,
+                    event: GameEvent.CHARACTER_CHALLENGED_AND_BANISHED,
                     triggerFilter: { at_location: 'self' },
-                    effects: [{
-                        type: 'banish',
-                        target: 'challenger'
-                    }],
+                    effects: [{ type: 'banish', target: { type: 'challenging_character' } }],
                     rawText: text
                 } as any;
             }
