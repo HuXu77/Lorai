@@ -950,29 +950,12 @@ export const MISC_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // 37. Damage Redirection (Beast - Selfless Protector)
-    // "Whenever one of your other characters would be dealt damage, put that many damage counters on this character instead."
+    // Beast - Selfless Protector: it replaces the damage, so it is no trigger (see TurnManager.applyDamage)
     {
         pattern: /whenever one of your other characters would be dealt damage, put that many damage counters on this character instead/i,
-        handler: (match: RegExpMatchArray, card: any, text: string) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered', // Should be replacement, but using triggered structure for now
-                event: GameEvent.CARD_DAMAGED, // Needs special handling for 'would be'
-                triggerFilter: {
-                    target: {
-                        mine: true,
-                        other: true
-                    }
-                },
-                effects: [{
-                    type: 'redirect_damage',
-                    target: { type: 'self' }
-                }],
-                rawText: text
-            } as any;
-        }
+        handler: (_match: RegExpMatchArray, card: any, text: string) => ({
+            id: generateAbilityId(), cardId: card.id.toString(), type: 'static', effects: [{ type: 'takes_damage_of_others' }], rawText: text,
+        }) as any,
     },
 
     // 40. Conditional Triggered Effects (General)

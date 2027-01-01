@@ -167,7 +167,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
 | 4.7 | Unique instance ids across both boards in `TestHarness.setPlay` | ☐ |
-| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Batch 1 done: set 1 and 16 cards of set 2; 599 → 517. Next: the rest of set 2 | ◐ |
+| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Sets 1 and 2 done; 599 → 454. Next: set 3 | ◐ |
 
 ## Phase 5 — Decide
 
@@ -275,3 +275,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — Deployed `db8277d` with `scripts/deploy.sh`: 7,658 unit tests, 300 random games, a clean build, 545 browser tests, 18 on the live site.
 - **2026-12-31** — 4.2 done: pushing `main` first builds and tests the commit in a clean copy (`.githooks/pre-push`, `scripts/push-check.sh`). Tried with an env file, a key, a type error and a failing test: all blocked.
 - **2026-12-31** — 4.8 batch 1: 55 cards played, one was wrong (Dr. Facilier - Remarkable Gentleman: looking at the top 2 cards could not be declined).
+- **2027-01-01** — 4.8 batch 2: 53 cards played, two were wrong. The Most Diabolical Scheme banished its target without banishing a Villain; Beast - Selfless Protector never took the damage of the others (official rulings are tests now).

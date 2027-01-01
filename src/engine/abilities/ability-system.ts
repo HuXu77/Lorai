@@ -276,6 +276,12 @@ export class AbilitySystemManager {
         return [...this.activeStaticEffects(e => e.type === 'damage_stays')].length > 0;
     }
 
+    /** The card that gets this character's damage counters instead of it (Beast - Selfless Protector). */
+    takesDamageOf(card: any): any | undefined {
+        return card.type !== 'Character' ? undefined : [...this.activeStaticEffects(e => e.type === 'takes_damage_of_others')]
+            .find(([source]) => source.ownerId === card.ownerId && source.instanceId !== card.instanceId)?.[0];
+    }
+
     /** "Skip your turn's Draw step." (Arthur - Determined Squire) */
     skipsDrawStep(player: any): boolean {
         return [...this.activeStaticEffects(e => e.type === 'skip_draw_step')].some(([source]) => source.ownerId === player.id);

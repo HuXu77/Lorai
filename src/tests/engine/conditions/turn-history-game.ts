@@ -86,9 +86,9 @@ export class Game {
         }
     }
 
-    /** Use a card's (only) activated ability whose text matches. */
-    async use(card: CardInstance, target?: CardInstance, payload: any = {}) {
-        const abilityIndex = card.parsedEffects!.findIndex((e: any) => e.type === 'activated');
+    /** Use a card's activated ability: the first, or the one with this number (from 0). */
+    async use(card: CardInstance, target?: CardInstance, payload: any = {}, which = 0) {
+        const abilityIndex = card.parsedEffects!.flatMap((e: any, i: number) => e.type === 'activated' ? [i] : [])[which];
         const ok = await this.act({
             type: ActionType.UseAbility, cardId: card.instanceId, abilityIndex, targetId: target?.instanceId, payload,
         });

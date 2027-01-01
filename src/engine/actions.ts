@@ -14,6 +14,7 @@ import { returnTemporaryShifts } from './game-actions/temporary-shift';
 import { questProblem } from './game-actions/quest-action';
 import { passProblem } from './game-actions/must-act';
 import { getValidActions as getValidActionsHelper } from './ai/valid-actions';
+import { recordDamage } from './conditions/turn-log';
 import { executeChallenge, challengeProblem, checkBanishment as checkBanishmentHelper, banishCard as banishCardHelper, banishLethallyDamaged, whileResolving, triggerBanishEffects as triggerBanishEffectsHelper } from './combat';
 
 // Conditional import for Node.js environment only
@@ -775,6 +776,14 @@ export class TurnManager {
         if (finalAmount > 0 && this.abilitySystem.preventsFirstDamage(card)) {
             this.logger.effect(player.name, 'Prevented', `${card.name} takes no damage`);
             finalAmount = 0;
+        }
+
+        const instead = finalAmount > 0 && this.abilitySystem.takesDamageOf(card);
+        if (instead) { // damage counters are put on it, which is not dealing damage; lethal ones count when the action is over
+            instead.damage += finalAmount;
+            recordDamage(this, instead, finalAmount);
+            this.logger.effect(player.name, 'Damage', `${instead.name} took ${finalAmount} damage for ${card.name}`);
+            return 0;
         }
 
         if (finalAmount > 0) {

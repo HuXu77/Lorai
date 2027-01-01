@@ -2,26 +2,22 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CardInstance } from '../../../engine/models';
 import { Game } from '../conditions/turn-history-game';
 import * as t from '../set-13/helpers';
+import { FIRE, VILLAIN, damage, ids, testMays, type May } from './helpers';
+import * as h from './helpers';
 
 /** Set 1, and set 2 up to Jiminy Cricket - Pinocchio's Conscience: cards no other test plays (scripts/unplayed.py). */
 const { BIG, FLOODBORN, HUNNY, ITEM, PLACE, PLAIN, WEAK, Deck, Discard, Hand, Play, canChallenge, decline, deckTop, keywords, offered, pick, stat, top, zones } = t;
-const FIRE = 'Fire the Cannons!'; // action, cost 1, 2 damage to chosen character
-const VILLAIN = 'Captain Hook - Forceful Duelist'; // cost 1, 1 ¤, 2 ⛉, Challenger +2
 const DEAR = 'Be Prepared'; // action, cost 7, banish all characters
 
 let g: Game;
 beforeEach(async () => { g = await Game.start(); g.me.lore = 0; g.opp.lore = 0; });
 const discard = (name: string, player = g.me) => g.add(player, name, Discard);
-/** The cards offered by the last question that had cards. */
-const choosable = () => offered([...g.asked].reverse().find(c => offered(c).some(id => !['yes', 'no'].includes(id))));
-const ids = (...cards: CardInstance[]) => cards.map(card => card.instanceId).sort();
-const strength = (...cards: CardInstance[]) => cards.map(card => stat(g, card, 'strength'));
-const damage = (...cards: CardInstance[]) => cards.map(card => card.damage);
-const canQuest = (card: CardInstance) => g.quest(card).then(() => true, () => false);
+const choosable = () => h.choosable(g);
+const strength = (...cards: CardInstance[]) => h.strength(g, ...cards);
+const canQuest = (card: CardInstance) => h.canQuest(g, card);
+const readyInk = () => h.readyInk(g);
 
-/** Everything that says "may": what happens, what is measured, and the measure before, after yes and after no. */
-type Scene = { act: () => Promise<unknown>; picks?: CardInstance[]; only?: CardInstance[]; value: () => unknown };
-const may: [name: string, scene: () => Scene, before: unknown, yes: unknown][] = [
+const may: May[] = [
     ['Timon - Grub Rustler', () => {
         const [a, b] = [g.board(PLAIN, g.me, { damage: 3 }), g.board(BIG, g.opp, { damage: 2 })];
         return { act: () => g.play('Timon - Grub Rustler'), picks: [b], value: () => damage(a, b) };
@@ -116,16 +112,7 @@ const may: [name: string, scene: () => Scene, before: unknown, yes: unknown][] =
     }, 0, 1],
 ];
 
-describe('"may"', () => {
-    it.each(may.flatMap(row => (['yes', 'no'] as const).map(say => [row[0], say, row] as const)))('%s: %s', async (_name, say, [, scene, before, yes]) => {
-        const { act, picks = [], only, value } = scene();
-        if (say === 'no') decline(g); else pick(g, ...picks);
-        expect(value()).toEqual(before);
-        await act();
-        expect(value()).toEqual(say === 'yes' ? yes : before);
-        if (only && say === 'yes') expect(choosable().filter(id => !['yes', 'no'].includes(id)).sort()).toEqual(ids(...only));
-    });
-});
+describe('"may"', () => testMays(() => g, may));
 
 describe('¤ until the end of the turn', () => {
     it.each([
@@ -249,8 +236,6 @@ describe('damage and banishing', () => {
         expect(zones(first, second)).toEqual([Hand, Discard]);
     });
 });
-
-const readyInk = () => g.me.inkwell.filter((card: any) => card.ready).length;
 
 describe('cards in the deck, the hand and the discard', () => {
     it.each(['Yzma - Alchemist'])('%s: the top card stays or goes to the bottom', async name => {

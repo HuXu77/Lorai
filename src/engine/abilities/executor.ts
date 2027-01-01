@@ -155,7 +155,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
 
     // damage
     heal_total: 'damage', damage_equal_to_count: 'damage', remove_all_damage: 'damage', damage_reflection: 'damage',
-    redirect_damage: 'damage', prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
+    prevent_damage_removal: 'damage', prevent_damage_high_strength: 'damage',
     multi_target_damage: 'damage', damage_on_any_play: 'damage', damage_on_character_play: 'damage',
     deal_damage_each_exerted: 'damage', play_trigger_damage_self: 'damage',
     location_damage_all_characters: 'damage', damage_from_trigger: 'damage', move_damage: 'damage',

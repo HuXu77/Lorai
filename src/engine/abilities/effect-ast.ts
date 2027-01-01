@@ -376,7 +376,6 @@ export type EffectAST =
     // Batch 6: Advanced trigger variations
     | { type: 'put_into_inkwell', target?: TargetAST, source?: string }
     | { type: 'prevent_ready', target: TargetAST, duration?: string }
-    | { type: 'redirect_damage', target: TargetAST }
     | { type: 'can_challenge_ready' }
     | { type: 'move_damage', amount: number, from: TargetAST, to: TargetAST }
     | { type: 'prevent_damage_from_source', source: string }

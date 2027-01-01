@@ -64,7 +64,8 @@ function parseTarget(text: string, may: boolean, told: Told): any | null {
     if (!m) return null;
     const [, upTo, count, another, chosen, howMany, own, mine, place, quality] = m;
     const weaker = /^ with less ¤ than that character$/i.test(quality ?? '');
-    const described = describeExactly((chosen ?? own) + (weaker ? '' : quality ?? ''));
+    const kind = mine && /^[A-Z]\w+$/.test(chosen ?? '') ? ' character' : ''; // "chosen Villain of yours"
+    const described = describeExactly((chosen ?? own) + kind + (weaker ? '' : quality ?? ''));
     if (!described || described.type) return null;
     const { cardType, ...filter } = described;
     const kinds = [cardType].flat();
