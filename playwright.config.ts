@@ -52,7 +52,7 @@ export default defineConfig({
         screenshot: 'only-on-failure',
 
         /* Video recording for debugging */
-        video: 'retain-on-failure',
+        video: process.env.E2E_NO_VIDEO ? 'off' : 'retain-on-failure',
     },
 
     /* Configure projects for major browsers */

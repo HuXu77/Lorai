@@ -161,7 +161,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 | # | Task | Status |
 |---|---|---|
 | 4.1 | Static effects on "opposing characters" (old C1) | ✅ 2026-12-31 |
-| 4.2 | Automated checks on GitHub (none exist) | ☐ |
+| 4.2 | Automated checks before a push to `main` (a local pre-push hook instead of GitHub) | ✅ 2026-12-31 |
 | 4.3 | Execution tests for sets 11–13: every card with an ability is in a test | ✅ 2026-12-31 |
 | 4.4 | Shift variants and Vanish against real cards (APP-603, APP-604) | ✅ 2026-12-31 |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
@@ -272,3 +272,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — Checked for the deploy: 7,649 unit tests, 300 random games, a clean build and 545 browser tests.
 - **2026-12-31** — Deployed `07c0f45`; 18 browser tests passed on the live site. 2.23c done: Vision Slab, Gantu - Experienced Enforcer's higher costs and Arthur - Determined Squire did nothing.
 - **2026-12-31** — Deployed `db8277d` with `scripts/deploy.sh`: 7,658 unit tests, 300 random games, a clean build, 545 browser tests, 18 on the live site.
+- **2026-12-31** — 4.2 done: pushing `main` first builds and tests the commit in a clean copy (`.githooks/pre-push`, `scripts/push-check.sh`). Tried with an env file, a key, a type error and a failing test: all blocked.

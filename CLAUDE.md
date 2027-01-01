@@ -6,8 +6,8 @@ Disney Lorcana engine and simulator (TypeScript, Next.js 14, vitest, Playwright)
 - `scripts/check.sh quick <tests>` while working; `scripts/check.sh` once, before finishing (about 3 minutes).
 - `scripts/parse-diff.sh [commit] ["card name"]`: which cards parse differently, and how.
 - `scripts/e2e.sh <files>`: browser tests with short output. `E2E_URL=<site>` tests a deployed site.
-- `scripts/e2e-build.sh <build folder>`: the whole browser suite against a production build, before a deploy.
-- `scripts/deploy.sh <build> <debug page>`: browser suite, push, live tests; stops at the first failure.
+- `scripts/push-check.sh`: build, `check.sh` and the browser suite on a clean copy of the commit (about 10 minutes). The pre-push hook runs it for `main`; a commit that passed isn't tested again. Hook missing? See the top of `.githooks/pre-push`.
+- `scripts/deploy.sh <debug page>`: push checks, push, live tests; stops at the first failure. Never `--no-verify`.
 - Playing real cards in a test: `src/tests/engine/conditions/turn-history-game.ts`.
 - Pictures of a new set: `npx ts-node -T src/scripts/download-images.ts --set 14 --variant full`.
 - Card text: `allCards.json` is 10+ MB. Query it with a one-line python or node command; never print or read it whole.

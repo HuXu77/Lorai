@@ -19,7 +19,7 @@ git diff $live $commit | grep -qaE '^\+.*(AIza[0-9A-Za-z_-]{20}|sk-[A-Za-z0-9]{2
 git diff --quiet $live $commit -- . ':(exclude)*.md' && { echo "only documents changed: nothing to test"; exit 0; }
 grep -qx $commit $cache/passed && { echo "${commit:0:7} already passed"; exit 0; }
 
-step "checking ${commit:0:7} in a clean copy, about 8 minutes"
+step "checking ${commit:0:7} in a clean copy, about 10 minutes"
 [ -d $copy/.git ] || git clone -q --no-checkout $repo $copy || fail "could not make the copy"
 cd $copy && git fetch -q $repo $commit && git checkout -qf --detach $commit && git clean -fdq || fail "could not check out the commit"
 mkdir -p .checks
