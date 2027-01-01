@@ -162,7 +162,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 |---|---|---|
 | 4.1 | Static effects on "opposing characters" (old C1). The Thunderquack is fixed. Play the others once | ☐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
-| 4.3 | Execution tests for sets 11–13: set 13 done (every card with an ability is in a test); sets 11 and 12 left | ◐ |
+| 4.3 | Execution tests for sets 11–13: set 13 done; set 12 started; set 11 left | ◐ |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
@@ -260,3 +260,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   need a development build run there). Next: items 1 to 4 of the bug list, one agent at a time.
 - **2026-12-31** — Items 1 to 4 of the bug list merged, with three more cards that gained no lore. Pictures of sets 11, 12 and 13 added (622, 179 MB): only the quest cards (Q3)
   have none. Checked for the deploy: 7,300 unit tests, 300 random games, a clean build and the full browser suite against it (`scripts/e2e-build.sh`), 5 of its tests on the dev server.
+- **2026-12-31** — Deployed `9b691d5`; 17 browser tests passed on the live site. 4.3 for set 12 started.
