@@ -52,21 +52,6 @@ export const chunk2Overrides: Record<string, any[]> = {
     }
   ],
 
-  // 6. Dolores Madrigal - Hears Everything
-  "Dolores Madrigal - Hears Everything": [
-    {
-      type: "triggered",
-      abilityName: "NO SECRETS",
-      event: GameEvent.CARD_PLAYED,
-      effects: [
-        {
-          type: "look_at_hand",
-          target: { type: "chosen_opponent" }
-        } as any
-      ]
-    }
-  ],
-
   // 7. Ariel - Curious Traveler
   "Ariel - Curious Traveler": [
     {

@@ -650,6 +650,11 @@ export const ABILITY_BODIES: Body[] = [
         }],
     },
     {
+        // The Fates - Only One Eye: seen, and left where it is
+        pattern: /^look at the top card of each opponent['’]s deck\.?$/i,
+        build: () => [{ type: 'look_at_top_and_choose_placement', target: { type: 'all_opponents' }, destinations: ['top'] }],
+    },
+    {
         // Diablo - Faithful Pet, Aurelian Gyrosensor, Daisy Duck - Sapphire Champion
         pattern: /^(you may )?look at the top card of your deck\. Put it on either the top or the bottom of your deck\.?$/i,
         build: m => [{ type: 'look_at_top_and_choose_placement', destinations: ['top', 'bottom'], ...(m[1] && { optional: true }) }],

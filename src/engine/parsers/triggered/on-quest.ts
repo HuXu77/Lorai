@@ -818,32 +818,6 @@ export function getOnQuestPatterns(): TriggerPattern[] {
             }
         },
 
-        // Sisu - Divine Water Dragon
-        // "Whenever this character quests, look at the top 2 cards of your deck. You may put one into your hand. Put the rest on the bottom of your deck in any order."
-        {
-            pattern: /whenever this character quests, look at the top (\d+) cards of your deck\. you may put one into your hand\. put the rest on the bottom of your deck/i,
-            handler: (match, card, text) => {
-                const amount = parseInt(match[1]);
-
-                return {
-                    id: generateAbilityId(),
-                    cardId: card.id.toString(),
-                    type: 'triggered',
-                    event: GameEvent.CARD_QUESTED,
-                    effects: [{
-                        type: 'look_at_top_deck',
-                        amount,
-                        choose_to_hand: {
-                            amount: 1,
-                            optional: true
-                        },
-                        rest_to_bottom: true
-                    }],
-                    rawText: text
-                } as any;
-            }
-        },
-
         // Roquefort - Lock Expert
         // "Whenever this character quests, you may put chosen item into its player's inkwell facedown and exerted."
         {

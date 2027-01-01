@@ -1000,7 +1000,7 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
             id: `scry-placement-${Date.now()}`,
             type: 'choose_one',
             playerId: context.player.id,
-            prompt: `Looked at top card of ${owner.name}'s deck: ${card.fullName || card.name}. Where do you want to place it?`,
+            prompt: `Looked at top card of ${owner.name}'s deck: ${card.fullName || card.name}.${destinations.length > 1 ? ' Where do you want to place it?' : ''}`,
             options: destinations.map(id => ({ id, display: places[id][0], valid: true })),
             min: 1,
             max: 1,

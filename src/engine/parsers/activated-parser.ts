@@ -515,29 +515,6 @@ export function parseActivated(text: string, card: Card, abilities: AbilityDefin
         log(`      [ACTIVATED] Partial match on 'deal damage to highest' but not full pattern`);
     }
 
-    // "Strength of a Raging Fire" pattern
-    // "Deal damage to chosen character equal to the number of characters you have in play."
-    if (text.match(/deal damage to chosen character equal to the number of characters you have in play/i)) {
-        abilities.push({
-            id: generateAbilityId(),
-            cardId: card.id.toString(),
-            type: 'activated',
-            costs: [],
-            effects: [{
-                type: 'damage',
-                target: { type: 'chosen_character' },
-                amount: {
-                    type: 'count',
-                    source: 'play',
-                    owner: 'self',
-                    filter: { type: 'character' }
-                }
-            }],
-            rawText: text
-        } as any);
-        return true;
-    }
-
     // Sugar Rush Speedway - Starting Line
     const moveAway = text.match(/^once per turn, you may (⟳ chosen character here and deal them \d+ damage) to move them to another location for free\.?$/i);
     if (moveAway) {

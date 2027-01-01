@@ -483,7 +483,6 @@ export type EffectAST =
     | { type: 'reveal_top_multi_name_conditional', names: string[], destination?: string }
     | { type: 'recursive_reveal_conditional', condition?: any, filter?: any, successEffect?: EffectAST, failEffect?: EffectAST }
     | { type: 'reveal_opponent_hand_on_sing', target?: TargetAST }
-    | { type: 'look_at_hand', target: TargetAST }
     // Conditional Play
     | { type: 'play_from_hand', filter?: any, free?: boolean }
     | { type: 'conditional_play_for_free', condition: any, filter?: any }
@@ -510,7 +509,6 @@ export type EffectAST =
     | { type: 'enters_with_damage', amount: number, target?: TargetAST }
     | { type: 'look_and_move', amount: number, filter?: any, destination: 'hand' | 'top' | 'bottom', restDestination?: 'top' | 'bottom' | 'deck', moveAmount?: number, optional?: boolean }
     | { type: 'look_and_play', amount: number, filter?: any, restDestination?: 'bottom' | 'discard' }
-    | { type: 'look_at_top_deck', amount: number, destination?: string }
     | { type: 'reveal_and_draw', amount: number, filter: any, destination: 'hand' | 'top' | 'bottom' }
     | { type: 'modify_stats_by_count', stat: string, amountMultiplier: number, countTarget: TargetAST, target: TargetAST, duration?: string }
     | { type: 'each_player_chooses_action', action: EffectAST }

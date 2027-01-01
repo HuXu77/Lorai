@@ -105,30 +105,6 @@ export const actionPatterns: PatternHandler[] = [
         priority: 80
     },
 
-    // "Deal damage equal to the number of cards in your hand"
-    {
-        name: 'deal_damage_variable',
-        pattern: /^(?:you may )?deal damage to chosen(?: opposing| damaged)? character equal to the number of (.+)/i,
-        handle: (text, match) => {
-            const variableText = match[1].toLowerCase();
-            let amount: any = { type: 'count', source: 'unknown' };
-
-            if (variableText.includes('cards in your hand')) {
-                amount = { type: 'count', source: 'hand', owner: 'self' };
-            } else if (variableText.includes('cards in their hand')) {
-                amount = { type: 'count', source: 'hand', owner: 'opponent' };
-            }
-
-            return [{
-                type: 'damage',
-                amount,
-                target: { type: 'chosen_character', filter: parseTargetFilter(text) },
-                optional: text.match(/you may/i) ? true : false
-            }];
-        },
-        priority: 75
-    },
-
     // "Deals X damage to each opposing [filtered] character"
     {
         name: 'deal_damage_mass_filtered',

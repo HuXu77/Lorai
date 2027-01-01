@@ -1866,28 +1866,6 @@ export function parseStaticEffects(text: string): any[] {
     }
 
 
-    // Action Card: Variable Damage
-    // "Deal damage to chosen character equal to the number of cards in your hand."
-    const variableDamageMatch = text.match(/^(?:you may )?deal damage to chosen(?: opposing| damaged)? character equal to the number of (.+)/i);
-    if (variableDamageMatch) {
-        const variableText = variableDamageMatch[1].toLowerCase();
-        let amount: any = { type: 'count', source: 'unknown' };
-
-        if (variableText.includes('cards in your hand')) {
-            amount = { type: 'count', source: 'hand', owner: 'self' };
-        } else if (variableText.includes('cards in their hand') || variableText.includes("opponent's hand")) {
-            amount = { type: 'count', source: 'hand', owner: 'opponent' };
-        }
-
-        effects.push({
-            type: 'damage',
-            amount,
-            target: { type: 'chosen_character', filter: parseTargetFilter(text) },
-            optional: text.match(/you may/i) ? true : false
-        });
-        return effects;
-    }
-
     // Deal damage to multiple chosen characters (Robin Hood - Ephemeral Archer)
     // "Deal 1 damage to up to 2 chosen characters."
     const multiDamageMatch = text.match(/^(?:you may )?deal (\d+) damage to (?:up to )?(\d+) chosen characters/i);
@@ -1897,7 +1875,7 @@ export function parseStaticEffects(text: string): any[] {
         effects.push({
             type: 'damage',
             amount,
-            target: { type: 'chosen_character', count, filter: parseTargetFilter(text) },
+            target: { type: 'chosen_character', count, filter: parseTargetFilter(text), ...(/\bup to\b/i.test(text) && { upTo: true }) },
             optional: text.match(/you may/i) ? true : false
         });
         return effects;
@@ -3837,16 +3815,6 @@ export function parseStaticEffects(text: string): any[] {
     if (text.match(/each opponent draws a card/i)) {
         effects.push({
             type: 'draw',
-            amount: 1,
-            target: { type: 'each_opponent' }
-        });
-        return effects;
-    }
-
-    // Look at top card of each opponent's deck (The Fates - Only One Eye)
-    if (text.match(/look at the top card of each opponent's deck/i)) {
-        effects.push({
-            type: 'look_at_top_deck',
             amount: 1,
             target: { type: 'each_opponent' }
         });

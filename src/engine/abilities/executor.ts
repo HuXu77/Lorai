@@ -135,8 +135,7 @@ export interface CandidateScope {
  * boilerplate — `const h = familyHandlers.get('X'); if (h) await h.execute(...)` — repeated 21
  * times, one block per family. That is not logic, it is a lookup table written longhand. It now
  * IS a lookup table: `execute()` consults this map first and routes, leaving the switch for
- * effects with genuine inline logic (or special adaptation, e.g. `heal_and_draw`'s fallback and
- * `look_at_top_deck`'s type rewrite, which stay explicit cases).
+ * effects with genuine inline logic (or special adaptation, e.g. `heal_and_draw`'s fallback).
  *
  * This is not a third dispatch mechanism — it is the existing family mechanism, expressed as
  * data instead of 185 case labels. Add a row here to route a new effect type to a family.
@@ -258,7 +257,7 @@ export const EFFECT_FAMILY: Readonly<Record<string, string>> = {
     reveal_and_conditional: 'specialized', reveal_and_put_multiple: 'specialized',
     reveal_top_and_play_if_name: 'specialized', reveal_top_multi_name_conditional: 'specialized',
     recursive_reveal_conditional: 'specialized', reveal_opponent_hand_on_sing: 'specialized',
-    look_at_hand: 'specialized', play_from_hand: 'specialized', conditional_play_for_free: 'specialized',
+    play_from_hand: 'specialized', conditional_play_for_free: 'specialized',
     play_named_card_free: 'specialized', play_same_name_as_banished: 'specialized', pay_to_resolve: 'specialized',
     draw_and_discard_by_count: 'specialized', challenge_trigger_buff_others: 'specialized',
     gain_lore_on_character_play: 'specialized', lose_lore_equal_to_stat: 'specialized',
@@ -401,7 +400,7 @@ export class EffectExecutor {
 
         // Table-driven family routing (§5). Effects whose only job is "hand off to family X"
         // are routed here instead of via 185 identical case labels. Genuine inline logic and
-        // the two adapter cases (heal_and_draw, look_at_top_deck) remain in the switch below.
+        // the adapter case heal_and_draw remains in the switch below.
         const routedFamily = EFFECT_FAMILY[effect.type];
         if (routedFamily) {
             const handler = this.familyHandlers.get(routedFamily);
@@ -471,16 +470,6 @@ export class EffectExecutor {
             case 'for_each':
                 await this.executeForEach(effect, context);
                 break;
-            case 'look_at_top_deck':
-                {
-                    const handler = this.familyHandlers.get('deck_manipulation');
-                    if (handler) {
-                        // Adapt legacy alias to standard type
-                        await handler.execute({ ...effect, type: 'look_and_move', destination: (effect as any).destination || 'top' } as any, context);
-                    }
-                }
-                break;
-
             // ====== METADATA EFFECTS (No execution needed) ======
             case 'alternate_sing_cost':
             case 'sing_cost':

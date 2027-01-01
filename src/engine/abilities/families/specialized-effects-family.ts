@@ -273,16 +273,6 @@ export class SpecializedEffectsFamilyHandler extends BaseFamilyHandler {
                 }
                 break;
 
-            case 'look_at_hand':
-                const lookTargets = await this.resolveTargets(effect.target, context);
-                lookTargets.forEach((t: any) => {
-                    const targetPlayer = this.turnManager.game.state.players[t.ownerId];
-                    if (targetPlayer) {
-                        this.turnManager.logger.info(`[Specialized] 👁️ Looked at ${targetPlayer.name}'s hand: ${targetPlayer.hand.map((c: any) => c.name).join(', ')}`);
-                    }
-                });
-                break;
-
             // === CONDITIONAL PLAY ===
             case 'play_from_hand':
                 const playFilter = effect.filter || {};

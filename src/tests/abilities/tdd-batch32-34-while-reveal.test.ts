@@ -107,15 +107,16 @@ describe('TDD Batches 32-34: While, Look, Reveal', () => {
 
     describe('Batch 33: Look & Discard', () => {
         describe('Effect: Look at Top Deck', () => {
-            it('should execute look_at_top_deck effect', async () => {
+            it('looks at the top card of every opposing deck and leaves it there', async () => {
                 const card1 = { instanceId: 'd1', name: 'Top Card' };
                 const card2 = { instanceId: 'd2', name: 'Second Card' };
-                player.deck = [card1, card2];
+                opponent.deck = [card1, card2];
+                turnManager.requestChoice = vi.fn(async () => ({ selectedIds: ['top'] }));
 
                 const effect = {
-                    type: 'look_at_top_deck',
-                    amount: 1,
-                    destination: 'top' // or 'bottom'
+                    type: 'look_at_top_and_choose_placement',
+                    target: { type: 'all_opponents' },
+                    destinations: ['top'],
                 };
 
                 const context = {
@@ -127,8 +128,8 @@ describe('TDD Batches 32-34: While, Look, Reveal', () => {
 
                 await executor.execute(effect as any, context);
 
-                // Should not error, deck should still have cards
-                expect(player.deck.length).toBe(2);
+                expect(turnManager.requestChoice.mock.calls[0][0]).toMatchObject({ playerId: 'p1', prompt: expect.stringContaining('Second Card') });
+                expect(opponent.deck).toEqual([card1, card2]);
             });
         });
 

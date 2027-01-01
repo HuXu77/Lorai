@@ -42,25 +42,6 @@ export const ACTION_EFFECT_PATTERNS: TriggerPattern[] = [
         }
     },
 
-    // Strength of a Raging Fire: "Deal damage to chosen character equal to the number of characters you have in play."
-    {
-        pattern: /^deal damage to chosen character equal to the number of characters you have in play/i,
-        handler: (match, card, text) => {
-            return {
-                id: generateAbilityId(),
-                cardId: card.id.toString(),
-                type: 'triggered',
-                event: GameEvent.CARD_PLAYED,
-                effects: [{
-                    type: 'damage_equal_to_count',
-                    target: { type: 'chosen_character' },
-                    count: { count: 'your_characters' }
-                }],
-                rawText: text
-            } as any;
-        }
-    },
-
     // Lash Out: Conditional Damage
     // "Deal 2 damage to chosen character. If they have damage, deal 4 damage instead."
     {

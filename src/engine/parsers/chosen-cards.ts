@@ -136,6 +136,11 @@ export function parseChosenCards(text: string): Effect[] | null {
         const heal = parseSentence(both[2]);
         return heal && [firstMatch(ALSO, both[1]), ...heal.effects];
     }
+    // The Mob Song
+    const spread = plain.match(/^deal (\d+) damage to up to (\d+) chosen characters and\/or locations$/i);
+    if (spread) {
+        return [{ type: 'damage', amount: Number(spread[1]), target: { type: 'chosen_character_or_location', count: Number(spread[2]), upTo: true } }];
+    }
     // Sabotage
     if (/^banish chosen item or location and all other items or locations with the same name$/i.test(plain)) {
         return [
@@ -143,11 +148,18 @@ export function parseChosenCards(text: string): Effect[] | null {
             ...['all_items', 'all_locations'].map(type => ({ type: 'banish', target: { type, filter: { sameNameAs: 'chosen' } } })),
         ];
     }
-    // Treasure Mountain - Azurite Sea Island
-    const perHere = plain.match(/^deal damage to (chosen .+) equal to the number of (character)s here$/i);
-    if (perHere) {
-        const chosen = parseChosen(perHere[1], false);
-        return chosen && [{ type: 'damage', amount: { type: 'per', each: 1, count: parseCount(`${perHere[2]} here`) }, target: chosen.target }];
+    const perHand = plain.match(/^deal damage to (chosen .+) equal to the number of cards in your hand$/i);
+    if (perHand) {
+        const chosen = parseChosen(perHand[1], false);
+        return chosen && [{ type: 'damage', amount: { type: 'count', source: 'hand', owner: 'self' }, target: chosen.target }];
+    }
+    // Strength of a Raging Fire, Treasure Mountain - Azurite Sea Island, Mickey Mouse - Playful Sorcerer, Mr. Smee - Captain of the Jolly Roger
+    const perCard = plain.match(/^(you may )?deal damage to (chosen .+) equal to the number of (your other )?(.+ )?(character)s (here|you have in play|in play)$/i);
+    if (perCard) {
+        const [, may, target, other, kind = '', card, where] = perCard;
+        const chosen = parseChosen(target, false);
+        const count = parseCount(`${other ? 'other ' : ''}${kind}${card} ${other ? 'you have in play' : where}`);
+        return chosen && count && [{ type: 'damage', amount: { type: 'per', each: 1, count }, target: chosen.target, ...(may && { optional: true }) }];
     }
 
     const sentences = plain.split('. ').map(parseSentence);
