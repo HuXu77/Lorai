@@ -105,7 +105,7 @@ The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; rem
 3. Cleanup: merge `choose` and `choose_target`; `meta.singer` is never read; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
 4. Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype.
 
-**Assumptions to confirm:** Mirabel - Curious Child's player chooses which song to reveal; Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
+**Assumptions to confirm:** John Smith - Undaunted Protector: for "up to 2" the opponent may choose nobody, but he is the first one chosen; Elisa Maza's floor applies to the final ¤; "can't ready" without "at the start of …" also stops effects that ready the character; Mirabel - Curious Child's player chooses which song to reveal; Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
 discard has fewer than 3 cards; Un Poco Loco with one character chooses just that one; Minnie Mouse - Urban Visionary: looking exerts the inkwell even if no card is taken;
 Remember Me: only names played from the discard are blocked, but then from the hand too; Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
 removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
@@ -162,7 +162,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 |---|---|---|
 | 4.1 | Static effects on "opposing characters" (old C1). The Thunderquack is fixed. Play the others once | ☐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
-| 4.3 | Execution tests for sets 11–13: sets 12 and 13 done; set 11 started | ◐ |
+| 4.3 | Execution tests for sets 11–13: every card with an ability is in a test | ✅ 2026-12-31 |
 | 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
@@ -263,3 +263,6 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — Deployed `9b691d5`; 17 browser tests passed on the live site. 4.3 for set 12 started.
 - **2026-12-31** — 4.3 for set 12 merged: 50 cards played for the first time, one was wrong (Incrediboy - Buddy Pine, and Turbo - Royal Hack with him: the name they count as
   having for Shift). Not deployed. Set 11 started.
+- **2026-12-31** — 4.3 for set 11 merged: 72 cards played for the first time, 10 were wrong (Freeze the Vine, Wreck-It Ralph - Raging Wrecker, John Smith, Elisa Maza, Marshmallow,
+  Moana - Curious Explorer and others), and two older ones with the same wording. Cards can be inked from the discard pile in the browser. Sets 11 to 14 are now all played.
+- **2026-12-31** — Checked for the deploy of sets 11 and 12: 7,588 unit tests, 300 random games, a clean build and 545 browser tests.
