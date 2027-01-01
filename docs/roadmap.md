@@ -271,3 +271,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   a card looks for one of them (about 45 cards do), and Diablo, Aurelian Gyrosensor and Daisy Duck - Sapphire Champion, who never asked top or bottom.
 - **2026-12-31** — Checked for the deploy: 7,649 unit tests, 300 random games, a clean build and 545 browser tests.
 - **2026-12-31** — Deployed `07c0f45`; 18 browser tests passed on the live site. 2.23c done: Vision Slab, Gantu - Experienced Enforcer's higher costs and Arthur - Determined Squire did nothing.
+- **2026-12-31** — Deployed `db8277d` with `scripts/deploy.sh`: 7,658 unit tests, 300 random games, a clean build, 545 browser tests, 18 on the live site.
