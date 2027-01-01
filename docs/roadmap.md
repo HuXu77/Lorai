@@ -99,13 +99,13 @@ it, stored on `ability.gate`, checked on every path, and failing closed. The gua
 The cards behind 2.11–2.16 are listed in `legacy-condition-guard.test.ts`; remove each as it is fixed.
 
 **2.10 list** (rechecked 2026-12-31; what was fixed or never a bug is gone from it):
-1. Unchecked: `cant_quest`/`cant_challenge` effects, readying a "can't ready" character, the action menu showing Quest for a restricted character, the bot taking one card
-   for "any number", `challenge_banish_both` triggers, Winner Take All, "pay N ⬡ to" cards.
-2. Read but not played one by one: most cards of 2.31 (218), 2.35 (85), 2.8 (45), and about 120 more whose "may" is now declined by choosing nobody.
-3. Cleanup: merge `choose` and `choose_target`; `meta.singer` is never read; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
+1. The bot takes one card for most "any number" choices (Geppetto, Royal Tantrum, Moana - Kakamora Leader); more needs a judgement of worth.
+2. Read but not played one by one: most cards of 2.31 (218), 2.35 (85), 2.8 (45), and about 120 more whose "may" is now declined by choosing nobody. The Fates - Only One Eye too.
+3. Cleanup: merge `choose` and `choose_target`, and `look_and_move_to_top_or_bottom` into `look_at_top_and_choose_placement`; `meta.singer` is never read; nothing produces
+   `challenge_banish_both`; `hooks/useGameEngine.ts` looks unused; `server/*` is dead code.
 4. Card data: the set 2 printing of Winnie the Pooh - Hunny Wizard lacks the Hunny subtype.
 
-**Assumptions to confirm:** John Smith - Undaunted Protector: for "up to 2" the opponent may choose nobody, but he is the first one chosen; Elisa Maza's floor applies to the final ¤; "can't ready" without "at the start of …" also stops effects that ready the character; Mirabel - Curious Child's player chooses which song to reveal; Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
+**Assumptions to confirm:** Vanish: "an action" is an action card, songs included, and the banish waits until the action is over, as does everything triggered by being chosen; if both players reach their goal at once, the active player wins; every character with "&" in its name has each of the names, also where no reminder text says so; John Smith - Undaunted Protector: for "up to 2" the opponent may choose nobody, but he is the first one chosen; Elisa Maza's floor applies to the final ¤; "can't ready" without "at the start of …" also stops effects that ready the character; Mirabel - Curious Child's player chooses which song to reveal; Restoring Atlantis also covers characters played later; a card played free, sung or shifted by discarding isn't "paid 2 ⬡ or less", one reduced to 0 is; under Prince Charming the same character may challenge again if readied; "move him and one of your other characters": he may go alone; a character can't be moved to the location it is at; "enter play with 1 damage" also counts with Shift; a trigger during an action sees the discard without that action; Mamá Imelda - No-Nonsense Ancestor is banished if the
 discard has fewer than 3 cards; Un Poco Loco with one character chooses just that one; Minnie Mouse - Urban Visionary: looking exerts the inkwell even if no card is taken;
 Remember Me: only names played from the discard are blocked, but then from the hand too; Baymax - Amped Up is asked once each time ink drops would be got, replaces all of them with one card, and they don't count as "got"; the ink drops his Shift
 removes count as removed to play him; removing several at once triggers "whenever you remove an ink drop" once; declining "you may ready X" also skips "they can't quest"; Goofy - Groundbreaking Chef heals all or nothing; two sources of "ink an
@@ -160,10 +160,10 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Static effects on "opposing characters" (old C1). The Thunderquack is fixed. Play the others once | ◐ |
+| 4.1 | Static effects on "opposing characters" (old C1) | ✅ 2026-12-31 |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
 | 4.3 | Execution tests for sets 11–13: every card with an ability is in a test | ✅ 2026-12-31 |
-| 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ◐ |
+| 4.4 | Shift variants and Vanish against real cards (APP-603, APP-604) | ✅ 2026-12-31 |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
 | 4.7 | Unique instance ids across both boards in `TestHarness.setPlay` | ☐ |
@@ -267,3 +267,6 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
   Moana - Curious Explorer and others), and two older ones with the same wording. Cards can be inked from the discard pile in the browser. Sets 11 to 14 are now all played.
 - **2026-12-31** — Checked for the deploy of sets 11 and 12: 7,588 unit tests, 300 random games, a clean build and 545 browser tests.
 - **2026-12-31** — Deployed `341ef46`; 18 browser tests passed on the live site. Started together: 4.1, 4.4 and item 1 of the bug list.
+- **2026-12-31** — 4.1, 4.4 and the unchecked bugs merged. Fixed: Vanish (all 7 cards), Puppy Shift, Donald Duck - Flustered Sorcerer's 25 lore, characters with two names where
+  a card looks for one of them (about 45 cards do), and Diablo, Aurelian Gyrosensor and Daisy Duck - Sapphire Champion, who never asked top or bottom.
+- **2026-12-31** — Checked for the deploy: 7,649 unit tests, 300 random games, a clean build and 545 browser tests.
