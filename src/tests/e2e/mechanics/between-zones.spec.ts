@@ -78,3 +78,23 @@ test('Minnie Mouse - Urban Visionary: a card can be taken out of the inkwell', a
     await gamePage.confirmModal();
     await expect.poll(async () => names((await me(gamePage)).hand)).toContain(goofy);
 });
+
+test('Moana - Curious Explorer: one card a turn can be inked from the discard', async ({ gamePage }) => {
+    const [inkable, not] = ['Goofy - Musketeer', 'Be Prepared'];
+    await gamePage.loadTestGame();
+    await gamePage.injectState({
+        player1: { hand: [], play: [{ name: 'Moana - Curious Explorer', ready: true }], discard: [inkable, inkable, not], inkwell: [], deck: DECK },
+        player2: { play: [], deck: DECK },
+        turnPlayer: 'player1'
+    });
+    const ink = gamePage.page.getByTestId('discard-modal').getByRole('button', { name: 'Ink', exact: true });
+
+    await gamePage.page.getByTestId('player-discard').click();
+    await expect(ink).toHaveCount(2);
+    await ink.first().click();
+    await expect.poll(async () => names((await me(gamePage)).inkwell)).toEqual([inkable]);
+
+    await gamePage.page.getByTestId('player-discard').click();
+    await expect(gamePage.page.getByTestId('discard-modal')).toBeVisible();
+    await expect(ink).toHaveCount(0);
+});
