@@ -160,10 +160,10 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Static effects on "opposing characters" (old C1). The Thunderquack is fixed. Play the others once | ☐ |
+| 4.1 | Static effects on "opposing characters" (old C1). The Thunderquack is fixed. Play the others once | ◐ |
 | 4.2 | Automated checks on GitHub (none exist) | ☐ |
 | 4.3 | Execution tests for sets 11–13: every card with an ability is in a test | ✅ 2026-12-31 |
-| 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ☐ |
+| 4.4 | Verify Shift variants and Vanish against real cards (APP-603, APP-604) | ◐ |
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
 | 4.7 | Unique instance ids across both boards in `TestHarness.setPlay` | ☐ |
@@ -266,3 +266,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2026-12-31** — 4.3 for set 11 merged: 72 cards played for the first time, 10 were wrong (Freeze the Vine, Wreck-It Ralph - Raging Wrecker, John Smith, Elisa Maza, Marshmallow,
   Moana - Curious Explorer and others), and two older ones with the same wording. Cards can be inked from the discard pile in the browser. Sets 11 to 14 are now all played.
 - **2026-12-31** — Checked for the deploy of sets 11 and 12: 7,588 unit tests, 300 random games, a clean build and 545 browser tests.
+- **2026-12-31** — Deployed `341ef46`; 18 browser tests passed on the live site. Started together: 4.1, 4.4 and item 1 of the bug list.
