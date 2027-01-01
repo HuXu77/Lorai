@@ -434,6 +434,12 @@ export class TurnManager {
         try {
             const result = await whileResolving(this, () => this.takeAction(action));
             await this.abilitySystem.settled();
+            // Who has the lore may win because Donald Duck - Flustered Sorcerer has left play
+            const { winnerId, players, turnPlayerId } = this.game.state;
+            if (!winnerId) {
+                Object.values(players).sort((a, b) => Number(b.id === turnPlayerId) - Number(a.id === turnPlayerId))
+                    .some(player => this.checkWinCondition(player as PlayerState));
+            }
             return result;
         } finally {
             this.isActing = false;

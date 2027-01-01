@@ -251,7 +251,7 @@ export class HeuristicBot implements Bot {
                 return sum + (cached ? cached.lore : (c.lore || 0));
             }, 0);
 
-        if (player.lore + myReadyLore >= 20) {
+        if (player.lore + myReadyLore >= (player.loreGoal ?? 20)) {
             myLethal = true; // Full Aggro Mode
         }
 
@@ -267,7 +267,7 @@ export class HeuristicBot implements Bot {
             const opponentTotalThreat = opponent.lore + opponentReadyLore;
 
             // If opponent can win next turn, we are in emergency mode
-            if (opponentTotalThreat >= 20 && !myLethal) {
+            if (opponentTotalThreat >= (opponent.loreGoal ?? 20) && !myLethal) {
                 defensiveEmergency = true;
                 if (this.logger) this.logger.info(`[Bot] 🚨 DEFENSIVE EMERGENCY! Opponent threat: ${opponentTotalThreat}`);
             }
@@ -290,7 +290,7 @@ export class HeuristicBot implements Bot {
                     const loreGained = questerStats ? questerStats.lore : (questerCard?.lore || 1);
 
                     // If this wins the game, infinite value
-                    if ((gameState.players[this.playerId].lore + loreGained) >= 20) {
+                    if (player.lore + loreGained >= (player.loreGoal ?? 20)) {
                         score += 100000;
                     }
                     // If we are about to die, DO NOT QUEST unless it wins

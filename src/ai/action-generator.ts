@@ -26,7 +26,7 @@ export class ActionGenerator {
                     ? this.turnManager.abilitySystem.getModifiedStat(card, 'lore')
                     : (card.lore || 0);
 
-                if (player.lore + loreGain >= 20) {
+                if (player.lore + loreGain >= (player.loreGoal ?? 20)) {
                     winningQuests.push(quest);
                 }
             }

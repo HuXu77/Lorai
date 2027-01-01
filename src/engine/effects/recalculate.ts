@@ -160,9 +160,8 @@ export function executeRecalculateEffects(turnManager: TurnManager) {
             if (card.parsedEffects) {
                 card.parsedEffects.forEach((effect: any) => {
                     // Win Condition Modification (Donald Duck - Flustered Sorcerer)
-                    // Placed here because type is 'modify_win_condition', not 'static'
-                    if (effect.type === 'modify_win_condition' && effect.loreRequired) {
-                        const loreRequired = effect.loreRequired;
+                    const loreRequired = [effect, ...(effect.effects ?? [])].find(e => e.type === 'modify_win_condition')?.loreRequired;
+                    if (loreRequired) {
                         // Apply to opponents
                         Object.values(turnManager.game.state.players).forEach(p => {
                             if (p.id !== player.id) {

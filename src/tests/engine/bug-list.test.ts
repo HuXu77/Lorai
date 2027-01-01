@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
-import { CardInstance, ZoneType } from '../../engine/models';
+import { getValidActions } from '../../engine/ai/valid-actions';
+import { ActionType, CardInstance, ZoneType } from '../../engine/models';
 import { Game, VANILLA } from './conditions/turn-history-game';
 
 /** Roadmap 2.10: cards that did something else than what is printed on them when played. */
@@ -200,3 +201,212 @@ it.each(may)('%s: you may', async (_, play, yes, no) => {
     decline();
     expect((await play())()).toEqual(no);
 });
+
+const tm = () => g.h.turnManager;
+const quests = (card: CardInstance) => !tm().questProblem(card);
+const challenges = (card: CardInstance, target: CardInstance) => !!tm().canChallenge(card, target);
+const inMenu = (type: ActionType, card: CardInstance) =>
+    getValidActions(tm(), card.ownerId).some(a => a.type === type && a.cardId === card.instanceId);
+const banishes = async (attacker: CardInstance) => g.challenge(attacker, g.board(SMALL, g.opp, { exerted: true }));
+const atLocation = async (name: string) => { const l = g.board(name), c = g.board(PLAIN); await g.move(c, l); return c; };
+
+/** Roadmap 4.1 (static effects on opposing or all characters) and item 1 of the 2.10 list. */
+const unchecked: [string, () => Promise<unknown>, unknown][] = [
+    ["Captain Hook - Thinking a Happy Thought: cost 3 or less can't challenge him", async () => {
+        const hook = g.board('Captain Hook - Thinking a Happy Thought', g.opp, { exerted: true });
+        const other = g.board(PLAIN, g.opp, { exerted: true });
+        const [three, more] = [g.board(PLAIN), g.board(VANILLA)];
+        return [challenges(three, hook), challenges(more, hook), challenges(three, other)];
+    }, [false, true, true]],
+    ["Gantu - Galactic Federation Captain: cost 2 or less can't challenge his side", async () => {
+        g.board('Gantu - Galactic Federation Captain', g.opp);
+        const theirs = g.board(PLAIN, g.opp, { exerted: true });
+        return [challenges(g.board('Dalmatian Puppy - Tail Wagger'), theirs), challenges(g.board(PLAIN), theirs)];
+    }, [false, true]],
+    ["Jafar - Tyrannical Hypnotist: opposing characters with cost 4 or less can't challenge", async () => {
+        g.board('Jafar - Tyrannical Hypnotist', g.opp);
+        const [mine, theirs] = [g.board(PLAIN, g.me, { exerted: true }), g.board(PLAIN, g.opp, { exerted: true })];
+        const small = g.board(PLAIN);
+        const now = [challenges(small, theirs), inMenu(ActionType.Challenge, small), challenges(g.board(VANILLA), theirs)];
+        await g.pass();
+        return [...now, challenges(g.board(PLAIN, g.opp), mine)];
+    }, [false, false, true, true]],
+    ["Hall of Illusions: opposing characters can't quest", async () => {
+        g.board('Hall of Illusions - Mysterious Chamber', g.opp);
+        const mine = g.board(PLAIN);
+        return [quests(mine), inMenu(ActionType.Quest, mine), quests(g.board(PLAIN, g.opp))];
+    }, [false, false, true]],
+    ['Donald Duck - Flustered Sorcerer: opponents need 25 lore', async () => {
+        const donald = g.board('Donald Duck - Flustered Sorcerer', g.opp);
+        g.me.lore = 20;
+        await g.quest(g.board(PLAIN));
+        const before = g.h.game.state.winnerId;
+        g.prefer.add(donald.instanceId);
+        await g.play('Dragon Fire', donald);
+        return [before, g.h.game.state.winnerId === g.me.id];
+    }, [undefined, true]],
+    ["Sisu - Emboldened Warrior counts the cards in opponents' hands", async () => {
+        const sisu = g.board('Sisu - Emboldened Warrior');
+        for (let i = 0; i < 2; i++) g.hand(PLAIN, g.opp);
+        g.hand(PLAIN);
+        tm().recalculateEffects();
+        return sisu.strength;
+    }, 1 + 2],
+    ["Ursula's Garden: opposing characters get -1 lore while someone exerted is there", async () => {
+        const theirs = g.board(VANILLA, g.opp), mine = g.board(VANILLA);
+        const there = await atLocation("Ursula's Garden - Full of the Unfortunate");
+        const ready = theirs.lore! - mine.lore!;
+        await g.quest(there);
+        return [ready, theirs.lore! - mine.lore!];
+    }, [0, -1]],
+    ['Flash - Efficient Clerk: nobody has Rush, on either side', async () => {
+        const target = g.board(SMALL, g.opp, { exerted: true });
+        const mine = await g.play('Rafiki - Mysterious Sage');
+        const before = challenges(mine, target);
+        const flash = g.board('Flash - Efficient Clerk', g.opp);
+        const during = [challenges(mine, target), inMenu(ActionType.Challenge, mine)];
+        g.prefer.add(flash.instanceId);
+        await g.play('Dragon Fire', flash);
+        return [before, ...during, challenges(mine, target)];
+    }, [true, false, false, true]],
+
+    // "can't quest" and "can't challenge" that an effect gives
+    ['Elsa - Ice Surfer is readied and can no longer quest', async () => {
+        const elsa = g.board('Elsa - Ice Surfer', g.me, { exerted: true });
+        await g.play('Anna - Heir to Arendelle');
+        const now = [elsa.ready, quests(elsa), inMenu(ActionType.Quest, elsa), inMenu(ActionType.Challenge, elsa)];
+        await g.pass(); await g.pass();
+        return [...now, quests(elsa)];
+    }, [true, false, false, false, true]],
+    ['Rama - Vigilant Father is readied and can no longer quest', async () => {
+        const rama = g.board('Rama - Vigilant Father', g.me, { exerted: true });
+        await g.play(VANILLA);
+        return [rama.ready, quests(rama)];
+    }, [true, false]],
+    ["Simba - Rightful King: the chosen character can't challenge during their next turn", async () => {
+        const simba = g.board('Simba - Rightful King'), theirs = g.board(VANILLA, g.opp);
+        g.prefer.add(theirs.instanceId);
+        await banishes(simba);
+        await g.pass();
+        const then = [challenges(theirs, simba), quests(theirs)];
+        await g.pass(); simba.ready = false; await g.pass();
+        simba.ready = false;
+        return [...then, challenges(theirs, simba)];
+    }, [false, true, true]],
+
+    ['Isabela Madrigal - Golden Child: your other characters can no longer quest this turn', async () => {
+        const isabela = g.board('Isabela Madrigal - Golden Child'), other = g.board(PLAIN);
+        await g.quest(isabela);
+        const now = [quests(other), inMenu(ActionType.Quest, other)];
+        await g.pass(); await g.pass();
+        return [...now, quests(other)];
+    }, [false, false, true]],
+    ['Fan the Flames: ready, can challenge and not quest', async () => {
+        const mine = g.board(PLAIN, g.me, { exerted: true }), target = g.board(SMALL, g.opp, { exerted: true });
+        await g.play('Fan the Flames', mine);
+        return [mine.ready, quests(mine), challenges(mine, target)];
+    }, [true, false, true]],
+    ["Frying Pan: can't challenge during their next turn, only that one", async () => {
+        const mine = g.board(PLAIN, g.me, { exerted: true }), theirs = g.board(PLAIN, g.opp);
+        await g.use(g.board('Frying Pan'), theirs);
+        await g.pass(); const first = challenges(theirs, mine);
+        await g.pass(); await g.pass(); mine.ready = false;
+        return [first, challenges(theirs, mine)];
+    }, [false, true]],
+
+    // "can't ready"
+    ...['Arcane Quake', 'Eeyore - In the Way'].map(name =>
+        [`${name}: not at the start of their next turn`, async () => {
+            const theirs = g.board(PLAIN, g.opp, { exerted: true });
+            g.prefer.add(theirs.instanceId); g.prefer.add('yes');
+            await g.play(name);
+            await g.pass(); const first = theirs.ready;
+            await g.pass(); await g.pass();
+            return [first, theirs.ready];
+        }, [false, true]] as [string, () => Promise<unknown>, unknown]),
+    ["Anna - Ice Breaker: not at the start of their next turn, and then again", async () => {
+        const theirs = g.board(PLAIN, g.opp, { exerted: true });
+        await g.play('Anna - Ice Breaker', theirs);
+        await g.pass(); const first = theirs.ready;
+        await g.pass(); await g.pass();
+        return [first, theirs.ready];
+    }, [false, true]],
+    ["King of Hearts - Monarch of Wonderland: an effect still readies them", async () => {
+        const mine = g.board(PLAIN, g.me, { exerted: true });
+        await g.use(g.board('King of Hearts - Monarch of Wonderland'), mine);
+        await g.pass(); await g.pass();
+        const start = mine.ready;
+        g.prefer.add(mine.instanceId);
+        await g.play('Celia Mae - Friendly Receptionist');
+        return [start, mine.ready];
+    }, [false, true]],
+    ['Whirlpool: all opposing characters', async () => {
+        const theirs = [g.board(PLAIN, g.opp), g.board(VANILLA, g.opp)];
+        await g.play('Whirlpool');
+        await g.pass();
+        return theirs.map(c => c.ready);
+    }, [false, false]],
+    ...['Lexington - Small in Stature', 'Broadway - Sturdy and Strong', 'Demona - Betrayer of the Clan'].map(name =>
+        [`${name} can't ready with 3 cards in hand, not even by an effect`, async () => {
+            const gargoyle = g.board(name, g.me, { exerted: true });
+            for (let i = 0; i < 4; i++) g.hand(PLAIN);
+            g.prefer.add(gargoyle.instanceId);
+            await g.play('Celia Mae - Friendly Receptionist');
+            const byEffect = gargoyle.ready;
+            await g.pass(); await g.pass();
+            return [byEffect, gargoyle.ready];
+        }, [false, false]] as [string, () => Promise<unknown>, unknown]),
+
+    ['Pluto - Steel Champion: 2 lore for your other Steel characters, not for himself', async () => {
+        const pluto = g.board('Pluto - Steel Champion');
+        await banishes(g.board(VANILLA));
+        const other = g.me.lore;
+        await banishes(g.board('Captain Hook - Forceful Duelist'));
+        const own = g.me.lore - other;
+        await banishes(pluto);
+        return [other, own, g.me.lore - other - own];
+    }, [0, 2, 0]],
+
+    // "pay N ⬡ to": paid once, and only with the ink for it
+    ...([
+        ['Scroop - Odious Mutineer', 3], ['Mother Gothel - Conceited Manipulator', 3],
+    ] as [string, number][]).flatMap(([name, price]) => [true, false].map(enough =>
+        [`${name}, with ${enough ? 'enough' : 'too little'} ink`, async () => {
+            const target = g.board(PLAIN, g.opp, { damage: 1 });
+            g.prefer.add(target.instanceId); g.prefer.add('yes');
+            const cost = g.h.getCard(name)!.cost;
+            g.me.inkwell.forEach((c: any, i: number) => { c.ready = i < cost + price - (enough ? 0 : 1); });
+            await g.play(name);
+            return [target.zone !== ZoneType.Play, g.me.inkwell.filter((c: any) => c.ready).length];
+        }, enough ? [true, 0] : [false, price - 1]] as [string, () => Promise<unknown>, unknown])),
+    ['Raya - Infiltration Expert', async () => {
+        const raya = g.board('Raya - Infiltration Expert'), other = g.board(PLAIN, g.me, { exerted: true });
+        g.prefer.add(other.instanceId);
+        const ink = g.me.inkwell.filter((c: any) => c.ready).length;
+        await g.quest(raya);
+        return [other.ready, raya.ready, ink - g.me.inkwell.filter((c: any) => c.ready).length];
+    }, [true, false, 2]],
+    ["Ursula's Shell Necklace", async () => {
+        g.board("Ursula's Shell Necklace");
+        const hand = g.me.hand.length, ink = g.me.inkwell.filter((c: any) => c.ready).length;
+        await g.play('Hakuna Matata');
+        await g.play('Dragon Fire', g.board(SMALL, g.opp));
+        return [g.me.hand.length - hand, ink - g.me.inkwell.filter((c: any) => c.ready).length
+            - g.h.getCard('Hakuna Matata')!.cost - g.h.getCard('Dragon Fire')!.cost];
+    }, [1, 1]],
+    ["Webby's Diary", async () => {
+        g.board("Webby's Diary");
+        const genie = g.board('Genie - Magical Researcher'), hand = g.me.hand.length;
+        const ink = g.me.inkwell.filter((c: any) => c.ready).length;
+        await g.use(genie);
+        return [g.me.hand.length - hand, ink - g.me.inkwell.filter((c: any) => c.ready).length];
+    }, [1, 2]],
+    ['The Underworld - River Styx', async () => {
+        const there = await atLocation('The Underworld - River Styx');
+        const dead = g.add(g.me, VANILLA, ZoneType.Discard);
+        const ink = g.me.inkwell.filter((c: any) => c.ready).length;
+        await g.quest(there);
+        return [dead.zone, ink - g.me.inkwell.filter((c: any) => c.ready).length];
+    }, ['Hand', 3]],
+];
+it.each(unchecked)('%s', async (_, play, expected) => { expect(await play()).toEqual(expected); });
