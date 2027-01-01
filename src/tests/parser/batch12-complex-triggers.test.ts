@@ -14,7 +14,7 @@ describe('Batch 12: Complex Triggers & Conditions', () => {
             const abilities = parseToAbilityDefinition(card);
             expect(abilities.length).toBe(1);
             expect(abilities[0].type).toBe('triggered');
-            expect((abilities[0] as any).effects[0].type).toBe('scry');
+            expect((abilities[0] as any).effects).toEqual([{ type: 'sequence', optional: true, effects: [{ type: 'scry', amount: 2, mode: 'one_top_rest_bottom' }] }]); // "you may"
             // Parser uses triggerFilter - check the actual structure
             const tf = (abilities[0] as any).triggerFilter || {};
             expect(tf.type || tf.subtype || tf.cardType).toBeDefined();
