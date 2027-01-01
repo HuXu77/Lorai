@@ -1,0 +1,9 @@
+#!/bin/zsh
+# A push to main deploys to production, so the commit is tested and built first. Other branches go straight through.
+# Turn on once per clone, in the main checkout:  git config core.hooksPath "$PWD/.githooks"
+# Skip it in an emergency:  git push --no-verify
+here=${0:A:h}
+while read -r ref commit remote_ref remote_commit; do
+    [[ $remote_ref = refs/heads/main ]] && ! [[ $commit =~ '^0+$' ]] && main=$commit before=$remote_commit
+done
+[ -z "$main" ] || exec $here/../scripts/push-check.sh $main $before < /dev/null
