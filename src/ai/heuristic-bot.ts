@@ -251,7 +251,7 @@ export class HeuristicBot implements Bot {
                 return sum + (cached ? cached.lore : (c.lore || 0));
             }, 0);
 
-        if (player.lore + myReadyLore >= 20) {
+        if (player.lore + myReadyLore >= (player.loreGoal ?? 20)) {
             myLethal = true; // Full Aggro Mode
         }
 
@@ -267,7 +267,7 @@ export class HeuristicBot implements Bot {
             const opponentTotalThreat = opponent.lore + opponentReadyLore;
 
             // If opponent can win next turn, we are in emergency mode
-            if (opponentTotalThreat >= 20 && !myLethal) {
+            if (opponentTotalThreat >= (opponent.loreGoal ?? 20) && !myLethal) {
                 defensiveEmergency = true;
                 if (this.logger) this.logger.info(`[Bot] 🚨 DEFENSIVE EMERGENCY! Opponent threat: ${opponentTotalThreat}`);
             }
@@ -290,7 +290,7 @@ export class HeuristicBot implements Bot {
                     const loreGained = questerStats ? questerStats.lore : (questerCard?.lore || 1);
 
                     // If this wins the game, infinite value
-                    if ((gameState.players[this.playerId].lore + loreGained) >= 20) {
+                    if (player.lore + loreGained >= (player.loreGoal ?? 20)) {
                         score += 100000;
                     }
                     // If we are about to die, DO NOT QUEST unless it wins
@@ -470,6 +470,11 @@ export class HeuristicBot implements Bot {
             return { requestId: request.id, playerId: request.playerId, selectedIds: [], declined: false, timestamp: Date.now() };
         }
 
+        const several = this.chooseAnyNumber(validOptions, request);
+        if (several) {
+            return { requestId: request.id, playerId: request.playerId, selectedIds: several, declined: false, timestamp: Date.now() };
+        }
+
         // Determine choice strategy based on request type
         let chosenOption: any = null;
 
@@ -526,6 +531,17 @@ export class HeuristicBot implements Bot {
             declined: false,
             timestamp: Date.now()
         };
+    }
+
+    /** "Any number of": every card that goes to the hand, every damaged character of its own. Undefined for any other choice. */
+    private chooseAnyNumber(options: any[], request: any): string[] | undefined {
+        const text = (request.source?.abilityText ?? '').replace(/\s+/g, ' ');
+        if (request.min || !(request.max > 1) || !/\bany number of\b/i.test(text)) return undefined;
+        const wanted = /\bput them in(?:to)? your hand\b/i.test(text) ? options
+            : /\bremove up to \d+ damage from any number\b/i.test(text)
+                ? options.filter(option => option.card?.ownerId === request.playerId && option.card.damage > 0)
+                : undefined;
+        return wanted?.slice(0, request.max).map(option => option.id);
     }
 
     /**

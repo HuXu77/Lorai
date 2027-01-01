@@ -269,24 +269,6 @@ async function resolveChallenge(
         return Promise.resolve(abilities[randomIndex]);
     });
 
-    // Handle Vanish
-    const hasVanish = attacker.keywords?.includes('Vanish') ||
-        attacker.parsedEffects?.some((e: any) =>
-            e.keyword === 'vanish' ||
-            e.type === 'vanish' ||
-            e.action === 'keyword_vanish'
-        );
-
-    if (hasVanish) {
-        const stillInPlay = player.play.some(c => c.instanceId === attacker.instanceId);
-        if (stillInPlay) {
-            attacker.ready = true;
-            attacker.damage = 0;
-            moveCardToZone(player, attacker, ZoneType.Hand);
-            logger.effect(attacker.name, `Vanish: Returned to hand after challenging`);
-        }
-    }
-
     // Check Banishment
     await checkBanishment(turnManager, player, attacker, target, true);
     await checkBanishment(turnManager, opponent, target, attacker, true);

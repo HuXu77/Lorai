@@ -970,11 +970,11 @@ export const ACTION_BODIES: Body[] = [
         }],
     },
     {
-        // Heads Held High
-        pattern: /^remove up to (\d+) damage from any number of chosen characters\. All opposing characters get -(\d+) ¤ this turn\.?$/i,
+        // Heads Held High, Ever as Before
+        pattern: /^remove up to (\d+) damage from any number of chosen characters\.?(?: All opposing characters get -(\d+) ¤ this turn\.?)?$/i,
         build: m => [
             { type: 'heal', amount: Number(m[1]), target: { type: 'chosen_character', filter: { damaged: true }, count: 99, upTo: true } },
-            { type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), target: { type: 'all_opposing_characters' }, duration: 'turn' },
+            ...(m[2] ? [{ type: 'modify_stats', stat: 'strength', amount: -Number(m[2]), target: { type: 'all_opposing_characters' }, duration: 'turn' }] : []),
         ],
     },
     {

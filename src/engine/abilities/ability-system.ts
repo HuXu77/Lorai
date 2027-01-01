@@ -19,7 +19,7 @@ import { EffectExecutor, GameContext } from './executor';
 import { ActionType, Card, CardInstance, ContinuousEffect, GameAction, ZoneType } from '../models';
 import { parseToAbilityDefinition } from '../ability-parser';
 import { AbilityBag } from './bag';
-import { GameEvent, EventContext } from './events';
+import { AbilityListener, GameEvent, EventContext } from './events';
 import { AbilityDefinition, TriggeredAbility, QueuedAbility, StaticAbility } from './types';
 import { EffectAST } from './effect-ast';
 import { getCurrentStrength, getCurrentWillpower, getCurrentLore, ActiveEffect } from '../stat-calculator';
@@ -542,6 +542,13 @@ export class AbilitySystemManager {
 
         const triggered = this.eventBus.emit(event, context);
 
+        // Chosen for an action that is still resolving: what that triggers waits until it is done
+        const held = event === GameEvent.CARD_CHOSEN && this.chosenByAction.get(context.sourceCard);
+        if (held) {
+            held.push(...triggered.map(listener => ({ listener, context })));
+            return;
+        }
+
         if (triggered.length > 0) {
             // Log as EFFECT so it shows in Ability tab
             this.turnManager.logger.effect('AbilitySystem', `🎭 ${triggered.length} ability(ies) triggered by ${event}`, undefined, { triggeredCount: triggered.length, event });
@@ -566,6 +573,9 @@ export class AbilitySystemManager {
     }
 
     private resolving = new Set<Promise<void>>();
+
+    /** What was triggered by the choices of each action that is resolving. */
+    private chosenByAction = new Map<any, { listener: AbilityListener; context: any }[]>();
 
     /** Wait for every ability still resolving, also those whose event nobody awaited. Never call it from within one. */
     async settled(): Promise<void> {
@@ -1683,6 +1693,17 @@ export class AbilitySystemManager {
      * Execute abilities for an Action card immediately
      */
     async executeActionCard(card: any, player: any, targetCard?: any, payload?: any): Promise<void> {
+        const triggered: { listener: AbilityListener; context: any }[] = [];
+        this.chosenByAction.set(card, triggered);
+        try {
+            await this.resolveActionText(card, player, targetCard, payload);
+        } finally {
+            this.chosenByAction.delete(card);
+        }
+        for (const { listener, context } of triggered) await this.executeAbility(listener.ability, listener.card, context);
+    }
+
+    private async resolveActionText(card: any, player: any, targetCard?: any, payload?: any): Promise<void> {
         this.turnManager.logger.debug(`[AbilitySystem] executeActionCard called for ${card.name} target=${targetCard?.name}`);
         // Parse abilities (use cached if available)
         const abilities = (card.parsedEffects && card.parsedEffects.length > 0)

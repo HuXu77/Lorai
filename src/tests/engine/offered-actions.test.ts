@@ -178,6 +178,13 @@ describe('Shift variants', () => {
         ['Stitch - Rock Star', 'Morph - Space Goo'],
         ['Stitch - Rock Star', 'Morph - Little Imitator'],
         ['Posey - Vampire Potato', 'Morph - Little Imitator'],
+        ['Thunderbolt - Wonder Dog', 'Patch - Playful Pup'],
+        ['The Vine - Towering Stalk', 'Stitch - Rock Star'],
+        ["Chip 'n' Dale - Recovery Rangers", 'Chip - Friend Indeed'],
+        ['Pocahontas & Meeko - Adventurous Friends', 'Meeko - Lucky Raccoon'],
+        ['HeiHei - Expanded Consciousness', 'HeiHei - Boat Snack'],
+        ['Fix-It Felix, Jr. - Niceland Steward', 'Fix-It Felix, Jr. - Trusty Builder'],
+        ['Sun Yee - Red Panda Spirit', 'Grandma Wu - Fierce Red Panda'],
     ])('%s goes on %s', async (name, target) => {
         expect(await verdicts(name, g.board(target))).toEqual(yes);
     });
@@ -186,6 +193,8 @@ describe('Shift variants', () => {
         ['Sulley & Boo - Scare Buddies', VANILLA],
         ['The Madrigal Family - Every Generation', VANILLA],
         ['Baymax - Giant Robot', 'Dragon Gem'],
+        ['Thunderbolt - Wonder Dog', VANILLA],
+        ['The Vine - Towering Stalk', VANILLA],
         ['The Madrigal Family - Every Generation', 'Morph - Space Goo'],
         [DUO, MICKEY],
     ])('%s does not go on %s', async (name, target) => {
