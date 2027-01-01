@@ -202,8 +202,12 @@ const characterNames = (card: any): string[] => (card.name ?? '').split(' - ')[0
 const hasEffect = (card: any, type: string) =>
     !!card.parsedEffects?.some((ability: any) => ability.effects?.some((effect: any) => effect.type === type));
 const takesAnyShift = (card: any) => hasEffect(card, 'wildcard_shift_target');
+/** Turbo - Royal Hack: "This character also counts as being named King Candy for Shift." */
+const shiftNames = (card: any): string[] => [...characterNames(card), ...(card.parsedEffects ?? [])
+    .flatMap((ability: any) => ability.effects ?? [])
+    .filter((effect: any) => effect.type === 'alternative_name' && effect.purpose === 'shift').map((effect: any) => effect.name)];
 const isNamed = (card: any, names: string[]) =>
-    takesAnyShift(card) || hasEffect(card, 'allow_shift_on_self') || characterNames(card).some(name => names.includes(name));
+    takesAnyShift(card) || hasEffect(card, 'allow_shift_on_self') || shiftNames(card).some(name => names.includes(name));
 
 /** The ability that lets a card be shifted right now, whichever variant it is. */
 export const shiftAbility = (turnManager: TurnManager, player: any, card: any): any => card.parsedEffects?.find((ability: any) =>
