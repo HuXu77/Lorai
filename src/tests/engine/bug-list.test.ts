@@ -480,3 +480,46 @@ describe('a character with two names is named each of them', () => {
         }, [2, 0]],
     ])('%s (%s)', async (_, __, play, expected) => { expect(await play()).toEqual(expected); });
 });
+
+const rules: [string, () => Promise<unknown>, unknown][] = [
+    ['Vision Slab: damage counters can\'t be removed', async () => {
+        g.board('Vision Slab');
+        const hurt = g.board(PLAIN, g.me, { damage: 2 });
+        accept(hurt);
+        await g.play('Healing Glow', hurt);
+        return hurt.damage;
+    }, 2],
+    ['Koda: no lore is lost during an opponent\'s turn', async () => {
+        g.board('Koda - Talkative Cub', g.opp); g.opp.lore = 5;
+        await g.play('Aladdin - Street Rat');
+        return g.opp.lore;
+    }, 5],
+    ['without Koda it is lost', async () => { g.opp.lore = 5; await g.play('Aladdin - Street Rat'); return g.opp.lore; }, 4],
+    ['Gantu: actions and items cost each player 2 more, characters do not', async () => {
+        const cards = ['Healing Glow', ITEM, PLAIN].map(name => g.add(g.me, name, ZoneType.Hand));
+        const theirs = g.add(g.opp, ITEM, ZoneType.Hand);
+        const costs = () => [...cards.map(c => g.cost(c)), g.cost(theirs, g.opp)];
+        const before = costs(); g.board('Gantu - Experienced Enforcer', g.opp); tm().recalculateEffects();
+        return costs().map((cost, i) => cost - before[i]);
+    }, [2, 2, 0, 2]],
+    ['Figaro: opposing items enter exerted', async () => {
+        g.board('Figaro - Tuxedo Cat', g.opp);
+        return [(await g.play(ITEM)).ready, (await g.play(PLAIN)).ready];
+    }, [false, true]],
+    ['Figaro: not your own items', async () => { g.board('Figaro - Tuxedo Cat'); return (await g.play(ITEM)).ready; }, true],
+    ['Jiminy, exerted: opposing characters with Rush enter exerted', async () => {
+        g.board('Jiminy Cricket - Level-Headed and Wise', g.opp, { exerted: true });
+        return [(await g.play('Peter Pan - Never Land Hero')).ready, (await g.play(PLAIN)).ready];
+    }, [false, true]],
+    ['Jiminy, ready: they enter ready', async () => {
+        g.board('Jiminy Cricket - Level-Headed and Wise', g.opp);
+        return (await g.play('Peter Pan - Never Land Hero')).ready;
+    }, true],
+    ['Arthur: no draw at the start of your turn', async () => {
+        g.board('Arthur - Determined Squire');
+        const hand = [g.me.hand.length, g.opp.hand.length];
+        await g.pass(); await g.pass();
+        return [g.me.hand.length - hand[0], g.opp.hand.length - hand[1]];
+    }, [0, 1]],
+];
+it.each(rules)('%s', async (_, play, expected) => { expect(await play()).toEqual(expected); });

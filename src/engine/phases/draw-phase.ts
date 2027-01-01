@@ -28,6 +28,11 @@ export async function executeDrawPhase(turnManager: TurnManager, player: PlayerS
         return;
     }
 
+    if (turnManager.abilitySystem.skipsDrawStep?.(player)) {
+        logger.info(`[${player.name}] Skips their Draw step.`);
+        return;
+    }
+
     if (player.deck.length > 0) {
         const card = drawCard(player);
         if (card) {

@@ -34,8 +34,8 @@ const STUBS: string[] = [
 /** ⚠️ On static abilities, and no engine code outside the parsers knows the type. */
 const UNREAD_STATIC: string[] = [
     'cant_lose_lore',
-    'cant_use_battleground_abilities', 'cost_increase', 'deck_building_ignore_ink_restriction',
-    'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'enter_play_exerted', 'rule_modification',
+    'cant_use_battleground_abilities', 'deck_building_ignore_ink_restriction',
+    'deck_building_rule', 'deck_limit', 'deck_rule', 'dual_name', 'enter_play_exerted',
 ];
 
 /** Not things to do: who can sing the song, and what the card itself costs (getModifiedCost). */

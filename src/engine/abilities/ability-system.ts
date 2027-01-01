@@ -271,6 +271,16 @@ export class AbilitySystemManager {
         return [...this.activeStaticEffects(e => e.type === 'additional_ink')].filter(([source]) => source.ownerId === player.id).length;
     }
 
+    /** "Damage counters can't be removed." (Vision Slab) */
+    damageStays(): boolean {
+        return [...this.activeStaticEffects(e => e.type === 'damage_stays')].length > 0;
+    }
+
+    /** "Skip your turn's Draw step." (Arthur - Determined Squire) */
+    skipsDrawStep(player: any): boolean {
+        return [...this.activeStaticEffects(e => e.type === 'skip_draw_step')].some(([source]) => source.ownerId === player.id);
+    }
+
     /** Can this card go from the hand into the inkwell? It has ◉, or counts as having it (Hidden Inkcaster, Madam Mim). */
     isInkable(card: any): boolean {
         return !!card.inkwell
@@ -889,10 +899,9 @@ export class AbilitySystemManager {
         }
 
 
+        for (const [, { amount }] of this.activeStaticEffects(e => e.type === 'cost_increase' && e.cardTypes.includes(card.type))) modification += amount;
+
         // Check all static abilities for cost reduction effects
-        if (card.name.includes('Tramp')) {
-            this.turnManager.logger.debug(`[AbilitySystem] Checking cost for Tramp. ParsedEffects: ${card.parsedEffects?.length}`);
-        }
         for (const [sourceCard, abilities] of this.activeStaticAbilities()) {
             // Only apply abilities from cards the player controls
             if (sourceCard.ownerId !== player.id) continue;

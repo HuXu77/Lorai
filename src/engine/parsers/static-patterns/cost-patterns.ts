@@ -42,20 +42,6 @@ export const costPatterns: PatternHandler[] = [
         priority: 85
     },
 
-    // Gantu: "Each player pays 2 ⬡ more to play actions or items."
-    {
-        name: 'cost_increase_all_players',
-        pattern: /^each player pays (\d+) [\u2b21\u2b21] more to play (.+?)(?:\. \(this (?:doesn't|does not) apply to singing songs\.\))?[.]?$/i,
-        handle: (text, match) => [{
-            type: 'cost_increase',
-            amount: parseInt(match[1]),
-            cardTypes: match[2].split(/ or | and /).map(t => t.trim()),
-            target: { type: 'all_players' },
-            excludes: ['singing']
-        }],
-        priority: 80
-    },
-
     // Simple form: "Your characters cost X less"
     {
         name: 'simple_cost_reduction',

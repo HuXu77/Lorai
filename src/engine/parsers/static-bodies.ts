@@ -10,6 +10,11 @@ const STATIC_BODIES: [RegExp, (m: RegExpMatchArray) => any[] | null][] = [
     [/^opposing items can't ready at the start of their players' turns$/i, () => [ // Vincenzo Santorini - On the Run
         { type: 'restriction', restriction: 'cant_ready', target: { type: 'all_opposing_items' } },
     ]],
+    [/^damage counters can't be removed$/i, () => [{ type: 'damage_stays' }]], // Vision Slab
+    [/^skip your turn's draw step$/i, () => [{ type: 'skip_draw_step' }]], // Arthur - Determined Squire
+    [/^each player pays (\d+) ⬡ more to play actions or items(?:\. \(.+\))?$/i, m => [ // Gantu - Experienced Enforcer
+        { type: 'cost_increase', amount: Number(m[1]), cardTypes: ['Action', 'Item'] },
+    ]],
     [/^you can ink cards from your discard$/i, () => [{ type: 'ink_from_discard' }]], // Moana - Curious Explorer
     [/^your characters' ¤ can't be reduced below their printed value$/i, () => [ // Elisa Maza - Transformed Gargoyle
         { type: 'strength_floor', target: { type: 'all_characters', filter: { mine: true } } },

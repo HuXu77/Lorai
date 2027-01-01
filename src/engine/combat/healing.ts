@@ -38,7 +38,7 @@ export async function healCharacter(
 ): Promise<number> {
     const before = card.damage || 0;
     const healed = Math.max(0, Math.min(before, amount || 0));
-    if (healed <= 0) return 0;
+    if (healed <= 0 || turnManager?.abilitySystem?.damageStays?.()) return 0;
 
     card.damage = before - healed;
 

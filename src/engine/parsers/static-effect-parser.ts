@@ -269,21 +269,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Gantu: "Each player pays 2 ⬡ more to play actions or items. (This doesn't apply to singing songs.)"
-    const costIncreaseMatch = text.match(/^each player pays (\d+) [\u2b21\u2b21] more to play (.+?)(?:\. \(this (?:doesn't|does not) apply to singing songs\.\))?[.]?$/i);
-    if (costIncreaseMatch) {
-        const increase = parseInt(costIncreaseMatch[1]);
-        const cardTypes = costIncreaseMatch[2].split(/ or | and /).map(t => t.trim());
-        effects.push({
-            type: 'cost_increase',
-            amount: increase,
-            cardTypes,
-            target: { type: 'all_players' },
-            excludes: ['singing']
-        });
-        return effects;
-    }
-
     // Jiminy Cricket: "While this character is exerted, opposing characters with Rush enter play exerted."
     if (text.match(/^while this character is exerted, opposing characters with rush enter play exerted/i)) {
         effects.push({
@@ -3937,17 +3922,6 @@ export function parseStaticEffects(text: string): any[] {
         return effects;
     }
 
-    // Skip Draw Step (Arthur - Determined Squire)
-    // Skip your turn's Draw step (Arthur - Trained Swordsman)
-    if (text.match(/skip your turn's draw step/i)) {
-        effects.push({
-            type: 'rule_modification',
-            modification: 'skip_draw_step',
-            duration: 'turn'
-        });
-        return effects;
-    }
-
     // Deck Building Rule (Dalmatian Puppy)
     // "You may have up to 99 copies of Dalmatian Puppy - Tail Wagger in your deck."
     const deckBuildingRuleMatch = text.match(/^you may have up to (\d+) copies of (.+?) in your deck/i);
@@ -3959,15 +3933,6 @@ export function parseStaticEffects(text: string): any[] {
             rule: 'max_copies',
             value: limit,
             cardName
-        });
-        return effects;
-    }
-
-    // Damage counters can't be removed (Vision Slab)
-    if (text.match(/damage counters can't be removed/i)) {
-        effects.push({
-            type: 'rule_modification',
-            modification: 'cant_remove_damage'
         });
         return effects;
     }
