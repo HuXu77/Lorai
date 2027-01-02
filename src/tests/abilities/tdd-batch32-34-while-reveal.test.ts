@@ -48,7 +48,8 @@ describe('TDD Batches 32-34: While, Look, Reveal', () => {
                 info: vi.fn(),
                 debug: vi.fn(),
                 warn: vi.fn(),
-                action: vi.fn()
+                action: vi.fn(),
+                effect: vi.fn()
             },
             trackZoneChange: vi.fn(),
             checkWinCondition: vi.fn()

@@ -15,6 +15,16 @@ export const readyInk = (g: Game): number => g.me.inkwell.filter((card: any) => 
 export const choosable = (g: Game) => offered([...g.asked].reverse().find(c => offered(c).some(id => !['yes', 'no'].includes(id))))
     .filter(id => !['yes', 'no'].includes(id)).sort();
 
+/** Choose the mode with these words, then the first of these cards on offer. */
+export const mode = (g: Game, words: RegExp, ...cards: CardInstance[]) => {
+    g.answer = choice => {
+        const option = choice.options?.find((o: any) => words.test(`${o.display ?? ''} ${o.label ?? ''} ${o.text ?? ''}`) && !o.card);
+        if (option) return [option.id];
+        const card = cards.find(c => offered(choice).includes(c.instanceId));
+        return card && [card.instanceId];
+    };
+};
+
 /** A "may": what happens, which cards to choose (`only`: all that may be chosen), and what is measured. */
 export type Scene = { act: () => Promise<unknown>; picks?: CardInstance[]; only?: CardInstance[]; value: () => unknown };
 export type May = [name: string, scene: () => Scene, before: unknown, yes: unknown];

@@ -2,6 +2,8 @@
 # Deploy: the push checks, the few browser tests that need the debug page, push main, then a few tests on the live site.
 # Stops at the first failure.
 #   scripts/deploy.sh <file with the debug page, src/app/debug/ui/page.tsx>
+# A Mac that sleeps halfway makes tests time out: stay awake while this runs (with the lid closed, on power only).
+[ "$LORAI_AWAKE" ] || ! command -v caffeinate >/dev/null || LORAI_AWAKE=1 exec caffeinate -ims "$0" "$@"
 here=${0:A:h}; cd $here/..; set -e
 site=https://lorai-self.vercel.app
 fail() { echo "STOPPED: $1"; exit 1; }

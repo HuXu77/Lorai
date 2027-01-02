@@ -3,6 +3,7 @@ import { BaseFamilyHandler } from './base-family-handler';
 import type { GameContext } from '../executor';
 import { ZoneType } from '../../models';
 import { moveCardToZone } from '../../state';
+import { readyCards } from '../../effects/ready';
 
 /**
  * Ready/Exert Family Handler
@@ -34,11 +35,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
             case 'ready':
                 // Ready target characters (set ready = true)
                 const readyTargets = await this.resolveTargets(effect.target, context);
-                readyTargets.forEach((target: any) => {
-                    if (target.ready === false && !this.turnManager.abilitySystem?.isRestricted?.('be_readied', target)) {
-                        target.ready = true;
-                    }
-                });
+                await readyCards(this.turnManager, player, readyTargets);
 
                 this.turnManager.logger.info(`[ReadyExertFamily] ↻ Readied ${readyTargets.length} character(s)`, {
                     effectType: 'ready',
@@ -262,13 +259,7 @@ export class ReadyExertFamilyHandler extends BaseFamilyHandler {
 
             case 'ready_self':
                 // Migrated verbatim from executor.ts (§5).
-                if (context.card && !context.card.ready && !this.turnManager?.abilitySystem?.isRestricted?.('be_readied', context.card)) {
-                    context.card.ready = true;
-                    context.card.exerted = false;
-                    if (this.turnManager) {
-                        this.turnManager.logger.info(`⤴️ ${context.card.name} readied`);
-                    }
-                }
+                if (context.card) await readyCards(this.turnManager, player, [context.card]);
                 break;
 
             case 'cant_ready':

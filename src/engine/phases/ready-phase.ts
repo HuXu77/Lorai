@@ -102,8 +102,8 @@ export async function executeReadyPhase(turnManager: TurnManager, player: Player
     const staying = await charactersStayingExerted(turnManager, player, able);
     for (const card of able) {
         if (staying.includes(card)) continue;
+        if (!card.ready) readied.push(card); // what was ready already isn't readied
         card.ready = true;
-        readied.push(card);
     }
     logger.debug(`[${player.name}] Ready Phase: Cards readied.`);
     endEffectsUntilTurnOf(turnManager, player);

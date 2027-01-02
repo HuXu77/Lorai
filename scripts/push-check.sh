@@ -3,6 +3,8 @@
 #   scripts/push-check.sh [commit] [commit that is live now]
 # Tests the commit itself in a clean copy, so uncommitted or ignored files can't hide a problem:
 # production build, scripts/check.sh, browser tests against that build. A commit that passed is not tested again.
+# A Mac that sleeps halfway makes tests time out: stay awake while this runs (with the lid closed, on power only).
+[ "$LORAI_AWAKE" ] || ! command -v caffeinate >/dev/null || LORAI_AWAKE=1 exec caffeinate -ims "$0" "$@"
 cd ${0:A:h}/.. && top=$PWD
 commit=$(git rev-parse --verify -q "${1:-HEAD}^{commit}") || { echo "no such commit: $1"; exit 1; }
 live=$(git rev-parse --verify -q "${2:-origin/main}^{commit}" || git rev-parse --verify -q origin/main) || { echo "run git fetch first"; exit 1; }

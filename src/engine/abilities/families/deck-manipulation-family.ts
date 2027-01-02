@@ -937,7 +937,10 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 await this.executeTutorSpecific(effect, context);
                 break;
             case 'reveal_and_draw':
-                await this.executeRevealAndDraw(effect, context);
+                await this.execute({
+                    type: 'look_and_move', amount: effect.amount, moveAmount: 'all', reveal: true,
+                    filter: effect.filter, destination: 'hand', restDestination: 'bottom',
+                }, context);
                 break;
             case 'discard_to_hand_size':
                 await this.executeDiscardToHandSize(effect, context);
@@ -1107,40 +1110,6 @@ export class DeckManipulationFamilyHandler extends BaseFamilyHandler {
                 this.turnManager.logger.info(`${player.name} tutors ${card.name} to hand`);
             }
         }
-    }
-
-    // Migrated verbatim from executor.ts (§5). Reveal top N cards and draw matching ones.
-    private async executeRevealAndDraw(
-        effect: { type: 'reveal_and_draw', amount: number, filter: any },
-        context: GameContext
-    ): Promise<void> {
-        const player = context.player;
-        const amount = effect.amount;
-        const filter = effect.filter;
-
-        // Look at top N cards
-        const revealedCards = player.deck.slice(0, amount);
-
-        if (this.turnManager) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} reveals top ${amount} cards`);
-        }
-
-        // Find matching cards
-        const matchingCards = revealedCards.filter((card: any) => this.executor.checkFilter(card, filter, context));
-
-        // Move matching cards to hand
-        matchingCards.forEach((card: any) => {
-            const index = player.deck.indexOf(card);
-            if (index !== -1) {
-                moveCardToZone(player, card, ZoneType.Hand);
-            }
-        });
-
-        if (this.turnManager && matchingCards.length > 0) {
-            this.turnManager.logger.info(`[EffectExecutor] ${player.name} draws ${matchingCards.length} matching card(s)`);
-        }
-
-        // Rest go to bottom (simplified - player would order in real game)
     }
 
     // Migrated verbatim from executor.ts (§5). Force discard down to the maximum hand size.

@@ -167,7 +167,7 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 | 4.5 | Debug logging through a levelled logger (NOISE-001) | ☐ |
 | 4.6 | Refresh or retire stale docs (`project_status.md` is from January) | ☐ |
 | 4.7 | Unique instance ids across both boards in `TestHarness.setPlay` | ☐ |
-| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Sets 1 to 4 done; 599 → 342. Next: set 5 | ◐ |
+| 4.8 | Play the older cards no test plays, about 55 at a time (`scripts/unplayed.py` lists them; tests in `src/tests/engine/older-sets/`). Sets 1 to 5 done; 599 → 283. Next: set 6 | ◐ |
 
 ## Phase 5 — Decide
 
@@ -279,3 +279,4 @@ Shift count as "removed an ink drop to play him", and does removing 2 at once tr
 - **2027-01-01** — The bot no longer helps the opponent or harms itself when it chooses a character: a question now carries its effect (`source.effect`). It also handles "any number", "up to" and discards. Against the old bot it won 515 of 950 games (54% ± 3) with the same random deck on both sides.
 - **2027-01-01** — 4.8 batch 3: 56 cards of set 3 played, five were wrong. Kuzco's Palace banished nobody, Stitch - Covert Agent had no Ward at a location, Magica De Spell - The Midas Touch gave no lore, Magica De Spell - Thieving Sorceress returned items of any cost, Alice - Tea Alchemist exerted only the chosen character.
 - **2027-01-01** — 4.8 batch 4: 54 cards of set 4 played, three were wrong. Mickey Mouse - Playful Sorcerer did no damage (nor did Mr. Smee - Captain of the Jolly Roger, same wording), The Mob Song couldn't choose locations or fewer than 3, The Fates - Only One Eye showed your own deck. Also found by wording: Dolores Madrigal - Hears Everything never showed the hand, and Robin Hood - Ephemeral Archer had to hit 2 characters, not up to 2.
+- **2027-01-02** — 4.8 batch 5: 54 cards of set 5 played, four were wrong. Earth Giant - Living Mountain drew for you, not each opponent; Invited to the Ball revealed the bottom of the deck; Madam Mim - Elephant (and the other Madam Mims) could choose to return a character when there was none; Wreck-It Ralph - Demolition Dude gave lore when he was ready already. "Whenever you ready this character" now also sees cards readied by an effect. The check scripts keep the Mac awake while they run.

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CardInstance } from '../../../engine/models';
 import { Game } from '../conditions/turn-history-game';
 import * as t from '../set-13/helpers';
-import { FIRE, VILLAIN, canQuest, damage, ids, strength, testMays } from './helpers';
+import { FIRE, VILLAIN, canQuest, damage, ids, mode, strength, testMays } from './helpers';
 
 /** Set 4: cards no other test plays (scripts/unplayed.py). */
 const { BIG, EVASIVE, HUNNY, ITEM, PLACE, PLAIN, SONG, WEAK, Deck, Discard, Hand, Play, canChallenge, deckTop, keywords, offered, pick, stat, top, zones } = t;
@@ -29,15 +29,6 @@ const pickAll = (...cards: CardInstance[]) => {
     g.answer = choice => {
         const wanted = ids(...cards).filter(id => offered(choice).includes(id));
         return wanted.length ? wanted.slice(0, choice.max ?? 1) : undefined;
-    };
-};
-/** Choose the mode with these words, then the first of these cards on offer. */
-const mode = (words: RegExp, ...cards: CardInstance[]) => {
-    g.answer = choice => {
-        const option = choice.options?.find((o: any) => words.test(`${o.display ?? ''} ${o.label ?? ''} ${o.text ?? ''}`) && !o.card);
-        if (option) return [option.id];
-        const card = cards.find(c => offered(choice).includes(c.instanceId));
-        return card && [card.instanceId];
     };
 };
 
@@ -335,20 +326,20 @@ describe('damage, banishing and returning', () => {
     });
     it('Make the Potion: an item, or 2 damage to a damaged character', async () => {
         const [item, hurt, fresh] = [g.board(ITEM, g.opp), g.board(BIG, g.opp, { damage: 1 }), g.board(BIG, g.opp)];
-        mode(/banish/i, item);
+        mode(g, /banish/i, item);
         await g.play('Make the Potion');
         expect([item.zone, ...damage(hurt, fresh)]).toEqual([Discard, 1, 0]);
-        mode(/damage/i, fresh, hurt);
+        mode(g, /damage/i, fresh, hurt);
         await g.play('Make the Potion');
         expect(damage(hurt, fresh)).toEqual([3, 0]);
     });
     it('The Plank: banishes a Hero, or readies a Villain who may not quest', async () => {
         const [a, b] = [g.board('The Plank'), g.board('The Plank')];
         const [hero, other, villain] = [g.board(HERO, g.opp), g.board(WEAK, g.opp), g.board(VILLAIN, g.me, { exerted: true })];
-        mode(/hero/i, other, hero);
+        mode(g, /hero/i, other, hero);
         await g.use(a);
         expect(zones(a, hero, other)).toEqual([Discard, Discard, Play]);
-        mode(/villain/i, villain);
+        mode(g, /villain/i, villain);
         await g.use(b);
         expect([b.zone, villain.ready]).toEqual([Discard, true]);
         expect(await canQuest(g, villain)).toBe(false);

@@ -45,6 +45,7 @@
  * @since 1.0.0
  */
 
+import { readyCards } from '../effects/ready';
 import { cardsUnder } from '../cards-under';
 import type { EffectAST, TargetAST, ConditionAST, Expression } from './effect-ast';
 import type { PlayOptions } from '../game-actions/play-card-action';
@@ -614,12 +615,16 @@ export class EffectExecutor {
                     break;
             }
 
+            // "Banish her or return another character of yours": without another there is only the first
+            const target = (choice as any).target;
+            const possible = target?.type !== 'chosen_character'
+                || this.selectCandidateCards(this.chosenTargetScope(target.type), target.filter, context).length > 0;
             return {
                 id: index.toString(),
                 label: label,
                 display: label,
                 value: index.toString(),
-                valid: true
+                valid: possible
             };
         });
 
@@ -647,7 +652,8 @@ export class EffectExecutor {
             return;
         }
 
-        const selectedIndex = parseInt(response.selectedIds[0]);
+        const answer = parseInt(response.selectedIds[0]);
+        const selectedIndex = options[answer]?.valid === false ? options.findIndex(option => option.valid) : answer;
         const selectedEffect = effect.choices[selectedIndex];
 
         if (selectedEffect) {
@@ -1533,6 +1539,7 @@ export class EffectExecutor {
                 return Object.values(this.turnManager.game.state.players);
 
             case 'all_opponents':
+            case 'each_opponent':
                 return Object.values(this.turnManager.game.state.players).filter((p: any) => p.id !== context.player.id);
 
             case 'owner_of_chosen':
@@ -2665,14 +2672,7 @@ export class EffectExecutor {
         const shouldExecute = await this.checkOptional(effect, context, `Do you want to ready ${targets.length > 1 ? targets.length + ' cards' : 'card'}?`);
         if (!shouldExecute) return false;
 
-        targets.forEach((target: any) => {
-            if (this.turnManager?.abilitySystem?.isRestricted?.('be_readied', target)) return;
-            target.ready = true;
-
-            if (this.turnManager) {
-                this.turnManager.logger.info(`${target.name} readies`);
-            }
-        });
+        await readyCards(this.turnManager, context.player, targets);
 
         return true;
     }
